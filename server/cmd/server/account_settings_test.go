@@ -11,6 +11,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -150,14 +154,14 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 }
 
 func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
-	identity := &fakeIdentityStore{
-		listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-			return []IdentityUser{
+	idp := &identitytest.Store{
+		ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+			return []identity.User{
 				{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true},
 			}, nil
 		},
 	}
-	canLeave, reason := affiliationLeaveGate(context.Background(), identity, &AccountUser{
+	canLeave, reason := affiliationLeaveGate(context.Background(), idp, &AccountUser{
 		IdentityUserID: "admin-1",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",
@@ -170,13 +174,13 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 		t.Fatalf("LeaveReason = %q", reason)
 	}
 
-	identity.listOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-		return []IdentityUser{
+	idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+		return []identity.User{
 			{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true},
 			{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true},
 		}, nil
 	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), identity, &AccountUser{
+	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
 		IdentityUserID: "admin-1",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",
@@ -186,11 +190,11 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 		t.Fatalf("shared admins can leave: canLeave=%v reason=%q", canLeave, reason)
 	}
 
-	canLeave, reason = affiliationLeaveGate(context.Background(), identity, nil)
+	canLeave, reason = affiliationLeaveGate(context.Background(), idp, nil)
 	if canLeave || reason != "" {
 		t.Fatalf("nil user: canLeave=%v reason=%q", canLeave, reason)
 	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), identity, &AccountUser{
+	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
@@ -207,10 +211,10 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 	if !canLeave || reason != "" {
 		t.Fatalf("nil identity: canLeave=%v reason=%q", canLeave, reason)
 	}
-	identity.listOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
+	idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 		return nil, errors.New("list failed")
 	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), identity, &AccountUser{
+	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
 		IdentityUserID: "admin-1",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
@@ -222,12 +226,12 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 
 func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	identity := &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
+	identity := &identitytest.Store{
+		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
 			if slug != "acme" {
-				return nil, ErrIdentityNotFound
+				return nil, identity.ErrNotFound
 			}
-			return &IdentityOrg{
+			return &identity.Org{
 				ID:   "team-1",
 				Slug: "acme",
 				Name: "Acme Org",
@@ -268,7 +272,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 
 func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 	server := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -299,9 +303,9 @@ func TestPopulateAccountSettingsEdges(t *testing.T) {
 	}
 
 	base = &PageBase{}
-	server.identity = &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(_ context.Context, _ string) (*IdentityOrg, error) {
-			return nil, ErrIdentityNotFound
+	server.identity = &identitytest.Store{
+		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
+			return nil, identity.ErrNotFound
 		},
 	}
 	server.populateAccountSettings(base, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
@@ -310,9 +314,9 @@ func TestPopulateAccountSettingsEdges(t *testing.T) {
 	}
 
 	base = &PageBase{}
-	server.identity = &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(_ context.Context, _ string) (*IdentityOrg, error) {
-			return &IdentityOrg{Slug: "acme", Name: "   "}, nil
+	server.identity = &identitytest.Store{
+		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
+			return &identity.Org{Slug: "acme", Name: "   "}, nil
 		},
 	}
 	server.populateAccountSettings(base, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})

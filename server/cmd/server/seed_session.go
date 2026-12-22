@@ -14,11 +14,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 type seedSession struct {
 	Store          Store
-	Identity       IdentityStore
+	Identity       identity.Store
 	Cleanup        func()
 	ConfigDir      string
 	CategoriesPath string
@@ -59,7 +61,7 @@ func openSeedSession(
 	args []string,
 	configDir string,
 	openStore func(context.Context) (Store, func(), error),
-	openIdentity func() (IdentityStore, error),
+	openIdentity func() (identity.Store, error),
 ) (seedSession, error) {
 	if openStore == nil {
 		return seedSession{}, fmt.Errorf("seed: store opener is required")
@@ -96,7 +98,7 @@ func withSeedSession(
 	args []string,
 	configDir string,
 	openStore func(context.Context) (Store, func(), error),
-	openIdentity func() (IdentityStore, error),
+	openIdentity func() (identity.Store, error),
 	fn func(seedSession) error,
 ) error {
 	sess, err := openSeedSession(ctx, args, configDir, openStore, openIdentity)
@@ -113,25 +115,25 @@ func withSeedSession(
 // non-nil → prepare→seed by value (skip file apply; main is the Server restart adapter).
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
 // still opens for org stores.
-func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *appwriteRuntimeCredentials) error {
+func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *identity.AppwriteRuntimeCredentials) error {
 	staging, err := seedStagingFromArgs(args, target, replace, time.Now())
 	if err != nil {
 		return err
 	}
 	needIdentity := !seedTargetFeragame(target) || seedTargetFeragameNeedsIdentity(target)
 	if needIdentity && creds == nil {
-		if err := applyAppwriteRuntimeEnvFile(resolveAppwriteRuntimeEnvFile()); err != nil {
+		if err := identity.ApplyAppwriteRuntimeEnvFile(identity.ResolveAppwriteRuntimeEnvFile()); err != nil {
 			return err
 		}
 	}
-	var openIdentity func() (IdentityStore, error)
+	var openIdentity func() (identity.Store, error)
 	if needIdentity {
-		openIdentity = func() (IdentityStore, error) {
-			opts := appwriteIdentityFromEnvOptions{RequireAll: true}
+		openIdentity = func() (identity.Store, error) {
+			opts := identity.AppwriteIdentityFromEnvOptions{RequireAll: true}
 			if creds == nil {
-				return appwriteIdentityFromEnv(opts)
+				return identity.AppwriteIdentityFromEnv(opts)
 			}
-			return appwriteIdentityFromCredentials(*creds, opts)
+			return identity.AppwriteIdentityFromCredentials(*creds, opts)
 		}
 	}
 	return withSeedSession(ctx, args, workflowConfigDir(), openMongoTaxonomyStore, openIdentity, func(sess seedSession) error {

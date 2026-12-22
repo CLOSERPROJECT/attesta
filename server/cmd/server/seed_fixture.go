@@ -5,11 +5,13 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 type demoFixtureOrg struct {
 	Name  string
-	Roles []IdentityRole
+	Roles []identity.Role
 }
 
 type demoFixtureUser struct {
@@ -47,8 +49,8 @@ func feragameOrgDef() demoFixtureOrg {
 	return demoFixtureOrg{Name: "Feragame", Roles: roles}
 }
 
-func identityRolesFromDefs(defs []org.RoleDef) []IdentityRole {
-	out := make([]IdentityRole, 0, len(defs))
+func identityRolesFromDefs(defs []org.RoleDef) []identity.Role {
+	out := make([]identity.Role, 0, len(defs))
 	for _, def := range defs {
 		slug := strings.TrimSpace(def.Slug)
 		if slug == "" {
@@ -58,7 +60,7 @@ func identityRolesFromDefs(defs []org.RoleDef) []IdentityRole {
 		if name == "" {
 			name = slug
 		}
-		out = append(out, IdentityRole{
+		out = append(out, identity.Role{
 			Slug:    slug,
 			Name:    name,
 			Palette: strings.TrimSpace(def.Palette),
@@ -163,7 +165,7 @@ func defaultDemoFixture() demoFixture {
 		Orgs: []demoFixtureOrg{
 			{
 				Name: "Organization 1",
-				Roles: []IdentityRole{
+				Roles: []identity.Role{
 					{Slug: "chemist", Name: "Chemist", Palette: "blue"},
 					{Slug: "mechanic", Name: "Mechanic", Palette: "blue"},
 					{Slug: "supervisor", Name: "Supervisor", Palette: "cyan"},
@@ -171,13 +173,13 @@ func defaultDemoFixture() demoFixture {
 			},
 			{
 				Name: "Organization 2",
-				Roles: []IdentityRole{
+				Roles: []identity.Role{
 					{Slug: "analyst", Name: "Analyst", Palette: "emerald"},
 				},
 			},
 			{
 				Name: "Organization 3",
-				Roles: []IdentityRole{
+				Roles: []identity.Role{
 					{Slug: "qainspector", Name: "QA Inspector", Palette: "pink"},
 				},
 			},
@@ -251,9 +253,9 @@ func demoFixtureWithConfigSet(base demoFixture, set org.ConfigSet) demoFixture {
 			out.Orgs = append(out.Orgs, so)
 			continue
 		}
-		merged := append([]IdentityRole(nil), out.Orgs[i].Roles...)
+		merged := append([]identity.Role(nil), out.Orgs[i].Roles...)
 		for _, r := range so.Roles {
-			if !slices.ContainsFunc(merged, func(m IdentityRole) bool { return m.Slug == r.Slug }) {
+			if !slices.ContainsFunc(merged, func(m identity.Role) bool { return m.Slug == r.Slug }) {
 				merged = append(merged, r)
 			}
 		}

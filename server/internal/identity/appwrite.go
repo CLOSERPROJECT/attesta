@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"context"
@@ -28,10 +28,10 @@ import (
 const appwriteTeamIDMaxLen = 36
 
 type appwriteTeamPrefs struct {
-	SchemaVersion int            `json:"schemaVersion,omitempty"`
-	Slug          string         `json:"slug,omitempty"`
-	LogoFileID    string         `json:"logoFileId,omitempty"`
-	Roles         []IdentityRole `json:"roles,omitempty"`
+	SchemaVersion int    `json:"schemaVersion,omitempty"`
+	Slug          string `json:"slug,omitempty"`
+	LogoFileID    string `json:"logoFileId,omitempty"`
+	Roles         []Role `json:"roles,omitempty"`
 }
 
 type appwriteIdentity struct {
@@ -40,7 +40,7 @@ type appwriteIdentity struct {
 	orgAssetsBucket string
 }
 
-func NewAppwriteIdentity(endpoint, projectID, apiKey string, httpClient *http.Client) IdentityStore {
+func NewAppwriteIdentity(endpoint, projectID, apiKey string, httpClient *http.Client) Store {
 	adminClient := appwrite.NewClient(
 		appwrite.WithEndpoint(strings.TrimRight(strings.TrimSpace(endpoint), "/")),
 		appwrite.WithProject(strings.TrimSpace(projectID)),
@@ -62,7 +62,7 @@ func NewAppwriteIdentity(endpoint, projectID, apiKey string, httpClient *http.Cl
 }
 
 // PrepareDemoStack passes this into Seed; standalone seed opens from process env.
-type appwriteRuntimeCredentials struct {
+type AppwriteRuntimeCredentials struct {
 	Endpoint  string
 	ProjectID string
 	APIKey    string
@@ -71,12 +71,12 @@ type appwriteRuntimeCredentials struct {
 // RequireAll (seed): Endpoint, ProjectID, and APIKey are all required.
 // Lax / default (main): Endpoint defaults to http://appwrite/v1 when unset;
 // project ID and API key may be empty. HTTPClient is never chosen by the helper.
-type appwriteIdentityFromEnvOptions struct {
+type AppwriteIdentityFromEnvOptions struct {
 	RequireAll bool
 	HTTPClient *http.Client
 }
 
-func appwriteIdentityFromCredentials(creds appwriteRuntimeCredentials, opts appwriteIdentityFromEnvOptions) (IdentityStore, error) {
+func AppwriteIdentityFromCredentials(creds AppwriteRuntimeCredentials, opts AppwriteIdentityFromEnvOptions) (Store, error) {
 	projectID := strings.TrimSpace(creds.ProjectID)
 	apiKey := strings.TrimSpace(creds.APIKey)
 	var endpoint string
@@ -94,8 +94,8 @@ func appwriteIdentityFromCredentials(creds appwriteRuntimeCredentials, opts appw
 	return NewAppwriteIdentity(endpoint, projectID, apiKey, opts.HTTPClient), nil
 }
 
-func appwriteIdentityFromEnv(opts appwriteIdentityFromEnvOptions) (IdentityStore, error) {
-	return appwriteIdentityFromCredentials(appwriteRuntimeCredentials{
+func AppwriteIdentityFromEnv(opts AppwriteIdentityFromEnvOptions) (Store, error) {
+	return AppwriteIdentityFromCredentials(AppwriteRuntimeCredentials{
 		Endpoint:  os.Getenv("APPWRITE_ENDPOINT"),
 		ProjectID: os.Getenv("APPWRITE_PROJECT_ID"),
 		APIKey:    os.Getenv("APPWRITE_API_KEY"),
@@ -110,23 +110,23 @@ func appwriteOrgAssetsBucket() string {
 	return bucket
 }
 
-func (a *appwriteIdentity) CreateEmailPasswordSession(ctx context.Context, email, password string) (IdentitySession, error) {
+func (a *appwriteIdentity) CreateEmailPasswordSession(ctx context.Context, email, password string) (Session, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	session, err := account.New(a.adminClient).CreateEmailPasswordSession(strings.TrimSpace(email), password)
 	if err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+		return Session{}, normalizeIdentityError(err)
 	}
 	if err := ctx.Err(); err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	return toIdentitySession(session, "")
 }
 
-func (a *appwriteIdentity) CreateAccount(ctx context.Context, email, password, name string) (IdentityUser, error) {
+func (a *appwriteIdentity) CreateAccount(ctx context.Context, email, password, name string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	email = strings.TrimSpace(email)
 	user, err := account.New(a.sessionClient).Create(
@@ -136,44 +136,44 @@ func (a *appwriteIdentity) CreateAccount(ctx context.Context, email, password, n
 		account.New(a.sessionClient).WithCreateName(identityAccountDisplayName(email, name)),
 	)
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
-	return toIdentityUser(user, nil), nil
+	return ToIdentityUser(user, nil), nil
 }
 
-func (a *appwriteIdentity) CreateOrganization(ctx context.Context, sessionSecret, name string) (IdentityOrg, error) {
+func (a *appwriteIdentity) CreateOrganization(ctx context.Context, sessionSecret, name string) (Org, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	org, err := a.createOrganizationWithClient(ctx, sessionClient, name)
 	if err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	accountUser, err := account.New(sessionClient).Get()
 	if err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+		return Org{}, normalizeIdentityError(err)
 	}
 	labels := make([]string, 0, len(accountUser.Labels)+1)
 	for _, label := range accountUser.Labels {
-		if strings.EqualFold(strings.TrimSpace(label), identityOrgAdminLabel) {
+		if strings.EqualFold(strings.TrimSpace(label), IdentityOrgAdminLabel) {
 			continue
 		}
 		labels = append(labels, strings.TrimSpace(label))
 	}
-	labels = append(labels, identityOrgAdminLabel)
-	if _, err := users.New(a.adminClient).UpdateLabels(accountUser.Id, uniqueIdentityStrings(labels)); err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+	labels = append(labels, IdentityOrgAdminLabel)
+	if _, err := users.New(a.adminClient).UpdateLabels(accountUser.Id, UniqueIdentityStrings(labels)); err != nil {
+		return Org{}, normalizeIdentityError(err)
 	}
 	return org, nil
 }
 
-func (a *appwriteIdentity) CreateOrganizationAsAdmin(ctx context.Context, name string) (IdentityOrg, error) {
+func (a *appwriteIdentity) CreateOrganizationAsAdmin(ctx context.Context, name string) (Org, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	return a.createOrganizationWithClient(ctx, a.adminClient, name)
 }
@@ -183,24 +183,24 @@ func (a *appwriteIdentity) EnsurePlatformAdminAccount(ctx context.Context, email
 	return err
 }
 
-func (a *appwriteIdentity) EnsureUserAccount(ctx context.Context, email, password, name string) (IdentityUser, error) {
+func (a *appwriteIdentity) EnsureUserAccount(ctx context.Context, email, password, name string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	password = strings.TrimSpace(password)
 	if email == "" || password == "" {
-		return IdentityUser{}, nil
+		return User{}, nil
 	}
 	user, err := a.GetUserByEmail(ctx, email)
 	switch {
 	case err == nil:
 		if _, err := users.New(a.adminClient).UpdatePassword(strings.TrimSpace(user.ID), password); err != nil {
-			return IdentityUser{}, normalizeIdentityError(err)
+			return User{}, normalizeIdentityError(err)
 		}
 		return user, nil
-	case err != nil && !errors.Is(err, ErrIdentityNotFound):
-		return IdentityUser{}, err
+	case err != nil && !errors.Is(err, ErrNotFound):
+		return User{}, err
 	}
 	created, err := users.New(a.adminClient).Create(
 		id.Unique(),
@@ -209,18 +209,18 @@ func (a *appwriteIdentity) EnsureUserAccount(ctx context.Context, email, passwor
 		users.New(a.adminClient).WithCreateName(identityAccountDisplayName(email, name)),
 	)
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
-	return toIdentityUser(created, nil), nil
+	return ToIdentityUser(created, nil), nil
 }
 
-func (a *appwriteIdentity) AcceptInvite(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
+func (a *appwriteIdentity) AcceptInvite(ctx context.Context, teamID, membershipID, userID, secret string) (Session, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient)
 	if err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	membership, err := teams.New(sessionClient).UpdateMembershipStatus(
 		strings.TrimSpace(teamID),
@@ -229,32 +229,32 @@ func (a *appwriteIdentity) AcceptInvite(ctx context.Context, teamID, membershipI
 		strings.TrimSpace(secret),
 	)
 	if err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+		return Session{}, normalizeIdentityError(err)
 	}
 	accountUser, err := account.New(sessionClient).Get()
 	if err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+		return Session{}, normalizeIdentityError(err)
 	}
 	decodedRoles := decodeInviteMembershipRoles(membership.Roles)
 	labels := make([]string, 0, len(accountUser.Labels)+len(decodedRoles.BusinessRoles)+1)
 	for _, label := range accountUser.Labels {
-		if isManagedIdentityLabel(label) {
+		if IsManagedIdentityLabel(label) {
 			continue
 		}
 		labels = append(labels, strings.TrimSpace(label))
 	}
 	for _, roleSlug := range decodedRoles.BusinessRoles {
-		labels = append(labels, encodeIdentityRoleLabel(roleSlug))
+		labels = append(labels, EncodeIdentityRoleLabel(roleSlug))
 	}
 	if decodedRoles.IsOrgAdmin {
-		labels = append(labels, identityOrgAdminLabel)
+		labels = append(labels, IdentityOrgAdminLabel)
 	}
-	if _, err := users.New(a.adminClient).UpdateLabels(accountUser.Id, uniqueIdentityStrings(labels)); err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+	if _, err := users.New(a.adminClient).UpdateLabels(accountUser.Id, UniqueIdentityStrings(labels)); err != nil {
+		return Session{}, normalizeIdentityError(err)
 	}
 	session, err := account.New(sessionClient).GetSession("current")
 	if err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+		return Session{}, normalizeIdentityError(err)
 	}
 	return toIdentitySession(session, appwriteSessionSecretFromJar(sessionClient))
 }
@@ -315,20 +315,20 @@ func (a *appwriteIdentity) UpdateCurrentPassword(ctx context.Context, sessionSec
 	return normalizeIdentityError(err)
 }
 
-func (a *appwriteIdentity) GetSession(ctx context.Context, sessionSecret string) (IdentitySession, error) {
+func (a *appwriteIdentity) GetSession(ctx context.Context, sessionSecret string) (Session, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	session, err := account.New(sessionClient).GetSession("current")
 	if err != nil {
-		return IdentitySession{}, normalizeIdentityError(err)
+		return Session{}, normalizeIdentityError(err)
 	}
 	if err := ctx.Err(); err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	return toIdentitySession(session, strings.TrimSpace(sessionSecret))
 }
@@ -345,28 +345,28 @@ func (a *appwriteIdentity) DeleteSession(ctx context.Context, sessionSecret stri
 	return normalizeIdentityError(err)
 }
 
-func (a *appwriteIdentity) GetCurrentUser(ctx context.Context, sessionSecret string) (IdentityUser, error) {
+func (a *appwriteIdentity) GetCurrentUser(ctx context.Context, sessionSecret string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	accountUser, err := account.New(sessionClient).Get()
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
 	memberships, err := users.New(a.adminClient).ListMemberships(accountUser.Id)
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
-	identity := toIdentityUser(accountUser, memberships.Memberships)
+	identity := ToIdentityUser(accountUser, memberships.Memberships)
 	if identity.OrgSlug != "" {
 		if org, orgErr := a.getOrganizationByTeamID(ctx, identity.OrgSlug); orgErr == nil && org != nil {
 			identity.OrgSlug = org.Slug
 			identity.OrgName = org.Name
-		} else if errors.Is(orgErr, ErrIdentityNotFound) {
+		} else if errors.Is(orgErr, ErrNotFound) {
 			// Team was deleted but membership listing still pointed at it.
 			identity.OrgSlug = ""
 			identity.OrgName = ""
@@ -376,25 +376,25 @@ func (a *appwriteIdentity) GetCurrentUser(ctx context.Context, sessionSecret str
 	return identity, nil
 }
 
-func (a *appwriteIdentity) GetUserByID(ctx context.Context, userID string) (IdentityUser, error) {
+func (a *appwriteIdentity) GetUserByID(ctx context.Context, userID string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	userID = strings.TrimSpace(userID)
 	user, err := users.New(a.adminClient).Get(userID)
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
 	memberships, err := users.New(a.adminClient).ListMemberships(userID)
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
-	identity := toIdentityUser(user, memberships.Memberships)
+	identity := ToIdentityUser(user, memberships.Memberships)
 	if identity.OrgSlug != "" {
 		if org, orgErr := a.getOrganizationByTeamID(ctx, identity.OrgSlug); orgErr == nil && org != nil {
 			identity.OrgSlug = org.Slug
 			identity.OrgName = org.Name
-		} else if errors.Is(orgErr, ErrIdentityNotFound) {
+		} else if errors.Is(orgErr, ErrNotFound) {
 			identity.OrgSlug = ""
 			identity.OrgName = ""
 			identity.MembershipID = ""
@@ -403,14 +403,14 @@ func (a *appwriteIdentity) GetUserByID(ctx context.Context, userID string) (Iden
 	return identity, nil
 }
 
-func (a *appwriteIdentity) GetUserByEmail(ctx context.Context, email string) (IdentityUser, error) {
+func (a *appwriteIdentity) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	userList, err := users.New(a.adminClient).List(users.New(a.adminClient).WithListSearch(email))
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
 	for _, user := range userList.Users {
 		if !strings.EqualFold(strings.TrimSpace(user.Email), email) {
@@ -418,64 +418,64 @@ func (a *appwriteIdentity) GetUserByEmail(ctx context.Context, email string) (Id
 		}
 		return a.GetUserByID(ctx, user.Id)
 	}
-	return IdentityUser{}, ErrIdentityNotFound
+	return User{}, ErrNotFound
 }
 
-func (a *appwriteIdentity) AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	org, err := a.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	membership, err := teams.New(a.adminClient).CreateMembership(
 		strings.TrimSpace(org.ID),
-		encodeInviteMembershipRoles(roleSlugs, isOrgAdmin),
+		EncodeInviteMembershipRoles(roleSlugs, isOrgAdmin),
 		teams.New(a.adminClient).WithCreateMembershipUserId(strings.TrimSpace(userID)),
 	)
 	if err != nil {
-		return IdentityMembership{}, normalizeIdentityError(err)
+		return Membership{}, normalizeIdentityError(err)
 	}
 	return a.toIdentityMembership(ctx, membership, org), nil
 }
 
-func (a *appwriteIdentity) InviteOrganizationUser(ctx context.Context, sessionSecret, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) InviteOrganizationUser(ctx context.Context, sessionSecret, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	return a.inviteOrganizationUserWithClient(ctx, sessionClient, orgSlug, email, redirectURL, roleSlugs, isOrgAdmin)
 }
 
-func (a *appwriteIdentity) InviteOrganizationUserAsAdmin(ctx context.Context, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) InviteOrganizationUserAsAdmin(ctx context.Context, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	return a.inviteOrganizationUserWithClient(ctx, a.adminClient, orgSlug, email, redirectURL, roleSlugs, isOrgAdmin)
 }
 
-func (a *appwriteIdentity) inviteOrganizationUserWithClient(ctx context.Context, client appwriteclient.Client, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) inviteOrganizationUserWithClient(ctx context.Context, client appwriteclient.Client, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	org, err := a.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	membership, err := teams.New(client).CreateMembership(
 		strings.TrimSpace(org.ID),
-		encodeInviteMembershipRoles(roleSlugs, isOrgAdmin),
+		EncodeInviteMembershipRoles(roleSlugs, isOrgAdmin),
 		teams.New(client).WithCreateMembershipEmail(strings.ToLower(strings.TrimSpace(email))),
 		teams.New(client).WithCreateMembershipUrl(strings.TrimSpace(redirectURL)),
 	)
 	if err != nil {
-		return IdentityMembership{}, normalizeIdentityError(err)
+		return Membership{}, normalizeIdentityError(err)
 	}
 	return a.toIdentityMembership(ctx, membership, org), nil
 }
 
-func (a *appwriteIdentity) ListOrganizations(ctx context.Context) ([]IdentityOrg, error) {
+func (a *appwriteIdentity) ListOrganizations(ctx context.Context) ([]Org, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -489,9 +489,9 @@ func (a *appwriteIdentity) ListOrganizations(ctx context.Context) ([]IdentityOrg
 	return decodeIdentityOrgs(teamList), nil
 }
 
-func (a *appwriteIdentity) ListOrganizationsPage(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+func (a *appwriteIdentity) ListOrganizationsPage(ctx context.Context, opts OrgListOptions) (OrgPage, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityOrgPage{}, err
+		return OrgPage{}, err
 	}
 	limit := opts.Limit
 	if limit < 1 {
@@ -515,18 +515,18 @@ func (a *appwriteIdentity) ListOrganizationsPage(ctx context.Context, opts Ident
 	}
 	teamList, err := teams.New(a.adminClient).List(options...)
 	if err != nil {
-		return IdentityOrgPage{}, normalizeIdentityError(err)
+		return OrgPage{}, normalizeIdentityError(err)
 	}
 	if err := ctx.Err(); err != nil {
-		return IdentityOrgPage{}, err
+		return OrgPage{}, err
 	}
-	return IdentityOrgPage{
+	return OrgPage{
 		Organizations: decodeIdentityOrgs(teamList),
 		Total:         teamList.Total,
 	}, nil
 }
 
-func (a *appwriteIdentity) ListOrganizationUsers(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
+func (a *appwriteIdentity) ListOrganizationUsers(ctx context.Context, orgSlug string) ([]User, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -538,12 +538,12 @@ func (a *appwriteIdentity) ListOrganizationUsers(ctx context.Context, orgSlug st
 	if err != nil {
 		return nil, normalizeIdentityError(err)
 	}
-	usersForOrg := make([]IdentityUser, 0, len(membershipList.Memberships))
+	usersForOrg := make([]User, 0, len(membershipList.Memberships))
 	for _, membership := range membershipList.Memberships {
 		if !membership.Confirm {
 			continue
 		}
-		identity := IdentityUser{
+		identity := User{
 			ID:              strings.TrimSpace(membership.UserId),
 			Email:           strings.TrimSpace(membership.UserEmail),
 			OrgSlug:         strings.TrimSpace(org.Slug),
@@ -560,7 +560,7 @@ func (a *appwriteIdentity) ListOrganizationUsers(ctx context.Context, orgSlug st
 			if userErr != nil {
 				return nil, normalizeIdentityError(userErr)
 			}
-			accountIdentity := toIdentityUser(user, []models.Membership{membership})
+			accountIdentity := ToIdentityUser(user, []models.Membership{membership})
 			accountIdentity.OrgSlug = strings.TrimSpace(org.Slug)
 			accountIdentity.OrgName = strings.TrimSpace(org.Name)
 			identity = accountIdentity
@@ -570,7 +570,7 @@ func (a *appwriteIdentity) ListOrganizationUsers(ctx context.Context, orgSlug st
 	return usersForOrg, nil
 }
 
-func (a *appwriteIdentity) ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+func (a *appwriteIdentity) ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]Membership, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -582,7 +582,7 @@ func (a *appwriteIdentity) ListOrganizationMemberships(ctx context.Context, orgS
 	if err != nil {
 		return nil, normalizeIdentityError(err)
 	}
-	memberships := make([]IdentityMembership, 0, len(membershipList.Memberships))
+	memberships := make([]Membership, 0, len(membershipList.Memberships))
 	for _, membership := range membershipList.Memberships {
 		memberships = append(memberships, a.toIdentityMembership(ctx, &membership, org))
 	}
@@ -593,7 +593,7 @@ func (a *appwriteIdentity) ListOrganizationMemberships(ctx context.Context, orgS
 // use ListOrganizationMemberships for label-accurate roles. When org.ID is set it is
 // the Appwrite team ID (no slug lookup); needed when slug≠team-ID and
 // GetOrganizationBySlug's ListOrganizations fallback is not exhaustive.
-func (a *appwriteIdentity) ListOrganizationMembershipsLite(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+func (a *appwriteIdentity) ListOrganizationMembershipsLite(ctx context.Context, org Org) ([]Membership, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -608,26 +608,26 @@ func (a *appwriteIdentity) ListOrganizationMembershipsLite(ctx context.Context, 
 		teamID = strings.TrimSpace(resolved.ID)
 	}
 	if teamID == "" {
-		return nil, ErrIdentityNotFound
+		return nil, ErrNotFound
 	}
 	membershipList, err := teams.New(a.adminClient).ListMemberships(teamID)
 	if err != nil {
 		return nil, normalizeIdentityError(err)
 	}
-	memberships := make([]IdentityMembership, 0, len(membershipList.Memberships))
+	memberships := make([]Membership, 0, len(membershipList.Memberships))
 	for i := range membershipList.Memberships {
 		memberships = append(memberships, membershipFromAppwrite(&membershipList.Memberships[i], &resolved))
 	}
 	return memberships, nil
 }
 
-func (a *appwriteIdentity) GetOrganizationBySlug(ctx context.Context, slug string) (*IdentityOrg, error) {
+func (a *appwriteIdentity) GetOrganizationBySlug(ctx context.Context, slug string) (*Org, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
-		return nil, ErrIdentityNotFound
+		return nil, ErrNotFound
 	}
 	if len(slug) <= appwriteTeamIDMaxLen {
 		team, err := teams.New(a.adminClient).Get(slug)
@@ -635,7 +635,7 @@ func (a *appwriteIdentity) GetOrganizationBySlug(ctx context.Context, slug strin
 			org := decodeIdentityOrg(team)
 			return &org, nil
 		}
-		if !errors.Is(normalizeIdentityError(err), ErrIdentityNotFound) {
+		if !errors.Is(normalizeIdentityError(err), ErrNotFound) {
 			return nil, normalizeIdentityError(err)
 		}
 	}
@@ -649,23 +649,23 @@ func (a *appwriteIdentity) GetOrganizationBySlug(ctx context.Context, slug strin
 			return &found, nil
 		}
 	}
-	return nil, ErrIdentityNotFound
+	return nil, ErrNotFound
 }
 
-func (a *appwriteIdentity) UpdateOrganization(ctx context.Context, sessionSecret, currentSlug, name, logoFileID string, roles []IdentityRole) (IdentityOrg, error) {
+func (a *appwriteIdentity) UpdateOrganization(ctx context.Context, sessionSecret, currentSlug, name, logoFileID string, roles []Role) (Org, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	return a.updateOrganizationWithClient(ctx, sessionClient, currentSlug, name, logoFileID, roles)
 }
 
-func (a *appwriteIdentity) UpdateOrganizationAsAdmin(ctx context.Context, currentSlug, name, logoFileID string, roles []IdentityRole) (IdentityOrg, error) {
+func (a *appwriteIdentity) UpdateOrganizationAsAdmin(ctx context.Context, currentSlug, name, logoFileID string, roles []Role) (Org, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	return a.updateOrganizationWithClient(ctx, a.adminClient, currentSlug, name, logoFileID, roles)
 }
@@ -682,49 +682,49 @@ func (a *appwriteIdentity) DeleteOrganizationAsAdmin(ctx context.Context, orgSlu
 	return normalizeIdentityError(err)
 }
 
-func (a *appwriteIdentity) UpdateOrganizationMembership(ctx context.Context, sessionSecret, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) UpdateOrganizationMembership(ctx context.Context, sessionSecret, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	sessionClient, err := cloneAppwriteClient(a.sessionClient, appwrite.WithSession(strings.TrimSpace(sessionSecret)))
 	if err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	return a.updateOrganizationMembershipWithClient(ctx, sessionClient, orgSlug, membershipID, roleSlugs, isOrgAdmin)
 }
 
-func (a *appwriteIdentity) UpdateOrganizationMembershipAsAdmin(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) UpdateOrganizationMembershipAsAdmin(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
 	return a.updateOrganizationMembershipWithClient(ctx, a.adminClient, orgSlug, membershipID, roleSlugs, isOrgAdmin)
 }
 
-func (a *appwriteIdentity) updateOrganizationMembershipWithClient(ctx context.Context, client appwriteclient.Client, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (a *appwriteIdentity) updateOrganizationMembershipWithClient(ctx context.Context, client appwriteclient.Client, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (Membership, error) {
 	org, err := a.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil {
-		return IdentityMembership{}, err
+		return Membership{}, err
 	}
-	membership, err := teams.New(client).UpdateMembership(strings.TrimSpace(org.ID), strings.TrimSpace(membershipID), encodeInviteMembershipRoles(roleSlugs, isOrgAdmin))
+	membership, err := teams.New(client).UpdateMembership(strings.TrimSpace(org.ID), strings.TrimSpace(membershipID), EncodeInviteMembershipRoles(roleSlugs, isOrgAdmin))
 	if err != nil {
-		return IdentityMembership{}, normalizeIdentityError(err)
+		return Membership{}, normalizeIdentityError(err)
 	}
 	return a.toIdentityMembership(ctx, membership, org), nil
 }
 
-func (a *appwriteIdentity) UpdateUserLabels(ctx context.Context, userID string, labels []string) (IdentityUser, error) {
+func (a *appwriteIdentity) UpdateUserLabels(ctx context.Context, userID string, labels []string) (User, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityUser{}, err
+		return User{}, err
 	}
-	user, err := users.New(a.adminClient).UpdateLabels(strings.TrimSpace(userID), uniqueIdentityStrings(labels))
+	user, err := users.New(a.adminClient).UpdateLabels(strings.TrimSpace(userID), UniqueIdentityStrings(labels))
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
 	memberships, err := users.New(a.adminClient).ListMemberships(strings.TrimSpace(userID))
 	if err != nil {
-		return IdentityUser{}, normalizeIdentityError(err)
+		return User{}, normalizeIdentityError(err)
 	}
-	identity := toIdentityUser(user, memberships.Memberships)
+	identity := ToIdentityUser(user, memberships.Memberships)
 	if identity.OrgSlug != "" {
 		if org, orgErr := a.getOrganizationByTeamID(ctx, identity.OrgSlug); orgErr == nil && org != nil {
 			identity.OrgSlug = org.Slug
@@ -762,21 +762,21 @@ func (a *appwriteIdentity) DeleteOrganizationMembershipAsAdmin(ctx context.Conte
 	return normalizeIdentityError(err)
 }
 
-func (a *appwriteIdentity) UploadOrganizationLogo(ctx context.Context, orgSlug string, upload IdentityFile) (IdentityFile, error) {
+func (a *appwriteIdentity) UploadOrganizationLogo(ctx context.Context, orgSlug string, upload File) (File, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityFile{}, err
+		return File{}, err
 	}
 	tempFile, err := os.CreateTemp("", "attesta-org-logo-*")
 	if err != nil {
-		return IdentityFile{}, err
+		return File{}, err
 	}
 	defer os.Remove(tempFile.Name())
 	if _, err := tempFile.Write(upload.Data); err != nil {
 		_ = tempFile.Close()
-		return IdentityFile{}, err
+		return File{}, err
 	}
 	if err := tempFile.Close(); err != nil {
-		return IdentityFile{}, err
+		return File{}, err
 	}
 	fileID := id.Unique()
 	created, err := storage.New(a.adminClient).CreateFile(
@@ -785,13 +785,13 @@ func (a *appwriteIdentity) UploadOrganizationLogo(ctx context.Context, orgSlug s
 		appwritefile.NewInputFile(tempFile.Name(), strings.TrimSpace(upload.Filename)),
 	)
 	if err != nil {
-		return IdentityFile{}, normalizeIdentityError(err)
+		return File{}, normalizeIdentityError(err)
 	}
 	contentType := strings.TrimSpace(upload.ContentType)
 	if contentType == "" {
 		contentType = strings.TrimSpace(created.MimeType)
 	}
-	return IdentityFile{
+	return File{
 		ID:          strings.TrimSpace(created.Id),
 		Filename:    strings.TrimSpace(created.Name),
 		ContentType: contentType,
@@ -806,19 +806,19 @@ func (a *appwriteIdentity) DeleteOrganizationLogo(ctx context.Context, fileID st
 	return normalizeIdentityError(err)
 }
 
-func (a *appwriteIdentity) GetOrganizationLogo(ctx context.Context, fileID string) (IdentityFile, error) {
+func (a *appwriteIdentity) GetOrganizationLogo(ctx context.Context, fileID string) (File, error) {
 	if err := ctx.Err(); err != nil {
-		return IdentityFile{}, err
+		return File{}, err
 	}
 	meta, err := storage.New(a.adminClient).GetFile(a.orgAssetsBucket, strings.TrimSpace(fileID))
 	if err != nil {
-		return IdentityFile{}, normalizeIdentityError(err)
+		return File{}, normalizeIdentityError(err)
 	}
 	body, err := storage.New(a.adminClient).GetFileView(a.orgAssetsBucket, strings.TrimSpace(fileID))
 	if err != nil {
-		return IdentityFile{}, normalizeIdentityError(err)
+		return File{}, normalizeIdentityError(err)
 	}
-	return IdentityFile{
+	return File{
 		ID:          strings.TrimSpace(meta.Id),
 		Filename:    strings.TrimSpace(meta.Name),
 		ContentType: strings.TrimSpace(meta.MimeType),
@@ -826,32 +826,32 @@ func (a *appwriteIdentity) GetOrganizationLogo(ctx context.Context, fileID strin
 	}, nil
 }
 
-func defaultOperatorCatalogRole() IdentityRole {
-	return IdentityRole{
+func DefaultOperatorCatalogRole() Role {
+	return Role{
 		Slug:    "operator",
 		Name:    "Operator",
-		Palette: defaultRolePaletteFromInput("Operator"),
+		Palette: DefaultRolePaletteFromInput("Operator"),
 	}
 }
 
-func (a *appwriteIdentity) createOrganizationWithClient(ctx context.Context, client appwriteclient.Client, name string) (IdentityOrg, error) {
+func (a *appwriteIdentity) createOrganizationWithClient(ctx context.Context, client appwriteclient.Client, name string) (Org, error) {
 	name = strings.TrimSpace(name)
 	slug := canonifySlug(name)
-	teamID := appwriteTeamIDFromSlug(slug)
+	teamID := AppwriteTeamIDFromSlug(slug)
 	team, err := teams.New(client).Create(teamID, name)
 	if err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+		return Org{}, normalizeIdentityError(err)
 	}
 	org := decodeIdentityOrg(team)
 	org.Slug = slug
-	org.Roles = []IdentityRole{defaultOperatorCatalogRole()}
+	org.Roles = []Role{DefaultOperatorCatalogRole()}
 	if _, err := teams.New(a.adminClient).UpdatePrefs(team.Id, encodeIdentityOrgPrefs(org)); err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+		return Org{}, normalizeIdentityError(err)
 	}
 	return decodeIdentityOrgFromTeam(team.Id, team.Name, encodeIdentityOrgPrefs(org)), nil
 }
 
-func appwriteTeamIDFromSlug(slug string) string {
+func AppwriteTeamIDFromSlug(slug string) string {
 	slug = canonifySlug(slug)
 	if len(slug) <= appwriteTeamIDMaxLen {
 		return slug
@@ -866,26 +866,26 @@ func appwriteTeamIDFromSlug(slug string) string {
 	return prefix + "-" + hash
 }
 
-func (a *appwriteIdentity) updateOrganizationWithClient(ctx context.Context, client appwriteclient.Client, currentSlug, name, logoFileID string, roles []IdentityRole) (IdentityOrg, error) {
+func (a *appwriteIdentity) updateOrganizationWithClient(ctx context.Context, client appwriteclient.Client, currentSlug, name, logoFileID string, roles []Role) (Org, error) {
 	org, err := a.GetOrganizationBySlug(ctx, currentSlug)
 	if err != nil {
-		return IdentityOrg{}, err
+		return Org{}, err
 	}
 	name = strings.TrimSpace(name)
 	teamID := strings.TrimSpace(org.ID)
 	updatedTeam, err := teams.New(client).UpdateName(teamID, name)
 	if err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+		return Org{}, normalizeIdentityError(err)
 	}
-	updatedOrg := IdentityOrg{
+	updatedOrg := Org{
 		ID:         teamID,
 		Slug:       canonifySlug(name),
 		Name:       strings.TrimSpace(updatedTeam.Name),
 		LogoFileID: strings.TrimSpace(logoFileID),
-		Roles:      append([]IdentityRole(nil), roles...),
+		Roles:      append([]Role(nil), roles...),
 	}
 	if _, err := teams.New(a.adminClient).UpdatePrefs(teamID, encodeIdentityOrgPrefs(updatedOrg)); err != nil {
-		return IdentityOrg{}, normalizeIdentityError(err)
+		return Org{}, normalizeIdentityError(err)
 	}
 	return updatedOrg, nil
 }
@@ -943,31 +943,31 @@ func appwriteSessionSecretFromJar(client appwriteclient.Client) string {
 	return ""
 }
 
-func toIdentitySession(session *models.Session, fallbackSecret string) (IdentitySession, error) {
+func toIdentitySession(session *models.Session, fallbackSecret string) (Session, error) {
 	if session == nil {
-		return IdentitySession{}, errors.New("session required")
+		return Session{}, errors.New("session required")
 	}
 	expiresAt, err := parseAppwriteTime(session.Expire)
 	if err != nil {
-		return IdentitySession{}, err
+		return Session{}, err
 	}
 	secret := strings.TrimSpace(session.Secret)
 	if secret == "" {
 		secret = strings.TrimSpace(fallbackSecret)
 	}
 	if secret == "" {
-		return IdentitySession{}, errors.New("appwrite session missing secret")
+		return Session{}, errors.New("appwrite session missing secret")
 	}
-	return IdentitySession{
+	return Session{
 		Secret:    secret,
 		ExpiresAt: expiresAt,
 		UserID:    strings.TrimSpace(session.UserId),
 	}, nil
 }
 
-func toIdentityUser(user *models.User, memberships []models.Membership) IdentityUser {
+func ToIdentityUser(user *models.User, memberships []models.Membership) User {
 	selected := selectPrimaryMembership(memberships)
-	identity := IdentityUser{
+	identity := User{
 		ID:            strings.TrimSpace(user.Id),
 		Email:         strings.TrimSpace(user.Email),
 		Labels:        append([]string(nil), user.Labels...),
@@ -987,7 +987,7 @@ func toIdentityUser(user *models.User, memberships []models.Membership) Identity
 			identity.Status = "pending"
 		}
 	}
-	identity.IsOrgAdmin = hasIdentityLabel(identity.Labels, identityOrgAdminLabel) || hasMembershipRole(identity.MembershipRoles, identityMembershipOwnerRole)
+	identity.IsOrgAdmin = HasIdentityLabel(identity.Labels, IdentityOrgAdminLabel) || hasMembershipRole(identity.MembershipRoles, identityMembershipOwnerRole)
 	return identity
 }
 
@@ -1002,7 +1002,7 @@ func selectPrimaryMembership(memberships []models.Membership) *models.Membership
 	return nil
 }
 
-func decodeIdentityOrgs(teamList *models.TeamList) []IdentityOrg {
+func decodeIdentityOrgs(teamList *models.TeamList) []Org {
 	if teamList == nil {
 		return nil
 	}
@@ -1015,15 +1015,15 @@ func decodeIdentityOrgs(teamList *models.TeamList) []IdentityOrg {
 	}
 	var payload rawList
 	if err := teamList.Decode(&payload); err == nil {
-		orgs := make([]IdentityOrg, 0, len(payload.Teams))
+		orgs := make([]Org, 0, len(payload.Teams))
 		for _, team := range payload.Teams {
 			orgs = append(orgs, decodeIdentityOrgFromTeam(team.ID, team.Name, team.Prefs))
 		}
 		return orgs
 	}
-	orgs := make([]IdentityOrg, 0, len(teamList.Teams))
+	orgs := make([]Org, 0, len(teamList.Teams))
 	for _, team := range teamList.Teams {
-		orgs = append(orgs, IdentityOrg{
+		orgs = append(orgs, Org{
 			ID:   strings.TrimSpace(team.Id),
 			Slug: strings.TrimSpace(team.Id),
 			Name: strings.TrimSpace(team.Name),
@@ -1032,9 +1032,9 @@ func decodeIdentityOrgs(teamList *models.TeamList) []IdentityOrg {
 	return orgs
 }
 
-func decodeIdentityOrg(team *models.Team) IdentityOrg {
+func decodeIdentityOrg(team *models.Team) Org {
 	if team == nil {
-		return IdentityOrg{}
+		return Org{}
 	}
 	type rawTeam struct {
 		Prefs appwriteTeamPrefs `json:"prefs"`
@@ -1043,14 +1043,14 @@ func decodeIdentityOrg(team *models.Team) IdentityOrg {
 	if err := team.Decode(&payload); err == nil {
 		return decodeIdentityOrgFromTeam(team.Id, team.Name, payload.Prefs)
 	}
-	return IdentityOrg{
+	return Org{
 		ID:   strings.TrimSpace(team.Id),
 		Slug: strings.TrimSpace(team.Id),
 		Name: strings.TrimSpace(team.Name),
 	}
 }
 
-func (a *appwriteIdentity) getOrganizationByTeamID(ctx context.Context, teamID string) (*IdentityOrg, error) {
+func (a *appwriteIdentity) getOrganizationByTeamID(ctx context.Context, teamID string) (*Org, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -1062,7 +1062,7 @@ func (a *appwriteIdentity) getOrganizationByTeamID(ctx context.Context, teamID s
 	return &org, nil
 }
 
-func (a *appwriteIdentity) ListUserMemberships(ctx context.Context, userID string) ([]IdentityMembership, error) {
+func (a *appwriteIdentity) ListUserMemberships(ctx context.Context, userID string) ([]Membership, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -1074,10 +1074,10 @@ func (a *appwriteIdentity) ListUserMemberships(ctx context.Context, userID strin
 	if err != nil {
 		return nil, normalizeIdentityError(err)
 	}
-	out := make([]IdentityMembership, 0, len(membershipList.Memberships))
+	out := make([]Membership, 0, len(membershipList.Memberships))
 	for idx := range membershipList.Memberships {
 		membership := membershipList.Memberships[idx]
-		var org *IdentityOrg
+		var org *Org
 		if resolved, orgErr := a.getOrganizationByTeamID(ctx, membership.TeamId); orgErr == nil {
 			org = resolved
 		}
@@ -1087,12 +1087,12 @@ func (a *appwriteIdentity) ListUserMemberships(ctx context.Context, userID strin
 	return out, nil
 }
 
-func membershipFromAppwrite(membership *models.Membership, org *IdentityOrg) IdentityMembership {
+func membershipFromAppwrite(membership *models.Membership, org *Org) Membership {
 	if membership == nil {
-		return IdentityMembership{}
+		return Membership{}
 	}
 	decodedRoles := decodeInviteMembershipRoles(membership.Roles)
-	identity := IdentityMembership{
+	identity := Membership{
 		ID:              strings.TrimSpace(membership.Id),
 		TeamID:          strings.TrimSpace(membership.TeamId),
 		UserID:          strings.TrimSpace(membership.UserId),
@@ -1113,7 +1113,7 @@ func membershipFromAppwrite(membership *models.Membership, org *IdentityOrg) Ide
 	return identity
 }
 
-func (a *appwriteIdentity) toIdentityMembership(ctx context.Context, membership *models.Membership, org *IdentityOrg) IdentityMembership {
+func (a *appwriteIdentity) toIdentityMembership(ctx context.Context, membership *models.Membership, org *Org) Membership {
 	identity := membershipFromAppwrite(membership, org)
 	if identity.UserID == "" {
 		return identity
@@ -1126,13 +1126,13 @@ func (a *appwriteIdentity) toIdentityMembership(ctx context.Context, membership 
 	// Pending invites carry intended roles on the membership; user labels are only
 	// authoritative after the invite is accepted.
 	if identity.Confirmed {
-		identity.RoleSlugs = decodeIdentityRoleLabels(user.Labels)
+		identity.RoleSlugs = DecodeIdentityRoleLabels(user.Labels)
 		identity.IsOrgAdmin = user.IsOrgAdmin
 	}
 	return identity
 }
 
-func hasIdentityLabel(labels []string, want string) bool {
+func HasIdentityLabel(labels []string, want string) bool {
 	want = strings.TrimSpace(want)
 	for _, label := range labels {
 		if strings.EqualFold(strings.TrimSpace(label), want) {
@@ -1172,9 +1172,9 @@ func normalizeIdentityError(err error) error {
 	if errors.As(err, &appwriteErr) {
 		switch appwriteErr.GetStatusCode() {
 		case http.StatusNotFound:
-			return ErrIdentityNotFound
+			return ErrNotFound
 		case http.StatusUnauthorized:
-			return ErrIdentityUnauthorized
+			return ErrUnauthorized
 		}
 	}
 	return err

@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"bytes"
@@ -145,13 +145,13 @@ func normalizeBootstrapAppwriteDeps(deps BootstrapAppwriteDeps) BootstrapAppwrit
 		deps.ProjectName = deps.ProjectID
 	}
 	if deps.EnvFilePath == "" {
-		deps.EnvFilePath = resolveAppwriteRuntimeEnvFile()
+		deps.EnvFilePath = ResolveAppwriteRuntimeEnvFile()
 	}
 	return deps
 }
 
 // Coolify/local must set ATTESTA_ROOT_DIR (e.g. /app). Empty root → cwd-relative .env.appwrite.
-func resolveAppwriteRuntimeEnvFile() string {
+func ResolveAppwriteRuntimeEnvFile() string {
 	return filepath.Join(strings.TrimSpace(os.Getenv("ATTESTA_ROOT_DIR")), ".env.appwrite")
 }
 
@@ -174,7 +174,7 @@ func resolveBootstrapSleep(sleep func(context.Context, time.Duration) error) fun
 	}
 }
 
-func bootstrapAppwriteDepsFromEnv() BootstrapAppwriteDeps {
+func BootstrapAppwriteDepsFromEnv() BootstrapAppwriteDeps {
 	return BootstrapAppwriteDeps{
 		Endpoint:        envOr("APPWRITE_ENDPOINT", "http://appwrite/v1"),
 		ProjectID:       strings.TrimSpace(os.Getenv("APPWRITE_PROJECT_ID")),
@@ -183,7 +183,7 @@ func bootstrapAppwriteDepsFromEnv() BootstrapAppwriteDeps {
 		ConsolePassword: envOr("APPWRITE_CONSOLE_PASSWORD", defaultAppwriteConsolePassword),
 		OrgAssetsBucket: envOr("APPWRITE_ORG_ASSETS_BUCKET", "org-assets"),
 		ConsoleTeamID:   envOr("APPWRITE_CONSOLE_TEAM_ID", defaultAppwriteConsoleTeamID),
-		EnvFilePath:     resolveAppwriteRuntimeEnvFile(),
+		EnvFilePath:     ResolveAppwriteRuntimeEnvFile(),
 	}
 }
 

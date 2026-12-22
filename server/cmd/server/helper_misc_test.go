@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestHumanReadableTraceabilityTime(t *testing.T) {
@@ -89,23 +91,23 @@ func TestNormalizeOptionalText(t *testing.T) {
 func TestResolveRolePalettePaletteOnlyFixtures(t *testing.T) {
 	cases := []struct {
 		name    string
-		role    IdentityRole
+		role    identity.Role
 		palette string
 	}{
 		{
 			name:    "palette only blue",
-			role:    IdentityRole{Slug: "chemist", Name: "Chemist", Palette: "blue"},
+			role:    identity.Role{Slug: "chemist", Name: "Chemist", Palette: "blue"},
 			palette: "blue",
 		},
 		{
 			name:    "palette only emerald",
-			role:    IdentityRole{Slug: "chemist", Name: "Chemist", Palette: "emerald"},
+			role:    identity.Role{Slug: "chemist", Name: "Chemist", Palette: "emerald"},
 			palette: "emerald",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := resolveRolePalette(tc.role); got != tc.palette {
+			if got := identity.ResolveRolePalette(tc.role); got != tc.palette {
 				t.Fatalf("resolveRolePalette() = %q, want %q", got, tc.palette)
 			}
 		})

@@ -8,6 +8,10 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 // affiliationStoreHook wraps MemoryStore so tests can force error / non-pending paths.
@@ -90,7 +94,7 @@ func (h *affiliationStoreHook) UpdateOrganizationCreationRequest(ctx context.Con
 }
 
 func TestNewAffiliationDefaults(t *testing.T) {
-	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, nil, []string{"  ", " admin@example.com ", ""})
+	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, nil, []string{"  ", " admin@example.com ", ""})
 	if aff.mailer == nil {
 		t.Fatal("expected noop mailer")
 	}
@@ -110,18 +114,18 @@ func TestNewAffiliationDefaults(t *testing.T) {
 
 func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	ctx := context.Background()
-	user := IdentityUser{ID: "user-1", Email: "u@example.com"}
+	user := identity.User{ID: "user-1", Email: "u@example.com"}
 
 	t.Run("join empty user", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		if err := aff.WithdrawPendingJoinRequest(ctx, IdentityUser{}); !errors.Is(err, ErrAffiliationNotFound) {
+		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		if err := aff.WithdrawPendingJoinRequest(ctx, identity.User{}); !errors.Is(err, ErrAffiliationNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("join find error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("boom")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingJoinRequest(ctx, user); err == nil || err.Error() != "boom" {
 			t.Fatalf("err=%v", err)
 		}
@@ -130,7 +134,7 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("join not pending", func(t *testing.T) {
 		req := &JoinRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusApproved}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinOverride: req}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingJoinRequest(ctx, user); !errors.Is(err, ErrAffiliationNotPending) {
 			t.Fatalf("err=%v", err)
 		}
@@ -139,7 +143,7 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("join delete no documents", func(t *testing.T) {
 		req := &JoinRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusPending}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinOverride: req, deleteJoinErr: mongo.ErrNoDocuments}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingJoinRequest(ctx, user); !errors.Is(err, ErrAffiliationNotFound) {
 			t.Fatalf("err=%v", err)
 		}
@@ -148,29 +152,29 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("join delete other error", func(t *testing.T) {
 		req := &JoinRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusPending}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinOverride: req, deleteJoinErr: errors.New("delete failed")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingJoinRequest(ctx, user); err == nil || err.Error() != "delete failed" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org empty user", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, IdentityUser{}); !errors.Is(err, ErrAffiliationNotFound) {
+		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, identity.User{}); !errors.Is(err, ErrAffiliationNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org find error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgErr: errors.New("org boom")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, user); err == nil || err.Error() != "org boom" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org nil pending", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, user); !errors.Is(err, ErrAffiliationNotFound) {
 			t.Fatalf("err=%v", err)
 		}
@@ -179,7 +183,7 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("org not pending", func(t *testing.T) {
 		req := &OrganizationCreationRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusRejected}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgOverride: req}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, user); !errors.Is(err, ErrAffiliationNotPending) {
 			t.Fatalf("err=%v", err)
 		}
@@ -188,7 +192,7 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("org delete no documents", func(t *testing.T) {
 		req := &OrganizationCreationRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusPending}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgOverride: req, deleteOrgErr: mongo.ErrNoDocuments}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, user); !errors.Is(err, ErrAffiliationNotFound) {
 			t.Fatalf("err=%v", err)
 		}
@@ -197,7 +201,7 @@ func TestWithdrawPendingNotPendingAndDeleteErrors(t *testing.T) {
 	t.Run("org delete other error", func(t *testing.T) {
 		req := &OrganizationCreationRequest{ID: primitive.NewObjectID(), RequesterUserID: "user-1", Status: AffiliationStatusPending}
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgOverride: req, deleteOrgErr: errors.New("org delete failed")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		if err := aff.WithdrawPendingOrganizationCreationRequest(ctx, user); err == nil || err.Error() != "org delete failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -209,7 +213,7 @@ func TestHasPendingAffiliationIntentErrors(t *testing.T) {
 
 	t.Run("join error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("join err")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		ok, err := aff.HasPendingAffiliationIntent(ctx, "user-1")
 		if ok || err == nil || err.Error() != "join err" {
 			t.Fatalf("ok=%v err=%v", ok, err)
@@ -218,7 +222,7 @@ func TestHasPendingAffiliationIntentErrors(t *testing.T) {
 
 	t.Run("org error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgErr: errors.New("org err")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
 		ok, err := aff.HasPendingAffiliationIntent(ctx, "user-1")
 		if ok || err == nil || err.Error() != "org err" {
 			t.Fatalf("ok=%v err=%v", ok, err)
@@ -230,71 +234,71 @@ func TestLeaveOrganizationErrorBranches(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("get current user error", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("session gone")
+		idp := &identitytest.Store{
+			GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{}, errors.New("session gone")
 			},
 		}
-		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		err := aff.LeaveOrganization(ctx, "session", IdentityUser{ID: "u", OrgSlug: "acme"})
+		aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "u", OrgSlug: "acme"})
 		if err == nil || err.Error() != "session gone" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("current unaffiliated", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{ID: "u"}, nil
+		idp := &identitytest.Store{
+			GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{ID: "u"}, nil
 			},
 		}
-		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		err := aff.LeaveOrganization(ctx, "session", IdentityUser{ID: "u", OrgSlug: "acme"})
+		aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "u", OrgSlug: "acme"})
 		if !errors.Is(err, ErrAffiliationNotAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("list org users error", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{ID: "admin", OrgSlug: "acme", IsOrgAdmin: true, MembershipID: "m1"}, nil
+		idp := &identitytest.Store{
+			GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{ID: "admin", OrgSlug: "acme", IsOrgAdmin: true, MembershipID: "m1"}, nil
 			},
-			listOrganizationUsersFunc: func(_ context.Context, _ string) ([]IdentityUser, error) {
+			ListOrganizationUsersFunc: func(_ context.Context, _ string) ([]identity.User, error) {
 				return nil, errors.New("list failed")
 			},
 		}
-		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		err := aff.LeaveOrganization(ctx, "session", IdentityUser{ID: "admin", OrgSlug: "acme"})
+		aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "admin", OrgSlug: "acme"})
 		if err == nil || err.Error() != "list failed" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("missing membership id", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{ID: "u", OrgSlug: "acme"}, nil
+		idp := &identitytest.Store{
+			GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{ID: "u", OrgSlug: "acme"}, nil
 			},
 		}
-		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		err := aff.LeaveOrganization(ctx, "session", IdentityUser{ID: "u", OrgSlug: "acme"})
-		if !errors.Is(err, ErrIdentityNotFound) {
+		aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "u", OrgSlug: "acme"})
+		if !errors.Is(err, identity.ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("delete membership error", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{ID: "u", OrgSlug: "acme", MembershipID: "m1"}, nil
+		idp := &identitytest.Store{
+			GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{ID: "u", OrgSlug: "acme", MembershipID: "m1"}, nil
 			},
-			deleteOrganizationMembershipFunc: func(_ context.Context, _, _, _ string) error {
+			DeleteOrganizationMembershipFunc: func(_ context.Context, _, _, _ string) error {
 				return errors.New("delete membership failed")
 			},
 		}
-		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
-		err := aff.LeaveOrganization(ctx, "session", IdentityUser{ID: "u", OrgSlug: "acme"})
+		aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "u", OrgSlug: "acme"})
 		if err == nil || err.Error() != "delete membership failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -305,16 +309,16 @@ func TestStripManagedIdentityLabelsEdges(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("empty user id", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
+		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
 		if err := aff.stripManagedIdentityLabels(ctx, "  "); err != nil {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("user not found", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{}, ErrIdentityNotFound
+		identity := &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{}, identity.ErrNotFound
 			},
 		}
 		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
@@ -324,9 +328,9 @@ func TestStripManagedIdentityLabelsEdges(t *testing.T) {
 	})
 
 	t.Run("get user error", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("lookup failed")
+		identity := &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{}, errors.New("lookup failed")
 			},
 		}
 		aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
@@ -339,11 +343,11 @@ func TestStripManagedIdentityLabelsEdges(t *testing.T) {
 func TestNotifyJoinSubmittedEdges(t *testing.T) {
 	ctx := context.Background()
 	req := JoinRequest{RequesterEmail: "joiner@example.com", RoleSlugs: []string{"viewer"}}
-	org := IdentityOrg{Slug: "acme", Name: "Acme"}
+	org := identity.Org{Slug: "acme", Name: "Acme"}
 
 	t.Run("list users error", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			listOrganizationUsersFunc: func(_ context.Context, _ string) ([]IdentityUser, error) {
+		identity := &identitytest.Store{
+			ListOrganizationUsersFunc: func(_ context.Context, _ string) ([]identity.User, error) {
 				return nil, errors.New("list failed")
 			},
 		}
@@ -352,9 +356,9 @@ func TestNotifyJoinSubmittedEdges(t *testing.T) {
 	})
 
 	t.Run("no admins empty emails and duplicates", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			listOrganizationUsersFunc: func(_ context.Context, _ string) ([]IdentityUser, error) {
-				return []IdentityUser{
+		identity := &identitytest.Store{
+			ListOrganizationUsersFunc: func(_ context.Context, _ string) ([]identity.User, error) {
+				return []identity.User{
 					{IsOrgAdmin: false, Email: "member@example.com"},
 					{IsOrgAdmin: true, Email: "  "},
 					{IsOrgAdmin: true, Email: "Owner@example.com"},
@@ -372,9 +376,9 @@ func TestNotifyJoinSubmittedEdges(t *testing.T) {
 	})
 
 	t.Run("no recipients", func(t *testing.T) {
-		identity := &fakeIdentityStore{
-			listOrganizationUsersFunc: func(_ context.Context, _ string) ([]IdentityUser, error) {
-				return []IdentityUser{{IsOrgAdmin: true, Email: ""}}, nil
+		identity := &identitytest.Store{
+			ListOrganizationUsersFunc: func(_ context.Context, _ string) ([]identity.User, error) {
+				return []identity.User{{IsOrgAdmin: true, Email: ""}}, nil
 			},
 		}
 		mailer := &recordingMailer{}
@@ -403,15 +407,15 @@ func TestMapPendingAffiliationLoadDefaultError(t *testing.T) {
 
 func TestLoadOrganizationBySlugAndEnsureSlugAvailableErrors(t *testing.T) {
 	ctx := context.Background()
-	identity := &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
+	identity := &identitytest.Store{
+		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
 			if slug == "boom" {
 				return nil, errors.New("identity down")
 			}
 			if slug == "nil-org" {
 				return nil, nil
 			}
-			return &IdentityOrg{Slug: slug, Name: slug}, nil
+			return &identity.Org{Slug: slug, Name: slug}, nil
 		},
 	}
 	aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
@@ -431,10 +435,10 @@ func TestLoadOrganizationBySlugAndEnsureSlugAvailableErrors(t *testing.T) {
 }
 
 func TestEnsureDeciderOrgMatchesEmpty(t *testing.T) {
-	if err := ensureDeciderOrgMatches(IdentityUser{}, "acme"); err != nil {
+	if err := ensureDeciderOrgMatches(identity.User{}, "acme"); err != nil {
 		t.Fatalf("err=%v", err)
 	}
-	if err := ensureDeciderOrgMatches(IdentityUser{OrgSlug: "acme"}, "other"); !errors.Is(err, ErrAffiliationNotFound) {
+	if err := ensureDeciderOrgMatches(identity.User{OrgSlug: "acme"}, "other"); !errors.Is(err, ErrAffiliationNotFound) {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -573,9 +577,9 @@ func TestMemoryStoreAffiliationEdgeCases(t *testing.T) {
 
 func TestStampManagedMembershipLabelsGetUserError(t *testing.T) {
 	ctx := context.Background()
-	identity := &fakeIdentityStore{
-		getUserByIDFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-			return IdentityUser{}, errors.New("labels lookup failed")
+	identity := &identitytest.Store{
+		GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
+			return identity.User{}, errors.New("labels lookup failed")
 		},
 	}
 	aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
@@ -586,12 +590,12 @@ func TestStampManagedMembershipLabelsGetUserError(t *testing.T) {
 
 func TestSubmitJoinAndOrgCreationStoreErrors(t *testing.T) {
 	ctx := context.Background()
-	identity := joinRequestTestIdentity(nil)
+	idp := joinRequestTestIdentity(nil)
 
 	t.Run("join has pending error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("pending check failed")}
-		aff := NewAffiliation(identity, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := aff.SubmitJoinRequest(ctx, IdentityUser{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
+		aff := NewAffiliation(idp, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
 		if err == nil || err.Error() != "pending check failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -599,8 +603,8 @@ func TestSubmitJoinAndOrgCreationStoreErrors(t *testing.T) {
 
 	t.Run("join insert error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), insertJoinErr: errors.New("insert join failed")}
-		aff := NewAffiliation(identity, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := aff.SubmitJoinRequest(ctx, IdentityUser{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
+		aff := NewAffiliation(idp, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
 		if err == nil || err.Error() != "insert join failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -608,8 +612,8 @@ func TestSubmitJoinAndOrgCreationStoreErrors(t *testing.T) {
 
 	t.Run("org create pending error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("pending org check")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := aff.SubmitOrganizationCreationRequest(ctx, IdentityUser{ID: "u", Email: "u@example.com"}, "New Org")
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "New Org")
 		if err == nil || err.Error() != "pending org check" {
 			t.Fatalf("err=%v", err)
 		}
@@ -617,8 +621,8 @@ func TestSubmitJoinAndOrgCreationStoreErrors(t *testing.T) {
 
 	t.Run("org create insert error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), insertOrgErr: errors.New("insert org failed")}
-		aff := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := aff.SubmitOrganizationCreationRequest(ctx, IdentityUser{ID: "u", Email: "u@example.com"}, "New Org")
+		aff := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "New Org")
 		if err == nil || err.Error() != "insert org failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -628,40 +632,40 @@ func TestSubmitJoinAndOrgCreationStoreErrors(t *testing.T) {
 func TestApproveRejectStoreAndIdentityErrors(t *testing.T) {
 	ctx := context.Background()
 	store := NewMemoryStore()
-	identity := joinRequestTestIdentity(map[string]IdentityUser{
+	idp := joinRequestTestIdentity(map[string]identity.User{
 		"joiner": {ID: "joiner", Email: "j@example.com"},
 	})
-	aff := NewAffiliation(identity, store, &recordingMailer{}, fixedNow, nil)
-	saved, err := aff.SubmitJoinRequest(ctx, IdentityUser{ID: "joiner", Email: "j@example.com"}, "acme", []string{"viewer"})
+	aff := NewAffiliation(idp, store, &recordingMailer{}, fixedNow, nil)
+	saved, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "joiner", Email: "j@example.com"}, "acme", []string{"viewer"})
 	if err != nil {
 		t.Fatalf("seed join: %v", err)
 	}
 
 	t.Run("approve get requester error", func(t *testing.T) {
-		id := &fakeIdentityStore{
-			getOrganizationBySlugFunc: identity.getOrganizationBySlugFunc,
-			getUserByIDFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("requester missing")
+		id := &identitytest.Store{
+			GetOrganizationBySlugFunc: idp.GetOrganizationBySlugFunc,
+			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{}, errors.New("requester missing")
 			},
 		}
 		a := NewAffiliation(id, store, &recordingMailer{}, fixedNow, nil)
-		_, err := a.ApproveJoinRequest(ctx, saved.ID, IdentityUser{ID: "admin", OrgSlug: "acme"})
+		_, err := a.ApproveJoinRequest(ctx, saved.ID, identity.User{ID: "admin", OrgSlug: "acme"})
 		if err == nil || err.Error() != "requester missing" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("approve load org error", func(t *testing.T) {
-		id := &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-				return IdentityUser{ID: userID, Email: "j@example.com"}, nil
+		id := &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+				return identity.User{ID: userID, Email: "j@example.com"}, nil
 			},
-			getOrganizationBySlugFunc: func(_ context.Context, _ string) (*IdentityOrg, error) {
+			GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
 				return nil, errors.New("org load failed")
 			},
 		}
 		a := NewAffiliation(id, store, &recordingMailer{}, fixedNow, nil)
-		_, err := a.ApproveJoinRequest(ctx, saved.ID, IdentityUser{ID: "admin", OrgSlug: "acme"})
+		_, err := a.ApproveJoinRequest(ctx, saved.ID, identity.User{ID: "admin", OrgSlug: "acme"})
 		if err == nil || err.Error() != "org load failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -669,8 +673,8 @@ func TestApproveRejectStoreAndIdentityErrors(t *testing.T) {
 
 	t.Run("approve update error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: store, updateJoinErr: errors.New("update join failed")}
-		a := NewAffiliation(identity, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := a.ApproveJoinRequest(ctx, saved.ID, IdentityUser{ID: "admin", OrgSlug: "acme"})
+		a := NewAffiliation(idp, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := a.ApproveJoinRequest(ctx, saved.ID, identity.User{ID: "admin", OrgSlug: "acme"})
 		if err == nil || err.Error() != "update join failed" {
 			t.Fatalf("err=%v", err)
 		}
@@ -678,27 +682,27 @@ func TestApproveRejectStoreAndIdentityErrors(t *testing.T) {
 
 	t.Run("reject join update error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: store, updateJoinErr: errors.New("reject update failed")}
-		a := NewAffiliation(identity, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := a.RejectJoinRequest(ctx, saved.ID, IdentityUser{ID: "admin", OrgSlug: "acme"}, "nope")
+		a := NewAffiliation(idp, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := a.RejectJoinRequest(ctx, saved.ID, identity.User{ID: "admin", OrgSlug: "acme"}, "nope")
 		if err == nil || err.Error() != "reject update failed" {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
-	orgSaved, err := NewAffiliation(&fakeIdentityStore{}, store, &recordingMailer{}, fixedNow, nil).
-		SubmitOrganizationCreationRequest(ctx, IdentityUser{ID: "founder", Email: "f@example.com"}, "Brand New")
+	orgSaved, err := NewAffiliation(&identitytest.Store{}, store, &recordingMailer{}, fixedNow, nil).
+		SubmitOrganizationCreationRequest(ctx, identity.User{ID: "founder", Email: "f@example.com"}, "Brand New")
 	if err != nil {
 		t.Fatalf("seed org: %v", err)
 	}
 
 	t.Run("approve org get requester error", func(t *testing.T) {
-		id := &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("founder missing")
+		id := &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
+				return identity.User{}, errors.New("founder missing")
 			},
 		}
 		a := NewAffiliation(id, store, &recordingMailer{}, fixedNow, nil)
-		_, _, err := a.ApproveOrganizationCreationRequest(ctx, orgSaved.ID, IdentityUser{ID: "admin"})
+		_, _, err := a.ApproveOrganizationCreationRequest(ctx, orgSaved.ID, identity.User{ID: "admin"})
 		if err == nil || err.Error() != "founder missing" {
 			t.Fatalf("err=%v", err)
 		}
@@ -706,8 +710,8 @@ func TestApproveRejectStoreAndIdentityErrors(t *testing.T) {
 
 	t.Run("reject org update error", func(t *testing.T) {
 		hook := &affiliationStoreHook{MemoryStore: store, updateOrgErr: errors.New("reject org update failed")}
-		a := NewAffiliation(&fakeIdentityStore{}, hook, &recordingMailer{}, fixedNow, nil)
-		_, err := a.RejectOrganizationCreationRequest(ctx, orgSaved.ID, IdentityUser{ID: "admin"}, "no")
+		a := NewAffiliation(&identitytest.Store{}, hook, &recordingMailer{}, fixedNow, nil)
+		_, err := a.RejectOrganizationCreationRequest(ctx, orgSaved.ID, identity.User{ID: "admin"}, "no")
 		if err == nil || err.Error() != "reject org update failed" {
 			t.Fatalf("err=%v", err)
 		}

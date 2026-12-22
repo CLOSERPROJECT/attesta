@@ -13,6 +13,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func emailVerificationTemplates() *template.Template {
@@ -142,11 +146,11 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	completeCalled := false
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-				return IdentityUser{ID: userID, Email: "user@example.com", EmailVerified: false}, nil
+		identity: &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+				return identity.User{ID: userID, Email: "user@example.com", EmailVerified: false}, nil
 			},
-			completeEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
+			CompleteEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
 				completeCalled = true
 				if userID != "user-1" || secret != "secret-1" {
 					t.Fatalf("CompleteEmailVerification args = %q %q", userID, secret)
@@ -177,11 +181,11 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-				return IdentityUser{ID: userID, Email: "member@example.com", OrgSlug: "acme", EmailVerified: false}, nil
+		identity: &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+				return identity.User{ID: userID, Email: "member@example.com", OrgSlug: "acme", EmailVerified: false}, nil
 			},
-			completeEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
+			CompleteEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
 				return nil
 			},
 		},
@@ -280,7 +284,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 			EmailVerified:  false,
 		},
 	})
-	identity.createEmailVerificationFunc = func(_ context.Context, sessionSecret, redirectURL string) error {
+	identity.CreateEmailVerificationFunc = func(_ context.Context, sessionSecret, redirectURL string) error {
 		startCalled = true
 		if sessionSecret != sessionID {
 			t.Fatalf("sessionSecret = %q", sessionSecret)
@@ -340,7 +344,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 			EmailVerified:  false,
 		},
 	})
-	identity.createEmailVerificationFunc = func(context.Context, string, string) error {
+	identity.CreateEmailVerificationFunc = func(context.Context, string, string) error {
 		startCalled = true
 		return nil
 	}
@@ -387,7 +391,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 			EmailVerified:  false,
 		},
 	})
-	identity.createEmailVerificationFunc = func(context.Context, string, string) error {
+	identity.CreateEmailVerificationFunc = func(context.Context, string, string) error {
 		return errors.New("send failed")
 	}
 	server := &Server{
@@ -488,7 +492,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 
 	t.Run("missing params redirects to login", func(t *testing.T) {
 		server := &Server{
-			identity:    &fakeIdentityStore{},
+			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -535,11 +539,11 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 
 	t.Run("complete error redirects to login", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getUserByIDFunc: func(context.Context, string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", EmailVerified: false}, nil
+			identity: &identitytest.Store{
+				GetUserByIDFunc: func(context.Context, string) (identity.User, error) {
+					return identity.User{ID: "user-1", EmailVerified: false}, nil
 				},
-				completeEmailVerificationFunc: func(context.Context, string, string) error {
+				CompleteEmailVerificationFunc: func(context.Context, string, string) error {
 					return errors.New("bad secret")
 				},
 			},
@@ -560,7 +564,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, store: NewMemoryStore()}
+		server := &Server{identity: &identitytest.Store{}, store: NewMemoryStore()}
 		req := httptest.NewRequest(http.MethodPost, emailVerificationConfirmPath(), nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -581,7 +585,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 }
 
 func TestDenyIfUnverifiedPost(t *testing.T) {
-	server := &Server{identity: &fakeIdentityStore{}, enforceAuth: true}
+	server := &Server{identity: &identitytest.Store{}, enforceAuth: true}
 	unverified := AccountUser{Email: "u@example.com", EmailVerified: false}
 	rec := httptest.NewRecorder()
 	if !server.denyIfUnverifiedPost(rec, unverified) {
@@ -785,9 +789,9 @@ func TestVerifiedLandingPath(t *testing.T) {
 
 func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getUserByIDFunc: func(context.Context, string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("missing")
+		identity: &identitytest.Store{
+			GetUserByIDFunc: func(context.Context, string) (identity.User, error) {
+				return identity.User{}, errors.New("missing")
 			},
 		},
 		store: NewMemoryStore(),
@@ -805,9 +809,9 @@ func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 
 func TestMailboxProofSuccessPath(t *testing.T) {
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-				return IdentityUser{ID: userID, Email: "user@example.com", EmailVerified: true}, nil
+		identity: &identitytest.Store{
+			GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+				return identity.User{ID: userID, Email: "user@example.com", EmailVerified: true}, nil
 			},
 		},
 		store: NewMemoryStore(),
@@ -830,7 +834,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 
 func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 	server := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
@@ -850,7 +854,7 @@ func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) {
 	// enforceAuth off returns a nil session from requireAuthenticatedPage.
 	server := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: false,

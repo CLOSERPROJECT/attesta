@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,16 +35,7 @@ func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 	t.Helper()
 	keys := make(map[string]struct{})
 	fset := token.NewFileSet()
-	dir := "."
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".go") || strings.HasSuffix(ent.Name(), "_test.go") {
-			continue
-		}
-		path := filepath.Join(dir, ent.Name())
+	for _, path := range goSources(t) {
 		f, err := parser.ParseFile(fset, path, nil, 0)
 		if err != nil {
 			t.Fatalf("parse %s: %v", path, err)
@@ -65,6 +57,27 @@ func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 		}
 	}
 	return keys
+}
+
+// A key can be spelled in any package, however deep, so the folders are walked, not listed.
+func goSources(t *testing.T) []string {
+	t.Helper()
+	var paths []string
+	for _, root := range []string{".", "../../internal"} {
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+				paths = append(paths, path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return paths
 }
 
 func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
@@ -126,21 +139,20 @@ var runtimeKeyPrefixes = []string{
 
 func TestEveryCatalogKeyIsUsed(t *testing.T) {
 	var sources strings.Builder
-	for _, pattern := range []string{"*.go", "../../internal/*/*.go", "../../templates/*.html", "../../templates/*/*.html", "../../../web/src/main.js"} {
-		paths, err := filepath.Glob(pattern)
-		if err != nil || len(paths) == 0 {
+	paths := goSources(t)
+	for _, pattern := range []string{"../../templates/*.html", "../../templates/*/*.html", "../../../web/src/main.js"} {
+		matches, err := filepath.Glob(pattern)
+		if err != nil || len(matches) == 0 {
 			t.Fatalf("no sources for %q: %v", pattern, err)
 		}
-		for _, path := range paths {
-			if strings.HasSuffix(path, "_test.go") {
-				continue
-			}
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			sources.Write(raw)
+		paths = append(paths, matches...)
+	}
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
 		}
+		sources.Write(raw)
 	}
 	quoted := map[string]bool{}
 	for _, m := range regexp.MustCompile("[\"'`]([a-zA-Z0-9_]+)[\"'`]").FindAllStringSubmatch(sources.String(), -1) {

@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
@@ -24,32 +28,32 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 
 	t.Run("identity missing", func(t *testing.T) {
 		server := &Server{}
-		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, ErrIdentityNotFound) {
-			t.Fatalf("loadOrgAdminState error = %v, want %v", err, ErrIdentityNotFound)
+		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, identity.ErrNotFound) {
+			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
 		}
 	})
 
 	t.Run("organization missing", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return nil, ErrIdentityNotFound
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return nil, identity.ErrNotFound
 				},
 			},
 		}
-		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, ErrIdentityNotFound) {
-			t.Fatalf("loadOrgAdminState error = %v, want %v", err, ErrIdentityNotFound)
+		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, identity.ErrNotFound) {
+			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
 		}
 	})
 
 	t.Run("list users error", func(t *testing.T) {
 		boom := errors.New("boom")
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
 				},
-				listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 					return nil, boom
 				},
 			},
@@ -75,9 +79,9 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	t.Run("organization not found returns 404", func(t *testing.T) {
 		server := &Server{
 			tmpl: testTemplates(),
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return nil, ErrIdentityNotFound
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return nil, identity.ErrNotFound
 				},
 			},
 			now: func() time.Time { return now },
@@ -94,22 +98,22 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	t.Run("loaded state renders org admin page", func(t *testing.T) {
 		server := &Server{
 			tmpl: testTemplates(),
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{
 						ID:   "team-1",
 						Slug: "acme",
 						Name: "Acme",
-						Roles: []IdentityRole{
+						Roles: []identity.Role{
 							{Slug: "qa-reviewer", Name: "QA Reviewer", Color: "#123", Border: "#456"},
 						},
 					}, nil
 				},
-				listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-					return []IdentityUser{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}}, nil
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+					return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}}, nil
 				},
-				listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
-					return []IdentityMembership{{Email: "invitee@example.com", Confirmed: false, InvitedAt: now}}, nil
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
+					return []identity.Membership{{Email: "invitee@example.com", Confirmed: false, InvitedAt: now}}, nil
 				},
 			},
 			now: func() time.Time { return now },
@@ -133,24 +137,24 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 		server := &Server{
 			tmpl: testTemplates(),
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{
 						ID:   "team-1",
 						Slug: "acme",
 						Name: "Acme",
-						Roles: []IdentityRole{
+						Roles: []identity.Role{
 							{Slug: "qa-reviewer", Name: "QA Reviewer", Color: "#123", Border: "#456"},
 						},
 					}, nil
 				},
-				listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-					return []IdentityUser{
-						{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("qa-reviewer")}, Status: "active"},
-						{ID: "user-2", Email: "platform@example.com", OrgSlug: "acme", Labels: []string{identityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+					return []identity.User{
+						{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"},
+						{ID: "user-2", Email: "platform@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
 					}, nil
 				},
-				listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 					return nil, nil
 				},
 			},
@@ -173,14 +177,14 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		tmpl := template.Must(template.New("broken").Parse(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`))
 		server := &Server{
 			tmpl: tmpl,
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
 				},
-				listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 					return nil, nil
 				},
-				listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 					return nil, nil
 				},
 			},

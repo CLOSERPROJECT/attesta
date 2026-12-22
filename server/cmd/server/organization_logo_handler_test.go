@@ -5,23 +5,27 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOrganizationLogo(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					if slug != "acme" {
 						t.Fatalf("slug = %q, want acme", slug)
 					}
-					return &IdentityOrg{Slug: "acme", LogoFileID: "logo-1"}, nil
+					return &identity.Org{Slug: "acme", LogoFileID: "logo-1"}, nil
 				},
-				getOrganizationLogoFunc: func(ctx context.Context, fileID string) (IdentityFile, error) {
+				GetOrganizationLogoFunc: func(ctx context.Context, fileID string) (identity.File, error) {
 					if fileID != "logo-1" {
 						t.Fatalf("fileID = %q, want logo-1", fileID)
 					}
-					return IdentityFile{
+					return identity.File{
 						ID:          "logo-1",
 						Filename:    "logo.png",
 						ContentType: "image/png",
@@ -49,12 +53,12 @@ func TestHandleOrganizationLogo(t *testing.T) {
 	t.Run("public without session when auth enforced", func(t *testing.T) {
 		server := &Server{
 			enforceAuth: true,
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{Slug: slug, LogoFileID: "logo-1"}, nil
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{Slug: slug, LogoFileID: "logo-1"}, nil
 				},
-				getOrganizationLogoFunc: func(ctx context.Context, fileID string) (IdentityFile, error) {
-					return IdentityFile{
+				GetOrganizationLogoFunc: func(ctx context.Context, fileID string) (identity.File, error) {
+					return identity.File{
 						ID:          "logo-1",
 						Filename:    "logo.png",
 						ContentType: "image/png",
@@ -88,9 +92,9 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 	t.Run("not found when org has no logo", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{Slug: slug}, nil
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{Slug: slug}, nil
 				},
 			},
 		}
@@ -104,12 +108,12 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 	t.Run("not found when logo download fails", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-					return &IdentityOrg{Slug: slug, LogoFileID: "logo-1"}, nil
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{Slug: slug, LogoFileID: "logo-1"}, nil
 				},
-				getOrganizationLogoFunc: func(ctx context.Context, fileID string) (IdentityFile, error) {
-					return IdentityFile{}, ErrIdentityNotFound
+				GetOrganizationLogoFunc: func(ctx context.Context, fileID string) (identity.File, error) {
+					return identity.File{}, identity.ErrNotFound
 				},
 			},
 		}

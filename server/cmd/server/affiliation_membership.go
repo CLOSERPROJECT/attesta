@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // LeaveOrganization removes the session user from their organization when allowed.
 // Sole org admins are blocked until another org admin exists.
 // On success, remaining Org admins are emailed (log-and-continue on mail failure).
-func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret string, user IdentityUser) error {
+func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret string, user identity.User) error {
 	if !a.IsAffiliated(user) {
 		return ErrAffiliationNotAffiliated
 	}
@@ -20,14 +22,14 @@ func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret strin
 		return err
 	}
 	if strings.TrimSpace(current.ID) != strings.TrimSpace(user.ID) {
-		return ErrIdentityUnauthorized
+		return identity.ErrUnauthorized
 	}
 	if !a.IsAffiliated(current) {
 		return ErrAffiliationNotAffiliated
 	}
 
 	orgSlug := strings.TrimSpace(current.OrgSlug)
-	var orgUsers []IdentityUser
+	var orgUsers []identity.User
 	users, listErr := a.identity.ListOrganizationUsers(ctx, orgSlug)
 	if current.IsOrgAdmin {
 		if listErr != nil {
@@ -43,7 +45,7 @@ func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret strin
 
 	membershipID := strings.TrimSpace(current.MembershipID)
 	if membershipID == "" {
-		return ErrIdentityNotFound
+		return identity.ErrNotFound
 	}
 	if err := a.identity.DeleteOrganizationMembership(ctx, sessionSecret, orgSlug, membershipID); err != nil {
 		return err
@@ -63,14 +65,14 @@ func (a *Affiliation) RemoveOrganizationMember(ctx context.Context, sessionSecre
 		return err
 	}
 	if userID := strings.TrimSpace(userID); userID != "" {
-		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 			return err
 		}
 	}
 	return nil
 }
 
-func (a *Affiliation) notifyMemberLeft(ctx context.Context, orgSlug string, leaver IdentityUser, orgUsers []IdentityUser) {
+func (a *Affiliation) notifyMemberLeft(ctx context.Context, orgSlug string, leaver identity.User, orgUsers []identity.User) {
 	to := organizationAdminEmails(orgUsers, leaver.ID)
 	if len(to) == 0 {
 		return

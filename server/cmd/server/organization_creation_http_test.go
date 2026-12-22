@@ -9,6 +9,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -140,9 +144,9 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
-		identity: &fakeIdentityStore{
-			listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-				return IdentityOrgPage{}, nil
+		identity: &identitytest.Store{
+			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+				return identity.OrgPage{}, nil
 			},
 		},
 		tmpl:        parseTestTemplates(t),
@@ -207,33 +211,33 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
-		identity: &fakeIdentityStore{
-			listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-				return IdentityOrgPage{}, nil
+		identity: &identitytest.Store{
+			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+				return identity.OrgPage{}, nil
 			},
-			getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-				return nil, ErrIdentityNotFound
+			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+				return nil, identity.ErrNotFound
 			},
-			getUserByIDFunc: func(ctx context.Context, userID string) (IdentityUser, error) {
+			GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
 				switch userID {
 				case "user-approve":
-					return IdentityUser{ID: "user-approve", Email: "approve@example.com", Status: "active"}, nil
+					return identity.User{ID: "user-approve", Email: "approve@example.com", Status: "active"}, nil
 				case "user-reject":
-					return IdentityUser{ID: "user-reject", Email: "reject@example.com", Status: "active"}, nil
+					return identity.User{ID: "user-reject", Email: "reject@example.com", Status: "active"}, nil
 				default:
-					return IdentityUser{ID: userID, Status: "active"}, nil
+					return identity.User{ID: userID, Status: "active"}, nil
 				}
 			},
-			createOrganizationAsAdminFunc: func(ctx context.Context, name string) (IdentityOrg, error) {
+			CreateOrganizationAsAdminFunc: func(ctx context.Context, name string) (identity.Org, error) {
 				createdName = name
-				return IdentityOrg{ID: "team-approve", Slug: "approve-org", Name: name}, nil
+				return identity.Org{ID: "team-approve", Slug: "approve-org", Name: name}, nil
 			},
-			addOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
-				return IdentityMembership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
+			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
+				return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
 			},
-			updateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (IdentityUser, error) {
+			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
 				stampedUserID = userID
-				return IdentityUser{ID: userID, Labels: labels, IsOrgAdmin: true}, nil
+				return identity.User{ID: userID, Labels: labels, IsOrgAdmin: true}, nil
 			},
 		},
 		tmpl:        parseTestTemplates(t),

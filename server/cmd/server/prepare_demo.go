@@ -1,16 +1,16 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"io"
+
 	"log"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
-	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 const defaultAppwriteReadyTimeoutSeconds = 120
@@ -40,15 +40,15 @@ type PrepareDeps struct {
 	HTTPClient *http.Client
 
 	// Nil → return after bootstrap (env file may still be written for Server restart).
-	Seed func(ctx context.Context, creds appwriteRuntimeCredentials) error
+	Seed func(ctx context.Context, creds identity.AppwriteRuntimeCredentials) error
 
-	BootstrapDeps BootstrapAppwriteDeps
+	BootstrapDeps identity.BootstrapAppwriteDeps
 }
 
 // Unexported wait/bootstrap doubles for same-package tests; Seed stays on PrepareDeps.
 type prepareHooks struct {
 	Wait      func(ctx context.Context, healthURL string, timeoutSec int) error
-	Bootstrap func(ctx context.Context, deps BootstrapAppwriteDeps) (BootstrapResult, error)
+	Bootstrap func(ctx context.Context, deps identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error)
 }
 
 func defaultPrepareHooks(client *http.Client) prepareHooks {
@@ -57,9 +57,9 @@ func defaultPrepareHooks(client *http.Client) prepareHooks {
 	}
 	return prepareHooks{
 		Wait: func(ctx context.Context, healthURL string, timeoutSec int) error {
-			return waitAppwriteReady(ctx, client, healthURL, timeoutSec)
+			return identity.WaitAppwriteReady(ctx, client, healthURL, timeoutSec)
 		},
-		Bootstrap: BootstrapAppwriteProject,
+		Bootstrap: identity.BootstrapAppwriteProject,
 	}
 }
 
@@ -98,7 +98,7 @@ func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks)
 
 	bootstrapFn := hooks.Bootstrap
 	if bootstrapFn == nil {
-		bootstrapFn = BootstrapAppwriteProject
+		bootstrapFn = identity.BootstrapAppwriteProject
 	}
 	bootstrapDeps := mergeBootstrapDeps(deps.BootstrapDeps, deps.EnvFilePath)
 	result, bootstrapErr := bootstrapFn(ctx, bootstrapDeps)
@@ -178,7 +178,7 @@ func normalizePrepareDeps(deps PrepareDeps) PrepareDeps {
 		deps.HealthURL = deps.Endpoint + "/health"
 	}
 	if deps.EnvFilePath == "" {
-		deps.EnvFilePath = resolveAppwriteRuntimeEnvFile()
+		deps.EnvFilePath = identity.ResolveAppwriteRuntimeEnvFile()
 	}
 	return deps
 }
@@ -198,8 +198,8 @@ func prepareReadyTimeout(deps PrepareDeps) int {
 	return n
 }
 
-func mergeBootstrapDeps(deps BootstrapAppwriteDeps, envFilePath string) BootstrapAppwriteDeps {
-	fromEnv := bootstrapAppwriteDepsFromEnv()
+func mergeBootstrapDeps(deps identity.BootstrapAppwriteDeps, envFilePath string) identity.BootstrapAppwriteDeps {
+	fromEnv := identity.BootstrapAppwriteDepsFromEnv()
 	if strings.TrimSpace(deps.Endpoint) == "" {
 		deps.Endpoint = fromEnv.Endpoint
 	}
@@ -231,16 +231,16 @@ func mergeBootstrapDeps(deps BootstrapAppwriteDeps, envFilePath string) Bootstra
 }
 
 // Endpoint comes from prepare; bootstrap does not return it.
-func runtimeCredsFromBootstrap(endpoint string, result BootstrapResult) appwriteRuntimeCredentials {
-	return appwriteRuntimeCredentials{
+func runtimeCredsFromBootstrap(endpoint string, result identity.BootstrapResult) identity.AppwriteRuntimeCredentials {
+	return identity.AppwriteRuntimeCredentials{
 		Endpoint:  endpoint,
 		ProjectID: result.ProjectID,
 		APIKey:    result.APIKey,
 	}
 }
 
-func ambientAppwriteRuntimeCredentials() appwriteRuntimeCredentials {
-	return appwriteRuntimeCredentials{
+func ambientAppwriteRuntimeCredentials() identity.AppwriteRuntimeCredentials {
+	return identity.AppwriteRuntimeCredentials{
 		Endpoint:  os.Getenv("APPWRITE_ENDPOINT"),
 		ProjectID: os.Getenv("APPWRITE_PROJECT_ID"),
 		APIKey:    os.Getenv("APPWRITE_API_KEY"),
@@ -252,11 +252,11 @@ func ambientAppwriteRuntimeCredentials() appwriteRuntimeCredentials {
 func prepareCredentialsAfterBootstrap(
 	soft bool,
 	bootstrapErr error,
-	fromBootstrap, ambient appwriteRuntimeCredentials,
-) (creds appwriteRuntimeCredentials, usedAmbient bool, err error) {
+	fromBootstrap, ambient identity.AppwriteRuntimeCredentials,
+) (creds identity.AppwriteRuntimeCredentials, usedAmbient bool, err error) {
 	if bootstrapErr != nil {
 		if !soft {
-			return appwriteRuntimeCredentials{}, false, fmt.Errorf("prepare: bootstrap: %w", bootstrapErr)
+			return identity.AppwriteRuntimeCredentials{}, false, fmt.Errorf("prepare: bootstrap: %w", bootstrapErr)
 		}
 		return ambient, true, nil
 	}
@@ -264,7 +264,7 @@ func prepareCredentialsAfterBootstrap(
 }
 
 // Soft + missing → skip seed (no error). Hard + missing → error.
-func prepareSeedCredentialGate(soft bool, creds appwriteRuntimeCredentials) (skip bool, err error) {
+func prepareSeedCredentialGate(soft bool, creds identity.AppwriteRuntimeCredentials) (skip bool, err error) {
 	missing := missingAppwriteCredentials(creds)
 	if len(missing) == 0 {
 		return false, nil
@@ -276,7 +276,7 @@ func prepareSeedCredentialGate(soft bool, creds appwriteRuntimeCredentials) (ski
 	return false, fmt.Errorf("%s", msg)
 }
 
-func missingAppwriteCredentials(creds appwriteRuntimeCredentials) []string {
+func missingAppwriteCredentials(creds identity.AppwriteRuntimeCredentials) []string {
 	var missing []string
 	if strings.TrimSpace(creds.Endpoint) == "" {
 		missing = append(missing, "APPWRITE_ENDPOINT")
@@ -288,92 +288,4 @@ func missingAppwriteCredentials(creds appwriteRuntimeCredentials) []string {
 		missing = append(missing, "APPWRITE_API_KEY")
 	}
 	return missing
-}
-
-// Missing files are ignored (bootstrap soft-skip may leave no file).
-func applyAppwriteRuntimeEnvFile(path string) error {
-	path = strings.TrimSpace(path)
-	if path == "" {
-		return nil
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return err
-	}
-	defer f.Close()
-
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		key, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(key)
-		if key == "" {
-			continue
-		}
-		if err := os.Setenv(key, value); err != nil {
-			return err
-		}
-	}
-	return scanner.Err()
-}
-
-// Treats HTTP 200 or 401 as ready (Appwrite may answer 401 before auth is configured).
-// timeoutSec 0 is a no-op success.
-func waitAppwriteReady(ctx context.Context, client *http.Client, healthURL string, timeoutSec int) error {
-	healthURL = strings.TrimSpace(healthURL)
-	if healthURL == "" {
-		return fmt.Errorf("prepare: wait for Appwrite requires a health URL")
-	}
-	if timeoutSec < 0 {
-		return fmt.Errorf("prepare: ATTESTA_APPWRITE_READY_TIMEOUT_SECONDS must be a non-negative integer")
-	}
-	if timeoutSec == 0 {
-		return nil
-	}
-	if client == nil {
-		client = http.DefaultClient
-	}
-
-	deadline := time.Now().Add(time.Duration(timeoutSec) * time.Second)
-	log.Printf("waiting for Appwrite at %s", healthURL)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("prepare: Appwrite did not become ready at %s within %ds", healthURL, timeoutSec)
-		}
-		code, err := probeAppwriteHealth(ctx, client, healthURL)
-		if err == nil && (code == http.StatusOK || code == http.StatusUnauthorized) {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
-}
-
-func probeAppwriteHealth(ctx context.Context, client *http.Client, healthURL string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, healthURL, nil)
-	if err != nil {
-		return 0, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, err
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
-	return resp.StatusCode, nil
 }

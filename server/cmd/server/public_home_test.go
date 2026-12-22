@@ -13,6 +13,10 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 var (
@@ -276,9 +280,9 @@ func TestPublicHomeAsksTheIdentityStoreOnce(t *testing.T) {
 	b := newAdminStreamsBench(t, "a", "b", "c<b")
 	b.publish("a--s", procurement, english("Glass"))
 	b.publish("c--s", procurement, english("Zinc"))
-	identity := b.server.identity.(*fakeIdentityStore)
-	list, calls := identity.listOrganizationsFunc, 0
-	identity.listOrganizationsFunc = func(ctx context.Context) ([]IdentityOrg, error) {
+	idp := b.server.identity.(*identitytest.Store)
+	list, calls := idp.ListOrganizationsFunc, 0
+	idp.ListOrganizationsFunc = func(ctx context.Context) ([]identity.Org, error) {
 		calls++
 		return list(ctx)
 	}

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
@@ -27,17 +29,17 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	var deletedMembershipID string
-	identity := testIdentityForSessions(now, sessions)
-	identity.getCurrentUserFunc = func(_ context.Context, sessionSecret string) (IdentityUser, error) {
+	idp := testIdentityForSessions(now, sessions)
+	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
-			return IdentityUser{}, ErrIdentityUnauthorized
+			return identity.User{}, identity.ErrUnauthorized
 		}
 		out := identityUserFromAccountUser(user)
 		out.MembershipID = "mem-member"
 		return out, nil
 	}
-	identity.deleteOrganizationMembershipFunc = func(_ context.Context, _, _, membershipID string) error {
+	idp.DeleteOrganizationMembershipFunc = func(_ context.Context, _, _, membershipID string) error {
 		deletedMembershipID = membershipID
 		u := sessions[sessionID]
 		u.OrgSlug = ""
@@ -45,15 +47,15 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		sessions[sessionID] = u
 		return nil
 	}
-	identity.getUserByIDFunc = func(_ context.Context, userID string) (IdentityUser, error) {
-		return IdentityUser{ID: userID, Email: "member@example.com", Labels: []string{encodeIdentityRoleLabel("viewer")}}, nil
+	idp.GetUserByIDFunc = func(_ context.Context, userID string) (identity.User, error) {
+		return identity.User{ID: userID, Email: "member@example.com", Labels: []string{identity.EncodeIdentityRoleLabel("viewer")}}, nil
 	}
-	identity.updateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (IdentityUser, error) {
-		return IdentityUser{ID: userID, Labels: labels}, nil
+	idp.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		return identity.User{ID: userID, Labels: labels}, nil
 	}
 
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -91,26 +93,26 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	var deleteCalled bool
-	identity := testIdentityForSessions(now, sessions)
-	identity.getCurrentUserFunc = func(_ context.Context, sessionSecret string) (IdentityUser, error) {
+	idp := testIdentityForSessions(now, sessions)
+	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
-			return IdentityUser{}, ErrIdentityUnauthorized
+			return identity.User{}, identity.ErrUnauthorized
 		}
 		out := identityUserFromAccountUser(user)
 		out.MembershipID = "mem-admin"
 		return out, nil
 	}
-	identity.listOrganizationUsersFunc = func(_ context.Context, _ string) ([]IdentityUser, error) {
-		return []IdentityUser{{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true}}, nil
+	idp.ListOrganizationUsersFunc = func(_ context.Context, _ string) ([]identity.User, error) {
+		return []identity.User{{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true}}, nil
 	}
-	identity.deleteOrganizationMembershipFunc = func(_ context.Context, _, _, _ string) error {
+	idp.DeleteOrganizationMembershipFunc = func(_ context.Context, _, _, _ string) error {
 		deleteCalled = true
 		return nil
 	}
 
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -194,22 +196,22 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		CreatedAt:      now,
 	}
 	sessions := map[string]AccountUser{sessionID: account}
-	identity := testIdentityForSessions(now, sessions)
-	identity.getCurrentUserFunc = func(_ context.Context, sessionSecret string) (IdentityUser, error) {
+	idp := testIdentityForSessions(now, sessions)
+	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
-			return IdentityUser{}, ErrIdentityUnauthorized
+			return identity.User{}, identity.ErrUnauthorized
 		}
 		out := identityUserFromAccountUser(user)
 		out.MembershipID = "mem-1"
 		return out, nil
 	}
-	identity.deleteOrganizationMembershipFunc = func(_ context.Context, _, _, _ string) error {
+	idp.DeleteOrganizationMembershipFunc = func(_ context.Context, _, _, _ string) error {
 		return errors.New("appwrite down")
 	}
 
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},

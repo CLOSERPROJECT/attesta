@@ -7,6 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestPaginationTemplateRendersPrevPagesNext(t *testing.T) {
@@ -270,16 +274,16 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	identity := &fakeIdentityStore{
-		listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	identity := &identitytest.Store{
+		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			if opts.Limit != platformAdminOrganizationsPerPage || opts.Offset != platformAdminOrganizationsPerPage || opts.Search != "ac" {
 				t.Fatalf("opts = %#v", opts)
 			}
-			orgs := make([]IdentityOrg, 1)
-			orgs[0] = IdentityOrg{ID: "t13", Slug: "org-13", Name: "Org 13"}
-			return IdentityOrgPage{Total: 25, Organizations: orgs}, nil
+			orgs := make([]identity.Org, 1)
+			orgs[0] = identity.Org{ID: "t13", Slug: "org-13", Name: "Org 13"}
+			return identity.OrgPage{Total: 25, Organizations: orgs}, nil
 		},
-		listOrganizationMembershipsLiteFunc: func(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsLiteFunc: func(ctx context.Context, org identity.Org) ([]identity.Membership, error) {
 			return nil, nil
 		},
 	}
@@ -325,17 +329,17 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 }
 
 func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
-	identity := &fakeIdentityStore{}
-	identity.listOrganizationsPageFunc = func(_ context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	idp := &identitytest.Store{}
+	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		if opts.Search != "acme" {
 			t.Fatalf("search = %q, want acme", opts.Search)
 		}
-		return IdentityOrgPage{
-			Organizations: []IdentityOrg{{Slug: "acme", Name: "Acme"}},
+		return identity.OrgPage{
+			Organizations: []identity.Org{{Slug: "acme", Name: "Acme"}},
 			Total:         onboardingJoinSearchLimit + 1,
 		}, nil
 	}
-	server := &Server{identity: identity, tmpl: parseTestTemplates(t)}
+	server := &Server{identity: idp, tmpl: parseTestTemplates(t)}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	rec := httptest.NewRecorder()
 	view, ok := server.buildOnboardingJoinView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "acme", "", 1)

@@ -12,6 +12,10 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func newStagesAdminServer(t *testing.T, store Store) *Server {
@@ -23,9 +27,9 @@ func newStagesAdminServer(t *testing.T, store Store) *Server {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
-		identity: &fakeIdentityStore{
-			listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
-				return []IdentityOrg{{Slug: "acme", Name: "Acme"}}, nil
+		identity: &identitytest.Store{
+			ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+				return []identity.Org{{Slug: "acme", Name: "Acme"}}, nil
 			},
 		},
 		tmpl:        parseTestTemplates(t),
@@ -237,7 +241,7 @@ func (unlistableStagesStore) ListStreams(context.Context, string) ([]string, err
 func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 	for name, breakIt := range map[string]func(*Server){
 		"organizations": func(s *Server) {
-			s.identity = &fakeIdentityStore{listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+			s.identity = &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
 				return nil, errors.New("identity down")
 			}}
 		},
@@ -272,9 +276,9 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 	seedOrgDemo(t, server)
-	server.identity = &fakeIdentityStore{
-		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
-			return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
+	server.identity = &identitytest.Store{
+		ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+			return []identity.Org{{Slug: "feragame", Name: "Feragame"}}, nil
 		},
 	}
 
@@ -315,9 +319,9 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	server.identity = &fakeIdentityStore{
-		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
-			return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
+	server.identity = &identitytest.Store{
+		ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+			return []identity.Org{{Slug: "feragame", Name: "Feragame"}}, nil
 		},
 	}
 

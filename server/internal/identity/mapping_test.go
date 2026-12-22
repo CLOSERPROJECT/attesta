@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"strings"
@@ -25,14 +25,14 @@ func TestIdentityAccountDisplayName(t *testing.T) {
 
 func TestIdentityRoleLabelsRoundTrip(t *testing.T) {
 	labels := []string{
-		identityOrgAdminLabel,
-		encodeIdentityRoleLabel("qa-reviewer"),
+		IdentityOrgAdminLabel,
+		EncodeIdentityRoleLabel("qa-reviewer"),
 		"ignored",
-		encodeIdentityRoleLabel("qa-approver"),
-		encodeIdentityRoleLabel("qa-reviewer"),
+		EncodeIdentityRoleLabel("qa-approver"),
+		EncodeIdentityRoleLabel("qa-reviewer"),
 	}
 
-	roleSlugs := decodeIdentityRoleLabels(labels)
+	roleSlugs := DecodeIdentityRoleLabels(labels)
 
 	if len(roleSlugs) != 2 {
 		t.Fatalf("len(roleSlugs) = %d, want 2", len(roleSlugs))
@@ -43,12 +43,12 @@ func TestIdentityRoleLabelsRoundTrip(t *testing.T) {
 }
 
 func TestIdentityOrgPrefsRoundTrip(t *testing.T) {
-	org := IdentityOrg{
+	org := Org{
 		ID:         "acme",
 		Slug:       "acme",
 		Name:       "Acme Org",
 		LogoFileID: "logo-file-1",
-		Roles: []IdentityRole{
+		Roles: []Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "blue"},
 			{Slug: "qa-approver", Name: "QA Approver", Palette: "emerald"},
 		},
@@ -78,7 +78,7 @@ func TestIdentityOrgPrefsRoundTrip(t *testing.T) {
 }
 
 func TestInviteMembershipRolesRoundTrip(t *testing.T) {
-	encoded := encodeInviteMembershipRoles([]string{"qa-reviewer", "qa-approver", "qa-reviewer"}, true)
+	encoded := EncodeInviteMembershipRoles([]string{"qa-reviewer", "qa-approver", "qa-reviewer"}, true)
 	decoded := decodeInviteMembershipRoles(encoded)
 
 	if len(encoded) != 3 {
@@ -102,16 +102,16 @@ func TestInviteMembershipRolesRoundTrip(t *testing.T) {
 }
 
 func TestIdentityLabelsAvoidColon(t *testing.T) {
-	if strings.Contains(identityOrgAdminLabel, ":") {
-		t.Fatalf("identityOrgAdminLabel = %q, contains ':'", identityOrgAdminLabel)
+	if strings.Contains(IdentityOrgAdminLabel, ":") {
+		t.Fatalf("identityOrgAdminLabel = %q, contains ':'", IdentityOrgAdminLabel)
 	}
-	if strings.Contains(identityRoleLabelPrefix, ":") {
-		t.Fatalf("identityRoleLabelPrefix = %q, contains ':'", identityRoleLabelPrefix)
+	if strings.Contains(IdentityRoleLabelPrefix, ":") {
+		t.Fatalf("identityRoleLabelPrefix = %q, contains ':'", IdentityRoleLabelPrefix)
 	}
-	if strings.Contains(identityInviteRolePrefix, ":") {
-		t.Fatalf("identityInviteRolePrefix = %q, contains ':'", identityInviteRolePrefix)
+	if strings.Contains(IdentityInviteRolePrefix, ":") {
+		t.Fatalf("identityInviteRolePrefix = %q, contains ':'", IdentityInviteRolePrefix)
 	}
-	if strings.Contains(encodeIdentityRoleLabel("qa-reviewer"), ":") {
+	if strings.Contains(EncodeIdentityRoleLabel("qa-reviewer"), ":") {
 		t.Fatalf("encoded role label contains ':'")
 	}
 }

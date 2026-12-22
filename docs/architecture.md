@@ -32,7 +32,8 @@ browser
   └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
 ```
 
-- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), Appwrite session, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), sessions, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.
 - After Commit, the executor publishes the new **Domain revision** on an in-process, stream-scoped change feed; `/app` timelines subscribe per stream and refresh through the same Load path as after their own submit ([ADR-0015](adr/0015-org-domain-change-feed.md)).

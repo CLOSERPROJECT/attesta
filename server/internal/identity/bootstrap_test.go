@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"context"
@@ -626,7 +626,7 @@ func TestBootstrapDepsFromEnvDefaults(t *testing.T) {
 	t.Setenv("APPWRITE_CONSOLE_PASSWORD", "")
 	t.Setenv("APPWRITE_ORG_ASSETS_BUCKET", "")
 
-	deps := bootstrapAppwriteDepsFromEnv()
+	deps := BootstrapAppwriteDepsFromEnv()
 	if deps.ConsoleEmail != defaultAppwriteConsoleEmail {
 		t.Fatalf("email = %q", deps.ConsoleEmail)
 	}

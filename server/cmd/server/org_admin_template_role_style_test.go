@@ -5,6 +5,8 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
@@ -189,7 +191,7 @@ func TestAnnotateOrgAdminUserRowsDisablesSelfDelete(t *testing.T) {
 }
 
 func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
-	sole := buildOrgAdminUserRowsFromIdentity(nil, []IdentityUser{
+	sole := buildOrgAdminUserRowsFromIdentity(nil, []identity.User{
 		{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"},
 		{ID: "member-1", Email: "member@example.com", IsOrgAdmin: false, Status: "active"},
 	})
@@ -200,7 +202,7 @@ func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
 		t.Fatalf("standing lock = admin:%v member:%v", sole[0].OrgAdminStandingLocked, sole[1].OrgAdminStandingLocked)
 	}
 
-	shared := buildOrgAdminUserRowsFromIdentity(nil, []IdentityUser{
+	shared := buildOrgAdminUserRowsFromIdentity(nil, []identity.User{
 		{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"},
 		{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true, Status: "active"},
 	})

@@ -9,6 +9,10 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func mapScope(name string) org.Scope { return org.Scope{Org: name, Stream: "s"} }
@@ -122,11 +126,11 @@ func TestStreamMapMarksHaveWords(t *testing.T) {
 
 func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 	calls := 0
-	identity := &fakeIdentityStore{listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+	idp := &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
 		calls++
-		return []IdentityOrg{{Slug: "acme", Name: "Acme Glass", LogoFileID: "f1"}, {Slug: "bare"}}, nil
+		return []identity.Org{{Slug: "acme", Name: "Acme Glass", LogoFileID: "f1"}, {Slug: "bare"}}, nil
 	}}
-	server := &Server{identity: identity}
+	server := &Server{identity: idp}
 	directory := server.organizationDirectory(t.Context())
 	for slug, want := range map[string]OrganizationMarkView{
 		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme", Initials: "AC"},
@@ -141,7 +145,7 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 		t.Errorf("asked the identity store %d times, want once", calls)
 	}
 
-	identity.listOrganizationsFunc = func(context.Context) ([]IdentityOrg, error) { return nil, errors.New("down") }
+	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }
 	if got := server.organizationDirectory(t.Context()).mark("acme").Name; got != "acme" {
 		t.Errorf("name = %q while the store is down, want the slug", got)
 	}

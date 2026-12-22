@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -187,8 +188,8 @@ func TestAppwriteIdentityEnsurePlatformAdminAccount(t *testing.T) {
 
 		identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-		if err := identity.EnsurePlatformAdminAccount(context.Background(), "admin@example.com", "secret-password"); !errors.Is(err, ErrIdentityUnauthorized) {
-			t.Fatalf("error = %v, want %v", err, ErrIdentityUnauthorized)
+		if err := identity.EnsurePlatformAdminAccount(context.Background(), "admin@example.com", "secret-password"); !errors.Is(err, ErrUnauthorized) {
+			t.Fatalf("error = %v, want %v", err, ErrUnauthorized)
 		}
 	})
 }
@@ -305,7 +306,7 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 	if createdOrg.Slug != "fresh-org" || createdOrg.Name != "Fresh Org" {
 		t.Fatalf("created org = %#v", createdOrg)
 	}
-	wantOperator := defaultOperatorCatalogRole()
+	wantOperator := DefaultOperatorCatalogRole()
 	if len(createdOrg.Roles) != 1 || createdOrg.Roles[0] != wantOperator {
 		t.Fatalf("created org roles = %#v, want [%#v]", createdOrg.Roles, wantOperator)
 	}
@@ -325,14 +326,14 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 		t.Fatalf("create prefs operator role = %#v", createRole)
 	}
 	labels, _ := updatedLabelsBody["labels"].([]interface{})
-	if len(labels) != 1 || labels[0] != identityOrgAdminLabel {
+	if len(labels) != 1 || labels[0] != IdentityOrgAdminLabel {
 		t.Fatalf("labels body = %#v", updatedLabelsBody)
 	}
 	if createTeamSessionHeader != "session-secret" {
 		t.Fatalf("create team session header = %q, want session-secret", createTeamSessionHeader)
 	}
 
-	uploadedLogo, err := identity.UploadOrganizationLogo(context.Background(), "fresh-org", IdentityFile{
+	uploadedLogo, err := identity.UploadOrganizationLogo(context.Background(), "fresh-org", File{
 		Filename: "logo.png",
 		Data:     []byte("PNG"),
 	})
@@ -352,7 +353,7 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 		t.Fatalf("uploaded logo content type = %q, want image/png", uploadedLogo.ContentType)
 	}
 
-	updatedOrg, err := identity.UpdateOrganization(context.Background(), "session-secret", "fresh-org", "Updated Org", uploadedLogo.ID, []IdentityRole{{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "blue"}})
+	updatedOrg, err := identity.UpdateOrganization(context.Background(), "session-secret", "fresh-org", "Updated Org", uploadedLogo.ID, []Role{{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "blue"}})
 	if err != nil {
 		t.Fatalf("UpdateOrganization error: %v", err)
 	}
@@ -391,11 +392,11 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListOrganizationUsers error: %v", err)
 	}
-	if len(orgUsers) != 1 || orgUsers[0].Email != "member@example.com" || !containsRole(decodeIdentityRoleLabels(orgUsers[0].Labels), "qa-reviewer") {
+	if len(orgUsers) != 1 || orgUsers[0].Email != "member@example.com" || !slices.Contains(DecodeIdentityRoleLabels(orgUsers[0].Labels), "qa-reviewer") {
 		t.Fatalf("org users = %#v", orgUsers)
 	}
 
-	updatedUser, err := identity.UpdateUserLabels(context.Background(), "member-1", []string{identityOrgAdminLabel, encodeIdentityRoleLabel("qa-reviewer")})
+	updatedUser, err := identity.UpdateUserLabels(context.Background(), "member-1", []string{IdentityOrgAdminLabel, EncodeIdentityRoleLabel("qa-reviewer")})
 	if err != nil {
 		t.Fatalf("UpdateUserLabels error: %v", err)
 	}
@@ -417,11 +418,11 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 	if createTeamSessionHeader != "" {
 		t.Fatalf("create admin team session header = %q, want empty", createTeamSessionHeader)
 	}
-	if len(createdAdminOrg.Roles) != 1 || createdAdminOrg.Roles[0] != defaultOperatorCatalogRole() {
+	if len(createdAdminOrg.Roles) != 1 || createdAdminOrg.Roles[0] != DefaultOperatorCatalogRole() {
 		t.Fatalf("created admin org roles = %#v", createdAdminOrg.Roles)
 	}
 
-	updatedAdminOrg, err := identity.UpdateOrganizationAsAdmin(context.Background(), "fresh-org", "Updated Org", "logo-1", []IdentityRole{{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "blue"}})
+	updatedAdminOrg, err := identity.UpdateOrganizationAsAdmin(context.Background(), "fresh-org", "Updated Org", "logo-1", []Role{{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "blue"}})
 	if err != nil {
 		t.Fatalf("UpdateOrganizationAsAdmin error: %v", err)
 	}
@@ -443,7 +444,7 @@ func TestAppwriteIdentityOrganizationOperations(t *testing.T) {
 func TestAppwriteIdentityCreateOrganizationShortensLongTeamID(t *testing.T) {
 	longName := "Very Long Organization Name That Exceeds Appwrite Team ID Limit"
 	fullSlug := canonifySlug(longName)
-	shortTeamID := appwriteTeamIDFromSlug(fullSlug)
+	shortTeamID := AppwriteTeamIDFromSlug(fullSlug)
 	var createTeamBody map[string]interface{}
 	var updatePrefsBody map[string]interface{}
 
@@ -482,7 +483,7 @@ func TestAppwriteIdentityCreateOrganizationShortensLongTeamID(t *testing.T) {
 	if prefs["slug"] != fullSlug {
 		t.Fatalf("prefs slug = %#v, want %q", prefs["slug"], fullSlug)
 	}
-	wantOperator := defaultOperatorCatalogRole()
+	wantOperator := DefaultOperatorCatalogRole()
 	roles, _ := prefs["roles"].([]interface{})
 	if len(roles) != 1 {
 		t.Fatalf("prefs roles = %#v", prefs["roles"])
@@ -502,7 +503,7 @@ func TestAppwriteIdentityCreateOrganizationShortensLongTeamID(t *testing.T) {
 func TestAppwriteIdentityUpdateOrganizationFindsLongSlugByPrefs(t *testing.T) {
 	currentName := "Current Long Organization Name Above Appwrite Team ID Limit"
 	currentSlug := canonifySlug(currentName)
-	teamID := appwriteTeamIDFromSlug(currentSlug)
+	teamID := AppwriteTeamIDFromSlug(currentSlug)
 	newName := "Renamed Long Organization Name Above Appwrite Team ID Limit"
 	newSlug := canonifySlug(newName)
 	var updateNameBody map[string]interface{}
@@ -653,7 +654,7 @@ func TestAppwriteIdentityMembershipOperations(t *testing.T) {
 		t.Fatalf("update membership body = %#v", updateMembershipBody)
 	}
 
-	updatedUser, err := identity.UpdateUserLabels(context.Background(), "member-1", []string{encodeIdentityRoleLabel("approver"), identityOrgAdminLabel})
+	updatedUser, err := identity.UpdateUserLabels(context.Background(), "member-1", []string{EncodeIdentityRoleLabel("approver"), IdentityOrgAdminLabel})
 	if err != nil {
 		t.Fatalf("UpdateUserLabels error: %v", err)
 	}
@@ -768,8 +769,8 @@ func TestAppwriteIdentityAddOrganizationUserByIDAsAdminMissingOrganization(t *te
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-	if _, err := identity.AddOrganizationUserByIDAsAdmin(context.Background(), "missing", "user-9", nil, true); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.AddOrganizationUserByIDAsAdmin(context.Background(), "missing", "user-9", nil, true); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v, want %v", err, ErrNotFound)
 	}
 }
 
@@ -793,20 +794,20 @@ func TestAppwriteIdentityMembershipOperationErrors(t *testing.T) {
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-	if _, err := identity.GetUserByEmail(context.Background(), "missing@example.com"); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("GetUserByEmail error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.GetUserByEmail(context.Background(), "missing@example.com"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetUserByEmail error = %v, want %v", err, ErrNotFound)
 	}
-	if _, err := identity.InviteOrganizationUser(context.Background(), "session-secret", "missing", "user@example.com", "https://attesta.example/invite/accept", nil, false); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("InviteOrganizationUser error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.InviteOrganizationUser(context.Background(), "session-secret", "missing", "user@example.com", "https://attesta.example/invite/accept", nil, false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("InviteOrganizationUser error = %v, want %v", err, ErrNotFound)
 	}
-	if _, err := identity.ListOrganizationMemberships(context.Background(), "missing"); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("ListOrganizationMemberships error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.ListOrganizationMemberships(context.Background(), "missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ListOrganizationMemberships error = %v, want %v", err, ErrNotFound)
 	}
-	if _, err := identity.UpdateOrganizationMembership(context.Background(), "session-secret", "missing", "membership-1", nil, false); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("UpdateOrganizationMembership error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.UpdateOrganizationMembership(context.Background(), "session-secret", "missing", "membership-1", nil, false); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("UpdateOrganizationMembership error = %v, want %v", err, ErrNotFound)
 	}
-	if err := identity.DeleteOrganizationMembership(context.Background(), "session-secret", "missing", "membership-1"); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("DeleteOrganizationMembership error = %v, want %v", err, ErrIdentityNotFound)
+	if err := identity.DeleteOrganizationMembership(context.Background(), "session-secret", "missing", "membership-1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("DeleteOrganizationMembership error = %v, want %v", err, ErrNotFound)
 	}
 }
 
@@ -896,7 +897,7 @@ func TestAppwriteIdentityListOrganizationMembershipsLiteSkipsUserHydration(t *te
 	defer appwriteAPI.Close()
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
-	memberships, err := identity.ListOrganizationMembershipsLite(context.Background(), IdentityOrg{ID: "acme", Slug: "acme", Name: "Acme Org"})
+	memberships, err := identity.ListOrganizationMembershipsLite(context.Background(), Org{ID: "acme", Slug: "acme", Name: "Acme Org"})
 	if err != nil {
 		t.Fatalf("ListOrganizationMembershipsLite error: %v", err)
 	}
@@ -933,7 +934,7 @@ func TestAppwriteIdentityListOrganizationMembershipsLiteUsesTeamIDWhenSlugDiffer
 	defer appwriteAPI.Close()
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
-	memberships, err := identity.ListOrganizationMembershipsLite(context.Background(), IdentityOrg{
+	memberships, err := identity.ListOrganizationMembershipsLite(context.Background(), Org{
 		ID:   "hashed-team-id",
 		Slug: "renamed-org-slug",
 		Name: "Renamed Org",
@@ -1214,8 +1215,8 @@ func TestAppwriteIdentityNormalizesNotFound(t *testing.T) {
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
 	_, err := identity.GetOrganizationBySlug(context.Background(), "missing")
-	if !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("error = %v, want %v", err, ErrIdentityNotFound)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v, want %v", err, ErrNotFound)
 	}
 }
 
@@ -1486,7 +1487,7 @@ func TestAppwriteIdentityUnauthorizedOrganizationAndStoragePaths(t *testing.T) {
 		{
 			name: "update user labels",
 			run: func() error {
-				_, err := identity.UpdateUserLabels(context.Background(), "user-1", []string{encodeIdentityRoleLabel("approver")})
+				_, err := identity.UpdateUserLabels(context.Background(), "user-1", []string{EncodeIdentityRoleLabel("approver")})
 				return err
 			},
 		},
@@ -1499,7 +1500,7 @@ func TestAppwriteIdentityUnauthorizedOrganizationAndStoragePaths(t *testing.T) {
 		{
 			name: "upload organization logo",
 			run: func() error {
-				_, err := identity.UploadOrganizationLogo(context.Background(), "acme", IdentityFile{
+				_, err := identity.UploadOrganizationLogo(context.Background(), "acme", File{
 					Filename: "logo.png",
 					Data:     []byte("PNG"),
 				})
@@ -1517,8 +1518,8 @@ func TestAppwriteIdentityUnauthorizedOrganizationAndStoragePaths(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.run(); !errors.Is(err, ErrIdentityUnauthorized) {
-				t.Fatalf("error = %v, want %v", err, ErrIdentityUnauthorized)
+			if err := tc.run(); !errors.Is(err, ErrUnauthorized) {
+				t.Fatalf("error = %v, want %v", err, ErrUnauthorized)
 			}
 		})
 	}
@@ -1553,7 +1554,7 @@ func TestAppwriteIdentityCreateOrganizationKeepsExistingAdminLabel(t *testing.T)
 		t.Fatalf("CreateOrganization error: %v", err)
 	}
 	labels, _ := updatedLabelsBody["labels"].([]interface{})
-	if len(labels) != 1 || labels[0] != identityOrgAdminLabel {
+	if len(labels) != 1 || labels[0] != IdentityOrgAdminLabel {
 		t.Fatalf("labels body = %#v", updatedLabelsBody)
 	}
 }
@@ -1706,7 +1707,7 @@ func TestAppwriteIdentityMethodsRespectCanceledContext(t *testing.T) {
 	if err := identity.DeleteOrganizationMembershipAsAdmin(ctx, "acme", "membership-1"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("DeleteOrganizationMembershipAsAdmin error = %v, want %v", err, context.Canceled)
 	}
-	if _, err := identity.UploadOrganizationLogo(ctx, "acme", IdentityFile{Filename: "logo.png", Data: []byte("png")}); !errors.Is(err, context.Canceled) {
+	if _, err := identity.UploadOrganizationLogo(ctx, "acme", File{Filename: "logo.png", Data: []byte("png")}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("UploadOrganizationLogo error = %v, want %v", err, context.Canceled)
 	}
 	if err := identity.DeleteOrganizationLogo(ctx, "logo-1"); !errors.Is(err, context.Canceled) {
@@ -1763,7 +1764,7 @@ func TestAppwriteIdentityHelperBranches(t *testing.T) {
 
 	t.Run("to identity user handles disabled account", func(t *testing.T) {
 		user := &models.User{Id: "user-1", Email: "user@example.com", Status: false, EmailVerification: true}
-		got := toIdentityUser(user, nil)
+		got := ToIdentityUser(user, nil)
 		if got.Status != "disabled" {
 			t.Fatalf("status = %q, want disabled", got.Status)
 		}
@@ -1774,7 +1775,7 @@ func TestAppwriteIdentityHelperBranches(t *testing.T) {
 
 	t.Run("to identity user maps email verification", func(t *testing.T) {
 		user := &models.User{Id: "user-1", Email: "user@example.com", Status: true, EmailVerification: false}
-		got := toIdentityUser(user, nil)
+		got := ToIdentityUser(user, nil)
 		if got.EmailVerified {
 			t.Fatalf("EmailVerified = true, want false")
 		}
@@ -1807,8 +1808,8 @@ func TestAppwriteIdentityGetOrganizationLogoViewFailure(t *testing.T) {
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-	if _, err := identity.GetOrganizationLogo(context.Background(), "logo-1"); !errors.Is(err, ErrIdentityNotFound) {
-		t.Fatalf("GetOrganizationLogo error = %v, want %v", err, ErrIdentityNotFound)
+	if _, err := identity.GetOrganizationLogo(context.Background(), "logo-1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetOrganizationLogo error = %v, want %v", err, ErrNotFound)
 	}
 }
 
@@ -1834,7 +1835,7 @@ func TestAppwriteIdentityDirectTeamLookupAndCurrentUserFallback(t *testing.T) {
 	identity := identityStore.(*appwriteIdentity)
 
 	org, err := identity.getOrganizationByTeamID(context.Background(), "missing")
-	if !errors.Is(err, ErrIdentityNotFound) || org != nil {
+	if !errors.Is(err, ErrNotFound) || org != nil {
 		t.Fatalf("getOrganizationByTeamID = %#v %v", org, err)
 	}
 
@@ -1918,24 +1919,24 @@ func TestAppwriteIdentityListOrganizationMembershipsLite(t *testing.T) {
 
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := identity.ListOrganizationMembershipsLite(canceled, IdentityOrg{ID: "team-1"}); !errors.Is(err, context.Canceled) {
+	if _, err := identity.ListOrganizationMembershipsLite(canceled, Org{ID: "team-1"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled ctx error = %v", err)
 	}
-	if _, err := identity.ListOrganizationMembershipsLite(context.Background(), IdentityOrg{}); !errors.Is(err, ErrIdentityNotFound) {
+	if _, err := identity.ListOrganizationMembershipsLite(context.Background(), Org{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("empty org error = %v", err)
 	}
-	byID, err := identity.ListOrganizationMembershipsLite(context.Background(), IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org"})
+	byID, err := identity.ListOrganizationMembershipsLite(context.Background(), Org{ID: "team-1", Slug: "acme", Name: "Acme Org"})
 	if err != nil || len(byID) != 1 || byID[0].ID != "mem-1" {
 		t.Fatalf("by ID = %#v %v", byID, err)
 	}
-	bySlug, err := identity.ListOrganizationMembershipsLite(context.Background(), IdentityOrg{Slug: "acme"})
+	bySlug, err := identity.ListOrganizationMembershipsLite(context.Background(), Org{Slug: "acme"})
 	if err != nil || len(bySlug) != 1 {
 		t.Fatalf("by slug = %#v %v", bySlug, err)
 	}
 }
 
 func TestIdentityAppwriteHelpers(t *testing.T) {
-	if got := encodeIdentityRoleLabel("   "); got != "" {
+	if got := EncodeIdentityRoleLabel("   "); got != "" {
 		t.Fatalf("encodeIdentityRoleLabel blank = %q, want empty", got)
 	}
 	t.Setenv("APPWRITE_ORG_ASSETS_BUCKET", "")
@@ -2246,7 +2247,7 @@ func TestAppwriteIdentityCanceledContext(t *testing.T) {
 		{
 			name: "upload organization logo",
 			run: func() error {
-				_, err := identity.UploadOrganizationLogo(ctx, "acme", IdentityFile{Filename: "logo.png", Data: []byte("PNG")})
+				_, err := identity.UploadOrganizationLogo(ctx, "acme", File{Filename: "logo.png", Data: []byte("PNG")})
 				return err
 			},
 		},
@@ -2276,23 +2277,23 @@ func TestAppwriteIdentityNormalizesUnauthorizedErrors(t *testing.T) {
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-	if _, err := identity.CreateAccount(context.Background(), "user@example.com", "password", ""); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CreateAccount error = %v, want %v", err, ErrIdentityUnauthorized)
+	if _, err := identity.CreateAccount(context.Background(), "user@example.com", "password", ""); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CreateAccount error = %v, want %v", err, ErrUnauthorized)
 	}
-	if err := identity.CreateRecovery(context.Background(), "user@example.com", "http://attesta.local/reset/confirm"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CreateRecovery error = %v, want %v", err, ErrIdentityUnauthorized)
+	if err := identity.CreateRecovery(context.Background(), "user@example.com", "http://attesta.local/reset/confirm"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CreateRecovery error = %v, want %v", err, ErrUnauthorized)
 	}
-	if err := identity.CompleteRecovery(context.Background(), "user-1", "secret-1", "password"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CompleteRecovery error = %v, want %v", err, ErrIdentityUnauthorized)
+	if err := identity.CompleteRecovery(context.Background(), "user-1", "secret-1", "password"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CompleteRecovery error = %v, want %v", err, ErrUnauthorized)
 	}
-	if err := identity.CreateEmailVerification(context.Background(), "session-secret", "http://attesta.local/verify"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CreateEmailVerification error = %v, want %v", err, ErrIdentityUnauthorized)
+	if err := identity.CreateEmailVerification(context.Background(), "session-secret", "http://attesta.local/verify"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CreateEmailVerification error = %v, want %v", err, ErrUnauthorized)
 	}
-	if err := identity.CompleteEmailVerification(context.Background(), "user-1", "secret-1"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CompleteEmailVerification error = %v, want %v", err, ErrIdentityUnauthorized)
+	if err := identity.CompleteEmailVerification(context.Background(), "user-1", "secret-1"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CompleteEmailVerification error = %v, want %v", err, ErrUnauthorized)
 	}
-	if err := identity.UpdateEmailVerification(context.Background(), "user-1", true); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("UpdateEmailVerification error = %v, want %v", err, ErrIdentityUnauthorized)
+	if err := identity.UpdateEmailVerification(context.Background(), "user-1", true); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("UpdateEmailVerification error = %v, want %v", err, ErrUnauthorized)
 	}
 }
 
@@ -2304,17 +2305,17 @@ func TestAppwriteIdentityAdditionalUnauthorizedPaths(t *testing.T) {
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 
-	if _, err := identity.CreateEmailPasswordSession(context.Background(), "user@example.com", "password"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("CreateEmailPasswordSession error = %v, want %v", err, ErrIdentityUnauthorized)
+	if _, err := identity.CreateEmailPasswordSession(context.Background(), "user@example.com", "password"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("CreateEmailPasswordSession error = %v, want %v", err, ErrUnauthorized)
 	}
-	if _, err := identity.GetSession(context.Background(), "session-secret"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("GetSession error = %v, want %v", err, ErrIdentityUnauthorized)
+	if _, err := identity.GetSession(context.Background(), "session-secret"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("GetSession error = %v, want %v", err, ErrUnauthorized)
 	}
-	if _, err := identity.GetCurrentUser(context.Background(), "session-secret"); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("GetCurrentUser error = %v, want %v", err, ErrIdentityUnauthorized)
+	if _, err := identity.GetCurrentUser(context.Background(), "session-secret"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("GetCurrentUser error = %v, want %v", err, ErrUnauthorized)
 	}
-	if _, err := identity.ListOrganizations(context.Background()); !errors.Is(err, ErrIdentityUnauthorized) {
-		t.Fatalf("ListOrganizations error = %v, want %v", err, ErrIdentityUnauthorized)
+	if _, err := identity.ListOrganizations(context.Background()); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("ListOrganizations error = %v, want %v", err, ErrUnauthorized)
 	}
 }
 
@@ -2388,7 +2389,7 @@ func TestAppwriteIdentityListOrganizationsPagePassesLimitOffsetSearch(t *testing
 	defer appwriteAPI.Close()
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
-	page, err := identity.ListOrganizationsPage(context.Background(), IdentityOrgListOptions{
+	page, err := identity.ListOrganizationsPage(context.Background(), OrgListOptions{
 		Search: "acme",
 		Limit:  12,
 		Offset: 24,

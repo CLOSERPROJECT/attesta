@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
@@ -52,7 +54,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       NewMemoryStore(),
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },

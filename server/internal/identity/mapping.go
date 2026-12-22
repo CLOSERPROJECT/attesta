@@ -1,11 +1,11 @@
-package main
+package identity
 
 import "strings"
 
 const (
-	identityOrgAdminLabel          = "attestaOrgAdmin"
-	identityRoleLabelPrefix        = "r"
-	identityInviteRolePrefix       = "i"
+	IdentityOrgAdminLabel          = "attestaOrgAdmin"
+	IdentityRoleLabelPrefix        = "r"
+	IdentityInviteRolePrefix       = "i"
 	identityMembershipOwnerRole    = "owner"
 	identityMembershipMemberRole   = "member"
 	identityTeamPrefsSchemaVersion = 1
@@ -34,73 +34,73 @@ func identityAccountDisplayName(email, name string) string {
 	return name
 }
 
-func encodeIdentityRoleLabel(slug string) string {
+func EncodeIdentityRoleLabel(slug string) string {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
 		return ""
 	}
-	return identityRoleLabelPrefix + slug
+	return IdentityRoleLabelPrefix + slug
 }
 
-func decodeIdentityRoleLabels(labels []string) []string {
+func DecodeIdentityRoleLabels(labels []string) []string {
 	roleSlugs := make([]string, 0, len(labels))
 	for _, label := range labels {
 		label = strings.TrimSpace(label)
-		if !strings.HasPrefix(label, identityRoleLabelPrefix) {
+		if !strings.HasPrefix(label, IdentityRoleLabelPrefix) {
 			continue
 		}
-		slug := strings.TrimSpace(strings.TrimPrefix(label, identityRoleLabelPrefix))
+		slug := strings.TrimSpace(strings.TrimPrefix(label, IdentityRoleLabelPrefix))
 		if slug == "" {
 			continue
 		}
 		roleSlugs = append(roleSlugs, slug)
 	}
-	return uniqueIdentityStrings(roleSlugs)
+	return UniqueIdentityStrings(roleSlugs)
 }
 
-func encodeIdentityOrgPrefs(org IdentityOrg) appwriteTeamPrefs {
+func encodeIdentityOrgPrefs(org Org) appwriteTeamPrefs {
 	return appwriteTeamPrefs{
 		SchemaVersion: identityTeamPrefsSchemaVersion,
 		Slug:          strings.TrimSpace(org.Slug),
 		LogoFileID:    strings.TrimSpace(org.LogoFileID),
-		Roles:         append([]IdentityRole(nil), org.Roles...),
+		Roles:         append([]Role(nil), org.Roles...),
 	}
 }
 
-func decodeIdentityOrgFromTeam(id, name string, prefs appwriteTeamPrefs) IdentityOrg {
+func decodeIdentityOrgFromTeam(id, name string, prefs appwriteTeamPrefs) Org {
 	slug := strings.TrimSpace(prefs.Slug)
 	if slug == "" {
 		slug = strings.TrimSpace(id)
 	}
-	return IdentityOrg{
+	return Org{
 		ID:         strings.TrimSpace(id),
 		Slug:       slug,
 		Name:       strings.TrimSpace(name),
 		LogoFileID: strings.TrimSpace(prefs.LogoFileID),
-		Roles:      append([]IdentityRole(nil), prefs.Roles...),
+		Roles:      append([]Role(nil), prefs.Roles...),
 	}
 }
 
-func encodeInviteMembershipRoles(roleSlugs []string, isOrgAdmin bool) []string {
+func EncodeInviteMembershipRoles(roleSlugs []string, isOrgAdmin bool) []string {
 	roles := []string{identityMembershipMemberRole}
 	if isOrgAdmin {
 		roles[0] = identityMembershipOwnerRole
 	}
-	for _, slug := range uniqueIdentityStrings(roleSlugs) {
+	for _, slug := range UniqueIdentityStrings(roleSlugs) {
 		if slug == "" {
 			continue
 		}
-		roles = append(roles, identityInviteRolePrefix+slug)
+		roles = append(roles, IdentityInviteRolePrefix+slug)
 	}
 	return roles
 }
 
-func isManagedIdentityLabel(label string) bool {
+func IsManagedIdentityLabel(label string) bool {
 	label = strings.TrimSpace(label)
-	if strings.EqualFold(label, identityOrgAdminLabel) {
+	if strings.EqualFold(label, IdentityOrgAdminLabel) {
 		return true
 	}
-	return strings.HasPrefix(label, identityRoleLabelPrefix)
+	return strings.HasPrefix(label, IdentityRoleLabelPrefix)
 }
 
 func decodeInviteMembershipRoles(roles []string) identityInviteRoles {
@@ -114,18 +114,18 @@ func decodeInviteMembershipRoles(roles []string) identityInviteRoles {
 			decoded.IsOrgAdmin = true
 			decoded.MembershipRoles = []string{identityMembershipOwnerRole}
 		case strings.EqualFold(role, identityMembershipMemberRole):
-		case strings.HasPrefix(role, identityInviteRolePrefix):
-			slug := strings.TrimSpace(strings.TrimPrefix(role, identityInviteRolePrefix))
+		case strings.HasPrefix(role, IdentityInviteRolePrefix):
+			slug := strings.TrimSpace(strings.TrimPrefix(role, IdentityInviteRolePrefix))
 			if slug != "" {
 				decoded.BusinessRoles = append(decoded.BusinessRoles, slug)
 			}
 		}
 	}
-	decoded.BusinessRoles = uniqueIdentityStrings(decoded.BusinessRoles)
+	decoded.BusinessRoles = UniqueIdentityStrings(decoded.BusinessRoles)
 	return decoded
 }
 
-func uniqueIdentityStrings(values []string) []string {
+func UniqueIdentityStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
 	for _, value := range values {

@@ -4,11 +4,13 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // affiliationLeaveGate returns whether the user may Leave and a reason when blocked.
 // Matches LeaveOrganization sole-Org-admin invariant; Members always may Leave.
-func affiliationLeaveGate(ctx context.Context, identity IdentityStore, user *AccountUser) (canLeave bool, leaveReason string) {
+func affiliationLeaveGate(ctx context.Context, identity identity.Store, user *AccountUser) (canLeave bool, leaveReason string) {
 	if user == nil {
 		return false, ""
 	}

@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
@@ -23,28 +27,28 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		}
-		return &IdentityOrg{
+		return &identity.Org{
 			ID:   "team-1",
 			Slug: "acme",
 			Name: "Acme Org",
-			Roles: []IdentityRole{
+			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 				{Slug: "editor", Name: "Editor"},
 			},
 		}, nil
 	}
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-		return IdentityOrgPage{
-			Organizations: []IdentityOrg{{
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+		return identity.OrgPage{
+			Organizations: []identity.Org{{
 				ID:   "team-1",
 				Slug: "acme",
 				Name: "Acme Org",
-				Roles: []IdentityRole{
+				Roles: []identity.Role{
 					{Slug: "viewer", Name: "Viewer"},
 					{Slug: "editor", Name: "Editor"},
 				},
@@ -52,8 +56,8 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 			Total: 1,
 		}, nil
 	}
-	identity.listOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-		return []IdentityUser{{
+	idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+		return []identity.User{{
 			ID:         "admin-1",
 			Email:      "admin@acme.example",
 			OrgSlug:    "acme",
@@ -61,7 +65,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		}}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       store,
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -167,29 +171,29 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		if strings.TrimSpace(opts.Search) == "" {
 			t.Fatal("expected non-empty search for this test")
 		}
-		return IdentityOrgPage{
-			Organizations: []IdentityOrg{{ID: "team-1", Slug: "acme", Name: "Acme Org"}},
+		return identity.OrgPage{
+			Organizations: []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}},
 			Total:         1,
 		}, nil
 	}
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
-		return &IdentityOrg{
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{
 			ID:   "team-1",
 			Slug: "acme",
 			Name: "Acme Org",
-			Roles: []IdentityRole{
+			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 				{Slug: "org-admin", Name: "Org Admin"},
 			},
 		}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -272,23 +276,23 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	var sawOpts IdentityOrgListOptions
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	var sawOpts identity.OrgListOptions
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
-		orgs := make([]IdentityOrg, 0, onboardingJoinSearchLimit)
+		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
 		for i := 0; i < onboardingJoinSearchLimit; i++ {
 			n := opts.Offset + i + 1
-			orgs = append(orgs, IdentityOrg{
+			orgs = append(orgs, identity.Org{
 				ID:   "team-" + strconv.Itoa(n),
 				Slug: "org-" + strconv.Itoa(n),
 				Name: "Org " + strconv.Itoa(n),
 			})
 		}
-		return IdentityOrgPage{Organizations: orgs, Total: 25}, nil
+		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -349,23 +353,23 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	var sawOpts IdentityOrgListOptions
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	var sawOpts identity.OrgListOptions
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
-		orgs := make([]IdentityOrg, 0, onboardingJoinSearchLimit)
+		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
 		for i := 0; i < onboardingJoinSearchLimit; i++ {
 			n := opts.Offset + i + 1
-			orgs = append(orgs, IdentityOrg{
+			orgs = append(orgs, identity.Org{
 				ID:   "team-" + strconv.Itoa(n),
 				Slug: "org-" + strconv.Itoa(n),
 				Name: "Org " + strconv.Itoa(n),
 			})
 		}
-		return IdentityOrgPage{Organizations: orgs, Total: 25}, nil
+		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -420,10 +424,10 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-		return IdentityOrgPage{
-			Organizations: []IdentityOrg{{
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+		return identity.OrgPage{
+			Organizations: []identity.Org{{
 				ID:         "team-1",
 				Slug:       "acme",
 				Name:       "Acme Org",
@@ -433,7 +437,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -477,12 +481,12 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-		return IdentityOrgPage{Organizations: nil, Total: 0}, nil
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+		return identity.OrgPage{Organizations: nil, Total: 0}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -529,30 +533,30 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "admin-1", now.Add(time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{
 					ID:         "admin-1",
 					Email:      "admin@acme.example",
 					OrgSlug:    "acme",
-					Labels:     []string{identityOrgAdminLabel},
+					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
 			},
-			getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-				return &IdentityOrg{
+			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+				return &identity.Org{
 					ID:    "team-1",
 					Slug:  "acme",
 					Name:  "Acme Org",
-					Roles: []IdentityRole{{Slug: "viewer", Name: "Viewer"}},
+					Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}},
 				}, nil
 			},
-			listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-				return []IdentityUser{{
+			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+				return []identity.User{{
 					ID:         "admin-1",
 					Email:      "admin@acme.example",
 					OrgSlug:    "acme",
@@ -560,7 +564,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 					Status:     "active",
 				}}, nil
 			},
-			listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return nil, nil
 			},
 		},
@@ -626,57 +630,57 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "admin-1", now.Add(time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{
 					ID:         "admin-1",
 					Email:      "admin@acme.example",
 					OrgSlug:    "acme",
-					Labels:     []string{identityOrgAdminLabel},
+					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
 			},
-			getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-				return &IdentityOrg{
+			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+				return &identity.Org{
 					ID:   "team-1",
 					Slug: "acme",
 					Name: "Acme Org",
-					Roles: []IdentityRole{
+					Roles: []identity.Role{
 						{Slug: "viewer", Name: "Viewer"},
 						{Slug: "editor", Name: "Editor"},
 					},
 				}, nil
 			},
-			getUserByIDFunc: func(ctx context.Context, userID string) (IdentityUser, error) {
+			GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
 				switch userID {
 				case "user-approve":
-					return IdentityUser{ID: "user-approve", Email: "approve@example.com", Status: "active"}, nil
+					return identity.User{ID: "user-approve", Email: "approve@example.com", Status: "active"}, nil
 				case "user-reject":
-					return IdentityUser{ID: "user-reject", Email: "reject@example.com", Status: "active"}, nil
+					return identity.User{ID: "user-reject", Email: "reject@example.com", Status: "active"}, nil
 				default:
-					return IdentityUser{ID: userID, Status: "active"}, nil
+					return identity.User{ID: userID, Status: "active"}, nil
 				}
 			},
-			addOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 				addedUserID = userID
 				if isOrgAdmin {
 					t.Fatalf("approve must not grant org-admin membership")
 				}
-				return IdentityMembership{ID: "membership-" + userID, UserID: userID, RoleSlugs: append([]string(nil), roleSlugs...)}, nil
+				return identity.Membership{ID: "membership-" + userID, UserID: userID, RoleSlugs: append([]string(nil), roleSlugs...)}, nil
 			},
-			updateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (IdentityUser, error) {
+			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
 				stampedUserID = userID
 				stampedLabels = append([]string(nil), labels...)
-				return IdentityUser{ID: userID, Labels: labels}, nil
+				return identity.User{ID: userID, Labels: labels}, nil
 			},
-			listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
+			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return nil, nil
 			},
-			listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return nil, nil
 			},
 		},
@@ -700,7 +704,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	if addedUserID != "user-approve" || stampedUserID != "user-approve" {
 		t.Fatalf("approve wiring addedUserID=%q stampedUserID=%q", addedUserID, stampedUserID)
 	}
-	if !containsRole(decodeIdentityRoleLabels(stampedLabels), "viewer") || hasIdentityLabel(stampedLabels, identityOrgAdminLabel) {
+	if !containsRole(identity.DecodeIdentityRoleLabels(stampedLabels), "viewer") || identity.HasIdentityLabel(stampedLabels, identity.IdentityOrgAdminLabel) {
 		t.Fatalf("approve labels = %#v", stampedLabels)
 	}
 	loadedApprove, err := store.LoadJoinRequestByID(context.Background(), approveReq.ID)

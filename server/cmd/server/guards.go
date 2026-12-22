@@ -5,11 +5,13 @@ import (
 	"net/http"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 type Visitor struct {
 	User    *AccountUser
-	Session *IdentitySession
+	Session *identity.Session
 }
 
 // A handler asks for one of these, so it cannot stand in a row that lets in more people.

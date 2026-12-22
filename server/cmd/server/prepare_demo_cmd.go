@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func runPrepareCommand(ctx context.Context, args []string) error {
@@ -19,12 +21,12 @@ func runPrepareCommand(ctx context.Context, args []string) error {
 
 	deps := PrepareDeps{Policy: policy}
 
-	return PrepareDemoStack(ctx, deps.withSeedRunner(func(ctx context.Context, creds appwriteRuntimeCredentials) error {
+	return PrepareDemoStack(ctx, deps.withSeedRunner(func(ctx context.Context, creds identity.AppwriteRuntimeCredentials) error {
 		return runSeedSession(ctx, nil, false, org.SeedTargetBoth, false, &creds)
 	}))
 }
 
-func (d PrepareDeps) withSeedRunner(seed func(context.Context, appwriteRuntimeCredentials) error) PrepareDeps {
+func (d PrepareDeps) withSeedRunner(seed func(context.Context, identity.AppwriteRuntimeCredentials) error) PrepareDeps {
 	d.Seed = seed
 	return d
 }

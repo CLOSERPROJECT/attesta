@@ -1,5 +1,7 @@
 package main
 
+import "github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
 // Org membership policy: pure allow/deny decisions with one UI-facing reason each.
 // Shared by org-admin handlers, view builders, and Affiliation.LeaveOrganization.
 
@@ -17,7 +19,7 @@ const (
 )
 
 // CountOrgAdmins returns how many non-platform-admin users hold Org admin standing.
-func CountOrgAdmins(users []IdentityUser) int {
+func CountOrgAdmins(users []identity.User) int {
 	n := 0
 	for _, user := range users {
 		if isPlatformAdminIdentityUser(user) {

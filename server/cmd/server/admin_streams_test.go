@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -38,20 +40,20 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	now := time.Now().UTC()
-	identity := testIdentityForSessions(now, map[string]AccountUser{
+	idp := testIdentityForSessions(now, map[string]AccountUser{
 		"member-session": {Email: "member@example.com", RoleSlugs: []string{"org-admin"}, OrgSlug: "a"},
 	})
-	identity.listOrganizationsFunc = func(context.Context) ([]IdentityOrg, error) {
-		var orgs []IdentityOrg
+	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) {
+		var orgs []identity.Org
 		for _, slug := range strings.Fields("a b c d e") {
-			orgs = append(orgs, IdentityOrg{Slug: slug, Name: "Org " + slug})
+			orgs = append(orgs, identity.Org{Slug: slug, Name: "Org " + slug})
 		}
 		return orgs, nil
 	}
 	server := &Server{
 		authorizer:   fakeAuthorizer{},
 		store:        store,
-		identity:     identity,
+		identity:     idp,
 		tmpl:         byLocale["en"],
 		tmplByLocale: byLocale,
 		catalogs:     cats,

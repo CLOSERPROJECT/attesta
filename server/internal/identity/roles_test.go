@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 
 func TestResolveRolePalette(t *testing.T) {
 	t.Run("palette set", func(t *testing.T) {
-		got := resolveRolePalette(IdentityRole{
+		got := ResolveRolePalette(Role{
 			Slug:    "chemist",
 			Name:    "Chemist",
 			Palette: "emerald",
@@ -19,7 +19,7 @@ func TestResolveRolePalette(t *testing.T) {
 	})
 
 	t.Run("legacy color only", func(t *testing.T) {
-		got := resolveRolePalette(IdentityRole{
+		got := ResolveRolePalette(Role{
 			Slug:  "chemist",
 			Name:  "Chemist",
 			Color: "var(--role-blue-bg)",
@@ -30,7 +30,7 @@ func TestResolveRolePalette(t *testing.T) {
 	})
 
 	t.Run("unknown values", func(t *testing.T) {
-		got := resolveRolePalette(IdentityRole{
+		got := ResolveRolePalette(Role{
 			Slug: "unknown",
 			Name: "Unknown Role",
 		})
@@ -40,7 +40,7 @@ func TestResolveRolePalette(t *testing.T) {
 	})
 
 	t.Run("invalid palette falls back to legacy", func(t *testing.T) {
-		got := resolveRolePalette(IdentityRole{
+		got := ResolveRolePalette(Role{
 			Slug:    "chemist",
 			Name:    "Chemist",
 			Palette: "not-a-real-palette",
@@ -53,12 +53,12 @@ func TestResolveRolePalette(t *testing.T) {
 }
 
 func TestDefaultRolePaletteFromInput(t *testing.T) {
-	if got := defaultRolePaletteFromInput(""); got != "red" {
+	if got := DefaultRolePaletteFromInput(""); got != "red" {
 		t.Fatalf("empty input palette = %q, want %q", got, "red")
 	}
 
-	paletteA := defaultRolePaletteFromInput("  Chief   Quality Officer ")
-	paletteB := defaultRolePaletteFromInput("chief quality officer")
+	paletteA := DefaultRolePaletteFromInput("  Chief   Quality Officer ")
+	paletteB := DefaultRolePaletteFromInput("chief quality officer")
 	if paletteA != paletteB {
 		t.Fatalf("expected normalized input to produce same palette, got %q vs %q", paletteA, paletteB)
 	}
@@ -67,7 +67,7 @@ func TestDefaultRolePaletteFromInput(t *testing.T) {
 	for _, key := range palette.Keys {
 		paletteSet[key] = true
 	}
-	got := defaultRolePaletteFromInput("line leader")
+	got := DefaultRolePaletteFromInput("line leader")
 	if !paletteSet[got] {
 		t.Fatalf("derived palette %q is not part of configured palettes", got)
 	}

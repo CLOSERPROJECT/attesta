@@ -11,6 +11,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestRequestedRoleSlugs(t *testing.T) {
@@ -32,11 +36,11 @@ func TestRequestedRoleSlugs(t *testing.T) {
 func TestAccountUserFromIdentity(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{}}
-	user := server.accountUserFromIdentity(context.Background(), IdentityUser{
+	user := server.accountUserFromIdentity(context.Background(), identity.User{
 		ID:            "user-1",
 		Email:         "legacy@example.com",
 		OrgSlug:       "acme",
-		Labels:        []string{encodeIdentityRoleLabel("qa-reviewer")},
+		Labels:        []string{identity.EncodeIdentityRoleLabel("qa-reviewer")},
 		IsOrgAdmin:    false,
 		Status:        "pending",
 		EmailVerified: true,
@@ -51,7 +55,7 @@ func TestAccountUserFromIdentity(t *testing.T) {
 		t.Fatalf("user ID = %s, want zero value for Appwrite-backed account", user.ID.Hex())
 	}
 
-	unverified := server.accountUserFromIdentity(context.Background(), IdentityUser{
+	unverified := server.accountUserFromIdentity(context.Background(), identity.User{
 		ID:            "user-2",
 		Email:         "new@example.com",
 		EmailVerified: false,
@@ -65,15 +69,15 @@ func TestReadSessionAndCurrentUserIdentityOnly(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret == "expired" {
-					return fakeIdentitySession(sessionSecret, "user-1", now.Add(-time.Hour)), nil
+					return identitytest.Session(sessionSecret, "user-1", now.Add(-time.Hour)), nil
 				}
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(time.Hour)), nil
+				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "user@example.com", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "user@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}, nil
 			},
 		},
 		now: func() time.Time { return now },
@@ -91,7 +95,7 @@ func TestReadSessionAndCurrentUserIdentityOnly(t *testing.T) {
 
 	expiredReq := httptest.NewRequest(http.MethodGet, "/", nil)
 	expiredReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "expired"})
-	if _, err := server.readSession(expiredReq); !errors.Is(err, ErrIdentityUnauthorized) {
+	if _, err := server.readSession(expiredReq); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("expired readSession error = %v", err)
 	}
 }
@@ -101,7 +105,7 @@ func TestReadSessionRequiresIdentity(t *testing.T) {
 		authorizer: fakeAuthorizer{}}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	if _, err := server.readSession(req); !errors.Is(err, ErrIdentityUnauthorized) {
+	if _, err := server.readSession(req); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("readSession error = %v", err)
 	}
 }
@@ -109,12 +113,12 @@ func TestReadSessionRequiresIdentity(t *testing.T) {
 func TestCurrentUserPropagatesIdentityLookupError(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", time.Now().Add(time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", time.Now().Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{}, errors.New("boom")
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{}, errors.New("boom")
 			},
 		},
 		now: time.Now,
@@ -182,7 +186,7 @@ func TestSessionSecretFromRequest(t *testing.T) {
 	}
 	reqEmpty := httptest.NewRequest(http.MethodGet, "/", nil)
 	reqEmpty.AddCookie(&http.Cookie{Name: "attesta_session", Value: "   "})
-	if _, err := sessionSecretFromRequest(reqEmpty); !errors.Is(err, ErrIdentityUnauthorized) {
+	if _, err := sessionSecretFromRequest(reqEmpty); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("empty cookie error = %v", err)
 	}
 }

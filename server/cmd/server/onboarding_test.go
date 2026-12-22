@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -154,22 +158,22 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		}
-		return &IdentityOrg{
+		return &identity.Org{
 			ID:   "team-1",
 			Slug: "acme",
 			Name: "Acme Org",
-			Roles: []IdentityRole{
+			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 			},
 		}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       store,
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -322,12 +326,12 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.listOrganizationsPageFunc = func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-		return IdentityOrgPage{}, nil
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+		return identity.OrgPage{}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -396,21 +400,21 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		}
-		return &IdentityOrg{
+		return &identity.Org{
 			ID:   "team-acme",
 			Slug: "acme",
 			Name: "Acme Org",
-			Roles: []IdentityRole{
+			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 			},
 		}, nil
 	}
-	pendingMemberships := []IdentityMembership{{
+	pendingMemberships := []identity.Membership{{
 		ID:        "membership-invite-1",
 		TeamID:    "team-acme",
 		OrgSlug:   "acme",
@@ -421,16 +425,16 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		Confirmed: false,
 		InvitedAt: now,
 	}}
-	identity.listUserMembershipsFunc = func(ctx context.Context, userID string) ([]IdentityMembership, error) {
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		if userID != "user-invitee" {
 			return nil, nil
 		}
-		return append([]IdentityMembership(nil), pendingMemberships...), nil
+		return append([]identity.Membership(nil), pendingMemberships...), nil
 	}
 	var deletedMembershipID string
 	var grantedUserID string
 	var stampedLabels []string
-	identity.deleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
+	idp.DeleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
 		if orgSlug != "acme" {
 			t.Fatalf("delete orgSlug=%q", orgSlug)
 		}
@@ -438,20 +442,20 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		pendingMemberships = nil
 		return nil
 	}
-	identity.addOrganizationUserByIDAsAdminFunc = func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+	idp.AddOrganizationUserByIDAsAdminFunc = func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 		grantedUserID = userID
-		return IdentityMembership{ID: "membership-confirmed", OrgSlug: orgSlug, UserID: userID, RoleSlugs: roleSlugs, Confirmed: true, IsOrgAdmin: isOrgAdmin}, nil
+		return identity.Membership{ID: "membership-confirmed", OrgSlug: orgSlug, UserID: userID, RoleSlugs: roleSlugs, Confirmed: true, IsOrgAdmin: isOrgAdmin}, nil
 	}
-	identity.updateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (IdentityUser, error) {
+	idp.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
 		stampedLabels = append([]string(nil), labels...)
-		return IdentityUser{ID: userID, Email: "invitee@example.com", Labels: labels, OrgSlug: "acme"}, nil
+		return identity.User{ID: userID, Email: "invitee@example.com", Labels: labels, OrgSlug: "acme"}, nil
 	}
-	identity.getUserByIDFunc = func(ctx context.Context, userID string) (IdentityUser, error) {
-		return IdentityUser{ID: userID, Email: "invitee@example.com"}, nil
+	idp.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
+		return identity.User{ID: userID, Email: "invitee@example.com"}, nil
 	}
 
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -489,7 +493,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	acceptReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
-	pendingMemberships = []IdentityMembership{{
+	pendingMemberships = []identity.Membership{{
 		ID: "membership-invite-1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme Org",
 		UserID: "user-invitee", RoleSlugs: []string{"viewer"}, Confirmed: false, InvitedAt: now,
 	}}
@@ -500,11 +504,11 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	if deletedMembershipID != "membership-invite-1" || grantedUserID != "user-invitee" {
 		t.Fatalf("deleted=%q granted=%q", deletedMembershipID, grantedUserID)
 	}
-	if len(stampedLabels) == 0 || stampedLabels[0] != encodeIdentityRoleLabel("viewer") {
+	if len(stampedLabels) == 0 || stampedLabels[0] != identity.EncodeIdentityRoleLabel("viewer") {
 		t.Fatalf("labels=%#v", stampedLabels)
 	}
 
-	pendingMemberships = []IdentityMembership{{
+	pendingMemberships = []identity.Membership{{
 		ID: "membership-invite-1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme Org",
 		UserID: "user-invitee", RoleSlugs: []string{"viewer"}, Confirmed: false, InvitedAt: now,
 	}}
@@ -524,34 +528,34 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 
 func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
 	ctx := context.Background()
-	identity := &fakeIdentityStore{}
-	aff := NewAffiliation(identity, NewMemoryStore(), nil, nil, nil)
+	idp := &identitytest.Store{}
+	aff := NewAffiliation(idp, NewMemoryStore(), nil, nil, nil)
 
-	identity.listUserMembershipsFunc = func(ctx context.Context, userID string) ([]IdentityMembership, error) {
-		return []IdentityMembership{{
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
+		return []identity.Membership{{
 			ID: "m1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme",
 			UserID: userID, RoleSlugs: []string{"viewer"}, IsOrgAdmin: true, Confirmed: false,
 		}}, nil
 	}
 	var deleted string
-	identity.deleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
+	idp.DeleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
 		deleted = orgSlug + ":" + membershipID
 		return nil
 	}
-	identity.addOrganizationUserByIDAsAdminFunc = func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+	idp.AddOrganizationUserByIDAsAdminFunc = func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 		if !isOrgAdmin || len(roleSlugs) != 1 || roleSlugs[0] != "viewer" {
 			t.Fatalf("grant roles=%v admin=%v", roleSlugs, isOrgAdmin)
 		}
-		return IdentityMembership{ID: "m2", Confirmed: true}, nil
+		return identity.Membership{ID: "m2", Confirmed: true}, nil
 	}
-	identity.updateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (IdentityUser, error) {
-		return IdentityUser{ID: userID, Labels: labels}, nil
+	idp.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+		return identity.User{ID: userID, Labels: labels}, nil
 	}
-	identity.getUserByIDFunc = func(ctx context.Context, userID string) (IdentityUser, error) {
-		return IdentityUser{ID: userID, Email: "a@example.com"}, nil
+	idp.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
+		return identity.User{ID: userID, Email: "a@example.com"}, nil
 	}
 
-	user := IdentityUser{ID: "user-1", Email: "a@example.com"}
+	user := identity.User{ID: "user-1", Email: "a@example.com"}
 	invites, err := aff.ListPendingInvitesForUser(ctx, user.ID)
 	if err != nil || len(invites) != 1 || !invites[0].IsOrgAdmin {
 		t.Fatalf("invites=%#v err=%v", invites, err)

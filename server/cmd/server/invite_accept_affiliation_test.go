@@ -8,6 +8,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
@@ -16,19 +20,19 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 	t.Run("cross-org affiliated rejects without AcceptInvite", func(t *testing.T) {
 		acceptCalled := false
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-					return IdentityUser{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
+			identity: &identitytest.Store{
+				GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+					return identity.User{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
 				},
-				getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
+				GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
 					if slug != "acme" {
-						return nil, ErrIdentityNotFound
+						return nil, identity.ErrNotFound
 					}
-					return &IdentityOrg{ID: "team-acme", Slug: "acme", Name: "Acme"}, nil
+					return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme"}, nil
 				},
-				acceptInviteFunc: func(_ context.Context, _, _, _, _ string) (IdentitySession, error) {
+				AcceptInviteFunc: func(_ context.Context, _, _, _, _ string) (identity.Session, error) {
 					acceptCalled = true
-					return IdentitySession{}, errors.New("should not be called")
+					return identity.Session{}, errors.New("should not be called")
 				},
 			},
 			store: NewMemoryStore(),
@@ -52,22 +56,22 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 	t.Run("same-org affiliated allows AcceptInvite", func(t *testing.T) {
 		acceptCalled := false
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-					return IdentityUser{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
+			identity: &identitytest.Store{
+				GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+					return identity.User{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
 				},
-				getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
+				GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
 					if slug != "acme" {
-						return nil, ErrIdentityNotFound
+						return nil, identity.ErrNotFound
 					}
-					return &IdentityOrg{ID: "team-acme", Slug: "acme", Name: "Acme"}, nil
+					return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme"}, nil
 				},
-				acceptInviteFunc: func(_ context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
+				AcceptInviteFunc: func(_ context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 					acceptCalled = true
-					return fakeIdentitySession("invite-session", userID, now.Add(24*time.Hour)), nil
+					return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", PasswordSet: true}, nil
+				GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", PasswordSet: true}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -88,16 +92,16 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 	t.Run("unaffiliated allows AcceptInvite", func(t *testing.T) {
 		acceptCalled := false
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-					return IdentityUser{ID: userID, Email: "new@example.com"}, nil
+			identity: &identitytest.Store{
+				GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+					return identity.User{ID: userID, Email: "new@example.com"}, nil
 				},
-				acceptInviteFunc: func(_ context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
+				AcceptInviteFunc: func(_ context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 					acceptCalled = true
-					return fakeIdentitySession("invite-session", userID, now.Add(24*time.Hour)), nil
+					return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(_ context.Context, _ string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: "new@example.com", PasswordSet: true}, nil
+				GetCurrentUserFunc: func(_ context.Context, _ string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: "new@example.com", PasswordSet: true}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -118,16 +122,16 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 	t.Run("get organization by slug failure returns 500", func(t *testing.T) {
 		acceptCalled := false
 		server := &Server{
-			identity: &fakeIdentityStore{
-				getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-					return IdentityUser{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
+			identity: &identitytest.Store{
+				GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+					return identity.User{ID: userID, Email: "member@example.com", OrgSlug: "acme"}, nil
 				},
-				getOrganizationBySlugFunc: func(_ context.Context, _ string) (*IdentityOrg, error) {
+				GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
 					return nil, errors.New("get org by slug down")
 				},
-				acceptInviteFunc: func(_ context.Context, _, _, _, _ string) (IdentitySession, error) {
+				AcceptInviteFunc: func(_ context.Context, _, _, _, _ string) (identity.Session, error) {
 					acceptCalled = true
-					return IdentitySession{}, errors.New("should not be called")
+					return identity.Session{}, errors.New("should not be called")
 				},
 			},
 			store: NewMemoryStore(),

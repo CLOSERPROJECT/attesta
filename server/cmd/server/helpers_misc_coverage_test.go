@@ -11,6 +11,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHelperCoverageBranches(t *testing.T) {
@@ -39,9 +43,9 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		tmpl:       template.Must(template.New("platform-admin-test").Parse(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`)),
-		identity: &fakeIdentityStore{
-			listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
-				return []IdentityOrg{
+		identity: &identitytest.Store{
+			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
+				return []identity.Org{
 					{ID: "team-2", Slug: "beta", Name: "Acme"},
 					{ID: "team-1", Slug: "alpha", Name: "Acme"},
 				}, nil

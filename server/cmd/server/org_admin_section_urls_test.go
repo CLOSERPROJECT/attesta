@@ -8,6 +8,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
@@ -15,35 +19,35 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 	return &Server{
 		authorizer: fakeAuthorizer{},
 		store:      NewMemoryStore(),
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{
 					ID:         "user-1",
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
-					Labels:     []string{identityOrgAdminLabel},
+					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
 			},
-			getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
-				org := IdentityOrg{
+			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+				org := identity.Org{
 					ID:    "team-1",
 					Slug:  "acme",
 					Name:  "Acme Org",
-					Roles: []IdentityRole{{Slug: "approver", Name: "Approver"}},
+					Roles: []identity.Role{{Slug: "approver", Name: "Approver"}},
 				}
 				return &org, nil
 			},
-			listOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]IdentityUser, error) {
-				return []IdentityUser{
-					{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+				return []identity.User{
+					{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
 				}, nil
 			},
-			listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return nil, nil
 			},
 		},

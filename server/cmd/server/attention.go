@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // StreamAttentionItem is an active Stream instance whose next actionable Task
@@ -46,7 +48,7 @@ func (a *Attention) WithYourTurnStreams(source yourTurnStreamSource) *Attention 
 // for their Organization); your-turn Stream instances (affiliated Members / Org admins);
 // pending Organization creation requests (platform admin).
 // Waiting never contributes. Platform admins do not get stream Attention here.
-func (a *Attention) HasAttention(ctx context.Context, user IdentityUser) (bool, error) {
+func (a *Attention) HasAttention(ctx context.Context, user identity.User) (bool, error) {
 	if a == nil || a.affiliation == nil {
 		return false, nil
 	}
@@ -84,7 +86,7 @@ func (a *Attention) HasAttention(ctx context.Context, user IdentityUser) (bool, 
 // PendingOrganizationCreationRequests returns Organization-creation Attention
 // items for a platform admin. Empty when the user is not a platform admin or
 // the queue is empty. Waiting never appears here.
-func (a *Attention) PendingOrganizationCreationRequests(ctx context.Context, user IdentityUser) ([]OrganizationCreationRequest, error) {
+func (a *Attention) PendingOrganizationCreationRequests(ctx context.Context, user identity.User) ([]OrganizationCreationRequest, error) {
 	if a == nil || a.affiliation == nil {
 		return nil, nil
 	}
@@ -97,7 +99,7 @@ func (a *Attention) PendingOrganizationCreationRequests(ctx context.Context, use
 // PendingJoinRequests returns Join-request Attention items for an Org admin's
 // Organization. Empty when the user lacks Org admin standing, has no OrgSlug,
 // or the queue is empty. Waiting never appears here.
-func (a *Attention) PendingJoinRequests(ctx context.Context, user IdentityUser) ([]JoinRequest, error) {
+func (a *Attention) PendingJoinRequests(ctx context.Context, user identity.User) ([]JoinRequest, error) {
 	if a == nil || a.affiliation == nil {
 		return nil, nil
 	}
@@ -111,29 +113,29 @@ func (a *Attention) PendingJoinRequests(ctx context.Context, user IdentityUser) 
 	return a.affiliation.ListPendingJoinRequests(ctx, orgSlug)
 }
 
-func (a *Attention) HasPendingStreamActions(ctx context.Context, user IdentityUser) (bool, error) {
+func (a *Attention) HasPendingStreamActions(ctx context.Context, user identity.User) (bool, error) {
 	if !a.hasStreamAttention(user) {
 		return false, nil
 	}
 	return a.streams.HasYourTurn(ctx, accountUserForStreamAttention(user))
 }
 
-func (a *Attention) hasStreamAttention(user IdentityUser) bool {
+func (a *Attention) hasStreamAttention(user identity.User) bool {
 	return a != nil && a.streams != nil && a.affiliation != nil && !user.IsPlatformAdmin && a.affiliation.IsAffiliated(user)
 }
 
 // PendingStreamActions returns your-turn Stream Attention items for affiliated
 // Members and Org admins. Empty for platform admins, unaffiliated users, or when
 // no active instance has an actionable Task for the user. Upcoming is excluded.
-func (a *Attention) PendingStreamActions(ctx context.Context, user IdentityUser) ([]StreamAttentionItem, error) {
+func (a *Attention) PendingStreamActions(ctx context.Context, user identity.User) ([]StreamAttentionItem, error) {
 	if !a.hasStreamAttention(user) {
 		return nil, nil
 	}
 	return a.streams.ListYourTurn(ctx, accountUserForStreamAttention(user))
 }
 
-func accountUserForStreamAttention(user IdentityUser) *AccountUser {
-	roleSlugs := decodeIdentityRoleLabels(user.Labels)
+func accountUserForStreamAttention(user identity.User) *AccountUser {
+	roleSlugs := identity.DecodeIdentityRoleLabels(user.Labels)
 	if user.IsOrgAdmin {
 		roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
 	}

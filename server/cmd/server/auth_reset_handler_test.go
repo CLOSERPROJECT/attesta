@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func resetTemplates() *template.Template {
@@ -33,8 +37,8 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	var recoveryEmail string
 	var recoveryURL string
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
+		identity: &identitytest.Store{
+			CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
 				recoveryEmail = email
 				recoveryURL = redirectURL
 				return nil
@@ -91,14 +95,14 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 	var updatedSecret string
 	var updatedPassword string
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
-			updateCurrentPasswordFunc: func(ctx context.Context, sessionSecret, password string) error {
+			UpdateCurrentPasswordFunc: func(ctx context.Context, sessionSecret, password string) error {
 				updatedSecret = sessionSecret
 				updatedPassword = password
 				return nil
@@ -128,7 +132,7 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 
 func TestHandleInvitePasswordBranches(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
-	baseServer := func(identity *fakeIdentityStore) *Server {
+	baseServer := func(identity *identitytest.Store) *Server {
 		return &Server{
 			identity:    identity,
 			tmpl:        invitePasswordTemplates(),
@@ -138,12 +142,12 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	}
 
 	t.Run("get renders form", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		server := baseServer(&identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
 		})
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
@@ -158,12 +162,12 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("password mismatch", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		server := baseServer(&identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
 		})
 		req := httptest.NewRequest(http.MethodPost, "/invite/password", strings.NewReader("password=one&confirm_password=two"))
@@ -179,14 +183,14 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("update password failure", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		server := baseServer(&identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
-			updateCurrentPasswordFunc: func(ctx context.Context, sessionSecret, password string) error {
+			UpdateCurrentPasswordFunc: func(ctx context.Context, sessionSecret, password string) error {
 				return errors.New("boom")
 			},
 		})
@@ -203,12 +207,12 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		server := baseServer(&identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
 		})
 		req := httptest.NewRequest(http.MethodPut, "/invite/password", nil)
@@ -235,7 +239,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("unauthenticated redirects", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{})
+		server := baseServer(&identitytest.Store{})
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
@@ -247,12 +251,12 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("short password", func(t *testing.T) {
-		server := baseServer(&fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+		server := baseServer(&identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", OrgSlug: "acme", PasswordSet: false}, nil
 			},
 		})
 		req := httptest.NewRequest(http.MethodPost, "/invite/password", strings.NewReader("password=short&confirm_password=short"))
@@ -275,14 +279,14 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	var establishedUserID string
 	var establishedVerified bool
 	server := &Server{
-		identity: &fakeIdentityStore{
-			completeRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
+		identity: &identitytest.Store{
+			CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 				completedUserID = userID
 				completedSecret = secret
 				completedPassword = password
 				return nil
 			},
-			updateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
+			UpdateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
 				establishedUserID = userID
 				establishedVerified = verified
 				return nil
@@ -313,7 +317,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 
 func TestHandleResetSetBranches(t *testing.T) {
 	t.Run("confirm get renders form", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -326,7 +330,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("missing params", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -336,7 +340,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("short password", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=short&confirm_password=short"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -349,7 +353,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	t.Run("password mismatch", func(t *testing.T) {
 		byLocale, cats := parseTestLocaleTemplates(t)
 		server := &Server{
-			identity:     &fakeIdentityStore{},
+			identity:     &identitytest.Store{},
 			tmpl:         byLocale[defaultLocale],
 			tmplByLocale: byLocale,
 			catalogs:     cats,
@@ -366,7 +370,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodPut, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -377,8 +381,8 @@ func TestHandleResetSetBranches(t *testing.T) {
 
 	t.Run("completion failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				completeRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
+			identity: &identitytest.Store{
+				CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 					return errors.New("boom")
 				},
 			},
@@ -396,11 +400,11 @@ func TestHandleResetSetBranches(t *testing.T) {
 
 	t.Run("establish failure fails closed", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				completeRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
+			identity: &identitytest.Store{
+				CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 					return nil
 				},
-				updateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
+				UpdateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
 					return errors.New("establish boom")
 				},
 			},
@@ -420,7 +424,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("legacy reset path removed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/legacy-token", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -451,7 +455,7 @@ func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
 }
 
 func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/reset", nil)
 	rec := httptest.NewRecorder()
 	server.newMux().ServeHTTP(rec, req)
@@ -462,7 +466,7 @@ func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
 }
 
 func TestHandleResetRequestInvalidForm(t *testing.T) {
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("%zz"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -476,9 +480,9 @@ func TestHandleResetRequestInvalidForm(t *testing.T) {
 func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 	t.Run("missing identity redirects to neutral notice", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
-					return ErrIdentityNotFound
+			identity: &identitytest.Store{
+				CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
+					return identity.ErrNotFound
 				},
 			},
 			tmpl: resetTemplates(),
@@ -500,8 +504,8 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 
 	t.Run("recovery failure renders error", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
+			identity: &identitytest.Store{
+				CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
 					return errors.New("boom")
 				},
 			},
@@ -537,7 +541,7 @@ func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid post form", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()

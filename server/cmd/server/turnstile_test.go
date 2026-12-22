@@ -7,6 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
@@ -133,9 +137,9 @@ func TestRequestRemoteIP(t *testing.T) {
 func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 	called := false
 	server := &Server{
-		identity: &fakeIdentityStore{createEmailPasswordSessionFunc: func(context.Context, string, string) (IdentitySession, error) {
+		identity: &identitytest.Store{CreateEmailPasswordSessionFunc: func(context.Context, string, string) (identity.Session, error) {
 			called = true
-			return IdentitySession{}, nil
+			return identity.Session{}, nil
 		}},
 		tmpl:               testTemplates(),
 		turnstileSiteKey:   "site-key",
@@ -158,9 +162,9 @@ func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) {
 	called := false
 	server := &Server{
-		identity: &fakeIdentityStore{createAccountFunc: func(context.Context, string, string, string) (IdentityUser, error) {
+		identity: &identitytest.Store{CreateAccountFunc: func(context.Context, string, string, string) (identity.User, error) {
 			called = true
-			return IdentityUser{}, nil
+			return identity.User{}, nil
 		}},
 		tmpl:               testTemplates(),
 		turnstileSiteKey:   "site-key",

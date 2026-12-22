@@ -6,6 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
@@ -15,7 +19,7 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -40,7 +44,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return time.Now().UTC() },
@@ -62,7 +66,7 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -88,7 +92,7 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -114,7 +118,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -138,8 +142,8 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		identity: &fakeIdentityStore{
-			listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
+		identity: &identitytest.Store{
+			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 				return nil, nil
 			},
 		},

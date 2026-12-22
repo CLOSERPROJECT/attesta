@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 type loginStatusError struct {
@@ -48,11 +52,11 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 	var loginEmail string
 	var loginPassword string
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
+		identity: &identitytest.Store{
+			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				loginEmail = email
 				loginPassword = password
-				return fakeIdentitySession("session-secret", "user-1", now.Add(24*time.Hour)), nil
+				return identitytest.Session("session-secret", "user-1", now.Add(24*time.Hour)), nil
 			},
 		},
 		tmpl: testTemplates(),
@@ -95,12 +99,12 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 
 	t.Run("unaffiliated next home goes to onboarding", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("login-session", "user-1", now.Add(24*time.Hour)), nil
+			identity: &identitytest.Store{
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("login-session", "user-1", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -127,12 +131,12 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 
 	t.Run("unaffiliated explicit next still wins", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("login-session-next", "user-1", now.Add(24*time.Hour)), nil
+			identity: &identitytest.Store{
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("login-session-next", "user-1", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -159,12 +163,12 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 
 	t.Run("affiliated next home stays home", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("login-session-affiliated", "user-2", now.Add(24*time.Hour)), nil
+			identity: &identitytest.Store{
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("login-session-affiliated", "user-2", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active", EmailVerified: true}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active", EmailVerified: true}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -191,13 +195,13 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 
 	t.Run("unverified goes to verification waiting", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				respectEmailVerified: true,
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("login-session-unverified", "user-3", now.Add(24*time.Hour)), nil
+			identity: &identitytest.Store{
+				RespectEmailVerified: true,
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("login-session-unverified", "user-3", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-3", Email: "pending@example.com", Status: "active", EmailVerified: false}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-3", Email: "pending@example.com", Status: "active", EmailVerified: false}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -356,8 +360,8 @@ func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 func TestHandleLogoutClearsSession(t *testing.T) {
 	var deletedSecret string
 	server := &Server{
-		identity: &fakeIdentityStore{
-			deleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
+		identity: &identitytest.Store{
+			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
 				deletedSecret = sessionSecret
 				return nil
 			},
@@ -391,8 +395,8 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 
 	var deleteCalls int
 	server := &Server{
-		identity: &fakeIdentityStore{
-			deleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
+		identity: &identitytest.Store{
+			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
 				deleteCalls++
 				return nil
 			},
@@ -470,7 +474,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 func TestHandleLoginPageShowsSignupWhenEnabled(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
 	tmpl := parseTestTemplates(t)
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: tmpl}
+	server := &Server{identity: &identitytest.Store{}, tmpl: tmpl}
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	rec := httptest.NewRecorder()
@@ -504,15 +508,15 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret != "session-auth-login" {
-					return IdentitySession{}, ErrIdentityUnauthorized
+					return identity.Session{}, identity.ErrUnauthorized
 				}
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "u-auth-login@example.com", Status: "active", EmailVerified: true}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "u-auth-login@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -536,9 +540,9 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-				return IdentitySession{}, ErrIdentityUnauthorized
+		identity: &identitytest.Store{
+			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+				return identity.Session{}, identity.ErrUnauthorized
 			},
 		},
 		tmplByLocale: byLocale,
@@ -566,9 +570,9 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-				return IdentitySession{}, loginStatusError{status: http.StatusBadRequest}
+		identity: &identitytest.Store{
+			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+				return identity.Session{}, loginStatusError{status: http.StatusBadRequest}
 			},
 		},
 		tmplByLocale: byLocale,
@@ -610,7 +614,7 @@ func TestHandleLoginIdentityUnavailable(t *testing.T) {
 }
 
 func TestHandleLogoutWithoutCookieStillRedirects(t *testing.T) {
-	server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
 	rec := httptest.NewRecorder()
 	server.newMux().ServeHTTP(rec, req)
@@ -621,7 +625,7 @@ func TestHandleLogoutWithoutCookieStillRedirects(t *testing.T) {
 
 func TestHandleLogoutBranches(t *testing.T) {
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/logout", nil)
 		rec := httptest.NewRecorder()
 
@@ -633,7 +637,7 @@ func TestHandleLogoutBranches(t *testing.T) {
 	})
 
 	t.Run("secure cookie follows forwarded proto", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/logout", nil)
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()
@@ -652,9 +656,9 @@ func TestHandleLogoutBranches(t *testing.T) {
 
 func TestHandleLoginFailureReturnsServerError(t *testing.T) {
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-				return IdentitySession{}, errors.New("boom")
+		identity: &identitytest.Store{
+			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+				return identity.Session{}, errors.New("boom")
 			},
 		},
 		tmpl: testTemplates(),
@@ -683,9 +687,9 @@ func TestHandleLoginMethodNotAllowed(t *testing.T) {
 
 func TestHandleLoginWriteSessionCookieFailure(t *testing.T) {
 	server := &Server{
-		identity: &fakeIdentityStore{
-			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-				return IdentitySession{UserID: "user-1", ExpiresAt: time.Now().Add(time.Hour)}, nil
+		identity: &identitytest.Store{
+			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+				return identity.Session{UserID: "user-1", ExpiresAt: time.Now().Add(time.Hour)}, nil
 			},
 		},
 		tmpl: testTemplates(),
@@ -735,12 +739,12 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(time.Hour)), nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "u1@example.com", Status: "active", EmailVerified: true}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "u1@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -763,7 +767,7 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 
 func TestHandleSignupRejectsMissingName(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: testTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: testTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -780,7 +784,7 @@ func TestHandleSignupRejectsMissingName(t *testing.T) {
 
 func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: testTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: testTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=short&confirm_password=short"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -797,7 +801,7 @@ func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 
 func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: testTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: testTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=other-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -814,7 +818,7 @@ func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 
 func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &fakeIdentityStore{}, tmpl: testTemplates(), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, tmpl: testTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -854,20 +858,20 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 		var sessionEmail string
 		var sessionPassword string
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					createdEmail = email
 					createdPassword = password
 					createdName = name
-					return IdentityUser{ID: "user-1", Email: email, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
 				},
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					sessionEmail = email
 					sessionPassword = password
-					return fakeIdentitySession("signup-session", "user-1", now.Add(24*time.Hour)), nil
+					return identitytest.Session("signup-session", "user-1", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: "new@example.com", Status: "active"}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: "new@example.com", Status: "active"}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -900,15 +904,15 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 
 	t.Run("existing org membership redirects to verification waiting", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
-					return IdentityUser{}, ErrIdentityUnauthorized
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
+					return identity.User{}, identity.ErrUnauthorized
 				},
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("signup-session-org", "user-2", now.Add(24*time.Hour)), nil
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("signup-session-org", "user-2", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active"}, nil
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active"}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -936,9 +940,9 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 
 	t.Run("create account failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
-					return IdentityUser{}, errors.New("boom")
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
+					return identity.User{}, errors.New("boom")
 				},
 			},
 			tmpl: testTemplates(),
@@ -957,15 +961,15 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 
 	t.Run("load current user failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: email, Status: "active"}, nil
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
 				},
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return fakeIdentitySession("signup-session", "user-1", now.Add(24*time.Hour)), nil
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identitytest.Session("signup-session", "user-1", now.Add(24*time.Hour)), nil
 				},
-				getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-					return IdentityUser{}, errors.New("boom")
+				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+					return identity.User{}, errors.New("boom")
 				},
 			},
 			tmpl: testTemplates(),
@@ -1000,7 +1004,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid form", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: testTemplates(), now: func() time.Time { return now }}
+		server := &Server{identity: &identitytest.Store{}, tmpl: testTemplates(), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -1014,12 +1018,12 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 
 	t.Run("create session failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: email, Status: "active"}, nil
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
 				},
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return IdentitySession{}, errors.New("boom")
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identity.Session{}, errors.New("boom")
 				},
 			},
 			tmpl: testTemplates(),
@@ -1038,12 +1042,12 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 
 	t.Run("write session cookie failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				createAccountFunc: func(ctx context.Context, email, password, name string) (IdentityUser, error) {
-					return IdentityUser{ID: "user-1", Email: email, Status: "active"}, nil
+			identity: &identitytest.Store{
+				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
+					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
 				},
-				createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
-					return IdentitySession{UserID: "user-1", ExpiresAt: now.Add(24 * time.Hour)}, nil
+				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
+					return identity.Session{UserID: "user-1", ExpiresAt: now.Add(24 * time.Hour)}, nil
 				},
 			},
 			tmpl: testTemplates(),

@@ -5,6 +5,10 @@ import (
 	"html/template"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func testTemplates() *template.Template {
@@ -39,7 +43,7 @@ func testTemplates() *template.Template {
 `))
 }
 
-func identityUserFromAccountUser(user AccountUser) IdentityUser {
+func identityUserFromAccountUser(user AccountUser) identity.User {
 	orgSlug := strings.TrimSpace(user.OrgSlug)
 	identityUserID := firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email))
 	labels := make([]string, 0, len(user.RoleSlugs))
@@ -49,12 +53,12 @@ func identityUserFromAccountUser(user AccountUser) IdentityUser {
 			isOrgAdmin = true
 			continue
 		}
-		labels = append(labels, encodeIdentityRoleLabel(roleSlug))
+		labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
 	}
 	if isOrgAdmin {
-		labels = append(labels, identityOrgAdminLabel)
+		labels = append(labels, identity.IdentityOrgAdminLabel)
 	}
-	return IdentityUser{
+	return identity.User{
 		ID:            identityUserID,
 		Email:         strings.TrimSpace(user.Email),
 		OrgSlug:       orgSlug,
@@ -65,22 +69,22 @@ func identityUserFromAccountUser(user AccountUser) IdentityUser {
 	}
 }
 
-func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *fakeIdentityStore {
-	return &fakeIdentityStore{
+func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *identitytest.Store {
+	return &identitytest.Store{
 		// Default respectEmailVerified=false force-verifies GetCurrentUser so app-flow
 		// fixtures need not set AccountUser.EmailVerified. Tests that need unverified
 		// sessions use testIdentityForSessionsRespectingEmailVerified.
-		getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
+		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 			user, ok := sessions[strings.TrimSpace(sessionSecret)]
 			if !ok {
-				return IdentitySession{}, ErrIdentityUnauthorized
+				return identity.Session{}, identity.ErrUnauthorized
 			}
-			return fakeIdentitySession(sessionSecret, firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email), user.ID.Hex()), now.Add(24*time.Hour)), nil
+			return identitytest.Session(sessionSecret, firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email), user.ID.Hex()), now.Add(24*time.Hour)), nil
 		},
-		getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
+		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
 			user, ok := sessions[strings.TrimSpace(sessionSecret)]
 			if !ok {
-				return IdentityUser{}, ErrIdentityUnauthorized
+				return identity.User{}, identity.ErrUnauthorized
 			}
 			return identityUserFromAccountUser(user), nil
 		},
@@ -89,9 +93,9 @@ func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *fa
 
 // testIdentityForSessionsRespectingEmailVerified honors AccountUser.EmailVerified
 // (including false) instead of force-verifying GetCurrentUser.
-func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[string]AccountUser) *fakeIdentityStore {
+func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[string]AccountUser) *identitytest.Store {
 	identity := testIdentityForSessions(now, sessions)
-	identity.respectEmailVerified = true
+	identity.RespectEmailVerified = true
 	return identity
 }
 

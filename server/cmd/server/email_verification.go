@@ -2,15 +2,17 @@ package main
 
 import (
 	"context"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // EmailVerification owns email-verification domain queries and commands:
 // start (send), complete (link), and establish-from-mailbox-proof (invite accept / recovery).
 type EmailVerification struct {
-	identity IdentityStore
+	identity identity.Store
 }
 
-func NewEmailVerification(identity IdentityStore) *EmailVerification {
+func NewEmailVerification(identity identity.Store) *EmailVerification {
 	return &EmailVerification{identity: identity}
 }
 

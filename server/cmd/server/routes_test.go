@@ -20,6 +20,10 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -662,51 +666,51 @@ func appUnderTest(t *testing.T) routesApp {
 	} {
 		people[visitor], sessions[visitor] = user, visitor
 	}
-	identity := testIdentityForSessionsRespectingEmailVerified(now, people)
-	currentUser := identity.getCurrentUserFunc
-	identity.getCurrentUserFunc = func(ctx context.Context, secret string) (IdentityUser, error) {
+	idp := testIdentityForSessionsRespectingEmailVerified(now, people)
+	currentUser := idp.GetCurrentUserFunc
+	idp.GetCurrentUserFunc = func(ctx context.Context, secret string) (identity.User, error) {
 		user, err := currentUser(ctx, secret)
 		user.MembershipID = "membership of " + user.Email
 		return user, err
 	}
-	identity.getUserByIDFunc = func(ctx context.Context, id string) (IdentityUser, error) {
+	idp.GetUserByIDFunc = func(ctx context.Context, id string) (identity.User, error) {
 		if id != "new@example.test" {
-			return IdentityUser{}, ErrIdentityNotFound
+			return identity.User{}, identity.ErrNotFound
 		}
 		return currentUser(ctx, "invited")
 	}
-	identity.completeEmailVerificationFunc = func(_ context.Context, _, secret string) error {
+	idp.CompleteEmailVerificationFunc = func(_ context.Context, _, secret string) error {
 		if secret != "right" {
-			return ErrIdentityUnauthorized
+			return identity.ErrUnauthorized
 		}
 		return nil
 	}
-	identity.acceptInviteFunc = func(_ context.Context, _, _, userID, secret string) (IdentitySession, error) {
+	idp.AcceptInviteFunc = func(_ context.Context, _, _, userID, secret string) (identity.Session, error) {
 		if secret != "right" {
-			return IdentitySession{}, ErrIdentityUnauthorized
+			return identity.Session{}, identity.ErrUnauthorized
 		}
-		return fakeIdentitySession("invited", userID, now.Add(time.Hour)), nil
+		return identitytest.Session("invited", userID, now.Add(time.Hour)), nil
 	}
-	organizations := []IdentityOrg{
+	organizations := []identity.Org{
 		{ID: "acme", Slug: "acme", Name: "Acme", LogoFileID: "acme-logo"},
 		{ID: "other", Slug: "other", Name: "Other", LogoFileID: "other-logo"},
 	}
-	identity.listOrganizationsFunc = func(context.Context) ([]IdentityOrg, error) { return organizations, nil }
-	identity.getOrganizationBySlugFunc = func(_ context.Context, slug string) (*IdentityOrg, error) {
+	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) { return organizations, nil }
+	idp.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
 		for _, o := range organizations {
 			if o.Slug == slug {
 				return &o, nil
 			}
 		}
-		return nil, ErrIdentityNotFound
+		return nil, identity.ErrNotFound
 	}
-	identity.getOrganizationLogoFunc = func(_ context.Context, id string) (IdentityFile, error) {
+	idp.GetOrganizationLogoFunc = func(_ context.Context, id string) (identity.File, error) {
 		if id != "acme-logo" && id != "other-logo" {
-			return IdentityFile{}, ErrIdentityNotFound
+			return identity.File{}, identity.ErrNotFound
 		}
-		return IdentityFile{ID: id, ContentType: "image/png", Data: []byte(id)}, nil
+		return identity.File{ID: id, ContentType: "image/png", Data: []byte(id)}, nil
 	}
-	server.identity = identity
+	server.identity = idp
 	sessions["Platform Admin"] = platformAdminSessionValue()
 
 	acme, other := org.Scope{Org: "acme", Stream: "acme-stage"}, org.Scope{Org: "other", Stream: "other-stage"}

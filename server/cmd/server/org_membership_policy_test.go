@@ -1,6 +1,7 @@
 package main
 
 import "testing"
+import "github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 func TestCountOrgAdmins(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
@@ -8,13 +9,13 @@ func TestCountOrgAdmins(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		users []IdentityUser
+		users []identity.User
 		want  int
 	}{
 		{name: "empty", want: 0},
 		{
 			name: "counts org admins only",
-			users: []IdentityUser{
+			users: []identity.User{
 				{ID: "a", IsOrgAdmin: true},
 				{ID: "m", IsOrgAdmin: false},
 				{ID: "b", IsOrgAdmin: true},
@@ -23,7 +24,7 @@ func TestCountOrgAdmins(t *testing.T) {
 		},
 		{
 			name: "skips platform admin identity users",
-			users: []IdentityUser{
+			users: []identity.User{
 				{ID: "a", Email: "owner@example.com", IsOrgAdmin: true},
 				{ID: "p", Email: "admin@example.com", IsOrgAdmin: true},
 			},

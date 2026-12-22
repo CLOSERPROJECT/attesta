@@ -6,6 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestFlashCodeFromURLNoticeUsesCatalogKeysOnly(t *testing.T) {
@@ -21,7 +25,7 @@ func TestFlashCodeFromURLNoticeUsesCatalogKeysOnly(t *testing.T) {
 }
 
 func TestEmailVerificationAllowsAppAccess(t *testing.T) {
-	ev := NewEmailVerification(&fakeIdentityStore{})
+	ev := NewEmailVerification(&identitytest.Store{})
 
 	cases := []struct {
 		name string
@@ -63,21 +67,21 @@ func TestEmailVerificationComplete(t *testing.T) {
 		},
 		{
 			name:       "get user error",
-			getUserErr: ErrIdentityNotFound,
-			wantErr:    ErrIdentityNotFound,
+			getUserErr: identity.ErrNotFound,
+			wantErr:    identity.ErrNotFound,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			completeCalled := false
-			identity := &fakeIdentityStore{
-				getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
+			identity := &identitytest.Store{
+				GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
 					if tc.getUserErr != nil {
-						return IdentityUser{}, tc.getUserErr
+						return identity.User{}, tc.getUserErr
 					}
-					return IdentityUser{ID: userID, EmailVerified: tc.emailVerified}, nil
+					return identity.User{ID: userID, EmailVerified: tc.emailVerified}, nil
 				},
-				completeEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
+				CompleteEmailVerificationFunc: func(_ context.Context, userID, secret string) error {
 					completeCalled = true
 					if userID != "user-1" || secret != "secret-1" {
 						t.Fatalf("CompleteEmailVerification args = %q %q", userID, secret)

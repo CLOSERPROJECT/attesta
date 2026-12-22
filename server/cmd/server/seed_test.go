@@ -11,17 +11,21 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestSeedEmptyOnlyNoopsWhenMarkerOrgExists(t *testing.T) {
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
-	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
+	idp := newSeedFakeIdentity()
+	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 
 	err := Seed(t.Context(), SeedDeps{
-		Identity: identity,
+		Identity: idp,
 		Store:    store,
 	})
 	if err != nil {
@@ -131,11 +135,11 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 func TestSeedDemoIdentityMemberWithoutOrgAdmin(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	identity := newSeedFakeIdentity()
+	idp := newSeedFakeIdentity()
 	fixture := demoFixture{
 		Orgs: []demoFixtureOrg{{
 			Name:  "Feragame",
-			Roles: []IdentityRole{{Slug: "logistic", Name: "Logistic"}},
+			Roles: []identity.Role{{Slug: "logistic", Name: "Logistic"}},
 		}},
 		Users: []demoFixtureUser{{
 			Email:    demoLogisticUserEmail,
@@ -146,17 +150,17 @@ func TestSeedDemoIdentityMemberWithoutOrgAdmin(t *testing.T) {
 			},
 		}},
 	}
-	if err := seedDemoIdentity(ctx, identity, fixture, false); err != nil {
+	if err := seedDemoIdentity(ctx, idp, fixture, false); err != nil {
 		t.Fatalf("seedDemoIdentity: %v", err)
 	}
-	user, err := identity.GetUserByEmail(ctx, demoLogisticUserEmail)
+	user, err := idp.GetUserByEmail(ctx, demoLogisticUserEmail)
 	if err != nil {
 		t.Fatalf("GetUserByEmail: %v", err)
 	}
 	if user.IsOrgAdmin {
 		t.Fatalf("operator must not be org-admin, labels=%v", user.Labels)
 	}
-	memberships, err := identity.ListOrganizationMemberships(ctx, demoFeragameOrgSlug)
+	memberships, err := idp.ListOrganizationMemberships(ctx, demoFeragameOrgSlug)
 	if err != nil {
 		t.Fatalf("ListOrganizationMemberships: %v", err)
 	}
@@ -245,9 +249,9 @@ func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
+	idp := newSeedFakeIdentity()
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:  identity,
+		Identity:  idp,
 		Store:     store,
 		ConfigDir: writeSeedTestConfigDir(t),
 	}); err != nil {
@@ -264,20 +268,20 @@ func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 		"3": {"qainspector"},
 	} {
 		slug, email := "organization-"+n, "admin@org"+n+".com"
-		org, err := identity.GetOrganizationBySlug(t.Context(), slug)
+		org, err := idp.GetOrganizationBySlug(t.Context(), slug)
 		if err != nil {
 			t.Fatalf("%s: %v", slug, err)
 		}
 		for _, role := range wantRoles {
-			if !slices.ContainsFunc(org.Roles, func(r IdentityRole) bool { return r.Slug == role }) {
+			if !slices.ContainsFunc(org.Roles, func(r identity.Role) bool { return r.Slug == role }) {
 				t.Errorf("%s roles = %v, missing %s", slug, org.Roles, role)
 			}
 		}
-		memberships, err := identity.ListOrganizationMemberships(t.Context(), slug)
+		memberships, err := idp.ListOrganizationMemberships(t.Context(), slug)
 		if err != nil {
 			t.Fatalf("%s memberships: %v", slug, err)
 		}
-		i := slices.IndexFunc(memberships, func(m IdentityMembership) bool { return m.Email == email })
+		i := slices.IndexFunc(memberships, func(m identity.Membership) bool { return m.Email == email })
 		if i < 0 {
 			t.Fatalf("%s is not a member of %s", email, slug)
 		}
@@ -523,8 +527,8 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 
 func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
-	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
+	idp := newSeedFakeIdentity()
+	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 	domains := org.NewMemoryDomainStore()
@@ -537,13 +541,13 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	identity.deleteOrgFn = func(_ context.Context, orgSlug string) error {
+	idp.deleteOrgFn = func(_ context.Context, orgSlug string) error {
 		t.Fatalf("feragame-config must not touch Appwrite (delete %s)", orgSlug)
 		return nil
 	}
 
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:   identity,
+		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
@@ -552,7 +556,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); !errors.Is(err, ErrIdentityNotFound) {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("feragame Appwrite org must not be created: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -576,7 +580,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 
 func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
+	idp := newSeedFakeIdentity()
 	domains := org.NewMemoryDomainStore()
 	configs := org.NewMemoryConfigStore()
 	passports := org.NewMemoryDPPStore()
@@ -587,13 +591,13 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	identity.deleteOrgFn = func(_ context.Context, orgSlug string) error {
+	idp.deleteOrgFn = func(_ context.Context, orgSlug string) error {
 		t.Fatalf("feragame-domain must not touch Appwrite (delete %s)", orgSlug)
 		return nil
 	}
 
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:   identity,
+		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
@@ -602,7 +606,7 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); !errors.Is(err, ErrIdentityNotFound) {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("feragame Appwrite org must not be created: %v", err)
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
@@ -689,9 +693,9 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
+	idp := newSeedFakeIdentity()
 	// Marker org present — full-stack empty-only would no-op; Feragame identity must still run.
-	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
+	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 	domains := org.NewMemoryDomainStore()
@@ -711,20 +715,20 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	}
 
 	deleted := false
-	identity.deleteOrgFn = func(_ context.Context, orgSlug string) error {
+	idp.deleteOrgFn = func(_ context.Context, orgSlug string) error {
 		if orgSlug == demoFeragameOrgSlug {
 			deleted = true
 		}
 		if orgSlug == demoFixtureMarkerOrgSlug {
 			t.Fatal("feragame-identity must not delete organization-1")
 		}
-		delete(identity.orgs, orgSlug)
-		delete(identity.memberships, orgSlug)
+		delete(idp.orgs, orgSlug)
+		delete(idp.memberships, orgSlug)
 		return nil
 	}
 
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:   identity,
+		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
@@ -736,10 +740,10 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	if !deleted {
 		t.Fatal("expected Feragame org hard delete")
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); err != nil {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); err != nil {
 		t.Fatalf("feragame org missing: %v", err)
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), "organization-2"); !errors.Is(err, ErrIdentityNotFound) {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), "organization-2"); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("orgs 1–3 must not be created: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -772,7 +776,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	for _, email := range []string{
 		demoOrgAdminUserEmail, demoAdministrationUserEmail, demoLogisticUserEmail, demoLineUserEmail,
 	} {
-		if _, err := identity.GetUserByEmail(t.Context(), email); err != nil {
+		if _, err := idp.GetUserByEmail(t.Context(), email); err != nil {
 			t.Fatalf("org user %s: %v", email, err)
 		}
 	}
@@ -783,8 +787,8 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
 	store := NewMemoryStore()
-	identity := newSeedFakeIdentity()
-	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
+	idp := newSeedFakeIdentity()
+	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 	domains := org.NewMemoryDomainStore()
@@ -798,20 +802,20 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	}
 
 	deleted := false
-	identity.deleteOrgFn = func(_ context.Context, orgSlug string) error {
+	idp.deleteOrgFn = func(_ context.Context, orgSlug string) error {
 		if orgSlug == demoFeragameOrgSlug {
 			deleted = true
 		}
 		if orgSlug == demoFixtureMarkerOrgSlug {
 			t.Fatal("feragame-full must not delete organization-1")
 		}
-		delete(identity.orgs, orgSlug)
-		delete(identity.memberships, orgSlug)
+		delete(idp.orgs, orgSlug)
+		delete(idp.memberships, orgSlug)
 		return nil
 	}
 
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:   identity,
+		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
@@ -823,10 +827,10 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	if !deleted {
 		t.Fatal("expected Feragame org hard delete")
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); err != nil {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); err != nil {
 		t.Fatalf("feragame org missing: %v", err)
 	}
-	if _, err := identity.GetOrganizationBySlug(t.Context(), "organization-2"); !errors.Is(err, ErrIdentityNotFound) {
+	if _, err := idp.GetOrganizationBySlug(t.Context(), "organization-2"); !errors.Is(err, identity.ErrNotFound) {
 		t.Fatalf("orgs 1–3 must not be created: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -898,21 +902,21 @@ func TestAppwriteIdentityFromEnvRequiresEnv(t *testing.T) {
 	t.Setenv("APPWRITE_ENDPOINT", "")
 	t.Setenv("APPWRITE_PROJECT_ID", "")
 	t.Setenv("APPWRITE_API_KEY", "")
-	if _, err := appwriteIdentityFromEnv(appwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
+	if _, err := identity.AppwriteIdentityFromEnv(identity.AppwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
 		t.Fatal("expected missing env error")
 	}
 }
 
 func TestAppwriteIdentityFromCredentialsRequiresAll(t *testing.T) {
 	t.Parallel()
-	if _, err := appwriteIdentityFromCredentials(appwriteRuntimeCredentials{}, appwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
+	if _, err := identity.AppwriteIdentityFromCredentials(identity.AppwriteRuntimeCredentials{}, identity.AppwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
 		t.Fatal("expected missing credentials error")
 	}
-	identity, err := appwriteIdentityFromCredentials(appwriteRuntimeCredentials{
+	identity, err := identity.AppwriteIdentityFromCredentials(identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "key",
-	}, appwriteIdentityFromEnvOptions{RequireAll: true})
+	}, identity.AppwriteIdentityFromEnvOptions{RequireAll: true})
 	if err != nil {
 		t.Fatalf("appwriteIdentityFromCredentials: %v", err)
 	}
@@ -944,8 +948,8 @@ func TestSeedCanceledContext(t *testing.T) {
 func TestSeedMarkerLookupGenericError(t *testing.T) {
 	t.Parallel()
 	want := errors.New("appwrite timeout")
-	identity := &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(context.Context, string) (*IdentityOrg, error) {
+	identity := &identitytest.Store{
+		GetOrganizationBySlugFunc: func(context.Context, string) (*identity.Org, error) {
 			return nil, want
 		},
 	}
@@ -981,7 +985,7 @@ func TestSeedCustomFixtureSucceeds(t *testing.T) {
 	fixture := demoFixture{
 		Orgs: []demoFixtureOrg{{
 			Name:  "Organization 1",
-			Roles: []IdentityRole{{Slug: "chemist", Name: "Chemist", Palette: "blue"}},
+			Roles: []identity.Role{{Slug: "chemist", Name: "Chemist", Palette: "blue"}},
 		}},
 		Users: []demoFixtureUser{{
 			Email:         "admin@org1.com",
@@ -1022,11 +1026,11 @@ func TestEnsureDemoFixtureUserErrors(t *testing.T) {
 	t.Run("ensure error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("ensure failed")
-		identity := newSeedFakeIdentity()
-		identity.ensureUserAccountFn = func(context.Context, string, string, string) (IdentityUser, error) {
-			return IdentityUser{}, want
+		idp := newSeedFakeIdentity()
+		idp.ensureUserAccountFn = func(context.Context, string, string, string) (identity.User, error) {
+			return identity.User{}, want
 		}
-		_, err := ensureDemoFixtureUser(ctx, identity, demoFixtureUser{Email: "a@b.com", Password: "pw"})
+		_, err := ensureDemoFixtureUser(ctx, idp, demoFixtureUser{Email: "a@b.com", Password: "pw"})
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1034,14 +1038,14 @@ func TestEnsureDemoFixtureUserErrors(t *testing.T) {
 
 	t.Run("empty id loads by email", func(t *testing.T) {
 		t.Parallel()
-		identity := newSeedFakeIdentity()
-		identity.ensureUserAccountFn = func(context.Context, string, string, string) (IdentityUser, error) {
-			return IdentityUser{Email: "a@b.com"}, nil
+		idp := newSeedFakeIdentity()
+		idp.ensureUserAccountFn = func(context.Context, string, string, string) (identity.User, error) {
+			return identity.User{Email: "a@b.com"}, nil
 		}
-		identity.getUserByEmailFn = func(_ context.Context, email string) (IdentityUser, error) {
-			return IdentityUser{ID: "loaded-id", Email: email}, nil
+		idp.getUserByEmailFn = func(_ context.Context, email string) (identity.User, error) {
+			return identity.User{ID: "loaded-id", Email: email}, nil
 		}
-		user, err := ensureDemoFixtureUser(ctx, identity, demoFixtureUser{Email: "a@b.com", Password: "pw", Name: "A"})
+		user, err := ensureDemoFixtureUser(ctx, idp, demoFixtureUser{Email: "a@b.com", Password: "pw", Name: "A"})
 		if err != nil {
 			t.Fatalf("ensureDemoFixtureUser: %v", err)
 		}
@@ -1053,14 +1057,14 @@ func TestEnsureDemoFixtureUserErrors(t *testing.T) {
 	t.Run("empty id load error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("not found")
-		identity := newSeedFakeIdentity()
-		identity.ensureUserAccountFn = func(context.Context, string, string, string) (IdentityUser, error) {
-			return IdentityUser{}, nil
+		idp := newSeedFakeIdentity()
+		idp.ensureUserAccountFn = func(context.Context, string, string, string) (identity.User, error) {
+			return identity.User{}, nil
 		}
-		identity.getUserByEmailFn = func(context.Context, string) (IdentityUser, error) {
-			return IdentityUser{}, want
+		idp.getUserByEmailFn = func(context.Context, string) (identity.User, error) {
+			return identity.User{}, want
 		}
-		_, err := ensureDemoFixtureUser(ctx, identity, demoFixtureUser{Email: "a@b.com", Password: "pw"})
+		_, err := ensureDemoFixtureUser(ctx, idp, demoFixtureUser{Email: "a@b.com", Password: "pw"})
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1070,30 +1074,30 @@ func TestEnsureDemoFixtureUserErrors(t *testing.T) {
 func TestEnsureDemoOrgMembership(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	user := IdentityUser{ID: "u1", Email: "a@b.com"}
+	user := identity.User{ID: "u1", Email: "a@b.com"}
 
 	t.Run("already member by user id", func(t *testing.T) {
 		t.Parallel()
-		identity := newSeedFakeIdentity()
-		identity.listMembershipsFn = func(context.Context, string) ([]IdentityMembership, error) {
-			return []IdentityMembership{{UserID: "u1", Email: "other@x.com"}}, nil
+		idp := newSeedFakeIdentity()
+		idp.listMembershipsFn = func(context.Context, string) ([]identity.Membership, error) {
+			return []identity.Membership{{UserID: "u1", Email: "other@x.com"}}, nil
 		}
-		identity.addMemberFn = func(context.Context, string, string, []string, bool) (IdentityMembership, error) {
+		idp.addMemberFn = func(context.Context, string, string, []string, bool) (identity.Membership, error) {
 			t.Fatal("AddOrganizationUserByIDAsAdmin must not run for existing member")
-			return IdentityMembership{}, nil
+			return identity.Membership{}, nil
 		}
-		if err := ensureDemoOrgMembership(ctx, identity, "organization-1", user, nil, true); err != nil {
+		if err := ensureDemoOrgMembership(ctx, idp, "organization-1", user, nil, true); err != nil {
 			t.Fatalf("ensureDemoOrgMembership: %v", err)
 		}
 	})
 
 	t.Run("already member by email", func(t *testing.T) {
 		t.Parallel()
-		identity := newSeedFakeIdentity()
-		identity.listMembershipsFn = func(context.Context, string) ([]IdentityMembership, error) {
-			return []IdentityMembership{{UserID: "other", Email: "A@B.com"}}, nil
+		idp := newSeedFakeIdentity()
+		idp.listMembershipsFn = func(context.Context, string) ([]identity.Membership, error) {
+			return []identity.Membership{{UserID: "other", Email: "A@B.com"}}, nil
 		}
-		if err := ensureDemoOrgMembership(ctx, identity, "organization-1", user, nil, true); err != nil {
+		if err := ensureDemoOrgMembership(ctx, idp, "organization-1", user, nil, true); err != nil {
 			t.Fatalf("ensureDemoOrgMembership: %v", err)
 		}
 	})
@@ -1101,11 +1105,11 @@ func TestEnsureDemoOrgMembership(t *testing.T) {
 	t.Run("list error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("list failed")
-		identity := newSeedFakeIdentity()
-		identity.listMembershipsFn = func(context.Context, string) ([]IdentityMembership, error) {
+		idp := newSeedFakeIdentity()
+		idp.listMembershipsFn = func(context.Context, string) ([]identity.Membership, error) {
 			return nil, want
 		}
-		err := ensureDemoOrgMembership(ctx, identity, "organization-1", user, nil, true)
+		err := ensureDemoOrgMembership(ctx, idp, "organization-1", user, nil, true)
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1114,14 +1118,14 @@ func TestEnsureDemoOrgMembership(t *testing.T) {
 	t.Run("add error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("add failed")
-		identity := newSeedFakeIdentity()
-		identity.listMembershipsFn = func(context.Context, string) ([]IdentityMembership, error) {
+		idp := newSeedFakeIdentity()
+		idp.listMembershipsFn = func(context.Context, string) ([]identity.Membership, error) {
 			return nil, nil
 		}
-		identity.addMemberFn = func(context.Context, string, string, []string, bool) (IdentityMembership, error) {
-			return IdentityMembership{}, want
+		idp.addMemberFn = func(context.Context, string, string, []string, bool) (identity.Membership, error) {
+			return identity.Membership{}, want
 		}
-		err := ensureDemoOrgMembership(ctx, identity, "organization-1", user, []string{"chemist"}, true)
+		err := ensureDemoOrgMembership(ctx, idp, "organization-1", user, []string{"chemist"}, true)
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1132,17 +1136,17 @@ func TestSeedDemoIdentityFailureStubs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	fixture := demoFixture{
-		Orgs: []demoFixtureOrg{{Name: "Organization 1", Roles: []IdentityRole{{Slug: "op", Name: "Op"}}}},
+		Orgs: []demoFixtureOrg{{Name: "Organization 1", Roles: []identity.Role{{Slug: "op", Name: "Op"}}}},
 	}
 
 	t.Run("lookup org generic error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("lookup boom")
-		identity := newSeedFakeIdentity()
-		identity.getOrgBySlugFn = func(context.Context, string) (*IdentityOrg, error) {
+		idp := newSeedFakeIdentity()
+		idp.getOrgBySlugFn = func(context.Context, string) (*identity.Org, error) {
 			return nil, want
 		}
-		err := seedDemoIdentity(ctx, identity, fixture, false)
+		err := seedDemoIdentity(ctx, idp, fixture, false)
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1151,11 +1155,11 @@ func TestSeedDemoIdentityFailureStubs(t *testing.T) {
 	t.Run("create org error", func(t *testing.T) {
 		t.Parallel()
 		want := errors.New("create boom")
-		identity := newSeedFakeIdentity()
-		identity.createOrgFn = func(context.Context, string) (IdentityOrg, error) {
-			return IdentityOrg{}, want
+		idp := newSeedFakeIdentity()
+		idp.createOrgFn = func(context.Context, string) (identity.Org, error) {
+			return identity.Org{}, want
 		}
-		err := seedDemoIdentity(ctx, identity, fixture, false)
+		err := seedDemoIdentity(ctx, idp, fixture, false)
 		if err == nil || !errors.Is(err, want) {
 			t.Fatalf("err = %v, want wrap of %v", err, want)
 		}
@@ -1222,63 +1226,63 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 }
 
 type seedFakeIdentity struct {
-	orgs         map[string]IdentityOrg
-	usersByEmail map[string]IdentityUser
-	usersByID    map[string]IdentityUser
-	memberships  map[string][]IdentityMembership
+	orgs         map[string]identity.Org
+	usersByEmail map[string]identity.User
+	usersByID    map[string]identity.User
+	memberships  map[string][]identity.Membership
 	nextUser     int
 
-	getOrgBySlugFn      func(ctx context.Context, slug string) (*IdentityOrg, error)
-	createOrgFn         func(ctx context.Context, name string) (IdentityOrg, error)
+	getOrgBySlugFn      func(ctx context.Context, slug string) (*identity.Org, error)
+	createOrgFn         func(ctx context.Context, name string) (identity.Org, error)
 	deleteOrgFn         func(ctx context.Context, orgSlug string) error
-	ensureUserAccountFn func(ctx context.Context, email, password, name string) (IdentityUser, error)
-	getUserByEmailFn    func(ctx context.Context, email string) (IdentityUser, error)
-	listMembershipsFn   func(ctx context.Context, orgSlug string) ([]IdentityMembership, error)
-	addMemberFn         func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error)
+	ensureUserAccountFn func(ctx context.Context, email, password, name string) (identity.User, error)
+	getUserByEmailFn    func(ctx context.Context, email string) (identity.User, error)
+	listMembershipsFn   func(ctx context.Context, orgSlug string) ([]identity.Membership, error)
+	addMemberFn         func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
 }
 
 var _ seedIdentity = (*seedFakeIdentity)(nil)
 
 func newSeedFakeIdentity() *seedFakeIdentity {
 	return &seedFakeIdentity{
-		orgs:         map[string]IdentityOrg{},
-		usersByEmail: map[string]IdentityUser{},
-		usersByID:    map[string]IdentityUser{},
-		memberships:  map[string][]IdentityMembership{},
+		orgs:         map[string]identity.Org{},
+		usersByEmail: map[string]identity.User{},
+		usersByID:    map[string]identity.User{},
+		memberships:  map[string][]identity.Membership{},
 	}
 }
 
-func (s *seedFakeIdentity) GetOrganizationBySlug(ctx context.Context, slug string) (*IdentityOrg, error) {
+func (s *seedFakeIdentity) GetOrganizationBySlug(ctx context.Context, slug string) (*identity.Org, error) {
 	if s.getOrgBySlugFn != nil {
 		return s.getOrgBySlugFn(ctx, slug)
 	}
 	org, ok := s.orgs[slug]
 	if !ok {
-		return nil, ErrIdentityNotFound
+		return nil, identity.ErrNotFound
 	}
 	cp := org
 	return &cp, nil
 }
 
-func (s *seedFakeIdentity) CreateOrganizationAsAdmin(ctx context.Context, name string) (IdentityOrg, error) {
+func (s *seedFakeIdentity) CreateOrganizationAsAdmin(ctx context.Context, name string) (identity.Org, error) {
 	if s.createOrgFn != nil {
 		return s.createOrgFn(ctx, name)
 	}
 	slug := canonifySlug(name)
-	id := appwriteTeamIDFromSlug(slug)
-	org := IdentityOrg{ID: id, Slug: slug, Name: strings.TrimSpace(name), Roles: []IdentityRole{defaultOperatorCatalogRole()}}
+	id := identity.AppwriteTeamIDFromSlug(slug)
+	org := identity.Org{ID: id, Slug: slug, Name: strings.TrimSpace(name), Roles: []identity.Role{identity.DefaultOperatorCatalogRole()}}
 	s.orgs[slug] = org
 	return org, nil
 }
 
-func (s *seedFakeIdentity) UpdateOrganizationAsAdmin(_ context.Context, currentSlug, name, _ string, roles []IdentityRole) (IdentityOrg, error) {
+func (s *seedFakeIdentity) UpdateOrganizationAsAdmin(_ context.Context, currentSlug, name, _ string, roles []identity.Role) (identity.Org, error) {
 	org, ok := s.orgs[currentSlug]
 	if !ok {
-		return IdentityOrg{}, ErrIdentityNotFound
+		return identity.Org{}, identity.ErrNotFound
 	}
 	org.Name = strings.TrimSpace(name)
 	org.Slug = canonifySlug(name)
-	org.Roles = append([]IdentityRole(nil), roles...)
+	org.Roles = append([]identity.Role(nil), roles...)
 	delete(s.orgs, currentSlug)
 	s.orgs[org.Slug] = org
 	return org, nil
@@ -1293,13 +1297,13 @@ func (s *seedFakeIdentity) DeleteOrganizationAsAdmin(ctx context.Context, orgSlu
 	return nil
 }
 
-func (s *seedFakeIdentity) EnsureUserAccount(ctx context.Context, email, password, name string) (IdentityUser, error) {
+func (s *seedFakeIdentity) EnsureUserAccount(ctx context.Context, email, password, name string) (identity.User, error) {
 	if s.ensureUserAccountFn != nil {
 		return s.ensureUserAccountFn(ctx, email, password, name)
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" || strings.TrimSpace(password) == "" {
-		return IdentityUser{}, nil
+		return identity.User{}, nil
 	}
 	if user, ok := s.usersByEmail[email]; ok {
 		return user, nil
@@ -1310,18 +1314,18 @@ func (s *seedFakeIdentity) EnsureUserAccount(ctx context.Context, email, passwor
 	if strings.Contains(email, "platform_admin") {
 		id = "user-platform-admin"
 	}
-	user := IdentityUser{ID: id, Email: email}
+	user := identity.User{ID: id, Email: email}
 	s.putUser(user)
 	return user, nil
 }
 
-func (s *seedFakeIdentity) GetUserByEmail(ctx context.Context, email string) (IdentityUser, error) {
+func (s *seedFakeIdentity) GetUserByEmail(ctx context.Context, email string) (identity.User, error) {
 	if s.getUserByEmailFn != nil {
 		return s.getUserByEmailFn(ctx, email)
 	}
 	user, ok := s.usersByEmail[strings.ToLower(strings.TrimSpace(email))]
 	if !ok {
-		return IdentityUser{}, ErrIdentityNotFound
+		return identity.User{}, identity.ErrNotFound
 	}
 	return user, nil
 }
@@ -1329,25 +1333,25 @@ func (s *seedFakeIdentity) GetUserByEmail(ctx context.Context, email string) (Id
 func (s *seedFakeIdentity) UpdateEmailVerification(_ context.Context, userID string, verified bool) error {
 	user, ok := s.usersByID[userID]
 	if !ok {
-		return ErrIdentityNotFound
+		return identity.ErrNotFound
 	}
 	user.EmailVerified = verified
 	s.putUser(user)
 	return nil
 }
 
-func (s *seedFakeIdentity) AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+func (s *seedFakeIdentity) AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 	if s.addMemberFn != nil {
 		return s.addMemberFn(ctx, orgSlug, userID, roleSlugs, isOrgAdmin)
 	}
 	if _, ok := s.orgs[orgSlug]; !ok {
-		return IdentityMembership{}, ErrIdentityNotFound
+		return identity.Membership{}, identity.ErrNotFound
 	}
 	user, ok := s.usersByID[userID]
 	if !ok {
-		return IdentityMembership{}, ErrIdentityNotFound
+		return identity.Membership{}, identity.ErrNotFound
 	}
-	m := IdentityMembership{
+	m := identity.Membership{
 		ID:         "m-" + userID + "-" + orgSlug,
 		TeamID:     s.orgs[orgSlug].ID,
 		OrgSlug:    orgSlug,
@@ -1361,25 +1365,25 @@ func (s *seedFakeIdentity) AddOrganizationUserByIDAsAdmin(ctx context.Context, o
 	return m, nil
 }
 
-func (s *seedFakeIdentity) ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+func (s *seedFakeIdentity) ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 	if s.listMembershipsFn != nil {
 		return s.listMembershipsFn(ctx, orgSlug)
 	}
-	return append([]IdentityMembership(nil), s.memberships[orgSlug]...), nil
+	return append([]identity.Membership(nil), s.memberships[orgSlug]...), nil
 }
 
-func (s *seedFakeIdentity) UpdateUserLabels(_ context.Context, userID string, labels []string) (IdentityUser, error) {
+func (s *seedFakeIdentity) UpdateUserLabels(_ context.Context, userID string, labels []string) (identity.User, error) {
 	user, ok := s.usersByID[userID]
 	if !ok {
-		return IdentityUser{}, ErrIdentityNotFound
+		return identity.User{}, identity.ErrNotFound
 	}
 	user.Labels = append([]string(nil), labels...)
-	user.IsOrgAdmin = hasIdentityLabel(labels, identityOrgAdminLabel)
+	user.IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
 	s.putUser(user)
 	return user, nil
 }
 
-func (s *seedFakeIdentity) putUser(user IdentityUser) {
+func (s *seedFakeIdentity) putUser(user identity.User) {
 	s.usersByID[user.ID] = user
 	s.usersByEmail[strings.ToLower(strings.TrimSpace(user.Email))] = user
 }

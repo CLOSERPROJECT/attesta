@@ -8,12 +8,16 @@ import (
 	"time"
 
 	"github.com/appwrite/sdk-for-go/models"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 // Feedback loop for: invitee with only an unconfirmed Appwrite membership
 // visits /my and must be sent to onboarding (not treated as affiliated).
 func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
-	pendingIdentity := toIdentityUser(
+	pendingIdentity := identity.ToIdentityUser(
 		&models.User{Id: "user-pending", Email: "pending@example.com", Status: true},
 		[]models.Membership{{
 			Id:       "membership-pending",
@@ -27,11 +31,11 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 	server := &Server{
 		store: NewMemoryStore(),
 		tmpl:  parseTestTemplates(t),
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
-				return IdentitySession{Secret: sessionSecret, ExpiresAt: time.Now().UTC().Add(time.Hour), UserID: "user-pending"}, nil
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+				return identity.Session{Secret: sessionSecret, ExpiresAt: time.Now().UTC().Add(time.Hour), UserID: "user-pending"}, nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
 				return pendingIdentity, nil
 			},
 		},

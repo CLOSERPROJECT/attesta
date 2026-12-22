@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // InvitationAccept is the unified accept command for email-secret and logged-in pending paths.
@@ -15,7 +17,7 @@ type InvitationAccept struct {
 	MembershipID string
 	UserID       string
 	Secret       string
-	User         IdentityUser
+	User         identity.User
 	// RedirectURL is used only to restore a pending invite if logged-in accept
 	// deletes the membership then fails to grant.
 	RedirectURL string
@@ -23,7 +25,7 @@ type InvitationAccept struct {
 
 // InvitationAcceptResult is what HTTP handlers need after a successful accept.
 type InvitationAcceptResult struct {
-	Session       IdentitySession
+	Session       identity.Session
 	HasSession    bool
 	NeedsPassword bool
 }
@@ -40,7 +42,7 @@ type InviteUserCommand struct {
 
 // InviteUserResult is the created (unconfirmed) membership.
 type InviteUserResult struct {
-	Membership IdentityMembership
+	Membership identity.Membership
 }
 
 // AcceptInvitation confirms an Invitation via email secret or logged-in pending membership.
@@ -83,7 +85,7 @@ func (a *Affiliation) acceptInvitationWithSecret(ctx context.Context, req Invita
 	return result, nil
 }
 
-func (a *Affiliation) acceptPendingInvitation(ctx context.Context, user IdentityUser, membershipID, redirectURL string) error {
+func (a *Affiliation) acceptPendingInvitation(ctx context.Context, user identity.User, membershipID, redirectURL string) error {
 	if a.IsAffiliated(user) {
 		return ErrAffiliationAlreadyAffiliated
 	}
@@ -114,7 +116,7 @@ func (a *Affiliation) acceptPendingInvitation(ctx context.Context, user Identity
 
 // AcceptPendingInvite confirms a pending invite without the email secret.
 // Prefer AcceptInvitation; this remains as a thin wrapper for existing call sites.
-func (a *Affiliation) AcceptPendingInvite(ctx context.Context, user IdentityUser, membershipID string) error {
+func (a *Affiliation) AcceptPendingInvite(ctx context.Context, user identity.User, membershipID string) error {
 	_, err := a.AcceptInvitation(ctx, InvitationAccept{
 		User:         user,
 		MembershipID: membershipID,
@@ -136,14 +138,14 @@ func (a *Affiliation) InviteUser(ctx context.Context, cmd InviteUserCommand) (In
 		if err := a.ensureInviteOrgSlugCompatible(existingUser, orgSlug); err != nil {
 			return InviteUserResult{}, err
 		}
-	case errors.Is(err, ErrIdentityNotFound):
+	case errors.Is(err, identity.ErrNotFound):
 		// new invitee
 	default:
 		return InviteUserResult{}, err
 	}
 
 	roleSlugs := append([]string(nil), cmd.RoleSlugs...)
-	var membership IdentityMembership
+	var membership identity.Membership
 	if secret := strings.TrimSpace(cmd.SessionSecret); secret != "" {
 		membership, err = a.identity.InviteOrganizationUser(ctx, secret, orgSlug, email, redirectURL, roleSlugs, cmd.IsOrgAdmin)
 	} else {
@@ -167,7 +169,7 @@ func (a *Affiliation) CancelPendingInvite(ctx context.Context, sessionSecret, or
 	if err != nil {
 		return err
 	}
-	var target *IdentityMembership
+	var target *identity.Membership
 	for idx := range memberships {
 		if strings.TrimSpace(memberships[idx].ID) != membershipID {
 			continue
@@ -185,7 +187,7 @@ func (a *Affiliation) CancelPendingInvite(ctx context.Context, sessionSecret, or
 		return err
 	}
 	if userID := strings.TrimSpace(target.UserID); userID != "" {
-		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 			return err
 		}
 	}

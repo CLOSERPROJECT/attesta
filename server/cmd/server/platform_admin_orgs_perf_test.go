@@ -10,6 +10,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
@@ -19,31 +23,31 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	var hydratedCalls atomic.Int64
 	var liteCalls atomic.Int64
 
-	orgs := []IdentityOrg{
+	orgs := []identity.Org{
 		{ID: "team-1", Slug: "accepted", Name: "Accepted Org"},
 		{ID: "team-2", Slug: "pending", Name: "Pending Org"},
 		{ID: "team-3", Slug: "missing", Name: "Missing Org"},
 	}
 
-	identity := &fakeIdentityStore{
-		listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
+	identity := &identitytest.Store{
+		ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 			return orgs, nil
 		},
-		listOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 			hydratedCalls.Add(1)
 			t.Fatalf("platform admin view must not call ListOrganizationMemberships (%s)", orgSlug)
 			return nil, nil
 		},
-		listOrganizationMembershipsLiteFunc: func(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsLiteFunc: func(ctx context.Context, org identity.Org) ([]identity.Membership, error) {
 			liteCalls.Add(1)
 			switch org.Slug {
 			case "accepted":
-				return []IdentityMembership{
+				return []identity.Membership{
 					{Email: "admin@example.com", Confirmed: true, IsOrgAdmin: true},
 					{Email: "owner@example.com", Confirmed: true, IsOrgAdmin: true},
 				}, nil
 			case "pending":
-				return []IdentityMembership{
+				return []identity.Membership{
 					{Email: "pending-owner@example.com", Confirmed: false, IsOrgAdmin: true},
 				}, nil
 			default:
@@ -77,19 +81,19 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 
 func TestPlatformAdminOrganizationRowsPreservesOrderUnderParallelFetch(t *testing.T) {
 	var calls atomic.Int64
-	identity := &fakeIdentityStore{
-		listOrganizationMembershipsLiteFunc: func(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+	idp := &identitytest.Store{
+		ListOrganizationMembershipsLiteFunc: func(ctx context.Context, org identity.Org) ([]identity.Membership, error) {
 			n := calls.Add(1)
 			// Stagger org "a" so unordered append would scramble results.
 			if org.Slug == "a" {
 				time.Sleep(30 * time.Millisecond)
 			}
 			_ = n
-			return []IdentityMembership{{Email: org.Slug + "-owner@example.com", IsOrgAdmin: true, Confirmed: true}}, nil
+			return []identity.Membership{{Email: org.Slug + "-owner@example.com", IsOrgAdmin: true, Confirmed: true}}, nil
 		},
 	}
-	orgs := []IdentityOrg{{Slug: "a", Name: "A"}, {Slug: "b", Name: "B"}, {Slug: "c", Name: "C"}}
-	rows := platformAdminOrganizationRows(context.Background(), orgs, identity)
+	orgs := []identity.Org{{Slug: "a", Name: "A"}, {Slug: "b", Name: "B"}, {Slug: "c", Name: "C"}}
+	rows := platformAdminOrganizationRows(context.Background(), orgs, idp)
 	if len(rows) != 3 || rows[0].Slug != "a" || rows[1].Slug != "b" || rows[2].Slug != "c" {
 		t.Fatalf("rows = %#v", rows)
 	}
@@ -99,7 +103,7 @@ func TestPlatformAdminOrganizationRowsPreservesOrderUnderParallelFetch(t *testin
 }
 
 func TestFilterPlatformOrgAdminMembershipsDropsNonAdmins(t *testing.T) {
-	in := []IdentityMembership{
+	in := []identity.Membership{
 		{Email: "owner@example.com", IsOrgAdmin: true, Confirmed: true},
 		{Email: "member@example.com", IsOrgAdmin: false, Confirmed: true},
 		{Email: "pending@example.com", IsOrgAdmin: true, Confirmed: false},
@@ -159,7 +163,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 	}))
 	defer appwriteAPI.Close()
 
-	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
+	identity := identity.NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
 	_ = server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
@@ -175,19 +179,19 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	identity := &fakeIdentityStore{
-		listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	identity := &identitytest.Store{
+		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			if opts.Limit != 12 || opts.Offset != 12 || opts.Search != "ac" {
 				t.Fatalf("opts = %#v", opts)
 			}
-			return IdentityOrgPage{
+			return identity.OrgPage{
 				Total: 25,
-				Organizations: []IdentityOrg{
+				Organizations: []identity.Org{
 					{ID: "t13", Slug: "org-13", Name: "Org 13"},
 				},
 			}, nil
 		},
-		listOrganizationMembershipsLiteFunc: func(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsLiteFunc: func(ctx context.Context, org identity.Org) ([]identity.Membership, error) {
 			return nil, nil
 		},
 	}
@@ -203,25 +207,25 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	var seenTeamID string
-	identity := &fakeIdentityStore{
-		listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-			return IdentityOrgPage{
+	identity := &identitytest.Store{
+		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+			return identity.OrgPage{
 				Total: 1,
-				Organizations: []IdentityOrg{
+				Organizations: []identity.Org{
 					{ID: "hashed-team-id", Slug: "renamed-org-slug", Name: "Renamed Org", LogoFileID: "logo-1"},
 				},
 			}, nil
 		},
-		getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 			t.Fatalf("must not resolve by slug when paged team ID is known (%s)", slug)
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		},
-		listOrganizationMembershipsLiteFunc: func(ctx context.Context, org IdentityOrg) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsLiteFunc: func(ctx context.Context, org identity.Org) ([]identity.Membership, error) {
 			seenTeamID = org.ID
 			if org.ID != "hashed-team-id" || org.Slug != "renamed-org-slug" {
 				t.Fatalf("org = %#v", org)
 			}
-			return []IdentityMembership{
+			return []identity.Membership{
 				{Email: "owner@example.com", Confirmed: true, IsOrgAdmin: true},
 			}, nil
 		},

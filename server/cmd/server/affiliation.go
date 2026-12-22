@@ -10,6 +10,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // Domain errors for affiliation submit/approve/reject/leave flows.
@@ -93,14 +95,14 @@ type affiliationStore interface {
 // Affiliation owns affiliation-domain queries and join / organization-creation /
 // leave / invitation commands.
 type Affiliation struct {
-	identity                  IdentityStore
+	identity                  identity.Store
 	store                     affiliationStore
 	mailer                    Mailer
 	now                       func() time.Time
 	platformAdminNotifyEmails []string
 }
 
-func NewAffiliation(identity IdentityStore, store affiliationStore, mailer Mailer, now func() time.Time, platformAdminNotifyEmails []string) *Affiliation {
+func NewAffiliation(identity identity.Store, store affiliationStore, mailer Mailer, now func() time.Time, platformAdminNotifyEmails []string) *Affiliation {
 	if mailer == nil {
 		mailer = noopMailer{}
 	}
@@ -134,13 +136,13 @@ func normalizePlatformAdminNotifyEmails(emails []string) []string {
 	return out
 }
 
-func (a *Affiliation) IsAffiliated(user IdentityUser) bool {
+func (a *Affiliation) IsAffiliated(user identity.User) bool {
 	return strings.TrimSpace(user.OrgSlug) != ""
 }
 
 // ensureInviteOrgSlugCompatible returns nil when user may be invited into orgSlug.
 // Unaffiliated users are always compatible; affiliated users must already match orgSlug.
-func (a *Affiliation) ensureInviteOrgSlugCompatible(user IdentityUser, orgSlug string) error {
+func (a *Affiliation) ensureInviteOrgSlugCompatible(user identity.User, orgSlug string) error {
 	if !a.IsAffiliated(user) {
 		return nil
 	}
@@ -157,7 +159,7 @@ func (a *Affiliation) ensureInviteAcceptCompatible(ctx context.Context, userID, 
 	switch {
 	case err == nil:
 		// continue
-	case errors.Is(err, ErrIdentityNotFound):
+	case errors.Is(err, identity.ErrNotFound):
 		return nil
 	default:
 		return err
@@ -169,7 +171,7 @@ func (a *Affiliation) ensureInviteAcceptCompatible(ctx context.Context, userID, 
 	switch {
 	case err == nil:
 		// continue
-	case errors.Is(err, ErrIdentityNotFound):
+	case errors.Is(err, identity.ErrNotFound):
 		return ErrAffiliationAlreadyAffiliated
 	default:
 		return err
@@ -190,7 +192,7 @@ func (a *Affiliation) DeleteOrganization(ctx context.Context, orgSlug string) er
 	if orgSlug == "" {
 		return ErrAffiliationNotFound
 	}
-	memberships, err := a.identity.ListOrganizationMembershipsLite(ctx, IdentityOrg{Slug: orgSlug})
+	memberships, err := a.identity.ListOrganizationMembershipsLite(ctx, identity.Org{Slug: orgSlug})
 	if err != nil {
 		return err
 	}
@@ -211,7 +213,7 @@ func (a *Affiliation) DeleteOrganization(ctx context.Context, orgSlug string) er
 		return err
 	}
 	for _, userID := range userIDs {
-		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+		if err := a.stripManagedIdentityLabels(ctx, userID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 			log.Printf("affiliation: strip labels after deleting org %s user %s: %v", orgSlug, userID, err)
 		}
 	}
@@ -227,7 +229,7 @@ func (a *Affiliation) PendingOrganizationCreationRequestForUser(ctx context.Cont
 }
 
 // WithdrawPendingJoinRequest deletes the caller's pending join request (as if never submitted).
-func (a *Affiliation) WithdrawPendingJoinRequest(ctx context.Context, user IdentityUser) error {
+func (a *Affiliation) WithdrawPendingJoinRequest(ctx context.Context, user identity.User) error {
 	uid := strings.TrimSpace(user.ID)
 	if uid == "" {
 		return ErrAffiliationNotFound
@@ -252,7 +254,7 @@ func (a *Affiliation) WithdrawPendingJoinRequest(ctx context.Context, user Ident
 }
 
 // WithdrawPendingOrganizationCreationRequest deletes the caller's pending org-creation request.
-func (a *Affiliation) WithdrawPendingOrganizationCreationRequest(ctx context.Context, user IdentityUser) error {
+func (a *Affiliation) WithdrawPendingOrganizationCreationRequest(ctx context.Context, user identity.User) error {
 	uid := strings.TrimSpace(user.ID)
 	if uid == "" {
 		return ErrAffiliationNotFound
@@ -356,7 +358,7 @@ func (a *Affiliation) findPendingInvite(ctx context.Context, userID, membershipI
 }
 
 // RejectPendingInvite deletes an unconfirmed invite membership for the current user.
-func (a *Affiliation) RejectPendingInvite(ctx context.Context, user IdentityUser, membershipID string) error {
+func (a *Affiliation) RejectPendingInvite(ctx context.Context, user identity.User, membershipID string) error {
 	invite, err := a.findPendingInvite(ctx, user.ID, membershipID)
 	if err != nil {
 		return err
@@ -364,7 +366,7 @@ func (a *Affiliation) RejectPendingInvite(ctx context.Context, user IdentityUser
 	return a.identity.DeleteOrganizationMembershipAsAdmin(ctx, invite.OrgSlug, invite.MembershipID)
 }
 
-func (a *Affiliation) SubmitJoinRequest(ctx context.Context, user IdentityUser, orgSlug string, roleSlugs []string) (JoinRequest, error) {
+func (a *Affiliation) SubmitJoinRequest(ctx context.Context, user identity.User, orgSlug string, roleSlugs []string) (JoinRequest, error) {
 	orgSlug = strings.TrimSpace(orgSlug)
 	if orgSlug == "" {
 		return JoinRequest{}, ErrAffiliationNotFound
@@ -408,7 +410,7 @@ func (a *Affiliation) ListPendingJoinRequests(ctx context.Context, orgSlug strin
 	return a.store.ListPendingJoinRequestsByOrg(ctx, strings.TrimSpace(orgSlug))
 }
 
-func (a *Affiliation) ApproveJoinRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy IdentityUser) (JoinRequest, error) {
+func (a *Affiliation) ApproveJoinRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy identity.User) (JoinRequest, error) {
 	req, err := a.loadPendingJoinRequest(ctx, requestID)
 	if err != nil {
 		return JoinRequest{}, err
@@ -465,7 +467,7 @@ func (a *Affiliation) ApproveJoinRequest(ctx context.Context, requestID primitiv
 	return updated, nil
 }
 
-func (a *Affiliation) RejectJoinRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy IdentityUser, reason string) (JoinRequest, error) {
+func (a *Affiliation) RejectJoinRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy identity.User, reason string) (JoinRequest, error) {
 	req, err := a.loadPendingJoinRequest(ctx, requestID)
 	if err != nil {
 		return JoinRequest{}, err
@@ -504,7 +506,7 @@ func (a *Affiliation) RejectJoinRequest(ctx context.Context, requestID primitive
 	return updated, nil
 }
 
-func (a *Affiliation) SubmitOrganizationCreationRequest(ctx context.Context, user IdentityUser, name string) (OrganizationCreationRequest, error) {
+func (a *Affiliation) SubmitOrganizationCreationRequest(ctx context.Context, user identity.User, name string) (OrganizationCreationRequest, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return OrganizationCreationRequest{}, ErrAffiliationInvalidName
@@ -556,21 +558,21 @@ func (a *Affiliation) ListPendingOrganizationCreationRequests(ctx context.Contex
 	return a.store.ListPendingOrganizationCreationRequests(ctx)
 }
 
-func (a *Affiliation) ApproveOrganizationCreationRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy IdentityUser) (OrganizationCreationRequest, IdentityOrg, error) {
+func (a *Affiliation) ApproveOrganizationCreationRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy identity.User) (OrganizationCreationRequest, identity.Org, error) {
 	req, err := a.loadPendingOrganizationCreationRequest(ctx, requestID)
 	if err != nil {
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 
 	requester, err := a.identity.GetUserByID(ctx, req.RequesterUserID)
 	if err != nil {
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 	if a.IsAffiliated(requester) {
-		return OrganizationCreationRequest{}, IdentityOrg{}, ErrAffiliationAlreadyAffiliated
+		return OrganizationCreationRequest{}, identity.Org{}, ErrAffiliationAlreadyAffiliated
 	}
 	if err := a.ensureOrganizationSlugAvailable(ctx, req.ProposedSlug); err != nil {
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 
 	now := a.now().UTC()
@@ -581,17 +583,17 @@ func (a *Affiliation) ApproveOrganizationCreationRequest(ctx context.Context, re
 	req.UpdatedAt = now
 	updated, err := a.store.UpdateOrganizationCreationRequest(ctx, req)
 	if err != nil {
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 
 	org, err := a.identity.CreateOrganizationAsAdmin(ctx, req.ProposedName)
 	if err != nil {
 		_ = a.compensateOrganizationCreationRequestToPending(ctx, updated)
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 	if err := a.grantOrganizationMembership(ctx, org.Slug, req.RequesterUserID, nil, true); err != nil {
 		a.compensateOrganizationCreationAfterIdentity(ctx, updated, org)
-		return OrganizationCreationRequest{}, IdentityOrg{}, err
+		return OrganizationCreationRequest{}, identity.Org{}, err
 	}
 
 	if email := strings.TrimSpace(updated.RequesterEmail); email != "" {
@@ -608,7 +610,7 @@ func (a *Affiliation) ApproveOrganizationCreationRequest(ctx context.Context, re
 	return updated, org, nil
 }
 
-func (a *Affiliation) RejectOrganizationCreationRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy IdentityUser, reason string) (OrganizationCreationRequest, error) {
+func (a *Affiliation) RejectOrganizationCreationRequest(ctx context.Context, requestID primitive.ObjectID, decidedBy identity.User, reason string) (OrganizationCreationRequest, error) {
 	req, err := a.loadPendingOrganizationCreationRequest(ctx, requestID)
 	if err != nil {
 		return OrganizationCreationRequest{}, err
@@ -659,7 +661,7 @@ func (a *Affiliation) compensateOrganizationCreationRequestToPending(ctx context
 // compensateOrganizationCreationAfterIdentity reverts the request to pending and best-effort
 // deletes the org created during approve. If DeleteOrganizationAsAdmin fails or is unavailable,
 // status is still reverted so the request can be retried after manual cleanup.
-func (a *Affiliation) compensateOrganizationCreationAfterIdentity(ctx context.Context, req OrganizationCreationRequest, org IdentityOrg) {
+func (a *Affiliation) compensateOrganizationCreationAfterIdentity(ctx context.Context, req OrganizationCreationRequest, org identity.Org) {
 	_ = a.compensateOrganizationCreationRequestToPending(ctx, req)
 	if slug := strings.TrimSpace(org.Slug); slug != "" {
 		_ = a.identity.DeleteOrganizationAsAdmin(ctx, slug)
@@ -708,15 +710,15 @@ func (a *Affiliation) loadPendingJoinRequest(ctx context.Context, requestID prim
 	return *req, nil
 }
 
-func (a *Affiliation) loadOrganizationBySlug(ctx context.Context, slug string) (IdentityOrg, error) {
+func (a *Affiliation) loadOrganizationBySlug(ctx context.Context, slug string) (identity.Org, error) {
 	org, err := a.identity.GetOrganizationBySlug(ctx, strings.TrimSpace(slug))
 	switch {
 	case err == nil && org != nil:
 		return *org, nil
-	case errors.Is(err, ErrIdentityNotFound), err == nil && org == nil:
-		return IdentityOrg{}, ErrAffiliationNotFound
+	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
+		return identity.Org{}, ErrAffiliationNotFound
 	default:
-		return IdentityOrg{}, err
+		return identity.Org{}, err
 	}
 }
 
@@ -725,14 +727,14 @@ func (a *Affiliation) ensureOrganizationSlugAvailable(ctx context.Context, slug 
 	switch {
 	case err == nil && existing != nil:
 		return ErrAffiliationOrganizationSlugExists
-	case errors.Is(err, ErrIdentityNotFound), err == nil && existing == nil:
+	case errors.Is(err, identity.ErrNotFound), err == nil && existing == nil:
 		return nil
 	default:
 		return err
 	}
 }
 
-func ensureDeciderOrgMatches(decidedBy IdentityUser, orgSlug string) error {
+func ensureDeciderOrgMatches(decidedBy identity.User, orgSlug string) error {
 	decidedOrg := strings.TrimSpace(decidedBy.OrgSlug)
 	if decidedOrg == "" {
 		return nil
@@ -745,11 +747,11 @@ func ensureDeciderOrgMatches(decidedBy IdentityUser, orgSlug string) error {
 
 // RequestableJoinRoles returns Organization roles that may be named on a Join request.
 // Org admin is membership standing, not an Organization role, and is never requestable here.
-func (a *Affiliation) RequestableJoinRoles(org IdentityOrg) []Role {
+func (a *Affiliation) RequestableJoinRoles(org identity.Org) []Role {
 	return requestableJoinRoles(org)
 }
 
-func requestableJoinRoles(org IdentityOrg) []Role {
+func requestableJoinRoles(org identity.Org) []Role {
 	roles := rolesFromIdentityOrg(org)
 	out := make([]Role, 0, len(roles))
 	for _, role := range roles {
@@ -761,7 +763,7 @@ func requestableJoinRoles(org IdentityOrg) []Role {
 	return out
 }
 
-func validateJoinRequestRoles(org IdentityOrg, roleSlugs []string) ([]string, error) {
+func validateJoinRequestRoles(org identity.Org, roleSlugs []string) ([]string, error) {
 	roles := canonifyRoleSlugs(roleSlugs)
 	if len(roles) == 0 {
 		return nil, ErrAffiliationInvalidRoles
@@ -804,18 +806,18 @@ func (a *Affiliation) stampManagedMembershipLabels(ctx context.Context, userID s
 	}
 	labels := make([]string, 0, len(user.Labels)+len(roleSlugs)+1)
 	for _, label := range user.Labels {
-		if isManagedIdentityLabel(label) {
+		if identity.IsManagedIdentityLabel(label) {
 			continue
 		}
 		labels = append(labels, strings.TrimSpace(label))
 	}
 	for _, roleSlug := range roleSlugs {
-		labels = append(labels, encodeIdentityRoleLabel(roleSlug))
+		labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
 	}
 	if isOrgAdmin {
-		labels = append(labels, identityOrgAdminLabel)
+		labels = append(labels, identity.IdentityOrgAdminLabel)
 	}
-	_, err = a.identity.UpdateUserLabels(ctx, userID, uniqueIdentityStrings(labels))
+	_, err = a.identity.UpdateUserLabels(ctx, userID, identity.UniqueIdentityStrings(labels))
 	return err
 }
 
@@ -828,14 +830,14 @@ func (a *Affiliation) stripManagedIdentityLabels(ctx context.Context, userID str
 	}
 	targetUser, getErr := a.identity.GetUserByID(ctx, userID)
 	if getErr != nil {
-		if errors.Is(getErr, ErrIdentityNotFound) {
+		if errors.Is(getErr, identity.ErrNotFound) {
 			return nil
 		}
 		return getErr
 	}
 	labels := make([]string, 0, len(targetUser.Labels))
 	for _, label := range targetUser.Labels {
-		if isManagedIdentityLabel(label) {
+		if identity.IsManagedIdentityLabel(label) {
 			continue
 		}
 		labels = append(labels, strings.TrimSpace(label))
@@ -844,7 +846,7 @@ func (a *Affiliation) stripManagedIdentityLabels(ctx context.Context, userID str
 	return err
 }
 
-func organizationAdminEmails(users []IdentityUser, excludeUserID string) []string {
+func organizationAdminEmails(users []identity.User, excludeUserID string) []string {
 	exclude := strings.TrimSpace(excludeUserID)
 	to := make([]string, 0)
 	seen := map[string]struct{}{}
@@ -869,7 +871,7 @@ func organizationAdminEmails(users []IdentityUser, excludeUserID string) []strin
 	return to
 }
 
-func (a *Affiliation) notifyJoinSubmitted(ctx context.Context, req JoinRequest, org IdentityOrg) {
+func (a *Affiliation) notifyJoinSubmitted(ctx context.Context, req JoinRequest, org identity.Org) {
 	users, err := a.identity.ListOrganizationUsers(ctx, org.Slug)
 	if err != nil {
 		log.Printf("affiliation mail %s: list org admins for %s failed: %v", MailKindJoinSubmitted, org.Slug, err)

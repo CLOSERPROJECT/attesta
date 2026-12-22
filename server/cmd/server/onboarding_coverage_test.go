@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -149,12 +151,12 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
 		store := NewMemoryStore()
-		identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-		identity.getOrganizationBySlugFunc = func(_ context.Context, _ string) (*IdentityOrg, error) {
-			return nil, ErrIdentityNotFound
+		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
+			return nil, identity.ErrNotFound
 		}
 		srv := &Server{
-			identity:    identity,
+			identity:    idp,
 			store:       store,
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
@@ -195,29 +197,29 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(_ context.Context, slug string) (*IdentityOrg, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		}
-		return &IdentityOrg{
+		return &identity.Org{
 			ID:   "team-acme",
 			Slug: "acme",
 			Name: "Acme Org",
-			Roles: []IdentityRole{
+			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 				{Slug: "editor", Name: "Editor"},
 			},
 		}, nil
 	}
-	identity.listOrganizationsPageFunc = func(_ context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-		return IdentityOrgPage{
-			Organizations: []IdentityOrg{{Slug: "acme", Name: "Acme Org"}},
+	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+		return identity.OrgPage{
+			Organizations: []identity.Org{{Slug: "acme", Name: "Acme Org"}},
 			Total:         1,
 		}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -285,18 +287,18 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	var offsets []int
-	identity.listOrganizationsPageFunc = func(_ context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		offsets = append(offsets, opts.Offset)
-		orgs := make([]IdentityOrg, 0)
+		orgs := make([]identity.Org, 0)
 		if opts.Offset < onboardingJoinSearchLimit {
-			orgs = append(orgs, IdentityOrg{Slug: "acme", Name: "Acme"})
+			orgs = append(orgs, identity.Org{Slug: "acme", Name: "Acme"})
 		}
-		return IdentityOrgPage{Organizations: orgs, Total: onboardingJoinSearchLimit + 3}, nil
+		return identity.OrgPage{Organizations: orgs, Total: onboardingJoinSearchLimit + 3}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -339,12 +341,12 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(_ context.Context, _ string) (*IdentityOrg, error) {
-		return nil, ErrIdentityNotFound
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
+		return nil, identity.ErrNotFound
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -695,12 +697,12 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	}
 
 	t.Run("search error", func(t *testing.T) {
-		identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-		identity.listOrganizationsPageFunc = func(_ context.Context, _ IdentityOrgListOptions) (IdentityOrgPage, error) {
-			return IdentityOrgPage{}, errors.New("search failed")
+		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp.ListOrganizationsPageFunc = func(_ context.Context, _ identity.OrgListOptions) (identity.OrgPage, error) {
+			return identity.OrgPage{}, errors.New("search failed")
 		}
 		server := &Server{
-			identity:    identity,
+			identity:    idp,
 			store:       NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
@@ -717,12 +719,12 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("selected org load error", func(t *testing.T) {
-		identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-		identity.getOrganizationBySlugFunc = func(_ context.Context, _ string) (*IdentityOrg, error) {
+		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, errors.New("org lookup failed")
 		}
 		server := &Server{
-			identity:    identity,
+			identity:    idp,
 			store:       NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
@@ -741,17 +743,17 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("page clamp refetch error", func(t *testing.T) {
-		identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 		calls := 0
-		identity.listOrganizationsPageFunc = func(_ context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+		idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			calls++
 			if calls == 1 {
-				return IdentityOrgPage{Total: onboardingJoinSearchLimit + 1}, nil
+				return identity.OrgPage{Total: onboardingJoinSearchLimit + 1}, nil
 			}
-			return IdentityOrgPage{}, errors.New("refetch failed")
+			return identity.OrgPage{}, errors.New("refetch failed")
 		}
 		server := &Server{
-			identity:    identity,
+			identity:    idp,
 			store:       NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
@@ -841,12 +843,12 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
-	identity.listUserMembershipsFunc = func(ctx context.Context, userID string) ([]IdentityMembership, error) {
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, errors.New("invite list failed")
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -861,7 +863,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		t.Fatalf("pending invite load status=%d body=%q", rec.Code, rec.Body.String())
 	}
 
-	identity.listUserMembershipsFunc = func(ctx context.Context, userID string) ([]IdentityMembership, error) {
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, nil
 	}
 	server.tmpl = parseTestTemplates(t)
@@ -889,7 +891,7 @@ func TestRoleLabelsForSlugsEdges(t *testing.T) {
 	if got := roleLabelsForSlugs(nil, nil); got != "" {
 		t.Fatalf("empty=%q", got)
 	}
-	got := roleLabelsForSlugs([]IdentityRole{
+	got := roleLabelsForSlugs([]identity.Role{
 		{Slug: "", Name: "ignored"},
 		{Slug: "viewer", Name: ""},
 		{Slug: "editor", Name: "Editor"},

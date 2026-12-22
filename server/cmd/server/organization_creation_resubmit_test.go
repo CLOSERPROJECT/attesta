@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 // Repro: approve org creation → platform admin deletes the org → founder requests again.
@@ -29,12 +33,12 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	}
 
 	store := NewMemoryStore()
-	identity := newLifecycleIdentityStore(founder)
+	idp := newLifecycleIdentityStore(founder)
 
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
-		identity:    identity,
+		identity:    idp,
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -65,10 +69,10 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status=%d body=%q", approveRec.Code, approveRec.Body.String())
 	}
-	if !identity.hasOrg("new-org") {
+	if !idp.hasOrg("new-org") {
 		t.Fatal("expected org created on approve")
 	}
-	if !identity.userAffiliated("user-founder") {
+	if !idp.userAffiliated("user-founder") {
 		t.Fatal("expected founder affiliated after approve")
 	}
 
@@ -81,14 +85,14 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	if deleteRec.Code != http.StatusOK && deleteRec.Code != http.StatusSeeOther {
 		t.Fatalf("delete status=%d body=%q", deleteRec.Code, deleteRec.Body.String())
 	}
-	if identity.hasOrg("new-org") {
+	if idp.hasOrg("new-org") {
 		t.Fatal("expected org deleted")
 	}
 
 	// After team delete, founder must be able to use onboarding again.
-	if identity.userAffiliated("user-founder") {
+	if idp.userAffiliated("user-founder") {
 		t.Fatalf("founder still affiliated after org delete (OrgSlug=%q Labels=%v) — delete_org left membership/labels unclean",
-			identity.snapshot("user-founder").OrgSlug, identity.snapshot("user-founder").Labels)
+			idp.snapshot("user-founder").OrgSlug, idp.snapshot("user-founder").Labels)
 	}
 
 	// 4) Founder requests again — same name (slug reuse after delete) is the common case.
@@ -129,8 +133,8 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	}
 
 	// Residual managed labels must be stripped by DeleteOrganization.
-	snap := identity.snapshot("user-founder")
-	if hasIdentityLabel(snap.Labels, identityOrgAdminLabel) {
+	snap := idp.snapshot("user-founder")
+	if identity.HasIdentityLabel(snap.Labels, identity.IdentityOrgAdminLabel) {
 		t.Fatalf("expected org-admin label stripped after delete_org, labels=%v", snap.Labels)
 	}
 }
@@ -151,15 +155,15 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	identity := newLifecycleIdentityStore(founder)
-	identity.deleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
-		identity.mu.Lock()
-		defer identity.mu.Unlock()
+	idp := newLifecycleIdentityStore(founder)
+	idp.DeleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
+		idp.mu.Lock()
+		defer idp.mu.Unlock()
 		slug := strings.TrimSpace(orgSlug)
-		if _, ok := identity.orgs[slug]; !ok {
-			return ErrIdentityNotFound
+		if _, ok := idp.orgs[slug]; !ok {
+			return identity.ErrNotFound
 		}
-		delete(identity.orgs, slug)
+		delete(idp.orgs, slug)
 		// Intentionally do NOT clear memberships — models a ghost membership row.
 		return nil
 	}
@@ -167,7 +171,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
-		identity:    identity,
+		identity:    idp,
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -196,10 +200,10 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		t.Fatalf("delete status=%d body=%q", deleteRec.Code, deleteRec.Body.String())
 	}
 
-	if identity.userAffiliated("user-founder") {
+	if idp.userAffiliated("user-founder") {
 		t.Fatal("founder still affiliated after delete with ghost membership")
 	}
-	if hasIdentityLabel(identity.snapshot("user-founder").Labels, identityOrgAdminLabel) {
+	if identity.HasIdentityLabel(idp.snapshot("user-founder").Labels, identity.IdentityOrgAdminLabel) {
 		t.Fatal("expected labels stripped even when memberships were not cascaded")
 	}
 
@@ -228,20 +232,20 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 
 // lifecycleIdentityStore models Appwrite org + membership + labels for the approve/delete/resubmit path.
 type lifecycleIdentityStore struct {
-	fakeIdentityStore
+	identitytest.Store
 	mu           sync.Mutex
 	sessionUsers map[string]AccountUser
-	orgs         map[string]IdentityOrg
-	memberships  map[string][]IdentityMembership // userID → memberships
-	users        map[string]IdentityUser
+	orgs         map[string]identity.Org
+	memberships  map[string][]identity.Membership // userID → memberships
+	users        map[string]identity.User
 }
 
 func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 	s := &lifecycleIdentityStore{
 		sessionUsers: map[string]AccountUser{"session-founder-resubmit": founder},
-		orgs:         map[string]IdentityOrg{},
-		memberships:  map[string][]IdentityMembership{},
-		users: map[string]IdentityUser{
+		orgs:         map[string]identity.Org{},
+		memberships:  map[string][]identity.Membership{},
+		users: map[string]identity.User{
 			"user-founder": {
 				ID:     "user-founder",
 				Email:  "founder@example.com",
@@ -249,27 +253,27 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 			},
 		},
 	}
-	s.getSessionFunc = func(_ context.Context, secret string) (IdentitySession, error) {
+	s.GetSessionFunc = func(_ context.Context, secret string) (identity.Session, error) {
 		if secret == platformAdminSessionValue() {
-			return IdentitySession{Secret: secret, UserID: "platform-admin", ExpiresAt: time.Now().Add(time.Hour)}, nil
+			return identity.Session{Secret: secret, UserID: "platform-admin", ExpiresAt: time.Now().Add(time.Hour)}, nil
 		}
 		if _, ok := s.sessionUsers[secret]; ok {
-			return IdentitySession{Secret: secret, UserID: "user-founder", ExpiresAt: time.Now().Add(time.Hour)}, nil
+			return identity.Session{Secret: secret, UserID: "user-founder", ExpiresAt: time.Now().Add(time.Hour)}, nil
 		}
-		return IdentitySession{}, ErrIdentityUnauthorized
+		return identity.Session{}, identity.ErrUnauthorized
 	}
-	s.getCurrentUserFunc = func(ctx context.Context, secret string) (IdentityUser, error) {
+	s.GetCurrentUserFunc = func(ctx context.Context, secret string) (identity.User, error) {
 		if secret == platformAdminSessionValue() {
-			return IdentityUser{ID: "platform-admin", Email: "admin@example.com", Status: "active"}, nil
+			return identity.User{ID: "platform-admin", Email: "admin@example.com", Status: "active"}, nil
 		}
 		return s.GetUserByID(ctx, "user-founder")
 	}
-	s.getUserByIDFunc = func(_ context.Context, userID string) (IdentityUser, error) {
+	s.GetUserByIDFunc = func(_ context.Context, userID string) (identity.User, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		u, ok := s.users[userID]
 		if !ok {
-			return IdentityUser{}, ErrIdentityNotFound
+			return identity.User{}, identity.ErrNotFound
 		}
 		out := u
 		if mems := s.memberships[userID]; len(mems) > 0 {
@@ -277,21 +281,21 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 			if _, orgOK := s.orgs[m.OrgSlug]; orgOK {
 				out.OrgSlug = m.OrgSlug
 				out.MembershipID = m.ID
-				out.IsOrgAdmin = m.IsOrgAdmin || hasIdentityLabel(out.Labels, identityOrgAdminLabel)
+				out.IsOrgAdmin = m.IsOrgAdmin || identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
 			} else {
 				// Mirrors appwriteIdentity: unresolved team → not affiliated.
 				out.OrgSlug = ""
 				out.MembershipID = ""
-				out.IsOrgAdmin = hasIdentityLabel(out.Labels, identityOrgAdminLabel)
+				out.IsOrgAdmin = identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
 			}
 		} else {
 			out.OrgSlug = ""
 			out.MembershipID = ""
-			out.IsOrgAdmin = hasIdentityLabel(out.Labels, identityOrgAdminLabel)
+			out.IsOrgAdmin = identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
 		}
 		return out, nil
 	}
-	s.updateEmailVerificationFunc = func(_ context.Context, userID string, verified bool) error {
+	s.UpdateEmailVerificationFunc = func(_ context.Context, userID string, verified bool) error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		u, ok := s.users[userID]
@@ -302,10 +306,10 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 		s.users[userID] = u
 		return nil
 	}
-	s.listOrganizationMembershipsFunc = func(_ context.Context, orgSlug string) ([]IdentityMembership, error) {
+	s.ListOrganizationMembershipsFunc = func(_ context.Context, orgSlug string) ([]identity.Membership, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		out := make([]IdentityMembership, 0)
+		out := make([]identity.Membership, 0)
 		for _, mems := range s.memberships {
 			for _, m := range mems {
 				if m.OrgSlug == orgSlug {
@@ -315,43 +319,43 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 		}
 		return out, nil
 	}
-	s.getOrganizationBySlugFunc = func(_ context.Context, slug string) (*IdentityOrg, error) {
+	s.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		org, ok := s.orgs[strings.TrimSpace(slug)]
 		if !ok {
-			return nil, ErrIdentityNotFound
+			return nil, identity.ErrNotFound
 		}
 		cp := org
 		return &cp, nil
 	}
-	s.listOrganizationsPageFunc = func(_ context.Context, _ IdentityOrgListOptions) (IdentityOrgPage, error) {
+	s.ListOrganizationsPageFunc = func(_ context.Context, _ identity.OrgListOptions) (identity.OrgPage, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		orgs := make([]IdentityOrg, 0, len(s.orgs))
+		orgs := make([]identity.Org, 0, len(s.orgs))
 		for _, org := range s.orgs {
 			orgs = append(orgs, org)
 		}
-		return IdentityOrgPage{Organizations: orgs, Total: len(orgs)}, nil
+		return identity.OrgPage{Organizations: orgs, Total: len(orgs)}, nil
 	}
-	s.listOrganizationsFunc = func(_ context.Context) ([]IdentityOrg, error) {
-		page, err := s.listOrganizationsPageFunc(context.Background(), IdentityOrgListOptions{})
+	s.ListOrganizationsFunc = func(_ context.Context) ([]identity.Org, error) {
+		page, err := s.ListOrganizationsPageFunc(context.Background(), identity.OrgListOptions{})
 		return page.Organizations, err
 	}
-	s.createOrganizationAsAdminFunc = func(_ context.Context, name string) (IdentityOrg, error) {
+	s.CreateOrganizationAsAdminFunc = func(_ context.Context, name string) (identity.Org, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		slug := canonifySlug(name)
-		org := IdentityOrg{ID: slug, Slug: slug, Name: strings.TrimSpace(name)}
+		org := identity.Org{ID: slug, Slug: slug, Name: strings.TrimSpace(name)}
 		s.orgs[slug] = org
 		return org, nil
 	}
-	s.deleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
+	s.DeleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		slug := strings.TrimSpace(orgSlug)
 		if _, ok := s.orgs[slug]; !ok {
-			return ErrIdentityNotFound
+			return identity.ErrNotFound
 		}
 		delete(s.orgs, slug)
 		// Appwrite cascades team memberships on team delete.
@@ -367,10 +371,10 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 		// Labels are NOT cleared by Appwrite team delete — matches production.
 		return nil
 	}
-	s.addOrganizationUserByIDAsAdminFunc = func(_ context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error) {
+	s.AddOrganizationUserByIDAsAdminFunc = func(_ context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		m := IdentityMembership{
+		m := identity.Membership{
 			ID:         "mem-" + userID,
 			UserID:     userID,
 			OrgSlug:    orgSlug,
@@ -378,25 +382,25 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 			IsOrgAdmin: isOrgAdmin,
 			Confirmed:  true,
 		}
-		s.memberships[userID] = []IdentityMembership{m}
+		s.memberships[userID] = []identity.Membership{m}
 		return m, nil
 	}
-	s.updateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (IdentityUser, error) {
+	s.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		u, ok := s.users[userID]
 		if !ok {
-			return IdentityUser{}, ErrIdentityNotFound
+			return identity.User{}, identity.ErrNotFound
 		}
 		u.Labels = append([]string(nil), labels...)
-		u.IsOrgAdmin = hasIdentityLabel(labels, identityOrgAdminLabel)
+		u.IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
 		s.users[userID] = u
 		return u, nil
 	}
-	s.listOrganizationUsersFunc = func(_ context.Context, orgSlug string) ([]IdentityUser, error) {
+	s.ListOrganizationUsersFunc = func(_ context.Context, orgSlug string) ([]identity.User, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		out := make([]IdentityUser, 0)
+		out := make([]identity.User, 0)
 		for userID, mems := range s.memberships {
 			for _, m := range mems {
 				if m.OrgSlug != orgSlug {
@@ -404,7 +408,7 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 				}
 				u := s.users[userID]
 				u.OrgSlug = orgSlug
-				u.IsOrgAdmin = m.IsOrgAdmin || hasIdentityLabel(u.Labels, identityOrgAdminLabel)
+				u.IsOrgAdmin = m.IsOrgAdmin || identity.HasIdentityLabel(u.Labels, identity.IdentityOrgAdminLabel)
 				out = append(out, u)
 			}
 		}
@@ -428,7 +432,7 @@ func (s *lifecycleIdentityStore) userAffiliated(userID string) bool {
 	return strings.TrimSpace(u.OrgSlug) != ""
 }
 
-func (s *lifecycleIdentityStore) snapshot(userID string) IdentityUser {
+func (s *lifecycleIdentityStore) snapshot(userID string) identity.User {
 	u, _ := s.GetUserByID(context.Background(), userID)
 	return u
 }

@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -352,16 +356,16 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		RoleSlugs:      []string{"org_admin"},
 		Status:         "active",
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
-		return &IdentityOrg{
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{
 			ID: "team-1", Slug: "acme", Name: "Acme Org",
-			Roles: []IdentityRole{{Slug: "viewer", Name: "Viewer"}},
+			Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}},
 		}, nil
 	}
 
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       store,
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -393,9 +397,9 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 	}
 
 	return &Server{
-		identity: &fakeIdentityStore{
-			listOrganizationsPageFunc: func(ctx context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
-				return IdentityOrgPage{}, nil
+		identity: &identitytest.Store{
+			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+				return identity.OrgPage{}, nil
 			},
 		},
 		store:       store,

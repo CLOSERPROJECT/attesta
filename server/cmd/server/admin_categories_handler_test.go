@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 type failingListCategoriesStore struct {
@@ -57,7 +59,7 @@ func newCategoriesAdminServer(t *testing.T, store Store) *Server {
 	return &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -565,7 +567,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 			MemoryStore: NewMemoryStore(),
 			err:         errors.New("list categories failed"),
 		},
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },

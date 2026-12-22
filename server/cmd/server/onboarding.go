@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -161,7 +163,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 	} else if len(invites) > 0 {
 		view.Invites = make([]OnboardingInviteView, 0, len(invites))
 		for i, invite := range invites {
-			var orgRoles []IdentityRole
+			var orgRoles []identity.Role
 			if s.identity != nil {
 				if org, orgErr := s.identity.GetOrganizationBySlug(r.Context(), invite.OrgSlug); orgErr == nil && org != nil {
 					orgRoles = org.Roles
@@ -198,7 +200,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.Pending = true
 		view.PendingKind = onboardingPendingKindJoin
 		view.PendingCreated = humanReadableTraceabilityTime(joinPending.CreatedAt)
-		var orgRoles []IdentityRole
+		var orgRoles []identity.Role
 		if s.identity != nil {
 			if org, orgErr := s.identity.GetOrganizationBySlug(r.Context(), joinPending.OrgSlug); orgErr == nil && org != nil {
 				view.PendingOrgName = strings.TrimSpace(org.Name)
@@ -328,7 +330,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 		view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
 		view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
-	case errors.Is(err, ErrIdentityNotFound), err == nil && org == nil:
+	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
 		}
@@ -359,7 +361,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 			requestedPage = 1
 		}
 		offset := (requestedPage - 1) * onboardingJoinSearchLimit
-		orgPage, err := s.identity.ListOrganizationsPage(r.Context(), IdentityOrgListOptions{
+		orgPage, err := s.identity.ListOrganizationsPage(r.Context(), identity.OrgListOptions{
 			Search: view.SearchQuery,
 			Limit:  onboardingJoinSearchLimit,
 			Offset: offset,
@@ -373,7 +375,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		currentPage := normalizeOnboardingJoinPage(requestedPage, orgPage.Total)
 		if currentPage != requestedPage {
 			offset = (currentPage - 1) * onboardingJoinSearchLimit
-			orgPage, err = s.identity.ListOrganizationsPage(r.Context(), IdentityOrgListOptions{
+			orgPage, err = s.identity.ListOrganizationsPage(r.Context(), identity.OrgListOptions{
 				Search: view.SearchQuery,
 				Limit:  onboardingJoinSearchLimit,
 				Offset: offset,
@@ -440,7 +442,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 			view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
 			view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
-		case errors.Is(err, ErrIdentityNotFound), err == nil && org == nil:
+		case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 			if view.ErrorKey == "" {
 				view.ErrorKey = "onboarding_error_org_not_found"
 			}
@@ -481,9 +483,9 @@ func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *h
 	}
 }
 
-func identityUserForAffiliation(user *AccountUser) IdentityUser {
+func identityUserForAffiliation(user *AccountUser) identity.User {
 	if user == nil {
-		return IdentityUser{}
+		return identity.User{}
 	}
 	labels := make([]string, 0, len(user.RoleSlugs))
 	for _, slug := range user.RoleSlugs {
@@ -491,11 +493,11 @@ func identityUserForAffiliation(user *AccountUser) IdentityUser {
 		if slug == "" || slug == "org-admin" || slug == "org_admin" {
 			continue
 		}
-		if encoded := encodeIdentityRoleLabel(slug); encoded != "" {
+		if encoded := identity.EncodeIdentityRoleLabel(slug); encoded != "" {
 			labels = append(labels, encoded)
 		}
 	}
-	return IdentityUser{
+	return identity.User{
 		ID:              firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)),
 		Email:           strings.TrimSpace(user.Email),
 		OrgSlug:         strings.TrimSpace(user.OrgSlug),
@@ -612,7 +614,7 @@ func affiliationInviteErrorKey(err error) string {
 	})
 }
 
-func roleLabelsForSlugs(roles []IdentityRole, slugs []string) string {
+func roleLabelsForSlugs(roles []identity.Role, slugs []string) string {
 	bySlug := make(map[string]string, len(roles))
 	for _, role := range roles {
 		slug := strings.TrimSpace(role.Slug)

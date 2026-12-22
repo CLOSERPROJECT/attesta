@@ -10,6 +10,10 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
@@ -55,14 +59,14 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	var seenOffset int
-	identity.listOrganizationsPageFunc = func(_ context.Context, opts IdentityOrgListOptions) (IdentityOrgPage, error) {
+	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		seenOffset = opts.Offset
-		return IdentityOrgPage{Organizations: []IdentityOrg{{Slug: "acme", Name: "Acme"}}, Total: 1}, nil
+		return identity.OrgPage{Organizations: []identity.Org{{Slug: "acme", Name: "Acme"}}, Total: 1}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -100,7 +104,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 
 	// enforceAuth off + no cookie → sessionSecretFromRequest fails
 	open := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -142,21 +146,21 @@ func TestMemoryStoreListPendingUnequalTimes(t *testing.T) {
 func TestApproveOrganizationCreationSlugUnavailable(t *testing.T) {
 	ctx := context.Background()
 	store := NewMemoryStore()
-	aff := NewAffiliation(&fakeIdentityStore{}, store, &recordingMailer{}, fixedNow, nil)
-	saved, err := aff.SubmitOrganizationCreationRequest(ctx, IdentityUser{ID: "founder", Email: "f@example.com"}, "Taken Org")
+	aff := NewAffiliation(&identitytest.Store{}, store, &recordingMailer{}, fixedNow, nil)
+	saved, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "founder", Email: "f@example.com"}, "Taken Org")
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	identity := &fakeIdentityStore{
-		getUserByIDFunc: func(_ context.Context, userID string) (IdentityUser, error) {
-			return IdentityUser{ID: userID, Email: "f@example.com"}, nil
+	idp := &identitytest.Store{
+		GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
+			return identity.User{ID: userID, Email: "f@example.com"}, nil
 		},
-		getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
-			return &IdentityOrg{Slug: slug, Name: "Exists"}, nil
+		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
+			return &identity.Org{Slug: slug, Name: "Exists"}, nil
 		},
 	}
-	aff2 := NewAffiliation(identity, store, &recordingMailer{}, fixedNow, nil)
-	_, _, err = aff2.ApproveOrganizationCreationRequest(ctx, saved.ID, IdentityUser{ID: "admin"})
+	aff2 := NewAffiliation(idp, store, &recordingMailer{}, fixedNow, nil)
+	_, _, err = aff2.ApproveOrganizationCreationRequest(ctx, saved.ID, identity.User{ID: "admin"})
 	if !errors.Is(err, ErrAffiliationOrganizationSlugExists) {
 		t.Fatalf("err=%v", err)
 	}
@@ -210,7 +214,7 @@ func TestSMTPMailerSecureModesDialErrors(t *testing.T) {
 func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
@@ -245,7 +249,7 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 
 func TestHandleOrganizationRootUnauth(t *testing.T) {
 	server := &Server{
-		identity:    &fakeIdentityStore{},
+		identity:    &identitytest.Store{},
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},

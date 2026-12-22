@@ -10,22 +10,26 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestIdentityMappingEmptySlugEdges(t *testing.T) {
-	if got := decodeIdentityRoleLabels([]string{identityRoleLabelPrefix, identityRoleLabelPrefix + "viewer"}); len(got) != 1 || got[0] != "viewer" {
+	if got := identity.DecodeIdentityRoleLabels([]string{identity.IdentityRoleLabelPrefix, identity.IdentityRoleLabelPrefix + "viewer"}); len(got) != 1 || got[0] != "viewer" {
 		t.Fatalf("decodeIdentityRoleLabels = %#v", got)
 	}
-	if got := encodeInviteMembershipRoles([]string{"", "viewer"}, false); len(got) != 2 || got[1] != identityInviteRolePrefix+"viewer" {
+	if got := identity.EncodeInviteMembershipRoles([]string{"", "viewer"}, false); len(got) != 2 || got[1] != identity.IdentityInviteRolePrefix+"viewer" {
 		t.Fatalf("encodeInviteMembershipRoles = %#v", got)
 	}
-	if got := uniqueIdentityStrings([]string{"", "a", "a", " b "}); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+	if got := identity.UniqueIdentityStrings([]string{"", "a", "a", " b "}); len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Fatalf("uniqueIdentityStrings = %#v", got)
 	}
 }
 
 func TestAffiliationAcceptInvitationAndPendingInviteEdges(t *testing.T) {
-	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, nil, nil)
+	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, nil, nil)
 	if _, err := aff.AcceptInvitation(context.Background(), InvitationAccept{}); !errors.Is(err, ErrAffiliationNotFound) {
 		t.Fatalf("empty accept = %v", err)
 	}
@@ -48,18 +52,18 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
-	identity.listUserMembershipsFunc = func(ctx context.Context, userID string) ([]IdentityMembership, error) {
-		return []IdentityMembership{
+	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
+		return []identity.Membership{
 			{ID: "m-admin-only", TeamID: "t1", OrgSlug: "acme", OrgName: "Acme", UserID: userID, IsOrgAdmin: true, Confirmed: false, InvitedAt: now},
 			{ID: "m-admin-roles", TeamID: "t1", OrgSlug: "acme", OrgName: "Acme", UserID: userID, RoleSlugs: []string{"viewer"}, IsOrgAdmin: true, Confirmed: false, InvitedAt: now},
 		}, nil
 	}
-	identity.getOrganizationBySlugFunc = func(ctx context.Context, slug string) (*IdentityOrg, error) {
-		return &IdentityOrg{Slug: "acme", Name: "Acme", Roles: []IdentityRole{{Slug: "viewer", Name: "Viewer"}}}, nil
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
 	server := &Server{
-		identity:    identity,
+		identity:    idp,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		catalogs:    loadTestCatalogs(t),

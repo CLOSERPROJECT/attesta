@@ -8,6 +8,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 // Empty-only presence marker: when this org exists and Replace is false, Seed skips
@@ -16,19 +18,19 @@ const demoFixtureMarkerOrgSlug = "organization-1"
 
 // Narrow IdentityStore surface for Seed; full IdentityStore remains the HTTP/session type.
 type seedIdentity interface {
-	GetOrganizationBySlug(ctx context.Context, slug string) (*IdentityOrg, error)
+	GetOrganizationBySlug(ctx context.Context, slug string) (*identity.Org, error)
 	DeleteOrganizationAsAdmin(ctx context.Context, orgSlug string) error
-	UpdateOrganizationAsAdmin(ctx context.Context, currentSlug, name, logoFileID string, roles []IdentityRole) (IdentityOrg, error)
-	CreateOrganizationAsAdmin(ctx context.Context, name string) (IdentityOrg, error)
+	UpdateOrganizationAsAdmin(ctx context.Context, currentSlug, name, logoFileID string, roles []identity.Role) (identity.Org, error)
+	CreateOrganizationAsAdmin(ctx context.Context, name string) (identity.Org, error)
 	UpdateEmailVerification(ctx context.Context, userID string, verified bool) error
-	UpdateUserLabels(ctx context.Context, userID string, labels []string) (IdentityUser, error)
-	EnsureUserAccount(ctx context.Context, email, password, name string) (IdentityUser, error)
-	GetUserByEmail(ctx context.Context, email string) (IdentityUser, error)
-	ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]IdentityMembership, error)
-	AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (IdentityMembership, error)
+	UpdateUserLabels(ctx context.Context, userID string, labels []string) (identity.User, error)
+	EnsureUserAccount(ctx context.Context, email, password, name string) (identity.User, error)
+	GetUserByEmail(ctx context.Context, email string) (identity.User, error)
+	ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]identity.Membership, error)
+	AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
 }
 
-var _ seedIdentity = (*appwriteIdentity)(nil)
+var _ seedIdentity = identity.Store(nil)
 
 type SeedDeps struct {
 	Identity seedIdentity
@@ -127,7 +129,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 				}
 			}
 			return seedOrgsAndStreams(ctx, deps)
-		case errors.Is(err, ErrIdentityNotFound):
+		case errors.Is(err, identity.ErrNotFound):
 		default:
 			return fmt.Errorf("seed: marker org lookup: %w", err)
 		}
@@ -214,33 +216,33 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 	return nil
 }
 
-func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFixture, replace bool) error {
+func seedDemoIdentity(ctx context.Context, idp seedIdentity, fixture demoFixture, replace bool) error {
 	if replace {
 		for _, org := range fixture.Orgs {
 			slug := demoOrgSlug(org.Name)
-			if err := identity.DeleteOrganizationAsAdmin(ctx, slug); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+			if err := idp.DeleteOrganizationAsAdmin(ctx, slug); err != nil && !errors.Is(err, identity.ErrNotFound) {
 				return fmt.Errorf("seed identity: delete org %s: %w", slug, err)
 			}
 		}
 	}
 
-	orgBySlug := make(map[string]IdentityOrg, len(fixture.Orgs))
+	orgBySlug := make(map[string]identity.Org, len(fixture.Orgs))
 	for _, orgDef := range fixture.Orgs {
 		slug := demoOrgSlug(orgDef.Name)
-		existing, err := identity.GetOrganizationBySlug(ctx, slug)
+		existing, err := idp.GetOrganizationBySlug(ctx, slug)
 		switch {
 		case err == nil:
-			updated, updErr := identity.UpdateOrganizationAsAdmin(ctx, existing.Slug, orgDef.Name, existing.LogoFileID, append([]IdentityRole(nil), orgDef.Roles...))
+			updated, updErr := idp.UpdateOrganizationAsAdmin(ctx, existing.Slug, orgDef.Name, existing.LogoFileID, append([]identity.Role(nil), orgDef.Roles...))
 			if updErr != nil {
 				return fmt.Errorf("seed identity: update org %s: %w", slug, updErr)
 			}
 			orgBySlug[updated.Slug] = updated
-		case errors.Is(err, ErrIdentityNotFound):
-			created, createErr := identity.CreateOrganizationAsAdmin(ctx, orgDef.Name)
+		case errors.Is(err, identity.ErrNotFound):
+			created, createErr := idp.CreateOrganizationAsAdmin(ctx, orgDef.Name)
 			if createErr != nil {
 				return fmt.Errorf("seed identity: create org %s: %w", orgDef.Name, createErr)
 			}
-			updated, updErr := identity.UpdateOrganizationAsAdmin(ctx, created.Slug, orgDef.Name, created.LogoFileID, append([]IdentityRole(nil), orgDef.Roles...))
+			updated, updErr := idp.UpdateOrganizationAsAdmin(ctx, created.Slug, orgDef.Name, created.LogoFileID, append([]identity.Role(nil), orgDef.Roles...))
 			if updErr != nil {
 				return fmt.Errorf("seed identity: set roles %s: %w", created.Slug, updErr)
 			}
@@ -251,11 +253,11 @@ func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFi
 	}
 
 	for _, userDef := range fixture.Users {
-		user, err := ensureDemoFixtureUser(ctx, identity, userDef)
+		user, err := ensureDemoFixtureUser(ctx, idp, userDef)
 		if err != nil {
 			return err
 		}
-		if err := identity.UpdateEmailVerification(ctx, user.ID, true); err != nil {
+		if err := idp.UpdateEmailVerification(ctx, user.ID, true); err != nil {
 			return fmt.Errorf("seed identity: verify %s: %w", userDef.Email, err)
 		}
 		user.EmailVerified = true
@@ -270,7 +272,7 @@ func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFi
 			adminOrgs[orgSlug] = struct{}{}
 		}
 		if len(adminOrgs) > 0 {
-			labels = append(labels, identityOrgAdminLabel)
+			labels = append(labels, identity.IdentityOrgAdminLabel)
 		}
 		// MembershipRoles alone must still create org membership; OrgAdminSlugs
 		// only gates isOrgAdmin + the org-admin identity label.
@@ -291,17 +293,17 @@ func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFi
 			}
 			_, isOrgAdmin := adminOrgs[orgSlug]
 			roleSlugs := append([]string(nil), userDef.MembershipRoles[orgSlug]...)
-			if err := ensureDemoOrgMembership(ctx, identity, orgSlug, user, roleSlugs, isOrgAdmin); err != nil {
+			if err := ensureDemoOrgMembership(ctx, idp, orgSlug, user, roleSlugs, isOrgAdmin); err != nil {
 				return err
 			}
 			for _, roleSlug := range roleSlugs {
-				if encoded := encodeIdentityRoleLabel(roleSlug); encoded != "" {
+				if encoded := identity.EncodeIdentityRoleLabel(roleSlug); encoded != "" {
 					labels = append(labels, encoded)
 				}
 			}
 		}
 		if len(labels) > 0 {
-			if _, err := identity.UpdateUserLabels(ctx, user.ID, uniqueIdentityStrings(labels)); err != nil {
+			if _, err := idp.UpdateUserLabels(ctx, user.ID, identity.UniqueIdentityStrings(labels)); err != nil {
 				return fmt.Errorf("seed identity: labels %s: %w", userDef.Email, err)
 			}
 		}
@@ -309,27 +311,27 @@ func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFi
 	return nil
 }
 
-func ensureDemoFixtureUser(ctx context.Context, identity seedIdentity, userDef demoFixtureUser) (IdentityUser, error) {
+func ensureDemoFixtureUser(ctx context.Context, idp seedIdentity, userDef demoFixtureUser) (identity.User, error) {
 	email := strings.ToLower(strings.TrimSpace(userDef.Email))
 	password := strings.TrimSpace(userDef.Password)
 	if email == "" || password == "" {
-		return IdentityUser{}, fmt.Errorf("seed identity: user email and password are required")
+		return identity.User{}, fmt.Errorf("seed identity: user email and password are required")
 	}
-	user, err := identity.EnsureUserAccount(ctx, email, password, userDef.Name)
+	user, err := idp.EnsureUserAccount(ctx, email, password, userDef.Name)
 	if err != nil {
-		return IdentityUser{}, fmt.Errorf("seed identity: ensure user %s: %w", email, err)
+		return identity.User{}, fmt.Errorf("seed identity: ensure user %s: %w", email, err)
 	}
 	if strings.TrimSpace(user.ID) == "" {
-		loaded, loadErr := identity.GetUserByEmail(ctx, email)
+		loaded, loadErr := idp.GetUserByEmail(ctx, email)
 		if loadErr != nil {
-			return IdentityUser{}, fmt.Errorf("seed identity: load user %s: %w", email, loadErr)
+			return identity.User{}, fmt.Errorf("seed identity: load user %s: %w", email, loadErr)
 		}
 		return loaded, nil
 	}
 	return user, nil
 }
 
-func ensureDemoOrgMembership(ctx context.Context, identity seedIdentity, orgSlug string, user IdentityUser, roleSlugs []string, isOrgAdmin bool) error {
+func ensureDemoOrgMembership(ctx context.Context, identity seedIdentity, orgSlug string, user identity.User, roleSlugs []string, isOrgAdmin bool) error {
 	memberships, err := identity.ListOrganizationMemberships(ctx, orgSlug)
 	if err != nil {
 		return fmt.Errorf("seed identity: list memberships %s: %w", orgSlug, err)

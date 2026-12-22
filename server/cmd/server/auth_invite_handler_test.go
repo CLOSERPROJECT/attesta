@@ -7,6 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
@@ -18,18 +22,18 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 	var establishedUserID string
 	var establishedVerified bool
 	server := &Server{
-		identity: &fakeIdentityStore{
-			acceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
+		identity: &identitytest.Store{
+			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 				acceptedTeamID = teamID
 				acceptedMembershipID = membershipID
 				acceptedUserID = userID
 				acceptedSecret = secret
-				return fakeIdentitySession("invite-session", userID, now.Add(24*time.Hour)), nil
+				return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", PasswordSet: true}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", PasswordSet: true}, nil
 			},
-			updateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
+			UpdateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
 				establishedUserID = userID
 				establishedVerified = verified
 				return nil
@@ -65,14 +69,14 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
 	establishCalled := false
 	server := &Server{
-		identity: &fakeIdentityStore{
-			acceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
-				return fakeIdentitySession("invite-session", userID, now.Add(24*time.Hour)), nil
+		identity: &identitytest.Store{
+			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
+				return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", PasswordSet: false}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", PasswordSet: false}, nil
 			},
-			updateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
+			UpdateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
 				establishCalled = true
 				return nil
 			},
@@ -99,14 +103,14 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity: &fakeIdentityStore{
-			acceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
-				return fakeIdentitySession("invite-session", userID, now.Add(24*time.Hour)), nil
+		identity: &identitytest.Store{
+			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
+				return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "invitee@example.com", PasswordSet: true}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "invitee@example.com", PasswordSet: true}, nil
 			},
-			updateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
+			UpdateEmailVerificationFunc: func(ctx context.Context, userID string, verified bool) error {
 				return errors.New("establish boom")
 			},
 		},
@@ -144,7 +148,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 	})
 
 	t.Run("invalid params", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -154,7 +158,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
@@ -165,9 +169,9 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 
 	t.Run("accept failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				acceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
-					return IdentitySession{}, errors.New("boom")
+			identity: &identitytest.Store{
+				AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
+					return identity.Session{}, errors.New("boom")
 				},
 			},
 			store: NewMemoryStore(),
@@ -183,9 +187,9 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 
 	t.Run("write session cookie failure", func(t *testing.T) {
 		server := &Server{
-			identity: &fakeIdentityStore{
-				acceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (IdentitySession, error) {
-					return IdentitySession{UserID: userID}, nil
+			identity: &identitytest.Store{
+				AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
+					return identity.Session{UserID: userID}, nil
 				},
 			},
 			store: NewMemoryStore(),
@@ -200,7 +204,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 	})
 
 	t.Run("legacy path removed", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/legacy-token", nil)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)

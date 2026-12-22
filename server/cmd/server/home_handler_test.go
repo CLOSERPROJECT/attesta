@@ -12,6 +12,10 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -99,15 +103,15 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 	server := &Server{
 		store: NewMemoryStore(),
 		tmpl:  parseTestTemplates(t),
-		identity: &fakeIdentityStore{
-			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
+		identity: &identitytest.Store{
+			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret != "session-public-home" {
-					return IdentitySession{}, ErrIdentityUnauthorized
+					return identity.Session{}, identity.ErrUnauthorized
 				}
-				return fakeIdentitySession(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
+				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
 			},
-			getCurrentUserFunc: func(ctx context.Context, sessionSecret string) (IdentityUser, error) {
-				return IdentityUser{ID: "user-1", Email: "user@example.com", Status: "active"}, nil
+			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+				return identity.User{ID: "user-1", Email: "user@example.com", Status: "active"}, nil
 			},
 		},
 		enforceAuth: true,
@@ -314,7 +318,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		paServer := &Server{
 			authorizer:  fakeAuthorizer{},
 			store:       server.store,
-			identity:    &fakeIdentityStore{},
+			identity:    &identitytest.Store{},
 			tmpl:        parseTestTemplates(t),
 			enforceAuth: true,
 			orgConfigs:  server.orgConfigs,

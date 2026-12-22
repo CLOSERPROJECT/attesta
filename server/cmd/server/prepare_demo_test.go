@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestPrepareDemoStackPublicEntrySeedDisabled(t *testing.T) {
@@ -98,13 +100,13 @@ func TestPrepareDemoStackNilWaitSeedError(t *testing.T) {
 		Endpoint:            srv.URL + "/v1",
 		HealthURL:           srv.URL + "/v1/health",
 		HTTPClient:          srv.Client(),
-		Seed: func(context.Context, appwriteRuntimeCredentials) error {
+		Seed: func(context.Context, identity.AppwriteRuntimeCredentials) error {
 			return errors.New("seed boom")
 		},
 	}, prepareHooks{
 		Wait: nil, // falls back to defaultPrepareHooks.Wait
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
-			return BootstrapResult{ProjectID: "attesta", APIKey: "k"}, nil
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
+			return identity.BootstrapResult{ProjectID: "attesta", APIKey: "k"}, nil
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "seed boom") {
@@ -130,7 +132,7 @@ func TestPrepareDemoStackSeedDisabledNoop(t *testing.T) {
 	var calls []string
 	err := prepareDemoStack(t.Context(), PrepareDeps{
 		SeedEnabled: boolPtr(false),
-		Seed: func(context.Context, appwriteRuntimeCredentials) error {
+		Seed: func(context.Context, identity.AppwriteRuntimeCredentials) error {
 			calls = append(calls, "seed")
 			return nil
 		},
@@ -139,9 +141,9 @@ func TestPrepareDemoStackSeedDisabledNoop(t *testing.T) {
 			calls = append(calls, "wait")
 			return nil
 		},
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
 			calls = append(calls, "bootstrap")
-			return BootstrapResult{}, nil
+			return identity.BootstrapResult{}, nil
 		},
 	})
 	if err != nil {
@@ -164,7 +166,7 @@ func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
 		Endpoint:            "http://appwrite/v1",
 		ReadyTimeoutSeconds: intPtr(30),
 		EnvFilePath:         envPath,
-		Seed: func(_ context.Context, creds appwriteRuntimeCredentials) error {
+		Seed: func(_ context.Context, creds identity.AppwriteRuntimeCredentials) error {
 			mu.Lock()
 			defer mu.Unlock()
 			calls = append(calls, "seed")
@@ -186,7 +188,7 @@ func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
 			}
 			return nil
 		},
-		Bootstrap: func(_ context.Context, deps BootstrapAppwriteDeps) (BootstrapResult, error) {
+		Bootstrap: func(_ context.Context, deps identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			calls = append(calls, "bootstrap")
@@ -196,7 +198,7 @@ func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
 			if err := os.WriteFile(envPath, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-bootstrap\n"), 0o600); err != nil {
 				t.Fatalf("write env: %v", err)
 			}
-			return BootstrapResult{ProjectID: "attesta", APIKey: "from-bootstrap", Created: true}, nil
+			return identity.BootstrapResult{ProjectID: "attesta", APIKey: "from-bootstrap", Created: true}, nil
 		},
 	})
 	if err != nil {
@@ -251,12 +253,12 @@ func TestParsePrepareArgsPolicy(t *testing.T) {
 
 func TestPrepareCredentialsAfterBootstrap(t *testing.T) {
 	t.Parallel()
-	fromBootstrap := appwriteRuntimeCredentials{
+	fromBootstrap := identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "fresh",
 	}
-	ambient := appwriteRuntimeCredentials{
+	ambient := identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "existing",
@@ -308,12 +310,12 @@ func TestPrepareCredentialsAfterBootstrap(t *testing.T) {
 
 func TestRuntimeCredsFromBootstrap(t *testing.T) {
 	t.Parallel()
-	got := runtimeCredsFromBootstrap("http://appwrite/v1", BootstrapResult{
+	got := runtimeCredsFromBootstrap("http://appwrite/v1", identity.BootstrapResult{
 		ProjectID: "attesta",
 		APIKey:    "k",
 		Created:   true,
 	})
-	want := appwriteRuntimeCredentials{
+	want := identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "k",
@@ -325,12 +327,12 @@ func TestRuntimeCredsFromBootstrap(t *testing.T) {
 
 func TestPrepareSeedCredentialGate(t *testing.T) {
 	t.Parallel()
-	complete := appwriteRuntimeCredentials{
+	complete := identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "k",
 	}
-	incomplete := appwriteRuntimeCredentials{Endpoint: "http://appwrite/v1"}
+	incomplete := identity.AppwriteRuntimeCredentials{Endpoint: "http://appwrite/v1"}
 
 	t.Run("complete", func(t *testing.T) {
 		t.Parallel()
@@ -368,11 +370,11 @@ func TestPrepareSeedCredentialGate(t *testing.T) {
 
 func TestMissingAppwriteCredentials(t *testing.T) {
 	t.Parallel()
-	missing := missingAppwriteCredentials(appwriteRuntimeCredentials{})
+	missing := missingAppwriteCredentials(identity.AppwriteRuntimeCredentials{})
 	if got := strings.Join(missing, ","); got != "APPWRITE_ENDPOINT,APPWRITE_PROJECT_ID,APPWRITE_API_KEY" {
 		t.Fatalf("missing = %q", got)
 	}
-	if len(missingAppwriteCredentials(appwriteRuntimeCredentials{
+	if len(missingAppwriteCredentials(identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://appwrite/v1",
 		ProjectID: "attesta",
 		APIKey:    "k",
@@ -392,7 +394,7 @@ func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
 		ReadyTimeoutSeconds: intPtr(30),
 		Policy:              PreparePolicyWorktree,
 		Endpoint:            "http://appwrite/v1",
-		Seed: func(_ context.Context, creds appwriteRuntimeCredentials) error {
+		Seed: func(_ context.Context, creds identity.AppwriteRuntimeCredentials) error {
 			calls = append(calls, "seed")
 			if creds.Endpoint != "http://appwrite/v1" || creds.ProjectID != "attesta" || creds.APIKey != "existing-key" {
 				t.Fatalf("seed creds after soft bootstrap = %#v", creds)
@@ -404,9 +406,9 @@ func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
 			calls = append(calls, "wait")
 			return nil
 		},
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
 			calls = append(calls, "bootstrap")
-			return BootstrapResult{}, errors.New("console unavailable")
+			return identity.BootstrapResult{}, errors.New("console unavailable")
 		},
 	})
 	if err != nil {
@@ -423,7 +425,7 @@ func TestPrepareDemoStackCoolifyPolicyHardBootstrapFails(t *testing.T) {
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(30),
 		Policy:              PreparePolicyCoolify,
-		Seed: func(context.Context, appwriteRuntimeCredentials) error {
+		Seed: func(context.Context, identity.AppwriteRuntimeCredentials) error {
 			calls = append(calls, "seed")
 			return nil
 		},
@@ -432,9 +434,9 @@ func TestPrepareDemoStackCoolifyPolicyHardBootstrapFails(t *testing.T) {
 			calls = append(calls, "wait")
 			return nil
 		},
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
 			calls = append(calls, "bootstrap")
-			return BootstrapResult{}, errors.New("console unavailable")
+			return identity.BootstrapResult{}, errors.New("console unavailable")
 		},
 	})
 	if err == nil {
@@ -459,13 +461,13 @@ func TestPrepareDemoStackWorktreePolicySkipsMissingCredentials(t *testing.T) {
 		ReadyTimeoutSeconds: intPtr(0),
 		Policy:              PreparePolicyWorktree,
 		Endpoint:            "http://appwrite/v1",
-		Seed: func(context.Context, appwriteRuntimeCredentials) error {
+		Seed: func(context.Context, identity.AppwriteRuntimeCredentials) error {
 			seeded = true
 			return nil
 		},
 	}, prepareHooks{
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
-			return BootstrapResult{}, errors.New("console unavailable")
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
+			return identity.BootstrapResult{}, errors.New("console unavailable")
 		},
 	})
 	if err != nil {
@@ -485,7 +487,7 @@ func TestPrepareDemoStackTimeoutZeroSkipsWait(t *testing.T) {
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(0),
 		Endpoint:            "http://127.0.0.1:9/v1",
-		Seed: func(_ context.Context, creds appwriteRuntimeCredentials) error {
+		Seed: func(_ context.Context, creds identity.AppwriteRuntimeCredentials) error {
 			if creds.ProjectID != "attesta" || creds.APIKey != "k" {
 				t.Fatalf("seed creds = %#v", creds)
 			}
@@ -497,8 +499,8 @@ func TestPrepareDemoStackTimeoutZeroSkipsWait(t *testing.T) {
 			waited = true
 			return errors.New("wait should not run when timeout is 0")
 		},
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
-			return BootstrapResult{ProjectID: "attesta", APIKey: "k"}, nil
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
+			return identity.BootstrapResult{ProjectID: "attesta", APIKey: "k"}, nil
 		},
 	})
 	if err != nil {
@@ -518,22 +520,22 @@ func TestPrepareDemoStackPassesBootstrapCredsWithoutMutatingEnv(t *testing.T) {
 	t.Setenv("APPWRITE_PROJECT_ID", "attesta")
 	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
 
-	var seedCreds appwriteRuntimeCredentials
+	var seedCreds identity.AppwriteRuntimeCredentials
 	err := prepareDemoStack(t.Context(), PrepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(0),
 		EnvFilePath:         envPath,
 		Endpoint:            "http://appwrite/v1",
-		Seed: func(_ context.Context, creds appwriteRuntimeCredentials) error {
+		Seed: func(_ context.Context, creds identity.AppwriteRuntimeCredentials) error {
 			seedCreds = creds
 			return nil
 		},
 	}, prepareHooks{
-		Bootstrap: func(context.Context, BootstrapAppwriteDeps) (BootstrapResult, error) {
+		Bootstrap: func(context.Context, identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error) {
 			if err := os.WriteFile(envPath, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=fresh-key\n"), 0o600); err != nil {
-				return BootstrapResult{}, err
+				return identity.BootstrapResult{}, err
 			}
-			return BootstrapResult{ProjectID: "attesta", APIKey: "fresh-key", Created: true}, nil
+			return identity.BootstrapResult{ProjectID: "attesta", APIKey: "fresh-key", Created: true}, nil
 		},
 	})
 	if err != nil {
@@ -547,90 +549,13 @@ func TestPrepareDemoStackPassesBootstrapCredsWithoutMutatingEnv(t *testing.T) {
 	}
 }
 
-func TestWaitAppwriteReadyAccepts200And401(t *testing.T) {
-	t.Parallel()
-	for _, code := range []int{http.StatusOK, http.StatusUnauthorized} {
-		code := code
-		t.Run(http.StatusText(code), func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/v1/health" {
-					t.Fatalf("path = %q", r.URL.Path)
-				}
-				w.WriteHeader(code)
-			}))
-			t.Cleanup(srv.Close)
-			err := waitAppwriteReady(t.Context(), srv.Client(), srv.URL+"/v1/health", 5)
-			if err != nil {
-				t.Fatalf("waitAppwriteReady: %v", err)
-			}
-		})
-	}
-}
-
-func TestWaitAppwriteReadyTimesOut(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	t.Cleanup(srv.Close)
-
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	err := waitAppwriteReady(ctx, srv.Client(), srv.URL+"/v1/health", 1)
-	if err == nil {
-		t.Fatal("expected timeout error")
-	}
-}
-
-func TestResolveAppwriteRuntimeEnvFile(t *testing.T) {
-	rootA := t.TempDir()
-	rootB := t.TempDir()
-	t.Setenv("ATTESTA_ROOT_DIR", rootA)
-	if got := resolveAppwriteRuntimeEnvFile(); got != filepath.Join(rootA, ".env.appwrite") {
-		t.Fatalf("root A path = %q", got)
-	}
-	t.Setenv("ATTESTA_ROOT_DIR", rootB)
-	if got := resolveAppwriteRuntimeEnvFile(); got != filepath.Join(rootB, ".env.appwrite") {
-		t.Fatalf("root B path = %q", got)
-	}
-}
-
-func TestApplyAppwriteRuntimeEnvFile(t *testing.T) {
-	t.Setenv("APPWRITE_API_KEY", "stale")
-	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
-
-	if err := applyAppwriteRuntimeEnvFile(filepath.Join(t.TempDir(), "missing.env")); err != nil {
-		t.Fatalf("missing file: %v", err)
-	}
-	if got := os.Getenv("APPWRITE_API_KEY"); got != "stale" {
-		t.Fatalf("missing file mutated APPWRITE_API_KEY=%q", got)
-	}
-
-	root := t.TempDir()
-	t.Setenv("ATTESTA_ROOT_DIR", root)
-	path := resolveAppwriteRuntimeEnvFile()
-	content := "# comment\n\nAPPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=fresh\n"
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := applyAppwriteRuntimeEnvFile(path); err != nil {
-		t.Fatalf("apply: %v", err)
-	}
-	if got := os.Getenv("APPWRITE_API_KEY"); got != "fresh" {
-		t.Fatalf("APPWRITE_API_KEY=%q, want fresh", got)
-	}
-	if got := os.Getenv("APPWRITE_PROJECT_ID"); got != "attesta" {
-		t.Fatalf("APPWRITE_PROJECT_ID=%q, want attesta", got)
-	}
-}
-
 func TestRunSeedSessionStandaloneAppliesRuntimeEnvFile(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("ATTESTA_ROOT_DIR", root)
 	t.Setenv("APPWRITE_API_KEY", "stale")
 	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
 	t.Setenv("MONGODB_URI", "mongodb://127.0.0.1:1")
-	path := resolveAppwriteRuntimeEnvFile()
+	path := identity.ResolveAppwriteRuntimeEnvFile()
 	if err := os.WriteFile(path, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -649,11 +574,11 @@ func TestRunSeedSessionWithCredsSkipsRuntimeEnvFile(t *testing.T) {
 	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
 	t.Setenv("APPWRITE_ENDPOINT", "http://127.0.0.1:1/v1")
 	t.Setenv("MONGODB_URI", "mongodb://127.0.0.1:1")
-	path := resolveAppwriteRuntimeEnvFile()
+	path := identity.ResolveAppwriteRuntimeEnvFile()
 	if err := os.WriteFile(path, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	creds := &appwriteRuntimeCredentials{
+	creds := &identity.AppwriteRuntimeCredentials{
 		Endpoint:  "http://127.0.0.1:1/v1",
 		ProjectID: "explicit",
 		APIKey:    "explicit-key",

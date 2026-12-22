@@ -5,6 +5,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestOpenSeedSessionNilOpenStore(t *testing.T) {
@@ -76,7 +80,7 @@ func TestOpenSeedSessionIdentityOpenErrorRunsCleanup(t *testing.T) {
 	want := errors.New("appwrite down")
 	_, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
 		return NewMemoryStore(), func() { cleaned = true }, nil
-	}, func() (IdentityStore, error) {
+	}, func() (identity.Store, error) {
 		return nil, want
 	})
 	if !errors.Is(err, want) {
@@ -89,16 +93,16 @@ func TestOpenSeedSessionIdentityOpenErrorRunsCleanup(t *testing.T) {
 
 func TestOpenSeedSessionIdentitySuccess(t *testing.T) {
 	t.Parallel()
-	identity := &fakeIdentityStore{}
+	idp := &identitytest.Store{}
 	sess, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
 		return NewMemoryStore(), func() {}, nil
-	}, func() (IdentityStore, error) {
-		return identity, nil
+	}, func() (identity.Store, error) {
+		return idp, nil
 	})
 	if err != nil {
 		t.Fatalf("openSeedSession: %v", err)
 	}
-	if sess.Identity != identity {
+	if sess.Identity != idp {
 		t.Fatal("Identity not set")
 	}
 }
