@@ -253,12 +253,19 @@ export class TimelineFormCache {
 	 * lands with a different form, hold(entry) decides: held → keep the mounted
 	 * bundle, stash the new one, mark stale; otherwise swap the bundle in and call
 	 * onSwap. `spent` forms were just committed, so they reopen even on an equal
-	 * bundle. Resolves when every fetch in the wave settles (including abort /
+	 * bundle. A form that is not `served` is not asked for and stays as it is.
+	 * Resolves when every fetch in the wave settles (including abort /
 	 * gen-discard).
 	 */
-	revalidateAll(opts: FormLanding & { spent?: readonly string[] }): Promise<void> {
+	revalidateAll(
+		opts: FormLanding & {
+			spent?: readonly string[];
+			served?: (entry: TimelineFormEntry) => boolean;
+		}
+	): Promise<void> {
 		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
+			if (opts.served && !opts.served(entry)) continue;
 			const spent = opts.spent?.includes(entry.key) === true;
 			if (entry.status === 'ready') {
 				pending.push(this.#refreshOne(entry, { ...opts, spent }));

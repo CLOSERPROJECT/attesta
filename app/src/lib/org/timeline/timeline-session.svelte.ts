@@ -9,7 +9,12 @@ import type { TimelineView } from './types.js';
 import type { DomainChange, OwnDomainChange } from './timeline-refresh-plan.js';
 import { planTimelineRefresh, type TimelineRefreshPlan } from './timeline-refresh-plan.js';
 import { formEntryKey, isHeldForm } from './timeline-form-cache.svelte.js';
-import type { FormCacheRef, FormHold, TimelineFormCache } from './timeline-form-cache.svelte.js';
+import type {
+	FormCacheRef,
+	FormHold,
+	TimelineFormCache,
+	TimelineFormEntry
+} from './timeline-form-cache.svelte.js';
 import type { EmbedSeed } from './timeline-embed-open.svelte.js';
 import { keepHeldCards, timelineCards } from './timeline-held-cards.js';
 import type { TimelineRecapCache } from './timeline-recap-cache.svelte.js';
@@ -203,7 +208,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		query: TimelineLoadQuery,
 		mode: 'load' | 'reload',
 		fetchOpts?: { background?: boolean; quietAppear?: boolean; hold?: FormHold }
-	): Promise<void> {
+	): Promise<TimelineView | undefined> {
 		const myGen = ++gen;
 		if (mode === 'load') {
 			loading = true;
@@ -218,7 +223,8 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 
 		try {
 			const next = await timeline.load(query);
-			if (myGen !== gen) return;
+			// Superseded: not painted, but still what a refresh waiting on it learned.
+			if (myGen !== gen) return next;
 			paint(next, fetchOpts?.hold ?? openAndHeld, fetchOpts?.quietAppear);
 			error = '';
 			if (mode === 'load') {
@@ -233,6 +239,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 					...(fetchOpts?.background ? { background: true } : {})
 				});
 			}
+			return next;
 		} catch (e: unknown) {
 			if (myGen !== gen) return;
 			if (mode === 'load') {
@@ -250,6 +257,23 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		}
 	}
 
+	/**
+	 * Which forms the server still serves (ViewerMayMountTask): an actionable card,
+	 * or an unfinished Task of an existing Job instance. A Start that stopped being
+	 * actionable is refused, and so is one whose card moved to its Job instance.
+	 */
+	function servedBy(next: TimelineView): (entry: TimelineFormEntry) => boolean {
+		const served = timelineCards(next)
+			.filter(
+				({ ref, sub }) =>
+					sub.orgActionable || (!ref?.address.provisionalJob && sub.status !== 'done')
+			)
+			.map((card) => card.key);
+		const orphan = model.orphanFocus;
+		const orphanKey = orphan && !orphan.provisionalJob ? formEntryKey(orphan) : null;
+		return (entry) => served.includes(entry.key) || entry.key === orphanKey;
+	}
+
 	async function executePlan(plan: TimelineRefreshPlan): Promise<void> {
 		const waves: Promise<void>[] = [];
 		const hold = holdFor(plan);
@@ -258,7 +282,6 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			for (const entry of Object.values(formCache.entries)) {
 				if (isHeldForm(entry) && !hold(entry)) formCache.clearHold(entry.key);
 			}
-			waves.push(formCache.revalidateAll({ hold, onSwap: dropPrefill, spent: plan.ownKeys }));
 		}
 
 		// Hard-fetch missing/error, and ready-empty (timeline preload of submitMany
@@ -279,22 +302,36 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		if (plan.revalidateRecaps) {
 			waves.push(recapCache.revalidateAll());
 		}
+		let reload: Promise<TimelineView | undefined> = Promise.resolve(undefined);
 		if (plan.timeline) {
-			waves.push(
-				fetchView(timelineQueryForRoute(route), 'reload', {
-					background: plan.background,
-					// Own stay/advance reloads (background=false) must not ring-flash
-					// nest rows the operator just minted; foreign tips still flash.
-					quietAppear: !plan.background,
-					hold
-				})
-			);
+			reload = fetchView(timelineQueryForRoute(route), 'reload', {
+				background: plan.background,
+				// Own stay/advance reloads (background=false) must not ring-flash
+				// nest rows the operator just minted; foreign tips still flash.
+				quietAppear: !plan.background,
+				hold
+			});
+			waves.push(reload.then(() => {}));
 		} else if (plan.worklistOnly && route.kind === 'instance') {
 			hydrate?.({
 				stream: route.stream,
 				instance: route.instance,
 				...(plan.background ? { background: true } : {})
 			});
+		}
+
+		if (plan.forms) {
+			// Only the reloaded timeline says which forms the server still serves.
+			waves.push(
+				reload.then((next) =>
+					formCache.revalidateAll({
+						hold,
+						onSwap: dropPrefill,
+						spent: plan.ownKeys,
+						served: next ? servedBy(next) : undefined
+					})
+				)
+			);
 		}
 
 		await Promise.all(waves);

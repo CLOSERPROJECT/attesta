@@ -19,7 +19,7 @@ import {
 	type NavigateToInstance,
 	type TimelineDrafts
 } from './timeline-session.svelte.js';
-import { TimelineModel } from './timeline-model.svelte.js';
+import { formRefsFromTimeline, TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 
 type HydrateFn = (args: { stream: string; instance: string; background?: boolean }) => void;
@@ -1055,6 +1055,62 @@ describe('TimelineSession', () => {
 		expect(h.formCache.get(key)?.stale).toBeFalsy();
 		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
 	});
+
+	test.each(['own', 'foreign'] as const)(
+		'after an %s Commit only the forms the server still serves are asked for',
+		async (origin) => {
+			const base = '/app/pv-recovery/i/261102-1';
+			const card = (
+				substepId: string,
+				status: TimelineSubstep['status'],
+				orgActionable: boolean,
+				href: string
+			): TimelineSubstep => ({ substepId, title: substepId, status, orgActionable, href });
+			const view = (subs: TimelineSubstep[]): TimelineView => ({
+				...instanceView(),
+				steps: [{ ...instanceView().steps[0]!, substeps: subs }]
+			});
+			const done = `${base}/intake/261102-1/register`;
+			const open = `${base}/intake/261102-1/check`;
+			const upcoming = `${base}/intake/261102-1/seal`;
+			const rowStart = `${base}/lot/new/weigh?seed.lotId=L1`;
+			const lockedStart = `${base}/lot/new/weigh?seed.lotId=L2`;
+			const before = view([
+				card('register', 'todo', true, done),
+				card('check', 'todo', true, open),
+				card('seal', 'upcoming', false, upcoming),
+				card('weigh', 'todo', true, rowStart),
+				card('weigh2', 'todo', true, lockedStart)
+			]);
+			const after = view([
+				card('register', 'done', false, done),
+				card('check', 'todo', true, open),
+				card('seal', 'upcoming', false, upcoming),
+				// The started row moved to its Job instance; the other row is locked now.
+				card('weigh', 'done', false, `${base}/lot/L1/weigh`),
+				card('weigh2', 'upcoming', false, lockedStart)
+			]);
+			const formFetch = vi.fn(async (req) => formBundle({ taskId: req.taskId }));
+			const { session, formCache } = harness(
+				{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+				sequencedTimeline([before, after]),
+				{ formFetch }
+			);
+			await session.load();
+			const refs = formRefsFromTimeline(before, { isBodyOpen: () => false, orphan: null });
+			for (const { address, seed } of refs) formCache.putReady(address, formBundle(), seed);
+			const seal = registerAddr({ taskId: 'seal' });
+			formCache.putReady(seal, formBundle());
+
+			await session.domainChanged(
+				origin === 'own'
+					? { origin, revision: 2, addr: registerAddr(), follow: 'stay' }
+					: { origin, revision: 2 }
+			);
+
+			expect(formFetch.mock.calls.map(([req]) => req.taskId).sort()).toEqual(['check', 'seal']);
+		}
+	);
 
 	describe('held forms', () => {
 		const route: TimelineRoute = {
