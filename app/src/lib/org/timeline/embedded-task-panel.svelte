@@ -263,7 +263,7 @@
 		<div
 			id={bodyId}
 			class={[
-				'substep-org-body grid w-full min-w-0 gap-11',
+				'substep-org-body grid w-full min-w-0 grid-cols-1 gap-11',
 				previewLocked && 'substep-form-preview'
 			]}
 			data-testid="embed-panel-body"
