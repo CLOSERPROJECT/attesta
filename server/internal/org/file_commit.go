@@ -16,7 +16,13 @@ import (
 const (
 	uploadUsableFor = 3 * 24 * time.Hour
 	uploadKeptFor   = 4 * 24 * time.Hour
+	// uploadRecentFor spares a new upload from reading everything its person ever sent. A
+	// day after uploadKeptFor the clean-up has deleted what no Submission took.
+	uploadRecentFor = uploadKeptFor + 24*time.Hour
 )
+
+// maxUnusedUploads is how many uploads that no Submission took one person can have.
+const maxUnusedUploads = 100
 
 // takeFiles checks every file value of a Commit against its File field and replaces it with
 // what the server knows about the upload. It returns a new value and the ids it holds. Whether

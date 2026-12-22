@@ -256,7 +256,7 @@ type failingFileStore struct{ FileStore }
 
 var errFileStoreDown = errors.New("file store down")
 
-func (failingFileStore) Save(context.Context, Upload, io.Reader, int64) (Upload, error) {
+func (failingFileStore) Save(context.Context, Upload, io.Reader, int64, AdmitUpload) (Upload, error) {
 	return Upload{}, errFileStoreDown
 }
 func (failingFileStore) Get(context.Context, string) (Upload, error) {

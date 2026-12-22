@@ -17,6 +17,8 @@ type Upload = {
 	size: number;
 	/** The server's limit when it told one. */
 	limit: number | undefined;
+	/** How many files the server allows, when it told. */
+	max: number;
 	options: FileUploadOptions;
 };
 
@@ -140,6 +142,10 @@ const REFUSALS: Record<string, Entry> = {
 	'file-unavailable': onValue(() => m.refusal_file_unavailable()),
 	'file-expired': onValue(() => m.refusal_file_expired()),
 	'file-taken': onValue(() => m.refusal_file_taken()),
+	'too-many-uploads': {
+		commit: general.commit,
+		upload: ({ name, max }) => again(m.file_error_too_many_unused({ name, max }))
+	},
 
 	'input-not-passport': onValue(({ link = '' }) => m.refusal_input_not_passport({ link })),
 	'input-not-found': onValue(({ link = '' }) => m.refusal_input_not_found({ link })),
@@ -189,14 +195,14 @@ export function refusalText(
 }
 
 export function uploadFailure(
-	error: Pick<FileUploadError, 'code' | 'maxBytes'>,
+	error: Pick<FileUploadError, 'code' | 'maxBytes' | 'max'>,
 	options: FileUploadOptions,
 	file: Pick<File, 'name' | 'size'>
 ): UploadFailure {
 	const { name, size } = file;
 	const limit = error.maxBytes ?? options.maxBytes;
 	return (
-		entry(error.code).upload?.({ name, size, limit, options }) ??
+		entry(error.code).upload?.({ name, size, limit, max: error.max ?? 0, options }) ??
 		again(m.file_error_failed({ name }))
 	);
 }

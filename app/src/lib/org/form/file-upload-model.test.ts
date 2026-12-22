@@ -89,7 +89,7 @@ describe('server answers', () => {
 	const codes = [
 		'bad-request unknown-field empty interrupted forbidden stream-not-found task-not-found',
 		'instance-not-found wrong-instance closed too-large wrong-type failed not-configured',
-		'connection signed-out'
+		'connection signed-out too-many-uploads'
 	]
 		.join(' ')
 		.split(' ');
@@ -103,7 +103,21 @@ describe('server answers', () => {
 
 	test('a retry is offered only where it can help', () => {
 		const retried = codes.filter((code) => uploadFailure({ code }, photo, file).canRetry);
-		expect(retried).toEqual(['bad-request', 'interrupted', 'failed', 'connection', 'signed-out']);
+		expect(retried).toEqual([
+			'bad-request',
+			'interrupted',
+			'failed',
+			'connection',
+			'signed-out',
+			'too-many-uploads'
+		]);
+	});
+
+	test('too many unused files says how many and what to do', () => {
+		const refused = { code: 'too-many-uploads', max: 100 };
+		expect(uploadFailure(refused, photo, file).message).toMatch(/100 files.*Submit.*4 days/);
+		overwriteGetLocale(() => 'it');
+		expect(uploadFailure(refused, photo, file).message).toMatch(/100 file.*Invia.*4 giorni/);
 	});
 
 	test('the limit is the one the server told', () => {

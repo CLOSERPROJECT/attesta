@@ -16,6 +16,8 @@ import (
 const (
 	bucketOrgFiles       = "org_files"
 	collectionOrgUploads = "org_uploads"
+	// One record for each person who uploads, written to put their uploads in a row.
+	collectionOrgUploaders = "org_uploaders"
 )
 
 const discardUploadTimeout = 30 * time.Second
@@ -63,8 +65,11 @@ func (d uploadDoc) upload() Upload {
 }
 
 func (s *MongoFileStore) EnsureIndexes(ctx context.Context) error {
-	model := mongo.IndexModel{Keys: bson.D{{Key: "uploadedAt", Value: 1}, {Key: "_id", Value: 1}}}
-	if _, err := s.uploads().Indexes().CreateOne(ctx, model); err != nil {
+	models := []mongo.IndexModel{
+		{Keys: bson.D{{Key: "uploadedAt", Value: 1}, {Key: "_id", Value: 1}}},
+		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "uploadedAt", Value: 1}}},
+	}
+	if _, err := s.uploads().Indexes().CreateMany(ctx, models); err != nil {
 		return fmt.Errorf("org mongo file indexes: %w", err)
 	}
 	return nil
@@ -72,11 +77,15 @@ func (s *MongoFileStore) EnsureIndexes(ctx context.Context) error {
 
 func (s *MongoFileStore) uploads() *mongo.Collection { return s.db.Collection(collectionOrgUploads) }
 
+func (s *MongoFileStore) uploaders() *mongo.Collection {
+	return s.db.Collection(collectionOrgUploaders)
+}
+
 func (s *MongoFileStore) bucket() (*gridfs.Bucket, error) {
 	return gridfs.NewBucket(s.db, options.GridFSBucket().SetName(bucketOrgFiles))
 }
 
-func (s *MongoFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64) (_ Upload, err error) {
+func (s *MongoFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64, admit AdmitUpload) (_ Upload, err error) {
 	upload, err = newUpload(upload)
 	if err != nil {
 		return Upload{}, err
@@ -116,15 +125,53 @@ func (s *MongoFileStore) Save(ctx context.Context, upload Upload, content io.Rea
 		return Upload{}, fmt.Errorf("org mongo file save: %w", err)
 	}
 	upload.Size, upload.SHA256 = measured.size, measured.sum()
+	if admit == nil {
+		err = s.finish(ctx, upload)
+	} else {
+		err = s.finishAdmitted(ctx, upload, admit)
+	}
+	if err != nil {
+		return Upload{}, err
+	}
+	return upload, nil
+}
+
+// finish makes the upload one that Get, Open and ListRecentOf know.
+func (s *MongoFileStore) finish(ctx context.Context, upload Upload) error {
 	set := bson.D{{Key: "$set", Value: bson.D{{Key: "size", Value: upload.Size}, {Key: "sha256", Value: upload.SHA256}}}}
 	res, err := s.uploads().UpdateOne(ctx, bson.D{{Key: "_id", Value: upload.ID}}, set)
 	if err != nil {
-		return Upload{}, fmt.Errorf("org mongo file save: %w", err)
+		return fmt.Errorf("org mongo file save: %w", err)
 	}
 	if res.MatchedCount == 0 {
-		return Upload{}, fmt.Errorf("org mongo file save: upload %s was deleted while it was being stored", upload.ID)
+		return fmt.Errorf("org mongo file save: upload %s was deleted while it was being stored", upload.ID)
 	}
-	return upload, nil
+	return nil
+}
+
+func (s *MongoFileStore) finishAdmitted(ctx context.Context, upload Upload, admit AdmitUpload) error {
+	sess, err := s.db.Client().StartSession()
+	if err != nil {
+		return fmt.Errorf("org mongo file save: %w", err)
+	}
+	defer sess.EndSession(ctx)
+	_, err = sess.WithTransaction(ctx, func(sc mongo.SessionContext) (any, error) {
+		// Written first: of two uploads of one person at the same moment, one conflicts here and
+		// starts again, after the other is stored.
+		turn := bson.D{{Key: "$inc", Value: bson.D{{Key: "turn", Value: int64(1)}}}}
+		if _, err := s.uploaders().UpdateOne(sc, bson.D{{Key: "_id", Value: upload.UserID}}, turn, options.Update().SetUpsert(true)); err != nil {
+			return nil, fmt.Errorf("org mongo file save: %w", err)
+		}
+		recent, err := s.ListRecentOf(sc, upload.UserID, upload.UploadedAt)
+		if err != nil {
+			return nil, err
+		}
+		if err := admit(recent); err != nil {
+			return nil, err
+		}
+		return nil, s.finish(sc, upload)
+	}, domainTxnOptions())
+	return err
 }
 
 func (s *MongoFileStore) Get(ctx context.Context, id string) (Upload, error) {
@@ -172,6 +219,19 @@ func (s *MongoFileStore) ListUploadedBefore(ctx context.Context, before time.Tim
 	var out []Upload
 	if err := streamDocs(ctx, s.uploads(), filter, opts, func(doc uploadDoc) { out = append(out, doc.upload()) }); err != nil {
 		return nil, fmt.Errorf("org mongo file list: %w", err)
+	}
+	return out, nil
+}
+
+func (s *MongoFileStore) ListRecentOf(ctx context.Context, userID string, now time.Time) ([]Upload, error) {
+	filter := bson.D{
+		{Key: "userId", Value: userID},
+		{Key: "uploadedAt", Value: bson.D{{Key: "$gte", Value: now.Add(-uploadRecentFor)}}},
+		{Key: "sha256", Value: bson.D{{Key: "$exists", Value: true}}},
+	}
+	var out []Upload
+	if err := streamDocs(ctx, s.uploads(), filter, options.Find(), func(doc uploadDoc) { out = append(out, doc.upload()) }); err != nil {
+		return nil, fmt.Errorf("org mongo file list recent: %w", err)
 	}
 	return out, nil
 }

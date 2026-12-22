@@ -38,7 +38,8 @@ function refusal(status: number, body: Record<string, unknown>): FileUploadError
 		typeof body.code === 'string' ? body.code : (CODE_BY_STATUS[status] ?? 'failed'),
 		{
 			message: typeof body.message === 'string' ? body.message : undefined,
-			maxBytes: typeof body.maxBytes === 'number' ? body.maxBytes : undefined
+			maxBytes: typeof body.maxBytes === 'number' ? body.maxBytes : undefined,
+			max: typeof body.max === 'number' ? body.max : undefined
 		}
 	);
 }

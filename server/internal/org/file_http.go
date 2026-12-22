@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -22,7 +23,7 @@ import (
 // FileAccess decides who may upload a file from a File field and who may open one (ADR-0027).
 type FileAccess struct {
 	Files      FileStore
-	Domains    OpenDomainStore
+	Domains    DomainStore
 	Configs    ConfigStore
 	Authorizer Authorizer
 	// MaxBytes is the largest file a File field takes; 0 refuses uploads.
@@ -176,10 +177,45 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	if !allowed {
 		return fail(refuse(http.StatusForbidden, CodeForbidden, "Your role cannot complete this Task."))
 	}
-	return Upload{
+	upload := Upload{
 		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, JobInstanceID: jobInstanceID, TaskID: ref.TaskID,
 		Field: field.Path, UserID: op.UserID, UploadedAt: a.clock(),
-	}, field, nil
+	}
+	// Save decides; asking here too spares a person without places the storing of a large file.
+	recent, err := a.Files.ListRecentOf(ctx, upload.UserID, upload.UploadedAt)
+	if err == nil {
+		err = a.admit(ctx, recent)
+	}
+	if err != nil {
+		return fail(notAdmitted(err))
+	}
+	return upload, field, nil
+}
+
+// admit refuses one more upload to a person who has maxUnusedUploads that no Submission took.
+func (a *FileAccess) admit(ctx context.Context, recent []Upload) error {
+	if len(recent) < maxUnusedUploads {
+		return nil
+	}
+	unused, err := unusedUploads(ctx, a.Domains, recent)
+	if err != nil {
+		return err
+	}
+	if len(unused) < maxUnusedUploads {
+		return nil
+	}
+	refusal := refuse(http.StatusConflict, CodeTooManyUploads, fmt.Sprintf("You have %d uploaded files that no submitted form uses. Submit the open forms, or wait: unused files are removed after 4 days.", maxUnusedUploads))
+	refusal.Max = maxUnusedUploads
+	return refusal
+}
+
+func notAdmitted(err error) *Refusal {
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		return refusal
+	}
+	log.Printf("org: file upload: %v", err)
+	return uploadFailed()
 }
 
 func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, jobInstanceID, instanceID string) *Refusal {
@@ -273,12 +309,14 @@ func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return failed(err)
 	}
-	upload, err = a.Files.Save(r.Context(), upload, file, a.MaxBytes)
+	upload, err = a.Files.Save(r.Context(), upload, file, a.MaxBytes, func(recent []Upload) error {
+		return a.admit(r.Context(), recent)
+	})
 	switch {
 	case r.Context().Err() != nil:
 		return Upload{}, uploadInterrupted()
 	case err != nil:
-		return failed(err)
+		return Upload{}, notAdmitted(err)
 	}
 	return upload, nil
 }

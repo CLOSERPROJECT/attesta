@@ -251,7 +251,7 @@ func seedEmbeddedChains(t *testing.T) (ConfigSet, DPPStore) {
 
 type seededFiles struct {
 	configs ConfigStore
-	domains OpenDomainStore
+	domains DomainStore
 	files   *MemoryFileStore
 }
 

@@ -117,7 +117,7 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 			t.Fatal(err)
 		}
 		edit(&u)
-		u, err = h.files.Save(t.Context(), u, strings.NewReader("x"), 1<<20)
+		u, err = h.files.Save(t.Context(), u, strings.NewReader("x"), 1<<20, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -447,7 +447,7 @@ func TestOpenServesAFileWhereItIsShown(t *testing.T) {
 func TestAFileOfAnotherScopeIsNotServedEvenWhenShown(t *testing.T) {
 	h := newFileHarness(t)
 	job := h.open("J1")
-	foreign, err := h.files.Save(t.Context(), Upload{Org: "globex", Stream: "file-fields", UploadedAt: fileClock}, strings.NewReader("secret"), 100)
+	foreign, err := h.files.Save(t.Context(), Upload{Org: "globex", Stream: "file-fields", UploadedAt: fileClock}, strings.NewReader("secret"), 100, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

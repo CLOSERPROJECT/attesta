@@ -55,17 +55,26 @@ type UploadCursor struct {
 
 func (u Upload) cursor() UploadCursor { return UploadCursor{UploadedAt: u.UploadedAt, ID: u.ID} }
 
+// AdmitUpload decides whether one more upload is stored, given ListRecentOf its person. Save
+// returns its error unchanged. The uploads of one person are decided one after the other, each
+// seeing those stored before it. A store may ask again, and must not be called from here.
+type AdmitUpload func(recent []Upload) error
+
 type FileStore interface {
 	// Save stores content under a new random id and returns upload with ID, Size and SHA256
 	// filled in. Content over maxBytes fails with ErrFileTooLarge. A failed Save leaves
-	// nothing behind, and returns content's own read error unchanged.
-	Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64) (Upload, error)
+	// nothing behind, and returns content's own read error unchanged. admit, when given, has the
+	// last word.
+	Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64, admit AdmitUpload) (Upload, error)
 	// Get and Open answer ErrNotFound for an upload that never finished.
 	Get(ctx context.Context, id string) (Upload, error)
 	Open(ctx context.Context, id string) (io.ReadCloser, error)
 	// ListUploadedBefore returns up to limit uploads older than before, oldest first,
 	// strictly after cursor. Uploads that never finished are listed too.
 	ListUploadedBefore(ctx context.Context, before time.Time, after UploadCursor, limit int) ([]Upload, error)
+	// ListRecentOf returns the finished uploads of a person that the clean-up may not have
+	// judged yet at now, in any order.
+	ListRecentOf(ctx context.Context, userID string, now time.Time) ([]Upload, error)
 	// Delete of an id that is not stored is not an error.
 	Delete(ctx context.Context, id string) error
 }
@@ -117,8 +126,9 @@ func (m *measuredReader) Read(p []byte) (int, error) {
 func (m *measuredReader) sum() string { return hex.EncodeToString(m.hash.Sum(nil)) }
 
 type MemoryFileStore struct {
-	mu   sync.RWMutex
-	byID map[string]memoryFile
+	admitting sync.Mutex
+	mu        sync.RWMutex
+	byID      map[string]memoryFile
 }
 
 type memoryFile struct {
@@ -130,7 +140,7 @@ func NewMemoryFileStore() *MemoryFileStore {
 	return &MemoryFileStore{byID: map[string]memoryFile{}}
 }
 
-func (s *MemoryFileStore) Save(_ context.Context, upload Upload, content io.Reader, maxBytes int64) (Upload, error) {
+func (s *MemoryFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64, admit AdmitUpload) (Upload, error) {
 	upload, err := newUpload(upload)
 	if err != nil {
 		return Upload{}, err
@@ -141,6 +151,17 @@ func (s *MemoryFileStore) Save(_ context.Context, upload Upload, content io.Read
 		return Upload{}, err
 	}
 	upload.Size, upload.SHA256 = measured.size, measured.sum()
+	if admit != nil {
+		s.admitting.Lock()
+		defer s.admitting.Unlock()
+		recent, err := s.ListRecentOf(ctx, upload.UserID, upload.UploadedAt)
+		if err != nil {
+			return Upload{}, err
+		}
+		if err := admit(recent); err != nil {
+			return Upload{}, err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.byID[upload.ID] = memoryFile{upload: upload, content: raw}
@@ -179,6 +200,18 @@ func (s *MemoryFileStore) ListUploadedBefore(_ context.Context, before time.Time
 	}
 	slices.SortFunc(out, func(a, b Upload) int { return compareUploads(a.cursor(), b.cursor()) })
 	return out[:min(max(limit, 0), len(out))], nil
+}
+
+func (s *MemoryFileStore) ListRecentOf(_ context.Context, userID string, now time.Time) ([]Upload, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []Upload
+	for _, file := range s.byID {
+		if u := file.upload; u.UserID == userID && !u.UploadedAt.Before(now.Add(-uploadRecentFor)) {
+			out = append(out, u)
+		}
+	}
+	return out, nil
 }
 
 func compareUploads(a, b UploadCursor) int {

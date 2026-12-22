@@ -58,6 +58,7 @@ const (
 	CodeFileExpired     RefusalCode = "file-expired"
 	CodeFileNotAllowed  RefusalCode = "file-not-allowed"
 	CodeFileTaken       RefusalCode = "file-taken"
+	CodeTooManyUploads  RefusalCode = "too-many-uploads"
 
 	CodeInputNotPassport RefusalCode = "input-not-passport"
 	CodeInputNotFound    RefusalCode = "input-not-found"

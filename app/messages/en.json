@@ -168,6 +168,7 @@
 	"file_error_connection": "The upload of {name} was interrupted. Check the connection and try again.",
 	"file_error_signed_out": "{name} was not uploaded because your session has ended. Sign in again in another tab, then try again here.",
 	"file_error_forbidden": "{name} was not uploaded: you are not allowed to fill in this form.",
+	"file_error_too_many_unused": "{name} was not uploaded: {max} files you uploaded are not part of a submitted form yet. Submit the forms you have open, or wait: unused files are removed after 4 days.",
 	"file_error_form_outdated": "{name} was not uploaded: this form is closed or has changed. Reload the page.",
 	"file_error_not_configured": "{name} was not uploaded: this server cannot store files.",
 	"file_error_failed": "{name} was not uploaded because of a problem on the server. Try again.",

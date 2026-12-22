@@ -26,8 +26,8 @@ type slowFileStore struct {
 	after time.Duration
 }
 
-func (s slowFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64) (Upload, error) {
-	upload, err := s.FileStore.Save(ctx, upload, content, maxBytes)
+func (s slowFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64, admit AdmitUpload) (Upload, error) {
+	upload, err := s.FileStore.Save(ctx, upload, content, maxBytes, admit)
 	select {
 	case <-ctx.Done():
 		err = ctx.Err()

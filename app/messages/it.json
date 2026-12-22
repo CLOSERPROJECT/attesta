@@ -168,6 +168,7 @@
 	"file_error_connection": "Il caricamento di {name} si è interrotto. Controlla la connessione e riprova.",
 	"file_error_signed_out": "{name} non è stato caricato perché la sessione è scaduta. Accedi di nuovo in un'altra scheda, poi riprova qui.",
 	"file_error_forbidden": "{name} non è stato caricato: non hai il permesso di compilare questo modulo.",
+	"file_error_too_many_unused": "{name} non è stato caricato: {max} file che hai caricato non fanno ancora parte di un modulo inviato. Invia i moduli che hai aperti, oppure aspetta: i file non usati vengono eliminati dopo 4 giorni.",
 	"file_error_form_outdated": "{name} non è stato caricato: questo modulo è chiuso o è cambiato. Ricarica la pagina.",
 	"file_error_not_configured": "{name} non è stato caricato: questo server non può salvare file.",
 	"file_error_failed": "{name} non è stato caricato per un problema del server. Riprova.",

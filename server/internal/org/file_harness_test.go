@@ -188,7 +188,7 @@ func (h *fileHarness) upload(op OperatorIdentity, task, instance, field, name, c
 
 func (h *fileHarness) wantStored(n int) {
 	h.t.Helper()
-	all, err := h.files.ListUploadedBefore(h.t.Context(), h.now.AddDate(1, 0, 0), UploadCursor{}, 100)
+	all, err := h.files.ListUploadedBefore(h.t.Context(), h.now.AddDate(1, 0, 0), UploadCursor{}, 1000)
 	if err != nil || len(all) != n {
 		h.t.Fatalf("stored uploads = %d (%v), want %d", len(all), err, n)
 	}

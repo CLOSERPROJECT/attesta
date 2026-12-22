@@ -58,24 +58,40 @@ func (c FileCleanup) Pass(ctx context.Context) (deleted int, err error) {
 		}
 		after = batch[len(batch)-1].cursor()
 
-		idsByScope := map[Scope][]string{}
-		for _, u := range batch {
-			idsByScope[u.scope()] = append(idsByScope[u.scope()], u.ID)
+		unused, err := unusedUploads(ctx, c.Submissions, batch)
+		if err != nil {
+			return deleted, err
 		}
-		for scope, ids := range idsByScope {
-			used, err := c.Submissions.FilesInSubmissions(ctx, scope, ids)
-			if err != nil {
-				return deleted, fmt.Errorf("files in use of %s/%s: %w", scope.Org, scope.Stream, err)
+		for _, u := range unused {
+			if err := c.Files.Delete(ctx, u.ID); err != nil {
+				return deleted, err
 			}
-			for _, id := range ids {
-				if used[id] {
-					continue
-				}
-				if err := c.Files.Delete(ctx, id); err != nil {
-					return deleted, err
-				}
-				deleted++
+			deleted++
+		}
+	}
+}
+
+// unusedUploads returns the uploads that no Submission took.
+func unusedUploads(ctx context.Context, submissions SubmissionFileReader, uploads []Upload) ([]Upload, error) {
+	byScope := map[Scope][]Upload{}
+	for _, u := range uploads {
+		byScope[u.scope()] = append(byScope[u.scope()], u)
+	}
+	var unused []Upload
+	for scope, group := range byScope {
+		ids := make([]string, len(group))
+		for i, u := range group {
+			ids[i] = u.ID
+		}
+		used, err := submissions.FilesInSubmissions(ctx, scope, ids)
+		if err != nil {
+			return nil, fmt.Errorf("files in use of %s/%s: %w", scope.Org, scope.Stream, err)
+		}
+		for _, u := range group {
+			if !used[u.ID] {
+				unused = append(unused, u)
 			}
 		}
 	}
+	return unused, nil
 }

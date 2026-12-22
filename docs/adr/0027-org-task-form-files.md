@@ -11,6 +11,7 @@ A Task form could only ask for a link, because Org had nowhere to put a file. A 
 - **An upload is taken once.** The write that saves the Submission checks it, so of two Submissions sent at the same moment only one gets the file. A failed Commit takes nothing, and the same form can be sent again.
 - **An upload belongs to the person, Task, Job instance and field it was made for.** Another person cannot take it, and neither can another Task or the same Task of another Job instance. A form that starts a Job instance has none yet, so its uploads fit only a start.
 - **Uploads that no Submission took are removed.** A Commit accepts an upload for 3 days, and the clean-up deletes it after 4. The day in between means that the clean-up never meets a Commit that is still running. Taking a file out of a form before sending it only drops it from the form.
+- **One person can have 100 uploads that no Submission took,** counted over all their streams and Organizations. One more is refused until a Commit takes some or the clean-up deletes them. The count asks the Submissions, so it needs no mark on the upload either. A person's uploads are admitted one after the other, so two sent at the same moment cannot share the last place. Seeds have no limit.
 - **To upload, a person needs a role that may complete the Task.** Whether the Task may be completed now is still decided at Commit.
 - **To open a file, it must be shown by a Recap the person can read:** same Organization and Org stream, and a Submission or a touched entity of that Org stream instance holds it. Knowing an id opens nothing. An upload that is not part of a Submission cannot be opened, not even by its author.
 - **The server decides the type from the content,** not from what the browser says. Only common image formats and PDF open in the browser; everything else, SVG and HTML included, is always downloaded.
@@ -29,4 +30,4 @@ A file is private to the Organization. If the Config puts a File field in the **
 
 ## May change without a new ADR
 
-The storage product behind the interface, the size limit, the 3 and 4 days, which types open in the browser, and how the field looks.
+The storage product behind the interface, the size limit, the 100 unused uploads, the 3 and 4 days, which types open in the browser, and how the field looks.
