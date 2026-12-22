@@ -112,7 +112,7 @@ func TestHandleAdminFormataStreamListUsesAdminPathBase(t *testing.T) {
 		`href="/admin/streams/`+key+`/instance/`+processID.Hex()+`"`,
 		`hx-get="/admin/streams/`+key+`/`,
 		`href="/admin/stages"`,
-		"Stream: Admin Formata Stream",
+		"Stage: Admin Formata Stream",
 	)
 }
 
@@ -131,7 +131,7 @@ func TestHandleAdminFormataStreamInstanceUsesAdminPathBase(t *testing.T) {
 	}
 	assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-live-updates="1"`,
 		`href="/admin/streams/`+key+`"`,
-		"Stream: Admin Formata Stream",
+		"Stage: Admin Formata Stream",
 		"Instance: Pilot batch",
 	)
 }
