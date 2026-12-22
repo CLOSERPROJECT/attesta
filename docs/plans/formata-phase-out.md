@@ -26,7 +26,7 @@ A trial deletion on a throwaway copy measured the first step: **9,140 of 27,294 
 
 | Word | Meaning from now on | Today |
 | --- | --- | --- |
-| **Stream** | The whole flow, calculated from connected Configs | "Passport chain" (its public label is undecided in the glossary) |
+| **Stream** | The whole flow, calculated from connected Configs | "Passport chain" |
 | **Stage** | One Organization's part: one Org Config with its own Domain | "Org stream" |
 
 This plan uses the new words. WP0 changes the glossary and WP2 the UI copy. Code symbols, the Config key `stream:` and `Org stream instance` keep their names until WP5.
@@ -158,9 +158,9 @@ Listing finished products makes issued Passports easier to find. They are public
 | 3.1 | `feat(my): fill "Your turn" and "Upcoming" from Org`. Use `org.PresentActNow` across the viewer's stages: its Now group feeds the first, its Later group the second. This is part of [#421](https://github.com/CLOSERPROJECT/attesta/issues/421) (F1). | M |
 | 3.2 | `fix(my): count closed instances and roles on cards` ([#527](https://github.com/CLOSERPROJECT/attesta/issues/527)). | S |
 | 3.3 | `fix(taxonomy): count Org stages as category use`. Today a sub-category used by an Org stage can be deleted. Check Org Configs and the stream records, so it needs 2.3 (`taxonomy_admin.go`, `taxonomy_subcategory_delete.go`). | S |
-| 3.4 | `refactor(my): list stages without the Formata catalog`. `/my` discovery and `/admin/streams` read Org directly. Today an empty Formata catalog makes the admin page fail. | M |
+| 3.4 | `refactor(my): list stages without the Formata catalog`. `/my` discovery and `/admin/stages` read Org directly. Today an empty Formata catalog makes the admin page fail. | M |
 
-**Done when** `/my`, `/admin/streams` and `/admin/categories` work on an instance with no Formata streams.
+**Done when** `/my`, `/admin/stages` and `/admin/categories` work on an instance with no Formata streams.
 
 ### WP4. Delete Formata
 
