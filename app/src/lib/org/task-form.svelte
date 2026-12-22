@@ -368,7 +368,7 @@
 		submitPresses += 1;
 		submittedTooEarly = uploads.submitHold !== null;
 		// Said at once, so it shows beside whatever the fields themselves refuse.
-		acting.check();
+		acting.flagUnanswered();
 		if (!submittedTooEarly) return;
 		event.preventDefault();
 		event.stopPropagation();

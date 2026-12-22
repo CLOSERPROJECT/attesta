@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import * as m from '#lib/paraglide/messages.js';
 
 import { CommitDomainError } from './commit-port.js';
+import { ActingRoleChoice } from './form/acting-role.svelte.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { orgSession } from './org-app.svelte.js';
 import TaskForm from './task-form.svelte';
@@ -60,5 +61,40 @@ describe('TaskForm after a refused Commit', () => {
 		await screen.rerender({ draftGeneration: 1 });
 		await expect.element(error).not.toBeInTheDocument();
 		expect(document.body.textContent).not.toContain(m.form_unavailable());
+	});
+
+	test('stops a submit with no role chosen, counting each press once', async () => {
+		const commit = vi.spyOn(orgSession.commitPort, 'commit').mockRejectedValue(gone);
+		await render(TaskForm, {
+			stream: 's',
+			instance: 'i',
+			jobId: 'intake',
+			taskId: 'weigh',
+			jobInstanceId: 'L2',
+			bundle: {
+				...bundle,
+				jobInstanceId: 'L2',
+				actingRoles: [
+					{ slug: 'ins', name: 'Inspector' },
+					{ slug: 'op', name: 'Operator' }
+				]
+			},
+			draftGeneration: 0
+		});
+		const submit = page.getByRole('button', { name: /submit|invia/i });
+		const flag = vi.spyOn(ActingRoleChoice.prototype, 'flagUnanswered');
+
+		await userEvent.fill(page.getByRole('textbox', { name: 'Pallet' }), 'B1');
+		await submit.click();
+		await expect.element(page.getByText(m.acting_as_missing())).toBeInTheDocument();
+		await submit.click();
+		expect(flag).toHaveBeenCalledTimes(2);
+		expect(commit).not.toHaveBeenCalled();
+
+		await page.getByRole('radio', { name: 'Operator' }).click();
+		await submit.click();
+		await expect.poll(() => commit.mock.calls.length).toBe(1);
+		expect(flag).toHaveBeenCalledTimes(3);
+		expect(commit.mock.calls[0]![0].role).toBe('op');
 	});
 });

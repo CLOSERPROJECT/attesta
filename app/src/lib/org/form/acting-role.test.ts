@@ -16,7 +16,8 @@ describe('ActingRoleChoice', () => {
 	test('asks nothing, and names no role, unless the server offers several', () => {
 		const choice = new ActingRoleChoice(() => undefined);
 		expect(choice.choices).toEqual([]);
-		expect(choice.check()).toBe(true);
+		choice.flagUnanswered();
+		expect(choice.missing).toBe(false);
 		expect(choice.role).toBeUndefined();
 	});
 
@@ -24,11 +25,12 @@ describe('ActingRoleChoice', () => {
 		const choice = new ActingRoleChoice(() => both);
 		expect(choice.role).toBeUndefined();
 		expect(choice.missing).toBe(false);
-		expect(choice.check()).toBe(false);
+		choice.flagUnanswered();
 		expect(choice.missing).toBe(true);
 		choice.pick('op');
 		expect(choice.missing).toBe(false);
-		expect(choice.check()).toBe(true);
+		choice.flagUnanswered();
+		expect(choice.refusals).toBe(1);
 		expect(choice.role).toBe('op');
 	});
 
@@ -38,7 +40,7 @@ describe('ActingRoleChoice', () => {
 		choice.pick('op');
 		offered = [both[0]!, { slug: 'lab', name: 'Lab' }];
 		expect(choice.role).toBeUndefined();
-		expect(choice.check()).toBe(false);
+		expect(choice.unanswered).toBe(true);
 	});
 });
 
@@ -64,7 +66,7 @@ describe('acting role control', () => {
 	test('says on the control that a choice is missing', () => {
 		overwriteGetLocale(() => 'en');
 		const choice = new ActingRoleChoice(() => both);
-		choice.check();
+		choice.flagUnanswered();
 		const html = paint(choice);
 		expect(html).toContain('aria-invalid="true"');
 		expect(html).toContain(m.acting_as_missing());

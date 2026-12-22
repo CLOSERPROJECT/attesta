@@ -42,10 +42,8 @@ export class ActingRoleChoice {
 		return this.choices.length > 0 && this.role === undefined;
 	}
 
-	/** False when the form must not be sent yet. */
-	check = (): boolean => {
-		if (!this.unanswered) return true;
-		this.#refused += 1;
-		return false;
-	};
+	/** For a submit press: counts it when the choice is still open, so the message shows. */
+	flagUnanswered(): void {
+		if (this.unanswered) this.#refused += 1;
+	}
 }
