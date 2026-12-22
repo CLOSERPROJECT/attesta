@@ -24,7 +24,7 @@ A Submission said who did a Task and when, but not in which role, nor under whic
 - **It is one role, never a list.** The roles that match are those the person holds and the Task allows. With one match the server takes it. With several, the Commit must name one, and is refused with the list if it does not. The server does not pick for the person, because the record would then say something nobody said.
 - **It is never taken on trust.** The server refuses a named role that does not match. Cerbos gets the role as an attribute of its own and allows the Commit only if the person holds it and the Task allows it.
 - **It is asked last.** Someone who cannot do the work at all, because it is done, not ready or closed, is told that instead of being asked to choose.
-- **Skipping the gates does not skip the role.** Seeds and demos write history that no gate would let through, but their person must hold a role the Task allows. Without one the Commit is refused, because there would be nothing true to record.
+- **Skipping the gates does not skip the role.** A chain demo passes the same gates as a person. The staged Feragame plant day does not, so it can write history that no gate would let through. Both must still name a person who holds a role the Task allows. Without one the Commit is refused, because there would be nothing true to record.
 
 **The Config version** is enough to find the Config again, because a stored version is never overwritten.
 
