@@ -212,6 +212,13 @@ func TestCompare(t *testing.T) {
 			want:  []string{"x: gone [] -up -x", "y: matched [y--s] | up y > y | up-y"},
 		},
 
+		{
+			name: "a stage about another material takes the final product", records: []string{"b/tin"},
+			before: configs{stage("a", nil), stage("b", []string{"tin"}, "a")},
+			after:  configs{stage("a", nil), stage("b", []string{"tin"}, "a"), stage("c", []string{"zinc"}, "b")},
+			want:   []string{"b/tin: gone [] -a -b", "(none): new [c--s--zinc]"},
+		},
+
 		// Splits.
 		{
 			name: "splits when two final products take the old one", before: chain, records: []string{"b"},
