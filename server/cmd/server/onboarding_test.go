@@ -187,7 +187,6 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		RequesterEmail:  "pending@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -249,12 +248,12 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if loc := withdrawRec.Header().Get("Location"); loc != "/my/onboarding" {
 		t.Fatalf("withdraw location = %q, want /my/onboarding", loc)
 	}
-	pending, err := server.affiliation.PendingJoinRequestForUser(context.Background(), "user-pending")
+	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-pending"})
 	if err != nil {
-		t.Fatalf("PendingJoinRequestForUser: %v", err)
+		t.Fatalf("Waiting: %v", err)
 	}
-	if pending != nil {
-		t.Fatalf("expected join request withdrawn, got %+v", pending)
+	if waiting.Any() {
+		t.Fatalf("expected join request withdrawn, got %+v", waiting)
 	}
 
 	afterReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -533,7 +532,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	store := NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
-		RequesterUserID: "waiting", OrgSlug: "acme", Status: affiliation.StatusPending, CreatedAt: now,
+		RequesterUserID: "waiting", OrgSlug: "acme", CreatedAt: now,
 	}); err != nil {
 		t.Fatal(err)
 	}

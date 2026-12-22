@@ -7,6 +7,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
@@ -130,7 +131,7 @@ func (g Guards) verified(w http.ResponseWriter, r *http.Request) (*http.Request,
 
 func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	if g.server.affiliation.IsAffiliated(identityUserForAffiliation(user)) {
+	if affiliation.IsAffiliated(identityUserForAffiliation(user)) {
 		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
 		return nil, false
 	}
@@ -139,12 +140,12 @@ func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Requ
 
 func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	pending, err := g.server.affiliation.HasPendingAffiliationIntent(r.Context(), identityUserForAffiliation(user).ID)
+	waiting, err := g.server.affiliation.Waiting(r.Context(), identityUserForAffiliation(user))
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
 		return nil, false
 	}
-	if pending {
+	if waiting.Any() {
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 		return nil, false
 	}

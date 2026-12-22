@@ -1491,7 +1491,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	result, err := s.affiliation.AcceptInvitation(r.Context(), affiliation.InvitationAccept{
+	session, needsPassword, err := s.affiliation.AcceptInvitationLink(r.Context(), affiliation.InvitationLink{
 		TeamID:       teamID,
 		MembershipID: membershipID,
 		UserID:       userID,
@@ -1508,15 +1508,11 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if !result.HasSession {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to accept invite", errors.New("missing invite session"), "invite accept missing session team=%s user=%s", teamID, userID)
-		return
-	}
-	established := s.establishMailboxProof(w, r, userID, mailboxProofInviteAccept, result.NeedsPassword)
+	established := s.establishMailboxProof(w, r, userID, mailboxProofInviteAccept, needsPassword)
 	if !established.OK {
 		return
 	}
-	if err := s.writeSessionCookie(w, r, result.Session); err != nil {
+	if err := s.writeSessionCookie(w, r, session); err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to login", err, "failed to write invite session cookie for user %s", userID)
 		return
 	}
@@ -2071,14 +2067,8 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 		}
 		return paConfirmationOrgAdminAccessUpdated, nil
 	}
-	if _, err := s.affiliation.InviteUser(ctx, affiliation.InviteUserCommand{
-		OrgSlug:       org.Slug,
-		Email:         email,
-		RedirectURL:   redirectURL,
-		RoleSlugs:     nil,
-		IsOrgAdmin:    true,
-		SessionSecret: sessionSecret,
-	}); err != nil {
+	invitation := affiliation.Invitation{OrgSlug: org.Slug, Email: email, IsOrgAdmin: true}
+	if err := s.affiliation.Invite(ctx, sessionSecret, invitation, redirectURL); err != nil {
 		if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
 			return "", errPlatformAdminInviteCrossOrg
 		}
@@ -2189,7 +2179,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 }
 
 func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []PlatformAdminOrgCreationRequestRow {
-	pending, err := s.affiliation.ListPendingOrganizationCreationRequests(ctx)
+	pending, err := s.affiliation.OrganizationCreationRequests(ctx)
 	if err != nil {
 		log.Printf("failed to list pending organization creation requests: %v", err)
 		return nil
@@ -2320,7 +2310,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		_, _, err = s.affiliation.ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
+		err = s.affiliation.ApproveOrganization(r.Context(), requestID, identityUserForAffiliation(admin))
 		if err != nil {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 			return
@@ -2339,7 +2329,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
-		_, err = s.affiliation.RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
+		err = s.affiliation.RejectOrganization(r.Context(), requestID, identityUserForAffiliation(admin), reason)
 		if err != nil {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 			return
@@ -2641,7 +2631,7 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []i
 		}
 		eligible = append(eligible, orgUser)
 	}
-	adminCount := affiliation.CountOrgAdmins(users)
+	canLoseOrgAdmin := affiliation.CanLoseOrgAdmin(users)
 
 	orgUsers := make([]OrgAdminUserRow, 0, len(eligible))
 	for _, orgUser := range eligible {
@@ -2668,7 +2658,7 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []i
 			Status:                 orgUser.Status,
 			Activated:              !strings.EqualFold(strings.TrimSpace(orgUser.Status), "pending") && !strings.EqualFold(strings.TrimSpace(orgUser.Status), "invited"),
 			IsOrgAdmin:             orgUser.IsOrgAdmin,
-			OrgAdminStandingLocked: orgUser.IsOrgAdmin && adminCount < 2,
+			OrgAdminStandingLocked: orgUser.IsOrgAdmin && !canLoseOrgAdmin,
 			CanDelete:              true,
 			RoleOptions:            roleOptions,
 		})
@@ -2734,11 +2724,7 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 	return pending
 }
 
-func orgAdminPendingJoinRequestRows(ctx context.Context, s *Server, orgSlug string, roles []Role) ([]OrgAdminJoinRequestRow, error) {
-	pending, err := s.affiliation.ListPendingJoinRequests(ctx, orgSlug)
-	if err != nil {
-		return nil, err
-	}
+func joinRequestRows(pending []affiliation.JoinRequest, roles []Role) []OrgAdminJoinRequestRow {
 	rows := make([]OrgAdminJoinRequestRow, 0, len(pending))
 	for _, req := range pending {
 		rows = append(rows, OrgAdminJoinRequestRow{
@@ -2748,7 +2734,7 @@ func orgAdminPendingJoinRequestRows(ctx context.Context, s *Server, orgSlug stri
 			CreatedAt:      humanReadableTraceabilityTime(req.CreatedAt),
 		})
 	}
-	return rows, nil
+	return rows
 }
 
 func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]OrgAdminJoinRequestRow, error) {
@@ -2756,7 +2742,7 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]Or
 		return nil, nil
 	}
 	identity := identityUserForAffiliation(user)
-	pending, err := affiliation.NewAttention(s.affiliation).PendingJoinRequests(ctx, identity)
+	pending, err := s.affiliation.JoinRequests(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
@@ -2769,16 +2755,7 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]Or
 			roles = organizationCatalogRoles(rolesFromIdentityOrg(*org))
 		}
 	}
-	rows := make([]OrgAdminJoinRequestRow, 0, len(pending))
-	for _, req := range pending {
-		rows = append(rows, OrgAdminJoinRequestRow{
-			ID:             req.ID.Hex(),
-			RequesterEmail: strings.TrimSpace(req.RequesterEmail),
-			Roles:          roleOptionsForSlugs(roles, req.RoleSlugs),
-			CreatedAt:      humanReadableTraceabilityTime(req.CreatedAt),
-		})
-	}
-	return rows, nil
+	return joinRequestRows(pending, roles), nil
 }
 
 func (s *Server) upcomingStreamRows(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {
@@ -2839,7 +2816,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	roleRows := buildOrgAdminRoleRows(roles, orgUsers, orgInvites)
 	pendingInvites := pendingOrgAdminInviteRows(orgInvites)
 
-	pendingJoinRows, pendingJoinErr := orgAdminPendingJoinRequestRows(context.Background(), s, org.Slug, roles)
+	pendingJoins, pendingJoinErr := s.affiliation.JoinRequests(context.Background(), identityUserForAffiliation(user))
 	if pendingJoinErr != nil {
 		log.Printf("failed to load pending join requests for org %s: %v", org.Slug, pendingJoinErr)
 		http.Error(w, "failed to load pending join requests", http.StatusInternalServerError)
@@ -2864,7 +2841,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		RoleRows:            roleRows,
 		Users:               orgUsers,
 		Invites:             pendingInvites,
-		PendingJoinRequests: pendingJoinRows,
+		PendingJoinRequests: joinRequestRows(pendingJoins, roles),
 		InviteLink:          strings.TrimSpace(inviteLink),
 		Error:               firstNonEmpty(errs.Organization, errs.Role, errs.Invite, errs.Users),
 	}
@@ -3275,7 +3252,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 				return
 			}
-			if s.affiliation.IsAffiliated(existingUser) {
+			if affiliation.IsAffiliated(existingUser) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
@@ -3288,14 +3265,8 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite creation in %s", admin.OrgSlug)
 			return
 		}
-		if _, err := s.affiliation.InviteUser(r.Context(), affiliation.InviteUserCommand{
-			OrgSlug:       admin.OrgSlug,
-			Email:         email,
-			RedirectURL:   inviteRedirectURL(r),
-			RoleSlugs:     businessRoles,
-			IsOrgAdmin:    isOrgAdmin,
-			SessionSecret: sessionSecret,
-		}); err != nil {
+		invitation := affiliation.Invitation{OrgSlug: admin.OrgSlug, Email: email, RoleSlugs: businessRoles, IsOrgAdmin: isOrgAdmin}
+		if err := s.affiliation.Invite(r.Context(), sessionSecret, invitation, inviteRedirectURL(r)); err != nil {
 			if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
@@ -3416,24 +3387,9 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				return
 			}
 		}
-		if target.IsOrgAdmin && !isOrgAdmin {
-			otherAdmins := 0
-			for _, orgUser := range targetUsers {
-				if identity.IsPlatformAdmin(orgUser.Email) {
-					continue
-				}
-				if !orgUser.IsOrgAdmin {
-					continue
-				}
-				if firstNonEmpty(orgUser.ID, orgUser.Email) == firstNonEmpty(target.ID, target.Email) {
-					continue
-				}
-				otherAdmins++
-			}
-			if decision := affiliation.CanChangeOrgAdmin(true, false, otherAdmins); !decision.Allowed {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: decision.Reason})
-				return
-			}
+		if target.IsOrgAdmin && !isOrgAdmin && !affiliation.CanLoseOrgAdmin(targetUsers) {
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: adminPolicySoleOrgAdminDemote})
+			return
 		}
 		if _, err := s.identity.SetUserRoles(r.Context(), *target, selectedRoles, isOrgAdmin); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
@@ -3476,7 +3432,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for membership delete in %s", admin.OrgSlug)
 			return
 		}
-		if err := s.affiliation.RemoveOrganizationMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
+		if err := s.affiliation.RemoveMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
@@ -3492,7 +3448,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite delete in %s", admin.OrgSlug)
 			return
 		}
-		if err := s.affiliation.CancelPendingInvite(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
+		if err := s.affiliation.CancelInvitation(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
 			if errors.Is(err, affiliation.ErrNotFound) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteNotFound})
 				return
@@ -3508,7 +3464,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
-		if _, err := s.affiliation.ApproveJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin)); err != nil {
+		if err := s.affiliation.ApproveJoin(r.Context(), requestID, identityUserForAffiliation(admin)); err != nil {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
@@ -3521,7 +3477,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
-		if _, err := s.affiliation.RejectJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason); err != nil {
+		if err := s.affiliation.RejectJoin(r.Context(), requestID, identityUserForAffiliation(admin), reason); err != nil {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}

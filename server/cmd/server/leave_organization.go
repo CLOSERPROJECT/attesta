@@ -23,7 +23,7 @@ func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor V
 		}
 	}
 
-	err := s.affiliation.LeaveOrganization(r.Context(), sessionSecret, identityUserForAffiliation(user))
+	err := s.affiliation.Leave(r.Context(), sessionSecret, identityUserForAffiliation(user))
 	switch {
 	case err == nil:
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)

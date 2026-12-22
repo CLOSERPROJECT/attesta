@@ -649,10 +649,10 @@ func appUnderTest(t *testing.T) routesApp {
 	}
 	seedPlatformAdminTaxonomy(t, store)
 	_, joinErr := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
-		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", Status: affiliation.StatusPending, CreatedAt: now,
+		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", CreatedAt: now,
 	})
 	_, foundErr := requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{
-		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", Status: affiliation.StatusPending, CreatedAt: now,
+		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", CreatedAt: now,
 	})
 	if err := errors.Join(joinErr, foundErr); err != nil {
 		t.Fatal(err)

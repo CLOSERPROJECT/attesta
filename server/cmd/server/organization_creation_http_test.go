@@ -115,12 +115,12 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	if rec.Header().Get("Location") != "/my" {
 		t.Fatalf("location = %q, want /my", rec.Header().Get("Location"))
 	}
-	pending, err := server.affiliation.PendingOrganizationCreationRequestForUser(context.Background(), "user-2")
+	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-2"})
 	if err != nil {
-		t.Fatalf("PendingOrganizationCreationRequestForUser: %v", err)
+		t.Fatalf("Waiting: %v", err)
 	}
-	if pending != nil {
-		t.Fatalf("expected no pending request for affiliated user, got %+v", pending)
+	if waiting.Any() {
+		t.Fatalf("expected no pending request for affiliated user, got %+v", waiting)
 	}
 }
 
@@ -136,7 +136,6 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 		RequesterEmail:  "newbie@example.com",
 		ProposedName:    "Fresh Org",
 		ProposedSlug:    "fresh-org",
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -195,7 +194,6 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		RequesterEmail:  "approve@example.com",
 		ProposedName:    "Approve Org",
 		ProposedSlug:    "approve-org",
-		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
@@ -205,7 +203,6 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		RequesterEmail:  "reject@example.com",
 		ProposedName:    "Reject Org",
 		ProposedSlug:    "reject-org",
-		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert reject request: %v", err)
@@ -268,7 +265,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		t.Fatalf("approve wiring createdName=%q stampedUserID=%q", createdName, stampedUserID)
 	}
 	loadedApprove, err := requests.LoadOrganizationCreationRequestByID(context.Background(), approveReq.ID)
-	if err != nil || loadedApprove == nil || loadedApprove.Status != affiliation.StatusApproved {
+	if err != nil || loadedApprove == nil || loadedApprove.Status != "approved" {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
 
@@ -285,7 +282,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		t.Fatalf("reject location = %q", loc)
 	}
 	loadedReject, err := requests.LoadOrganizationCreationRequestByID(context.Background(), rejectReq.ID)
-	if err != nil || loadedReject == nil || loadedReject.Status != affiliation.StatusRejected || loadedReject.RejectReason != "duplicate brand" {
+	if err != nil || loadedReject == nil || loadedReject.Status != "rejected" || loadedReject.RejectReason != "duplicate brand" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}
 }

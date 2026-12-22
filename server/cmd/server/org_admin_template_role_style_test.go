@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
@@ -148,7 +146,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 			t.Fatalf("expected %q in locked manage-user dialog, got:\n%s", want, manageDialog)
 		}
 	}
-	soleAdminHint := html.EscapeString(testCatalogT(t, affiliation.ReasonSoleOrgAdminDemote))
+	soleAdminHint := html.EscapeString(testCatalogT(t, adminPolicySoleOrgAdminDemote))
 	if !strings.Contains(body, soleAdminHint) {
 		t.Fatalf("expected sole-org-admin hint in page, got:\n%s", body)
 	}

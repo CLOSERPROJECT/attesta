@@ -155,74 +155,37 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	})
 }
 
-func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
-	idp := &identitytest.Store{
-		ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-			return []identity.User{
-				{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true},
-			}, nil
-		},
-	}
-	canLeave, reason := affiliationLeaveGate(context.Background(), idp, &AccountUser{
-		IdentityUserID: "admin-1",
-		Email:          "owner@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-	})
-	if canLeave {
-		t.Fatal("sole Org admin must not leave")
-	}
-	if reason != affiliation.ReasonSoleOrgAdminLeave {
-		t.Fatalf("LeaveReason = %q", reason)
-	}
-
-	idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-		return []identity.User{
-			{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true},
-			{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true},
-		}, nil
-	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
-		IdentityUserID: "admin-1",
-		Email:          "owner@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-	})
-	if !canLeave || reason != "" {
-		t.Fatalf("shared admins can leave: canLeave=%v reason=%q", canLeave, reason)
-	}
-
-	canLeave, reason = affiliationLeaveGate(context.Background(), idp, nil)
-	if canLeave || reason != "" {
-		t.Fatalf("nil user: canLeave=%v reason=%q", canLeave, reason)
-	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
-		IdentityUserID: "member-1",
-		Email:          "member@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"viewer"},
-	})
-	if !canLeave || reason != "" {
-		t.Fatalf("member: canLeave=%v reason=%q", canLeave, reason)
-	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), nil, &AccountUser{
-		IdentityUserID: "admin-1",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-	})
-	if !canLeave || reason != "" {
-		t.Fatalf("nil identity: canLeave=%v reason=%q", canLeave, reason)
-	}
-	idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-		return nil, errors.New("list failed")
-	}
-	canLeave, reason = affiliationLeaveGate(context.Background(), idp, &AccountUser{
-		IdentityUserID: "admin-1",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-	})
-	if !canLeave || reason != "" {
-		t.Fatalf("list error fail-open: canLeave=%v reason=%q", canLeave, reason)
+func TestAccountSettingsBlockLeaveOfSoleOrgAdmin(t *testing.T) {
+	owner := identity.User{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true}
+	coOwner := identity.User{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true}
+	for _, tc := range []struct {
+		name       string
+		user       *AccountUser
+		members    []identity.User
+		listErr    error
+		wantLeave  bool
+		wantReason string
+	}{
+		{name: "sole Org admin", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner}, wantReason: adminPolicySoleOrgAdminLeave},
+		{name: "shared admins", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner, coOwner}, wantLeave: true},
+		{name: "member", user: &AccountUser{RoleSlugs: []string{"viewer"}}, members: []identity.User{owner}, wantLeave: true},
+		{name: "members unknown", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, listErr: errors.New("list failed"), wantLeave: true},
+		{name: "nobody"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := &Server{identity: &identitytest.Store{
+				ListOrganizationUsersFunc: func(context.Context, string) ([]identity.User, error) { return tc.members, tc.listErr },
+			}}
+			server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
+			if tc.user != nil {
+				tc.user.IdentityUserID, tc.user.Email, tc.user.OrgSlug = owner.ID, owner.Email, "acme"
+			}
+			var base PageBase
+			server.populateAccountSettings(&base, tc.user)
+			if base.CanLeave != tc.wantLeave || base.LeaveReason != tc.wantReason {
+				t.Fatalf("canLeave=%v reason=%q", base.CanLeave, base.LeaveReason)
+			}
+		})
 	}
 }
 
@@ -280,6 +243,7 @@ func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
@@ -298,7 +262,7 @@ func TestPopulateAccountSettingsEdges(t *testing.T) {
 	base := &PageBase{}
 	server.populateAccountSettings(base, &AccountUser{
 		OrgSlug:   "acme",
-		RoleSlugs: []string{"org-admin"},
+		RoleSlugs: []string{"viewer"},
 	})
 	if !base.ShowAccountSettings || base.AccountOrgName != "acme" || !base.CanLeave {
 		t.Fatalf("nil identity settings = %#v", base)

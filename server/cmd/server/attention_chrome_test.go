@@ -76,6 +76,18 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("invitations", func(t *testing.T) {
+		server := &Server{identity: &identitytest.Store{
+			ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) { return nil, wantErr },
+		}}
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
+		var base PageBase
+		server.populateAttention(t.Context(), &base, &AccountUser{IdentityUserID: "newcomer", Email: "newcomer@example.com"})
+		if base.HasAttention {
+			t.Fatal("expected no attention when the invitations cannot be listed")
+		}
+	})
+
 	t.Run("stage catalog down keeps the join mark", func(t *testing.T) {
 		requests := affiliation.NewMemoryStore()
 		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
@@ -133,6 +145,20 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 	}
 }
 
+func TestPopulateAttentionIgnoresInvitationsOfAffiliated(t *testing.T) {
+	server := &Server{identity: &identitytest.Store{
+		ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) {
+			return []identity.Membership{{ID: "m1", OrgSlug: "other"}}, nil
+		},
+	}}
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
+	var base PageBase
+	server.populateAttention(t.Context(), &base, &AccountUser{IdentityUserID: "member-1", Email: "member@example.com", OrgSlug: "acme"})
+	if base.HasAttention {
+		t.Fatal("an Invitation from elsewhere must not light the mark of someone affiliated")
+	}
+}
+
 func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
@@ -142,7 +168,6 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		RequesterUserID: "waiter-1",
 		RequesterEmail:  "waiter@example.com",
 		OrgSlug:         "acme",
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -236,7 +261,6 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -290,7 +314,6 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "New Co",
 		ProposedSlug:    "new-co",
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -345,7 +368,6 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -515,7 +537,6 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "org1",
 		RoleSlugs:       []string{"dep1"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -637,7 +658,6 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -691,7 +711,6 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Org",
 		ProposedSlug:    "fresh-org",
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -904,7 +923,6 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		RequesterEmail:  "waiting@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {

@@ -45,7 +45,6 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Co",
 		ProposedSlug:    "fresh-co",
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -87,9 +86,9 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	if withdrawRec.Code != http.StatusSeeOther {
 		t.Fatalf("withdraw status=%d body=%q", withdrawRec.Code, withdrawRec.Body.String())
 	}
-	pending, err := server.affiliation.PendingOrganizationCreationRequestForUser(context.Background(), "user-org-pending")
-	if err != nil || pending != nil {
-		t.Fatalf("expected withdrawn, pending=%+v err=%v", pending, err)
+	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-org-pending"})
+	if err != nil || waiting.Any() {
+		t.Fatalf("expected withdrawn, waiting=%+v err=%v", waiting, err)
 	}
 }
 
@@ -175,7 +174,6 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 			RequesterEmail:  "edges@example.com",
 			OrgSlug:         "ghost-org",
 			RoleSlugs:       []string{"viewer"},
-			Status:          affiliation.StatusPending,
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		}); err != nil {

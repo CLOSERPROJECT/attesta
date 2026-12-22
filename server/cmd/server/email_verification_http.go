@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
@@ -162,7 +164,7 @@ func (s *Server) verifiedLandingPath(user *AccountUser, optionalNext string) str
 // have app access (or after mailbox confirm/establish succeeded).
 func (s *Server) appLandingPath(user *AccountUser, optionalNext string) string {
 	next := strings.TrimSpace(optionalNext)
-	affiliated := user != nil && s.affiliation.IsAffiliated(identityUserForAffiliation(user))
+	affiliated := user != nil && affiliation.IsAffiliated(identityUserForAffiliation(user))
 	if !affiliated && (next == "" || isAppHomePath(next)) {
 		return onboardingPath()
 	}

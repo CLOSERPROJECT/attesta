@@ -13,12 +13,11 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 		return
 	}
 	identity := identityUserForAffiliation(user)
-	attention := affiliation.NewAttention(s.affiliation)
 
 	// Platform-admin Organization-creation Attention does not require an Appwrite user id.
 	// PA sessions stay org-creation-only — no stream Attention.
 	if user.IsPlatformAdmin {
-		items, err := attention.PendingOrganizationCreationRequests(ctx, identity)
+		items, err := s.affiliation.OrganizationCreationRequests(ctx)
 		if err != nil {
 			log.Printf("org-creation attention check failed for %s: %v", user.Email, err)
 			return
@@ -32,8 +31,8 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 	if strings.TrimSpace(user.IdentityUserID) == "" {
 		return
 	}
-	if s.affiliation.IsAffiliated(identity) {
-		joins, err := attention.PendingJoinRequests(ctx, identity)
+	if affiliation.IsAffiliated(identity) {
+		joins, err := s.affiliation.JoinRequests(ctx, identity)
 		if err != nil {
 			log.Printf("join attention check failed for %s: %v", user.Email, err)
 			return
@@ -49,10 +48,10 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 		base.HasAttention = base.HasJoinRequestAttention || hasStreams
 		return
 	}
-	has, err := attention.HasAttention(ctx, identity)
+	invitations, err := s.affiliation.Invitations(ctx, identity)
 	if err != nil {
 		log.Printf("attention check failed for %s: %v", user.Email, err)
 		return
 	}
-	base.HasAttention = has
+	base.HasAttention = len(invitations) > 0
 }

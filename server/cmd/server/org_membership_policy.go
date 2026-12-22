@@ -1,27 +1,31 @@
 package main
 
-import "github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-func CanDeleteMember(actorKey, targetKey string) affiliation.PolicyDecision {
-	if actorKey == targetKey {
-		return affiliation.PolicyDecision{Reason: adminPolicySelfDelete}
-	}
-	return affiliation.PolicyDecision{Allowed: true}
+type policyDecision struct {
+	Allowed bool
+	// Reason is a message key, empty when Allowed.
+	Reason string
 }
 
-func CanDeleteCatalogRole(catalogLen int, inUse bool) affiliation.PolicyDecision {
+func CanDeleteMember(actorKey, targetKey string) policyDecision {
+	if actorKey == targetKey {
+		return policyDecision{Reason: adminPolicySelfDelete}
+	}
+	return policyDecision{Allowed: true}
+}
+
+func CanDeleteCatalogRole(catalogLen int, inUse bool) policyDecision {
 	if inUse {
-		return affiliation.PolicyDecision{Reason: adminPolicyRoleInUse}
+		return policyDecision{Reason: adminPolicyRoleInUse}
 	}
 	if catalogLen <= 1 {
-		return affiliation.PolicyDecision{Reason: adminPolicyLastCatalogRole}
+		return policyDecision{Reason: adminPolicyLastCatalogRole}
 	}
-	return affiliation.PolicyDecision{Allowed: true}
+	return policyDecision{Allowed: true}
 }
 
-func CanEditCatalogRole(inUse bool) affiliation.PolicyDecision {
+func CanEditCatalogRole(inUse bool) policyDecision {
 	if inUse {
-		return affiliation.PolicyDecision{Reason: adminPolicyRoleInUse}
+		return policyDecision{Reason: adminPolicyRoleInUse}
 	}
-	return affiliation.PolicyDecision{Allowed: true}
+	return policyDecision{Allowed: true}
 }

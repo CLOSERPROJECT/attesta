@@ -5,30 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
-
-// affiliationLeaveGate returns whether the user may Leave and a reason when blocked.
-// Matches LeaveOrganization sole-Org-admin invariant; Members always may Leave.
-func affiliationLeaveGate(ctx context.Context, identity identity.Store, user *AccountUser) (canLeave bool, leaveReason string) {
-	if user == nil {
-		return false, ""
-	}
-	if !userIsOrgAdmin(user) {
-		return true, ""
-	}
-	if identity == nil {
-		return true, ""
-	}
-	users, err := identity.ListOrganizationUsers(ctx, strings.TrimSpace(user.OrgSlug))
-	if err != nil {
-		return true, ""
-	}
-	decision := affiliation.CanLeaveOrganization(true, affiliation.CountOrgAdmins(users))
-	return decision.Allowed, decision.Reason
-}
 
 func (s *Server) populateAccountSettings(base *PageBase, user *AccountUser) {
 	if base == nil || user == nil {
@@ -40,7 +18,10 @@ func (s *Server) populateAccountSettings(base *PageBase, user *AccountUser) {
 	}
 	base.ShowAccountSettings = true
 	base.LeavePath = leaveOrganizationPath()
-	base.CanLeave, base.LeaveReason = affiliationLeaveGate(context.Background(), s.identity, user)
+	base.CanLeave = s.affiliation.CanLeave(context.Background(), identityUserForAffiliation(user))
+	if !base.CanLeave {
+		base.LeaveReason = adminPolicySoleOrgAdminLeave
+	}
 	base.AccountOrgName = orgSlug
 	if s.identity == nil {
 		return
@@ -56,7 +37,7 @@ func (s *Server) populateAccountSettings(base *PageBase, user *AccountUser) {
 
 func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
-	if !s.affiliation.IsAffiliated(identityUserForAffiliation(user)) {
+	if !affiliation.IsAffiliated(identityUserForAffiliation(user)) {
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 		return
 	}

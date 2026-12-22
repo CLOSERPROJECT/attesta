@@ -154,12 +154,12 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	if rec.Header().Get("Location") != "/my" {
 		t.Fatalf("location = %q, want /my", rec.Header().Get("Location"))
 	}
-	pending, err := server.affiliation.PendingJoinRequestForUser(context.Background(), "user-2")
+	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-2"})
 	if err != nil {
-		t.Fatalf("PendingJoinRequestForUser: %v", err)
+		t.Fatalf("Waiting: %v", err)
 	}
-	if pending != nil {
-		t.Fatalf("expected no pending request for affiliated user, got %+v", pending)
+	if waiting.Any() {
+		t.Fatalf("expected no pending request for affiliated user, got %+v", waiting)
 	}
 }
 
@@ -525,7 +525,6 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		RequesterEmail:  "newbie@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -612,7 +611,6 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		RequesterEmail:  "approve@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
@@ -622,7 +620,6 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		RequesterEmail:  "reject@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"editor"},
-		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert reject request: %v", err)
@@ -714,7 +711,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		t.Fatalf("approve roles = %#v admin = %v", stampedRoles, stampedAdmin)
 	}
 	loadedApprove, err := requests.LoadJoinRequestByID(context.Background(), approveReq.ID)
-	if err != nil || loadedApprove == nil || loadedApprove.Status != affiliation.StatusApproved {
+	if err != nil || loadedApprove == nil || loadedApprove.Status != "approved" {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
 
@@ -731,7 +728,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		t.Fatalf("reject location = %q", loc)
 	}
 	loadedReject, err := requests.LoadJoinRequestByID(context.Background(), rejectReq.ID)
-	if err != nil || loadedReject == nil || loadedReject.Status != affiliation.StatusRejected || loadedReject.RejectReason != "not a fit" {
+	if err != nil || loadedReject == nil || loadedReject.Status != "rejected" || loadedReject.RejectReason != "not a fit" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}
 }

@@ -343,6 +343,7 @@ func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
 		}, nil
 	}
 	server := &Server{identity: idp, tmpl: parseTestTemplates(t)}
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	rec := httptest.NewRecorder()
 	view, ok := server.buildOnboardingJoinView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "acme", "", 1)

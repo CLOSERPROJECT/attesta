@@ -84,9 +84,11 @@ const (
 )
 
 const (
-	adminPolicySelfDelete      = "admin_policy_self_delete"
-	adminPolicyLastCatalogRole = "admin_policy_last_catalog_role"
-	adminPolicyRoleInUse       = "admin_policy_role_in_use"
+	adminPolicySelfDelete         = "admin_policy_self_delete"
+	adminPolicyLastCatalogRole    = "admin_policy_last_catalog_role"
+	adminPolicyRoleInUse          = "admin_policy_role_in_use"
+	adminPolicySoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
+	adminPolicySoleOrgAdminLeave  = "admin_policy_sole_org_admin_leave"
 )
 
 const (

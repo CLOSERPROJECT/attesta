@@ -344,7 +344,6 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 			RequesterEmail:  "joiner" + strconv.Itoa(i+1) + "@example.com",
 			OrgSlug:         "acme",
 			RoleSlugs:       []string{"viewer"},
-			Status:          affiliation.StatusPending,
 			CreatedAt:       now.Add(-time.Duration(i) * time.Minute),
 			UpdatedAt:       now,
 		}); err != nil {
@@ -393,7 +392,6 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 			RequesterEmail:  "founder" + n + "@example.com",
 			ProposedName:    "Org " + n,
 			ProposedSlug:    "org-" + n,
-			Status:          affiliation.StatusPending,
 			CreatedAt:       now.Add(-time.Duration(i) * time.Minute),
 			UpdatedAt:       now,
 		}); err != nil {
