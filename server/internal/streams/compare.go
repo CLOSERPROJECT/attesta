@@ -33,6 +33,9 @@ type Review struct {
 	Streams []Stream
 	// MergedWith is set only when State is Merged.
 	MergedWith []Record
+	// SplitFirst means that one of MergedWith is also split, which has to be settled
+	// before this merge.
+	SplitFirst bool
 
 	// Added stages belong to Organizations that already agreed: they are public at
 	// once, except in a split or a merge. Hidden stages belong to other ones. Lost
@@ -109,9 +112,12 @@ func (r Review) Seen() Seen {
 func Compare(calculated Result, records []Record) []Review {
 	live := calculated.stages()
 	claims := matchStreams(calculated.Streams, records, live)
+	claimsOf := func(record int) []claim {
+		return keep(claims, func(c claim) bool { return c.record == record })
+	}
 	var out []Review
 	for i, record := range records {
-		own := keep(claims, func(c claim) bool { return c.record == i })
+		own := claimsOf(i)
 		r := Review{Record: record}
 		for _, c := range own {
 			r.Streams = append(r.Streams, calculated.Streams[c.stream])
@@ -125,6 +131,7 @@ func Compare(calculated Result, records []Record) []Review {
 				if c.stream == own[0].stream && c.record != i {
 					r.State = Merged
 					r.MergedWith = append(r.MergedWith, records[c.record])
+					r.SplitFirst = r.SplitFirst || len(claimsOf(c.record)) > 1
 				}
 			}
 		default:
