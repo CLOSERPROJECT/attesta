@@ -12,6 +12,9 @@ const (
 	streamTaxonomyUncategorized  = "uncategorized"
 	homeDiscoveryCatalogTargetID = "home-stream-discovery"
 	homeDiscoveryResultsTargetID = "home-stream-discovery-results"
+
+	platformStagesCatalogTargetID = "platform-admin-stage-catalog"
+	platformStagesResultsTargetID = "platform-admin-stage-results"
 )
 
 type streamTaxonomyCandidate struct {
@@ -21,14 +24,61 @@ type streamTaxonomyCandidate struct {
 }
 
 type streamTaxonomyCatalogSpec struct {
-	ID                      string
-	FormID                  string
-	Action                  string
-	ResultsID               string
-	CatalogTemplate         string
-	IncludeAllCategories    bool
-	AlwaysShowUncategorized bool
-	EmptyHintKey            string
+	ID              string
+	FormID          string
+	Action          string
+	ResultsID       string
+	CatalogTemplate string
+	// EveryCategory offers the categories without a stage too.
+	EveryCategory bool
+	EmptyHintKey  string
+}
+
+// ReadOnlyCatalog shows the stages of every Organization, filtered as the request asks.
+// Not ok means that it has answered: with the part that the filter swaps, or with an error.
+func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StreamTaxonomyCatalogView, ok bool) {
+	fail := func(err error) (StreamTaxonomyCatalogView, bool) {
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
+		return StreamTaxonomyCatalogView{}, false
+	}
+	categories, err := s.categories.Tree(r.Context(), page.Language(r))
+	if err != nil {
+		return fail(err)
+	}
+	stages, err := s.adminStages(r.Context())
+	if err != nil {
+		return fail(err)
+	}
+	return s.catalog(w, r, streamTaxonomyCatalogSpec{
+		ID:              platformStagesCatalogTargetID,
+		FormID:          "platform-admin-stage-filter",
+		Action:          page.AdminPath("stages"),
+		ResultsID:       platformStagesResultsTargetID,
+		CatalogTemplate: "platform_admin_stage_catalog",
+		EveryCategory:   true,
+		EmptyHintKey:    "platform_admin_stages_empty_hint",
+	}, categories, orderByTaxonomy(categories, stages))
+}
+
+// orderByTaxonomy orders the stages as the taxonomy does, with the ones it does not
+// know last and without a category.
+func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate) []streamTaxonomyCandidate {
+	ordered := make([]streamTaxonomyCandidate, 0, len(candidates))
+	for _, category := range categories {
+		for _, sub := range category.SubCategories {
+			for _, candidate := range candidates {
+				if candidate.CategorySlug == category.Slug && candidate.SubCategorySlug == sub.Slug {
+					ordered = append(ordered, candidate)
+				}
+			}
+		}
+	}
+	for _, candidate := range candidates {
+		if streamTaxonomyCandidateIsUncategorized(candidate, categories) {
+			ordered = append(ordered, streamTaxonomyCandidate{Card: candidate.Card})
+		}
+	}
+	return ordered
 }
 
 func streamTaxonomyTarget(r *http.Request, catalogTargetID, resultsTargetID string) string {
@@ -49,18 +99,18 @@ func streamTaxonomySelectionFromRequest(r *http.Request, catalogTargetID, result
 	return strings.TrimSpace(r.URL.Query().Get("category")), strings.TrimSpace(r.URL.Query().Get("subCategory"))
 }
 
-// buildAndWriteStreamTaxonomyCatalog builds the catalog and writes an HTMX
-// partial when HX-Target matches. wrotePartial true means the caller should return.
-func (s stagePages) buildAndWriteStreamTaxonomyCatalog(
+// catalog filters as the request asks. Not ok means that it has answered with the part
+// that the filter swaps.
+func (s stagePages) catalog(
 	w http.ResponseWriter,
 	r *http.Request,
 	spec streamTaxonomyCatalogSpec,
 	categories []taxonomy.CategoryNode,
 	candidates []streamTaxonomyCandidate,
-) (StreamTaxonomyCatalogView, bool) {
+) (catalog StreamTaxonomyCatalogView, ok bool) {
 	categorySlug, subCategorySlug := streamTaxonomySelectionFromRequest(r, spec.ID, spec.ResultsID)
-	catalog := buildStreamTaxonomyCatalogView(spec, categories, candidates, categorySlug, subCategorySlug)
-	return catalog, s.writeStreamTaxonomyHTMXPartial(w, r, spec.CatalogTemplate, catalog)
+	catalog = buildStreamTaxonomyCatalogView(spec, categories, candidates, categorySlug, subCategorySlug)
+	return catalog, !s.writeStreamTaxonomyHTMXPartial(w, r, spec.CatalogTemplate, catalog)
 }
 
 // writeStreamTaxonomyHTMXPartial writes the catalog or results fragment when
@@ -115,8 +165,8 @@ func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []s
 }
 
 func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, requestedCategory, requestedSubCategory string) StreamTaxonomyCatalogView {
-	filterCategories := streamTaxonomyCategories(categories, candidates, spec.IncludeAllCategories)
-	showUncategorized := spec.AlwaysShowUncategorized
+	filterCategories := streamTaxonomyCategories(categories, candidates, spec.EveryCategory)
+	showUncategorized := spec.EveryCategory
 	if !showUncategorized {
 		for _, candidate := range candidates {
 			if streamTaxonomyCandidateIsUncategorized(candidate, categories) {

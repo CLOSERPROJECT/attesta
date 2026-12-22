@@ -114,7 +114,13 @@ type AdminStreamFormView struct {
 
 type AdminSubCategoryGroupView struct {
 	Name    string
-	Options []StreamTaxonomyOptionView
+	Options []AdminSubCategoryOptionView
+}
+
+type AdminSubCategoryOptionView struct {
+	Value    string
+	Label    string
+	Selected bool
 }
 
 // AdminStreamVanishedView gives back text that could not be saved.
@@ -590,7 +596,7 @@ func (p adminStreamPages) form(r streams.Review, typed adminStreamForm) AdminStr
 	for _, category := range p.taxonomy {
 		group := AdminSubCategoryGroupView{Name: category.Name}
 		for _, sub := range category.SubCategories {
-			group.Options = append(group.Options, StreamTaxonomyOptionView{
+			group.Options = append(group.Options, AdminSubCategoryOptionView{
 				Value:    category.Slug + "/" + sub.Slug,
 				Label:    sub.Name,
 				Selected: chosen == streams.SubCategory{Category: category.Slug, Slug: sub.Slug},

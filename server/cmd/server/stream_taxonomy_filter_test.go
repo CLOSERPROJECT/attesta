@@ -45,13 +45,12 @@ func streamTaxonomyTestCandidates() []streamTaxonomyCandidate {
 
 func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) StreamTaxonomyCatalogView {
 	return buildStreamTaxonomyCatalogView(streamTaxonomyCatalogSpec{
-		ID:                      "catalog",
-		FormID:                  "filter",
-		Action:                  "/my",
-		ResultsID:               "results",
-		IncludeAllCategories:    includeAll,
-		AlwaysShowUncategorized: includeAll,
-		EmptyHintKey:            "my_home_discovery_empty_hint",
+		ID:            "catalog",
+		FormID:        "filter",
+		Action:        "/my",
+		ResultsID:     "results",
+		EveryCategory: includeAll,
+		EmptyHintKey:  "my_home_discovery_empty_hint",
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
@@ -204,10 +203,10 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 
 	fullReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	fullRec := httptest.NewRecorder()
-	catalog, wrote := server.stagePages().buildAndWriteStreamTaxonomyCatalog(
+	catalog, ok := server.stagePages().catalog(
 		fullRec, fullReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
-	if wrote {
+	if !ok {
 		t.Fatal("full page request must not write a partial")
 	}
 	if got := streamTaxonomyStreamNames(catalog.Results.Streams); got != "Procurement Stream,Fulfillment Stream,Uncategorized Stream" {
@@ -221,10 +220,10 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	filterReq.Header.Set("HX-Request", "true")
 	filterReq.Header.Set("HX-Target", homeDiscoveryResultsTargetID)
 	filterRec := httptest.NewRecorder()
-	catalog, wrote = server.stagePages().buildAndWriteStreamTaxonomyCatalog(
+	catalog, ok = server.stagePages().catalog(
 		filterRec, filterReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
-	if !wrote {
+	if ok {
 		t.Fatal("results HTMX target must write a partial")
 	}
 	if got := streamTaxonomyStreamNames(catalog.Results.Streams); got != "Procurement Stream" {
@@ -242,10 +241,10 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	catalogReq.Header.Set("HX-Request", "true")
 	catalogReq.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
 	catalogRec := httptest.NewRecorder()
-	_, wrote = server.stagePages().buildAndWriteStreamTaxonomyCatalog(
+	_, ok = server.stagePages().catalog(
 		catalogRec, catalogReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
-	if !wrote {
+	if ok {
 		t.Fatal("catalog HTMX target must write a partial")
 	}
 	catalogBody := catalogRec.Body.String()

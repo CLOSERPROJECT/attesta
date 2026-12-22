@@ -267,14 +267,14 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 			return
 		}
 		discoveryStreams = s.buildDiscoveryManagedCards(r.Context(), user, items)
-		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
+		if candidates, found := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); found {
 			categories, err := s.categories.Tree(r.Context(), page.Language(r))
 			if err != nil {
 				page.LogError(r, err, "load discovery taxonomy")
 				http.Error(w, "internal error", http.StatusInternalServerError)
 				return
 			}
-			catalog, wrotePartial := s.buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
+			catalog, ok := s.catalog(w, r, streamTaxonomyCatalogSpec{
 				ID:              homeDiscoveryCatalogTargetID,
 				FormID:          "home-stream-discovery-filter",
 				Action:          page.HomePath,
@@ -282,7 +282,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 				CatalogTemplate: "home_stream_discovery_catalog",
 				EmptyHintKey:    "my_home_discovery_empty_hint",
 			}, categories, candidates)
-			if wrotePartial {
+			if !ok {
 				return
 			}
 			discoveryCatalog = &catalog
