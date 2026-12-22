@@ -50,7 +50,10 @@ type TransformError struct {
 	Kind    string
 	Message string
 	Op      string
+	Err     error
 }
+
+func (e TransformError) Unwrap() error { return e.Err }
 
 func (e TransformError) Error() string {
 	if e.Kind == "unsupported-op" {
@@ -261,7 +264,7 @@ func evalSet(set map[string]any, input any, bindings ExprBindings) (map[string]a
 	for key, raw := range set {
 		got, err := evalScalar(raw, input, bindings)
 		if err != nil {
-			return nil, TransformError{Kind: "jsonata", Message: err.Error()}
+			return nil, TransformError{Kind: "jsonata", Message: err.Error(), Err: err}
 		}
 		if !got.Defined {
 			continue
@@ -303,7 +306,7 @@ func mintEntity(working *Domain, input RunTransformInput, entity EntityType, idE
 	}
 	idGot, err := evalScalar(idExpr, facts, bindings)
 	if err != nil {
-		return "", nil, nil, TransformError{Kind: "jsonata", Message: err.Error()}
+		return "", nil, nil, TransformError{Kind: "jsonata", Message: err.Error(), Err: err}
 	}
 	id, err := requireNonEmptyString(idGot.Value, idLabel)
 	if err != nil {
@@ -356,7 +359,7 @@ func RunTransform(domain Domain, input RunTransformInput) (RunTransformResult, e
 		case transformBindOp:
 			value, err := evaluateExpr(o.Expr, workingFacts, bindings)
 			if err != nil {
-				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error()}
+				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error(), Err: err}
 			}
 			if value == nil {
 				return RunTransformResult{}, TransformError{Kind: "type", Message: "bind expr must evaluate to a defined value"}
@@ -384,7 +387,7 @@ func RunTransform(domain Domain, input RunTransformInput) (RunTransformResult, e
 		case transformPatchOp:
 			idGot, err := evalScalar(o.ID, workingFacts, bindings)
 			if err != nil {
-				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error()}
+				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error(), Err: err}
 			}
 			id, err := requireNonEmptyString(idGot.Value, "patch id")
 			if err != nil {
@@ -411,7 +414,7 @@ func RunTransform(domain Domain, input RunTransformInput) (RunTransformResult, e
 		case transformMintManyOp:
 			countGot, err := evalScalar(o.Count, workingFacts, bindings)
 			if err != nil {
-				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error()}
+				return RunTransformResult{}, TransformError{Kind: "jsonata", Message: err.Error(), Err: err}
 			}
 			count, err := requireCount(countGot.Value)
 			if err != nil {

@@ -112,8 +112,8 @@ func TestLockEnforcesInputMin(t *testing.T) {
 	}
 	before, _ := h.domains.Revision(t.Context(), chainDownstream)
 	err := h.lock(chainDownstream, "sample/lock", "S1")
-	var ce *CommitError
-	if !asCommitError(err, &ce) || ce.Kind != "input" || !strings.Contains(ce.Message, "sample.sourceBatch: holds 0 Passports, fewer than min 1 (sample S1)") {
+	var ce *Refusal
+	if !asRefusal(err, &ce) || ce.Code != CodeInputTooFew || !strings.Contains(ce.Message, "sample.sourceBatch: holds 0 Passports, fewer than min 1 (sample S1)") {
 		t.Fatalf("err = %v, want min error", err)
 	}
 	if after, _ := h.domains.Revision(t.Context(), chainDownstream); after != before {
@@ -137,8 +137,8 @@ func TestLockPreviewShowsUnresolvedInputAsChromeError(t *testing.T) {
 	if msg, _ := snap["error"].(string); !strings.Contains(msg, "sample.sourceBatch: no issued Passport") {
 		t.Fatalf("preview = %#v, want an unresolved-input error", snap)
 	}
-	var ce *CommitError
-	if err := h.lock(chainDownstream, "sample/lock", "S1"); !asCommitError(err, &ce) || ce.Kind != "input" {
+	var ce *Refusal
+	if err := h.lock(chainDownstream, "sample/lock", "S1"); !asRefusal(err, &ce) || ce.Code != CodeInputNotFound {
 		t.Fatalf("lock err = %v, want input error", err)
 	}
 }
@@ -225,8 +225,8 @@ func TestDPPInputsGathersChildRowInputs(t *testing.T) {
 		map[string]any{"lot": "", "netKg": 2.0},
 	)
 	err = h.lock(chainBlend, "campaign/lock", "C2")
-	var ce *CommitError
-	if !asCommitError(err, &ce) || ce.Kind != "input" || !strings.Contains(ce.Message, "allocation.lot: holds 0 Passports, fewer than min 1 (allocation C2-A2)") {
+	var ce *Refusal
+	if !asRefusal(err, &ce) || ce.Code != CodeInputTooFew || !strings.Contains(ce.Message, "allocation.lot: holds 0 Passports, fewer than min 1 (allocation C2-A2)") {
 		t.Fatalf("err = %v, want min error on the empty row", err)
 	}
 }
@@ -242,8 +242,8 @@ func TestDPPInputsRejectsUndeclaredSource(t *testing.T) {
 	if _, err := h.commit(chainBlend, CommitRequest{TaskPath: "campaign/open", Mint: startingNewMint(), Value: value}); err != nil {
 		t.Fatal(err)
 	}
-	var ce *CommitError
-	if err := h.lock(chainBlend, "campaign/lock", "C1"); !asCommitError(err, &ce) || ce.Kind != "input" || !strings.Contains(ce.Message, "passport.inputs: no issued Passport") {
+	var ce *Refusal
+	if err := h.lock(chainBlend, "campaign/lock", "C1"); !asRefusal(err, &ce) || ce.Code != CodeInputNotFound || !strings.Contains(ce.Message, "passport.inputs: no issued Passport") {
 		t.Fatalf("err = %v, want passport.inputs error", err)
 	}
 }

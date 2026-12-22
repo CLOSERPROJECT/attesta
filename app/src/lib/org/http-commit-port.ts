@@ -6,7 +6,8 @@ import {
 	type CommitNavigation,
 	type CommitResult,
 	type ContinueNavigation,
-	type HttpLinkItem
+	type HttpLinkItem,
+	type RefusalDetails
 } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
 import { streamScopeQuery } from './stream-scope.js';
@@ -121,6 +122,37 @@ export function parseCommitResult(raw: unknown): CommitResult {
 	};
 }
 
+// The session gate and proxies answer in plain text.
+const CODE_BY_STATUS: Record<number, string> = {
+	401: 'signed-out',
+	403: 'forbidden',
+	413: 'request-too-large'
+};
+
+async function refusal(res: Response): Promise<CommitDomainError> {
+	const text = (await res.text().catch(() => '')).trim();
+	let body: Record<string, unknown> = {};
+	try {
+		const parsed: unknown = JSON.parse(text);
+		if (parsed !== null && typeof parsed === 'object') body = parsed as Record<string, unknown>;
+	} catch {
+		// Plain text.
+	}
+	const { code, message, ...details } = body as RefusalDetails & {
+		code?: unknown;
+		message?: unknown;
+	};
+	const known = typeof code === 'string';
+	const serverText = known ? details.detail || (typeof message === 'string' ? message : '') : text;
+	return new CommitDomainError(
+		(res.status === 413 ? m.commit_too_large() : serverText) ||
+			m.org_commit_failed({ status: res.status }),
+		res.status,
+		known ? code : (CODE_BY_STATUS[res.status] ?? 'failed'),
+		known ? details : {}
+	);
+}
+
 export function createHttpCommitDomainPort(
 	options: HttpCommitDomainPortOptions = {}
 ): CommitDomainPort {
@@ -148,14 +180,7 @@ export function createHttpCommitDomainPort(
 					mint: req.mint ?? { kind: 'none' }
 				})
 			});
-			if (!res.ok) {
-				const detail =
-					res.status === 413 ? m.commit_too_large() : (await res.text().catch(() => '')).trim();
-				throw new CommitDomainError(
-					detail || m.org_commit_failed({ status: res.status }),
-					res.status
-				);
-			}
+			if (!res.ok) throw await refusal(res);
 			return parseCommitResult(await res.json());
 		}
 	};

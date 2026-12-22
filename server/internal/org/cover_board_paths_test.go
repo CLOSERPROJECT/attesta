@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -460,26 +461,23 @@ func TestBuildOrgTimelineMissingJobFallsBack(t *testing.T) {
 
 func TestWriteCommitErrorKinds(t *testing.T) {
 	cases := []struct {
-		err  error
-		code int
-		body string
+		err    error
+		status int
+		body   string
 	}{
-		{&CommitError{Kind: "unauthorized"}, http.StatusForbidden, "forbidden"},
-		{&CommitError{Kind: "unknown-target", Message: "bad target"}, http.StatusBadRequest, "bad target"},
-		{&CommitError{Kind: "prep", Message: "prep fail"}, http.StatusBadRequest, "prep fail"},
-		{&CommitError{Kind: "forbidden", Message: "nope"}, http.StatusForbidden, "nope"},
-		{&CommitError{Kind: "mutate", Message: "mut"}, http.StatusConflict, "mut"},
-		{&CommitError{Kind: "passport-exists", Message: "dup"}, http.StatusConflict, "dup"},
-		{&CommitError{Kind: "conflict", Message: "race"}, http.StatusConflict, "race"},
-		{&CommitError{Kind: "other", Message: "x"}, http.StatusInternalServerError, "commit failed"},
-		{ErrNotFound, http.StatusNotFound, "active config not found"},
-		{errors.New("plain"), http.StatusInternalServerError, "failed to commit"},
+		{refuse(http.StatusConflict, CodeClosed, "shut"), http.StatusConflict, `{"code":"closed","message":"shut"}`},
+		{fmt.Errorf("wrapped: %w", refusePassportExists()), http.StatusConflict, `{"code":"passport-exists","message":"passport already issued for subject"}`},
+		{ErrNotFound, http.StatusNotFound, `{"code":"stream-not-found","message":"active config not found"}`},
+		{errors.New("secret internals"), http.StatusInternalServerError, `{"code":"failed","message":"failed to commit"}`},
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()
 		writeCommitError(rec, tc.err)
-		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.body) {
-			t.Fatalf("%v → %d %q, want %d containing %q", tc.err, rec.Code, rec.Body.String(), tc.code, tc.body)
+		if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body {
+			t.Fatalf("%v → %d %q, want %d %q", tc.err, rec.Code, rec.Body.String(), tc.status, tc.body)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("Content-Type = %q", got)
 		}
 	}
 }
@@ -876,23 +874,23 @@ func TestMapApplyCommitErrorAndStreamDefaults(t *testing.T) {
 		t.Fatal("nil stream instances")
 	}
 
-	ce := &CommitError{Kind: "prep", Message: "x"}
+	ce := refuse(http.StatusBadRequest, CodeBadRequest, "x")
 	if got := mapApplyCommitError(ce); got != ce {
 		t.Fatalf("commit error passthrough = %#v", got)
 	}
 	if got := mapApplyCommitError(TransformError{Kind: "bad", Message: "m"}); got == nil {
 		t.Fatal("transform wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "prep" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeConfigError {
 		t.Fatalf("transform wrap = %#v", got)
 	}
 	if got := mapApplyCommitError(InstanceExprError{Kind: "type", Message: "boom"}); got == nil {
 		t.Fatal("instance wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "prep" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeConfigError {
 		t.Fatalf("instance wrap = %#v", got)
 	}
 	if got := mapApplyCommitError(MutateError{Kind: "missing-id", Entity: EntityType("lot"), ID: "L1"}); got == nil {
 		t.Fatal("mutate wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "mutate" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeRecordMissing {
 		t.Fatalf("mutate wrap = %#v", got)
 	}
 	plain := errors.New("plain")

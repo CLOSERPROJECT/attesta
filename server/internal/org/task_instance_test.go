@@ -90,7 +90,7 @@ func TestCommitChecksTheInstanceOnTheDomainItWrites(t *testing.T) {
 	_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
 		TaskPath: "lot/finish", JobInstanceID: "L1", StreamInstanceID: "V1", Value: map[string]any{"lotId": "L1"},
 	})
-	wantCommitErr(t, err, "conflict", "not a member")
+	wantCommitErr(t, err, CodeWrongInstance, "not a member")
 }
 
 func TestInstanceRulesHoldForAllowAllAuthorizer(t *testing.T) {
@@ -101,13 +101,13 @@ func TestInstanceRulesHoldForAllowAllAuthorizer(t *testing.T) {
 		return err
 	}
 	wantCommitErr(t, commit(CommitRequest{TaskPath: "visit/once", JobInstanceID: "V0", Value: map[string]any{}}),
-		"conflict", "job instance is closed or not started")
+		CodeClosed, "job instance is closed or not started")
 	wantCommitErr(t, commit(CommitRequest{TaskPath: "visit/ready", JobInstanceID: "V0", StreamInstanceID: "V0", Value: map[string]any{}}),
-		"conflict", "stream instance is closed or not started")
+		CodeClosed, "stream instance is closed or not started")
 	wantCommitErr(t, commit(CommitRequest{TaskPath: "visit/once", JobInstanceID: "V2", StreamInstanceID: "V1", Value: map[string]any{}}),
-		"conflict", "not a member")
+		CodeWrongInstance, "not a member")
 	wantCommitErr(t, commit(CommitRequest{TaskPath: "visit/once", Mint: startingNewMint(), StreamInstanceID: "V1", Value: map[string]any{}}),
-		"prep", "first Task")
+		CodeBadRequest, "first Task")
 }
 
 // The row does not exist before the Commit, so only the Domain after the write says whose it is.
@@ -126,8 +126,8 @@ func TestStartStaysInTheInstanceItWasSentFrom(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantCommitErr(t, start("V1", "L8", "V2"), "conflict", "not a member")
-		wantCommitErr(t, start("V1", "L8", "nowhere"), "conflict", "not a member")
+		wantCommitErr(t, start("V1", "L8", "V2"), CodeWrongInstance, "not a member")
+		wantCommitErr(t, start("V1", "L8", "nowhere"), CodeWrongInstance, "not a member")
 		if after, err := h.domains.Revision(t.Context(), rulesScope); err != nil || after != before {
 			t.Errorf("revision %d after the refused starts, want %d (%v)", after, before, err)
 		}
@@ -171,7 +171,7 @@ func testJobStartsOnceUnderConcurrentCommits(t *testing.T, domains DomainStore) 
 	} else if errs[1] != nil {
 		t.Fatalf("both starts refused: %v, %v", errs[0], errs[1])
 	}
-	wantCommitErr(t, refused, "conflict", "starts only once")
+	wantCommitErr(t, refused, CodeJobStartsOnce, "starts only once")
 	open, err := domains.GetOpen(t.Context(), rulesScope)
 	if err != nil {
 		t.Fatal(err)

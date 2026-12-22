@@ -2,7 +2,9 @@ package org
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -180,25 +182,22 @@ func issueDPP(
 	inputs []passportInputView,
 ) (passportIssue, error) {
 	if store == nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
+		return passportIssue{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
 	}
 	if err := ValidateDPPConfig(cfg); err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return passportIssue{}, refuseExpr(err)
 	}
 	if cfg.DPP == nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "onSubmit.passport requires root passport"}
+		return passportIssue{}, refuseExpr(errors.New("onSubmit.passport requires root passport"))
 	}
 	subjectID = strings.TrimSpace(subjectID)
 	if subjectID == "" {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "passport subject id required"}
+		return passportIssue{}, refuseExpr(errors.New("passport subject id required"))
 	}
 
 	entity := strings.TrimSpace(cfg.DPP.Subject.Entity)
 	if _, ok := ev.Kind(entity)[subjectID]; !ok {
-		return passportIssue{}, &CommitError{
-			Kind:    "prep",
-			Message: fmt.Sprintf("passport subject %s/%s not found in Domain", entity, subjectID),
-		}
+		return passportIssue{}, refuseExpr(fmt.Errorf("passport subject %s/%s not found in Domain", entity, subjectID))
 	}
 
 	evalBindings := mergeBindings(ev.bindings(subjectID, nil), bindings)
@@ -206,11 +205,11 @@ func issueDPP(
 
 	identity, err := evalDPPIdentity(cfg.DPP.Identity, evalBindings)
 	if err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return passportIssue{}, refuseExpr(err)
 	}
 	snapshot, err := evalDPPSnapshot(cfg.DPP.Snapshot.Expr, evalBindings)
 	if err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return passportIssue{}, refuseExpr(err)
 	}
 
 	stream := ""
@@ -236,7 +235,7 @@ func issueDPP(
 	}
 	if err := store.Create(ctx, record); err != nil {
 		if err == ErrDPPExists {
-			return passportIssue{}, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"}
+			return passportIssue{}, refusePassportExists()
 		}
 		return passportIssue{}, err
 	}

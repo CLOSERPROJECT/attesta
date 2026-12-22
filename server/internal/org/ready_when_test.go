@@ -95,8 +95,8 @@ func TestCommitWeightCheckDeniedViaCerbosWhenReadyWhenFalse(t *testing.T) {
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
 		Value: map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("readyWhen false should deny via Cerbos: %v", err)
 	}
 	after, err := domains.GetOpen(t.Context(), FeragameScope())

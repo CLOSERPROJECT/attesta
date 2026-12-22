@@ -107,8 +107,8 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("second lot first weigh while open lot must deny: %v", err)
 	}
 
@@ -159,8 +159,8 @@ func TestLineCannotStartLotProcessing(t *testing.T) {
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("line first weigh must deny: %v", err)
 	}
 }

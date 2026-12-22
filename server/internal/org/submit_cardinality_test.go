@@ -182,8 +182,8 @@ func TestSubmitOnceBecomesDoneAndSecondCommitDenied(t *testing.T) {
 		JobInstanceID: sid,
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeTaskDone {
 		t.Fatalf("second once Commit must deny: %v", err)
 	}
 }
@@ -231,8 +231,8 @@ func TestSubmitManyDoneWhenTrueCommitDenied(t *testing.T) {
 		JobInstanceID: start.JobInstanceID,
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeTaskDone {
 		t.Fatalf("Commit on many with doneWhen true must deny: %v", err)
 	}
 }

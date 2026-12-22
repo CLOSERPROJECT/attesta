@@ -142,7 +142,7 @@ func (h *API) handleInputCandidates(w http.ResponseWriter, r *http.Request) {
 // handleInputResolve is POST /api/org/input-resolve: a scanned or pasted Digital
 // Link becomes one candidate, or a typed refusal (422).
 func (h *API) handleInputResolve(w http.ResponseWriter, r *http.Request) {
-	_, org, body, ok := h.preparePOSTAuth(w, r, "org input resolve not configured", h.DomainLoader != nil && h.DPPs != nil)
+	_, org, body, ok := h.preparePOSTAuth(w, r, "org input resolve not configured", h.DomainLoader != nil && h.DPPs != nil, writePlainRefusal)
 	if !ok {
 		return
 	}

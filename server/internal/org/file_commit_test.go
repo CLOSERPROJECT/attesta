@@ -16,11 +16,15 @@ import (
 
 func fileRef(id any) map[string]any { return map[string]any{"fileId": id} }
 
-func wantCommitError(t *testing.T, err error, kind, message string) {
+func wantCommitError(t *testing.T, err error, code RefusalCode, message string) {
 	t.Helper()
-	var ce *CommitError
-	if !errors.As(err, &ce) || ce.Kind != kind || !strings.Contains(ce.Message, message) {
-		t.Fatalf("err = %v, want %s with %q", err, kind, message)
+	var ce *Refusal
+	status := http.StatusBadRequest
+	if code == CodeFileTaken || code == CodeDataChanged {
+		status = http.StatusConflict
+	}
+	if !errors.As(err, &ce) || ce.Code != code || ce.status != status || !strings.Contains(ce.Message, message) {
+		t.Fatalf("err = %v, want %s (%d) with %q", err, code, status, message)
 	}
 }
 
@@ -123,43 +127,44 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		value map[string]any
+		code  RefusalCode
 		want  string
 	}{
-		{"someone else's", map[string]any{"photo": save(func(u *Upload) { u.UserID = "eve" })}, gone},
-		{"of another Organization", map[string]any{"photo": save(func(u *Upload) { u.Org = "globex" })}, gone},
-		{"of another stream", map[string]any{"photo": save(func(u *Upload) { u.Stream = "other" })}, gone},
-		{"of another Job", map[string]any{"photo": save(func(u *Upload) { u.JobID = "other" })}, gone},
-		{"for another Job instance", map[string]any{"photo": h.upload(fileInspect, "inspect", h.open("J2"), "photo", "p.png", pngHead)}, gone},
-		{"for a start", map[string]any{"photo": save(func(u *Upload) { u.JobInstanceID = "" })}, gone},
-		{"for another Task", map[string]any{"photo": approvePhoto}, gone},
-		{"for another field", map[string]any{"photo": report}, gone},
-		{"unknown", map[string]any{"photo": fileRef(strings.Repeat("0", 32))}, gone},
-		{"not an id", map[string]any{"photo": fileRef("../x")}, gone},
-		{"expired", map[string]any{"photo": save(func(u *Upload) { u.UploadedAt = fileClock.Add(-uploadUsableFor - time.Second) })}, "more than 3 days ago"},
-		{"someone else's expired", map[string]any{"photo": save(func(u *Upload) { u.UserID, u.UploadedAt = "eve", fileClock.AddDate(0, 0, -9) })}, gone},
-		{"of a type the field no longer takes", map[string]any{"photo": save(func(u *Upload) { u.Type = "text/csv" })}, "this type of file is not accepted"},
-		{"missing", map[string]any{}, missing},
-		{"null", map[string]any{"photo": nil}, missing},
-		{"a link", map[string]any{"photo": "https://example.com/p.png"}, "this is not an uploaded file"},
-		{"an id that is no text", map[string]any{"photo": fileRef(7)}, "this is not an uploaded file"},
-		{"a list", map[string]any{"photo": []any{mine}}, "this is not an uploaded file"},
-		{"too few", map[string]any{"photo": mine, "reports": []any{}}, "Reports: too few files, at least 1 needed."},
-		{"too many", map[string]any{"photo": mine, "reports": []any{report, report2, report3}}, "Reports: too many files, at most 2 allowed."},
-		{"twice in one form", map[string]any{"photo": mine, "reports": []any{report, report}}, "Reports: the same file is in the form twice."},
-		{"not a list of files", map[string]any{"photo": mine, "reports": report}, "Reports: must be a list of files."},
-		{"required inside an object", map[string]any{"photo": mine, "site": map[string]any{}}, "Plan: a file is required."},
-		{"required in a row", map[string]any{"photo": mine, "panels": []any{map[string]any{"panelId": "P1"}}}, "Thermography (row 1): a file is required."},
-		{"rows that are no list", map[string]any{"photo": mine, "panels": "x"}, "panels: must be a list."},
-		{"a row that is no object", map[string]any{"photo": mine, "panels": []any{"x"}}, "panels: every row must be an object."},
-		{"an object that is text", map[string]any{"photo": mine, "site": "x"}, "site: must be an object."},
-		{"forged in a text field", map[string]any{"photo": mine, "note": fileRef(mine["fileId"])}, "note: a file can only be sent in a file field."},
-		{"forged in an undeclared field", map[string]any{"photo": mine, "x": []any{map[string]any{"y": fileRef("f")}}}, "x[].y: a file can only be sent in a file field."},
-		{"forged beside a file field", map[string]any{"photo": mine, "site": map[string]any{"fileId": "f"}}, "site: a file can only be sent in a file field."},
-		{"forged at the top", map[string]any{"photo": mine, "fileId": "f"}, "form: a file can only be sent in a file field."},
+		{"someone else's", map[string]any{"photo": save(func(u *Upload) { u.UserID = "eve" })}, CodeFileUnavailable, gone},
+		{"of another Organization", map[string]any{"photo": save(func(u *Upload) { u.Org = "globex" })}, CodeFileUnavailable, gone},
+		{"of another stream", map[string]any{"photo": save(func(u *Upload) { u.Stream = "other" })}, CodeFileUnavailable, gone},
+		{"of another Job", map[string]any{"photo": save(func(u *Upload) { u.JobID = "other" })}, CodeFileUnavailable, gone},
+		{"for another Job instance", map[string]any{"photo": h.upload(fileInspect, "inspect", h.open("J2"), "photo", "p.png", pngHead)}, CodeFileUnavailable, gone},
+		{"for a start", map[string]any{"photo": save(func(u *Upload) { u.JobInstanceID = "" })}, CodeFileUnavailable, gone},
+		{"for another Task", map[string]any{"photo": approvePhoto}, CodeFileUnavailable, gone},
+		{"for another field", map[string]any{"photo": report}, CodeFileUnavailable, gone},
+		{"unknown", map[string]any{"photo": fileRef(strings.Repeat("0", 32))}, CodeFileUnavailable, gone},
+		{"not an id", map[string]any{"photo": fileRef("../x")}, CodeFileUnavailable, gone},
+		{"expired", map[string]any{"photo": save(func(u *Upload) { u.UploadedAt = fileClock.Add(-uploadUsableFor - time.Second) })}, CodeFileExpired, "more than 3 days ago"},
+		{"someone else's expired", map[string]any{"photo": save(func(u *Upload) { u.UserID, u.UploadedAt = "eve", fileClock.AddDate(0, 0, -9) })}, CodeFileUnavailable, gone},
+		{"of a type the field no longer takes", map[string]any{"photo": save(func(u *Upload) { u.Type = "text/csv" })}, CodeWrongType, "this type of file is not accepted"},
+		{"missing", map[string]any{}, CodeFileRequired, missing},
+		{"null", map[string]any{"photo": nil}, CodeFileRequired, missing},
+		{"a link", map[string]any{"photo": "https://example.com/p.png"}, CodeFileNotUploaded, "this is not an uploaded file"},
+		{"an id that is no text", map[string]any{"photo": fileRef(7)}, CodeFileNotUploaded, "this is not an uploaded file"},
+		{"a list", map[string]any{"photo": []any{mine}}, CodeFileNotUploaded, "this is not an uploaded file"},
+		{"too few", map[string]any{"photo": mine, "reports": []any{}}, CodeFileTooFew, "Reports: too few files, at least 1 needed."},
+		{"too many", map[string]any{"photo": mine, "reports": []any{report, report2, report3}}, CodeFileTooMany, "Reports: too many files, at most 2 allowed."},
+		{"twice in one form", map[string]any{"photo": mine, "reports": []any{report, report}}, CodeFileDuplicate, "Reports: the same file is in the form twice."},
+		{"not a list of files", map[string]any{"photo": mine, "reports": report}, CodeInvalidValue, "Reports: must be a list of files."},
+		{"required inside an object", map[string]any{"photo": mine, "site": map[string]any{}}, CodeFileRequired, "Plan: a file is required."},
+		{"required in a row", map[string]any{"photo": mine, "panels": []any{map[string]any{"panelId": "P1"}}}, CodeFileRequired, "Thermography (row 1): a file is required."},
+		{"rows that are no list", map[string]any{"photo": mine, "panels": "x"}, CodeInvalidValue, "panels: must be a list."},
+		{"a row that is no object", map[string]any{"photo": mine, "panels": []any{"x"}}, CodeInvalidValue, "panels: every row must be an object."},
+		{"an object that is text", map[string]any{"photo": mine, "site": "x"}, CodeInvalidValue, "site: must be an object."},
+		{"forged in a text field", map[string]any{"photo": mine, "note": fileRef(mine["fileId"])}, CodeFileNotAllowed, "note: a file can only be sent in a file field."},
+		{"forged in an undeclared field", map[string]any{"photo": mine, "x": []any{map[string]any{"y": fileRef("f")}}}, CodeFileNotAllowed, "x[].y: a file can only be sent in a file field."},
+		{"forged beside a file field", map[string]any{"photo": mine, "site": map[string]any{"fileId": "f"}}, CodeFileNotAllowed, "site: a file can only be sent in a file field."},
+		{"forged at the top", map[string]any{"photo": mine, "fileId": "f"}, CodeFileNotAllowed, "form: a file can only be sent in a file field."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := h.commit(fileInspect, "inspect", job, tc.value)
-			wantCommitError(t, err, "file", tc.want)
+			wantCommitError(t, err, tc.code, tc.want)
 		})
 	}
 	if n := len(h.submissions()); n != 2 {
@@ -167,7 +172,7 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 	}
 	h.committer.MaxFileBytes = 2
 	_, err := h.commit(fileInspect, "inspect", job, map[string]any{"photo": mine})
-	wantCommitError(t, err, "file", "too large")
+	wantCommitError(t, err, CodeTooLarge, "too large")
 	h.committer.MaxFileBytes = fileTestLimit
 
 	// None of the refusals took the good file, and 3 days are still in time.
@@ -190,7 +195,7 @@ func TestARequiredListOfFilesMayNotBeEmpty(t *testing.T) {
 	instance := h.open("J1")
 	for _, empty := range []map[string]any{{}, {"reports": nil}, {"reports": []any{}}} {
 		_, err := h.commit(fileInspect, "approve", instance, empty)
-		wantCommitError(t, err, "file", "Reports: a file is required.")
+		wantCommitError(t, err, CodeFileRequired, "Reports: a file is required.")
 	}
 	report := h.upload(fileInspect, "approve", instance, "reports", "r.pdf", pdfHead)
 	if _, err := h.commit(fileInspect, "approve", instance, map[string]any{"reports": []any{report}, "extra": []any{}}); err != nil {
@@ -202,7 +207,7 @@ func TestAForgedReferenceIsRefusedInATaskWithoutFileFields(t *testing.T) {
 	h := newFileHarness(t)
 	job := h.open("J1")
 	_, err := h.commit(fileOperator, "use", job, map[string]any{"toolId": fileRef("f")})
-	wantCommitError(t, err, "file", "toolId: a file can only be sent")
+	wantCommitError(t, err, CodeFileNotAllowed, "toolId: a file can only be sent")
 }
 
 func TestAFileIsTakenByOneSubmission(t *testing.T) {
@@ -212,7 +217,7 @@ func TestAFileIsTakenByOneSubmission(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := h.commit(fileOperator, "open", "", map[string]any{"code": "J2", "cover": cover})
-		wantCommitError(t, err, "file-taken", "already part of another submission")
+		wantCommitError(t, err, CodeFileTaken, "already part of another submission")
 	})
 }
 
@@ -284,7 +289,7 @@ func TestTheFirstTaskOfAnotherJobTakesItsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	forV1 := upload(strings.Replace(path, "jobInstanceId="+job, "jobInstanceId=V1", 1))
-	wantCommitError(t, commit("V2", forV1), "file", "no longer available")
+	wantCommitError(t, commit("V2", forV1), CodeFileUnavailable, "no longer available")
 }
 
 func TestOfTwoConcurrentCommitsOneTakesTheFile(t *testing.T) {
@@ -304,7 +309,7 @@ func TestOfTwoConcurrentCommitsOneTakesTheFile(t *testing.T) {
 		if b != nil {
 			t.Fatalf("both failed: %v, %v", a, b)
 		}
-		wantCommitError(t, a, "file-taken", "")
+		wantCommitError(t, a, CodeFileTaken, "")
 	})
 }
 
@@ -335,7 +340,7 @@ func TestAFailedCommitTakesNothing(t *testing.T) {
 	value := map[string]any{"photo": photo}
 	h.committer.Domains = &conflictOnceStore{DomainStore: h.domains}
 	_, err := h.commit(fileInspect, "inspect", job, value)
-	wantCommitError(t, err, "conflict", "retry")
+	wantCommitError(t, err, CodeDataChanged, "retry")
 	if _, err := h.commit(fileInspect, "inspect", job, value); err != nil {
 		t.Fatalf("the same request again = %v", err)
 	}
@@ -364,16 +369,6 @@ func TestCommitWithoutAFileStore(t *testing.T) {
 	h.committer.Files = failingFileStore{h.files}
 	if _, err := h.commit(fileInspect, "inspect", job, map[string]any{"photo": photo}); !errors.Is(err, errFileStoreDown) {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestCommitErrorStatusForFiles(t *testing.T) {
-	for kind, status := range map[string]int{"file": http.StatusBadRequest, "file-taken": http.StatusConflict} {
-		rec := httptest.NewRecorder()
-		writeCommitError(rec, &CommitError{Kind: kind, Message: "Photo: no."})
-		if rec.Code != status || strings.TrimSpace(rec.Body.String()) != "Photo: no." {
-			t.Errorf("%s = %d %q", kind, rec.Code, rec.Body)
-		}
 	}
 }
 

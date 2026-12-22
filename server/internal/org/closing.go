@@ -117,7 +117,7 @@ func entityHoldsOpenWhile(cfg OrgConfig, d Domain, kind, id string) (bool, error
 	}
 	value, err := evaluateExpr(expr, d.Entities[kind][id], nil)
 	if err != nil {
-		return false, &CommitError{Kind: "prep", Message: fmt.Sprintf("openWhile of %s/%s: %v", kind, id, err)}
+		return false, refuseExpr(fmt.Errorf("openWhile of %s/%s: %w", kind, id, err))
 	}
 	return truthy(value), nil
 }

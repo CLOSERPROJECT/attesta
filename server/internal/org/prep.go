@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"net/http"
 )
 
 type prepResult struct {
@@ -93,8 +94,8 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if msg := validateCellFacts(filled, rowIDs); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := validateCellFacts(filled, rowIDs); r != nil {
+			return prepResult{}, r
 		}
 		facts = filled
 	} else {
@@ -102,15 +103,15 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if msg := validateObjectRowFacts(filled, rowIDs, addSchema); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := validateObjectRowFacts(filled, rowIDs, addSchema); r != nil {
+			return prepResult{}, r
 		}
 		facts = filled
 	}
 
 	if fullMap {
-		if msg := enforceRequiredMapKeys(facts, rowIDs); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := enforceRequiredMapKeys(facts, rowIDs); r != nil {
+			return prepResult{}, r
 		}
 	}
 	return prepResult{Facts: facts}, nil
@@ -178,9 +179,9 @@ func schemaTypeIncludesString(raw any) bool {
 	return false
 }
 
-func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) string {
+func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) *Refusal {
 	if len(rowIDs) == 0 {
-		return ""
+		return nil
 	}
 	var missing []string
 	for _, id := range rowIDs {
@@ -189,9 +190,11 @@ func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) string {
 		}
 	}
 	if len(missing) == 0 {
-		return ""
+		return nil
 	}
-	return "required map keys missing — " + joinComma(missing)
+	r := refuse(http.StatusBadRequest, CodeRowsMissing, "required map keys missing — "+joinComma(missing))
+	r.ID = joinComma(missing)
+	return r
 }
 
 func joinComma(ids []string) string {

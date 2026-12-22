@@ -209,8 +209,8 @@ func TestCommitRejectsWhenAuthorizerDenies(t *testing.T) {
 		Value:    truckArriveValue(),
 		Mint:     startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("err = %v", err)
 	}
 	_, getErr := domains.GetOpen(t.Context(), FeragameScope())
@@ -226,8 +226,8 @@ func TestCommitRejectsUnsupportedPath(t *testing.T) {
 		JobInstanceID: "261029-1",
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unknown-target" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeTaskNotFound {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -361,11 +361,11 @@ func TestHandleCommitRejectsWhenGateDenies(t *testing.T) {
 	}
 }
 
-func asCommitError(err error, dest **CommitError) bool {
+func asRefusal(err error, dest **Refusal) bool {
 	if err == nil {
 		return false
 	}
-	ce, ok := err.(*CommitError)
+	ce, ok := err.(*Refusal)
 	if !ok {
 		return false
 	}

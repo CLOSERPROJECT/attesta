@@ -77,8 +77,8 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 			},
 		},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeUnknownRow {
 		t.Fatalf("unweighed markProgress err = %v", err)
 	}
 
@@ -128,8 +128,8 @@ func TestCommitMarkProgressRejectsEmptyBatch(t *testing.T) {
 		JobInstanceID: lotID,
 		Value:         map[string]any{"progress": map[string]any{}},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNothingToSubmit {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(ce.Message, "nothing to submit") {

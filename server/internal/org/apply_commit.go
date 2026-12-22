@@ -3,6 +3,7 @@ package org
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 )
 
@@ -28,7 +29,7 @@ func (a appliedCommit) submissionAddress() SubmissionAddress {
 // applyConfigCommit is the apply-Task-Commit-to-Domain interface: sealed value +
 // Config/Domain context in → Domain + bindings + Job instance id out. Prep,
 // transform op parsing, mint.startingNew, and Mutate stay behind this seam;
-// callers see CommitError kinds, not TransformError / InstanceExprError / MutateError.
+// callers see Refusals, not TransformError / InstanceExprError / MutateError.
 // The caller has asked checkTaskInstance first.
 func applyConfigCommit(
 	domain Domain,
@@ -52,14 +53,18 @@ func applyConfigCommit(
 	if needsRowProjection(task) {
 		ids, err := rowIDsForTask(newExprDomain(domain, cfg.Catalogs, today), jobID, task, jobInstanceID, stream)
 		if err != nil {
-			return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
+			return appliedCommit{}, refuseExpr(err)
 		}
 		rowIDs = ids
 	}
 
 	prep, err := prepTaskSubmission(task, value, rowIDs, cfg.Catalogs)
 	if err != nil {
-		return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
+		var refusal *Refusal
+		if errors.As(err, &refusal) {
+			return appliedCommit{}, refusal
+		}
+		return appliedCommit{}, refuseExpr(err)
 	}
 
 	run, err := RunTransform(domain, RunTransformInput{
@@ -92,10 +97,9 @@ func applyConfigCommit(
 			return appliedCommit{}, mapApplyCommitError(err)
 		}
 		if hasJobInstance(domain, jobID, id) {
-			return appliedCommit{}, &CommitError{
-				Kind:    "prep",
-				Message: fmt.Sprintf("job instance %s/%s already exists", jobID, id),
-			}
+			refusal := refuse(http.StatusBadRequest, CodeAlreadyExists, fmt.Sprintf("job instance %s/%s already exists", jobID, id))
+			refusal.ID = id
+			return appliedCommit{}, refusal
 		}
 		req.NewJobInstance = &JobInstance{JobID: jobID, ID: id, Label: label}
 		req.JobInstanceID = id
@@ -121,21 +125,25 @@ func applyConfigCommit(
 }
 
 func mapApplyCommitError(err error) error {
-	var ce *CommitError
-	if errors.As(err, &ce) {
-		return ce
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		return refusal
 	}
 	var te TransformError
-	if errors.As(err, &te) {
-		return &CommitError{Kind: "prep", Message: te.Error()}
-	}
 	var ie InstanceExprError
-	if errors.As(err, &ie) {
-		return &CommitError{Kind: "prep", Message: ie.Error()}
+	var rule configRuleError
+	if errors.As(err, &te) || errors.As(err, &ie) || errors.As(err, &rule) {
+		return refuseExpr(err)
 	}
 	var me MutateError
 	if errors.As(err, &me) {
-		return &CommitError{Kind: "mutate", Message: me.Error()}
+		code := CodeAlreadyExists
+		if me.Kind == "missing-id" {
+			code = CodeRecordMissing
+		}
+		r := refuse(http.StatusConflict, code, me.Error())
+		r.ID = me.ID
+		return r
 	}
 	return err
 }

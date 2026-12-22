@@ -77,12 +77,36 @@ export type CommitDomainPort = {
 	commit(req: CommitRequest): Promise<CommitResult>;
 };
 
+/** What the server says besides the code of a refusal; see `Refusal` in Go. */
+export type RefusalDetails = {
+	/** Property path without list positions, which are in `row`. */
+	field?: string[];
+	label?: string;
+	/** 1-based position in each list on the way to the value, outermost first. */
+	row?: number[];
+	min?: number;
+	max?: number;
+	maxBytes?: number;
+	roles?: string[];
+	/** Written by the Config author: shown as it is. */
+	detail?: string;
+	/** Entity, row or Job instance concerned. */
+	id?: string;
+	/** Refused Digital Link. */
+	link?: string;
+};
+
 export class CommitDomainError extends Error {
 	readonly status: number;
+	/** The server's, or `signed-out`, `forbidden`, `request-too-large`, `failed` for an answer without one. */
+	readonly code: string;
+	readonly details: RefusalDetails;
 
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, code: string, details: RefusalDetails = {}) {
 		super(message);
 		this.name = 'CommitDomainError';
 		this.status = status;
+		this.code = code;
+		this.details = details;
 	}
 }

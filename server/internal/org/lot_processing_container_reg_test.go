@@ -253,9 +253,9 @@ func TestContainerRegRejectsWeightAtOrBelowPriorBinWeight(t *testing.T) {
 			"weight":               entered,
 			"continuesContainerId": contID,
 		})
-		var ce *CommitError
-		if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-			t.Fatalf("entered %#v: err = %v, want prep CommitError", entered, err)
+		var ce *Refusal
+		if err == nil || !asRefusal(err, &ce) || ce.Code != CodeConfigRule {
+			t.Fatalf("entered %#v: err = %v, want config-rule", entered, err)
 		}
 		if !strings.Contains(ce.Message, "maggiore del peso precedente") {
 			t.Fatalf("entered %#v: message = %q, want prior-weight guard", entered, ce.Message)
@@ -385,8 +385,8 @@ func TestContainerRegChainedIncompleteKeepsCumulativeBinWeight(t *testing.T) {
 		"weight":               250.0,
 		"continuesContainerId": secondID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeConfigRule {
 		t.Fatalf("equal to chained cumulative must reject: %v", err)
 	}
 }
@@ -401,9 +401,9 @@ func TestContainerRegRejectsSecondIncompleteWithoutContinuing(t *testing.T) {
 		"weight":     80.0,
 		"incomplete": true,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-		t.Fatalf("err = %v, want prep CommitError", err)
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeConfigRule {
+		t.Fatalf("err = %v, want config-rule", err)
 	}
 	if !strings.Contains(ce.Message, "contenitore incompleto") {
 		t.Fatalf("message = %q, want uniqueness guard", ce.Message)

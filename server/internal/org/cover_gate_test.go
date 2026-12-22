@@ -264,17 +264,17 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 	cfg := syntheticDPPConfig()
 	domain := EmptyDomain()
 	putKind(&domain, "widget", EntityMap{"W-1": {"lot": "L1", "color": "blue"}})
-	var ce *CommitError
+	var ce *Refusal
 
 	_, err := issueDPP(t.Context(), nil, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeNotConfigured {
 		t.Fatalf("nil store = %v", err)
 	}
 
 	bad := cfg
 	bad.DPP = &DPPConfig{Subject: DPPSubjectConfig{Entity: "widget"}}
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), bad, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("invalid block = %v", err)
 	}
 
@@ -284,17 +284,17 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		"issue": Job{Tasks: []TaskConfig{{"id": "lock"}}},
 	}}
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), noRoot, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("nil root = %v", err)
 	}
 
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, newExprDomain(domain, nil, ""), "  ", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("empty subject = %v", err)
 	}
 
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, newExprDomain(domain, nil, ""), "missing", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("missing subject = %v", err)
 	}
 
@@ -305,7 +305,7 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Snapshot: DPPSnapshotConfig{Expr: `{"ok":true}`},
 	}
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badIdent, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("identity eval = %v", err)
 	}
 
@@ -316,7 +316,7 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Snapshot: DPPSnapshotConfig{Expr: `"not-an-object"`},
 	}
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badSnap, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("snapshot type = %v", err)
 	}
 
@@ -327,12 +327,12 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Snapshot: DPPSnapshotConfig{Expr: `$bogus(`},
 	}
 	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), boomSnap, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeConfigError {
 		t.Fatalf("snapshot expr = %v", err)
 	}
 
 	_, err = issueDPP(t.Context(), &createErrDPPStore{err: ErrDPPExists}, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)
-	if !asCommitError(err, &ce) || ce.Kind != "passport-exists" {
+	if !asRefusal(err, &ce) || ce.Code != CodePassportExists {
 		t.Fatalf("exists = %v", err)
 	}
 	_, err = issueDPP(t.Context(), &createErrDPPStore{err: errors.New("create boom")}, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t", nil)

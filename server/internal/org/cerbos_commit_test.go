@@ -97,8 +97,8 @@ func TestCommitWeightCheckDeniedViaCerbosWhenReadyWhenFails(t *testing.T) {
 		JobInstanceID: truckID,
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("err = %v", err)
 	}
 	before, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -159,8 +159,8 @@ func TestCommitOutOfOrderDoesNotMutateExistingDomain(t *testing.T) {
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
 		Value: map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("weightCheck before register should deny via readyWhen: %v", err)
 	}
 	after, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -209,8 +209,8 @@ func TestCommitTruckArriveDeniedViaCerbosWhenRoleDisallowed(t *testing.T) {
 		Value:    truckArriveValue(),
 		Mint:     startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("err = %v", err)
 	}
 	if _, getErr := domains.GetOpen(t.Context(), FeragameScope()); getErr == nil {

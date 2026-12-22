@@ -124,11 +124,11 @@ func commitClosing(t *testing.T, c *TaskCommitter, req CommitRequest) CommitResu
 	return result
 }
 
-func wantCommitErr(t *testing.T, err error, kind, msg string) {
+func wantCommitErr(t *testing.T, err error, code RefusalCode, msg string) {
 	t.Helper()
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != kind || !strings.Contains(ce.Message, msg) {
-		t.Fatalf("err = %v, want kind %q containing %q", err, kind, msg)
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != code || !strings.Contains(ce.Message, msg) {
+		t.Fatalf("err = %v, want %q containing %q", err, code, msg)
 	}
 }
 
@@ -340,7 +340,7 @@ func TestOpenWhileRuntimeErrorFailsCommit(t *testing.T) {
 	_, err = c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"},
 	})
-	wantCommitErr(t, err, "prep", "openWhile")
+	wantCommitErr(t, err, CodeConfigError, "Config")
 	after, err := domains.GetOpen(t.Context(), closingScope())
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +362,7 @@ func TestCommitOnClosedJobInstanceConflicts(t *testing.T) {
 	_, err := c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "again"},
 	})
-	wantCommitErr(t, err, "conflict", "job instance is closed")
+	wantCommitErr(t, err, CodeClosed, "job instance is closed")
 }
 
 func TestPatchClosedEntityMutates(t *testing.T) {
@@ -379,7 +379,7 @@ func TestPatchClosedEntityMutates(t *testing.T) {
 		TaskPath: "yard/note", JobInstanceID: "B1",
 		Value: map[string]any{"ticketId": "T-S1", "note": "nope"},
 	})
-	wantCommitErr(t, err, "mutate", "missing-id")
+	wantCommitErr(t, err, CodeRecordMissing, "missing-id")
 	if rev, revErr := domains.Revision(t.Context(), closingScope()); revErr != nil || rev != before {
 		t.Fatalf("revision %d → %d, want the refused patch to leave it", before, rev)
 	}
@@ -395,7 +395,7 @@ func TestMintClosedID(t *testing.T) {
 		TaskPath: "yard/remint", JobInstanceID: "B1", Value: map[string]any{"ticketId": "T-S1"},
 	})
 	// Commit maps the store sentinel to kind mutate; the message stays ErrClosedRecord.
-	wantCommitErr(t, err, "mutate", ErrClosedRecord.Error())
+	wantCommitErr(t, err, CodeAlreadyExists, ErrClosedRecord.Error())
 	open, getErr := domains.GetOpen(t.Context(), closingScope())
 	if getErr != nil {
 		t.Fatal(getErr)

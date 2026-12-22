@@ -112,8 +112,8 @@ func TestCommitRegisterDeniedByReadyWhenBeforeArrive(t *testing.T) {
 		JobInstanceID: "T1",
 		Value:         registerLotValue(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("register Commit before truckArrive must deny via readyWhen: %v", err)
 	}
 
@@ -122,7 +122,7 @@ func TestCommitRegisterDeniedByReadyWhenBeforeArrive(t *testing.T) {
 		JobInstanceID: "T1",
 		Value:         map[string]any{},
 	})
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("weightCheck Commit before truckArrive must deny via readyWhen: %v", err)
 	}
 }

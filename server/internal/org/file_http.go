@@ -49,35 +49,21 @@ const multipartOverhead = 1 << 20
 // a spot without signal. There is no limit on the whole upload.
 const uploadStallAfter = time.Minute
 
-// fileRefusal is the error body of the upload endpoint. /app translates Code, so a code
-// never changes meaning; Message is for people reading the API.
-type fileRefusal struct {
-	status  int
-	Code    string `json:"code"`
-	Message string `json:"message"`
-	// MaxBytes comes with too-large only.
-	MaxBytes int64 `json:"maxBytes,omitempty"`
+func badUpload(message string) *Refusal {
+	return refuse(http.StatusBadRequest, CodeBadRequest, message)
 }
 
-func refuseFile(status int, code, message string) *fileRefusal {
-	return &fileRefusal{status: status, Code: code, Message: message}
+func uploadFailed() *Refusal {
+	return refuse(http.StatusInternalServerError, CodeFailed, "The file could not be stored.")
 }
 
-func badUpload(message string) *fileRefusal {
-	return refuseFile(http.StatusBadRequest, "bad-request", message)
-}
-
-func uploadFailed() *fileRefusal {
-	return refuseFile(http.StatusInternalServerError, "failed", "The file could not be stored.")
-}
-
-func uploadInterrupted() *fileRefusal {
-	return refuseFile(http.StatusBadRequest, "interrupted", "The upload stopped before the end of the file.")
+func uploadInterrupted() *Refusal {
+	return refuse(http.StatusBadRequest, CodeInterrupted, "The upload stopped before the end of the file.")
 }
 
 func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		writeFileRefusal(w, refuseFile(http.StatusMethodNotAllowed, "method-not-allowed", "Send a file with POST."))
+		writeRefusal(w, refuse(http.StatusMethodNotAllowed, CodeMethodNotAllowed, "Send a file with POST."))
 		return
 	}
 	a := cmp.Or(h.Files, &FileAccess{})
@@ -86,7 +72,7 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	drain := func() { drainBody(r, 2*a.MaxBytes+multipartOverhead) }
 	if h.Gate == nil || a.Files == nil || a.MaxBytes <= 0 {
 		drain()
-		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
+		writeRefusal(w, refuse(http.StatusInternalServerError, CodeNotConfigured, "File uploads are not configured."))
 		return
 	}
 	op, ok := h.Gate(w, r)
@@ -100,7 +86,7 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if refusal != nil {
 		drain()
-		writeFileRefusal(w, refusal)
+		writeRefusal(w, refusal)
 		return
 	}
 	writeFileJSON(w, http.StatusCreated, upload.reference())
@@ -131,10 +117,6 @@ func (b *movingBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func writeFileRefusal(w http.ResponseWriter, refusal *fileRefusal) {
-	writeFileJSON(w, refusal.status, refusal)
-}
-
 func writeFileJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -145,11 +127,11 @@ func writeFileJSON(w http.ResponseWriter, status int, body any) {
 }
 
 // uploadTarget makes every check that does not need the file.
-func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *fileRefusal) {
-	fail := func(r *fileRefusal) (Upload, fileField, *fileRefusal) { return Upload{}, fileField{}, r }
+func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *Refusal) {
+	fail := func(r *Refusal) (Upload, fileField, *Refusal) { return Upload{}, fileField{}, r }
 	org := strings.TrimSpace(op.Org)
 	if org == "" {
-		return fail(refuseFile(http.StatusForbidden, "forbidden", "An Organization is required."))
+		return fail(refuse(http.StatusForbidden, CodeForbidden, "An Organization is required."))
 	}
 	ref := TaskPathRef{JobID: strings.TrimSpace(q.Get("jobId")), TaskID: strings.TrimSpace(q.Get("taskId"))}
 	fieldPath := strings.TrimSpace(q.Get("field"))
@@ -159,7 +141,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}
 	cfg, err := LoadActiveConfig(ctx, a.Configs, scope)
 	if errors.Is(err, ErrNotFound) {
-		return fail(refuseFile(http.StatusNotFound, "stream-not-found", "This stream does not exist."))
+		return fail(refuse(http.StatusNotFound, CodeStreamNotFound, "This stream does not exist."))
 	}
 	if err != nil {
 		log.Printf("org: file upload: active config %s/%s: %v", scope.Org, scope.Stream, err)
@@ -167,7 +149,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}
 	job, task, err := lookupLeafTask(cfg, ref)
 	if err != nil {
-		return fail(refuseFile(http.StatusNotFound, "task-not-found", "This Task does not exist."))
+		return fail(refuse(http.StatusNotFound, CodeTaskNotFound, "This Task does not exist."))
 	}
 	shape, err := taskFileShape(task)
 	if err != nil {
@@ -175,7 +157,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}
 	field, ok := shape.find(fieldPath)
 	if !ok {
-		return fail(refuseFile(http.StatusBadRequest, "unknown-field", "This Task has no such file field."))
+		return fail(refuse(http.StatusBadRequest, CodeUnknownField, "This Task has no such file field."))
 	}
 	jobInstanceID := NormalizeJobInstanceID(q.Get("jobInstanceId"))
 	if refusal := a.uploadInstance(ctx, scope, cfg, job, ref, jobInstanceID, q.Get("instance")); refusal != nil {
@@ -192,7 +174,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 		return fail(uploadFailed())
 	}
 	if !allowed {
-		return fail(refuseFile(http.StatusForbidden, "forbidden", "Your role cannot complete this Task."))
+		return fail(refuse(http.StatusForbidden, CodeForbidden, "Your role cannot complete this Task."))
 	}
 	return Upload{
 		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, JobInstanceID: jobInstanceID, TaskID: ref.TaskID,
@@ -200,7 +182,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}, field, nil
 }
 
-func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, jobInstanceID, instanceID string) *fileRefusal {
+func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, jobInstanceID, instanceID string) *Refusal {
 	instanceID = strings.TrimSpace(instanceID)
 	domain := EmptyDomain()
 	if anchorStart := jobInstanceID == "" && isAnchorJob(cfg, ref.JobID); instanceID != "" && !anchorStart {
@@ -220,16 +202,16 @@ func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgCon
 	case instanceRequired:
 		return badUpload("instance is required.")
 	case instanceUnknown:
-		return refuseFile(http.StatusNotFound, "instance-not-found", "This instance does not exist.")
+		return refuse(http.StatusNotFound, CodeInstanceNotFound, "This instance does not exist.")
 	case instanceWrong:
-		return refuseFile(http.StatusConflict, "wrong-instance", "This Task belongs to another instance.")
+		return refuse(http.StatusConflict, CodeWrongInstance, "This Task belongs to another instance.")
 	default:
-		return refuseFile(http.StatusConflict, "closed", "This work is already closed.")
+		return refuse(http.StatusConflict, CodeClosed, "This work is already closed.")
 	}
 }
 
-func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *fileRefusal) {
-	tooLarge := refuseFile(http.StatusRequestEntityTooLarge, "too-large", "The file is too large.")
+func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *Refusal) {
+	tooLarge := refuse(http.StatusRequestEntityTooLarge, CodeTooLarge, "The file is too large.")
 	tooLarge.MaxBytes = a.MaxBytes
 	limit := a.MaxBytes + multipartOverhead
 	if r.ContentLength > limit {
@@ -253,7 +235,7 @@ func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField
 	n, err := io.ReadFull(content, head)
 	if n == 0 {
 		if err == io.EOF {
-			return Upload{}, refuseFile(http.StatusBadRequest, "empty", "The file is empty.")
+			return Upload{}, refuse(http.StatusBadRequest, CodeEmpty, "The file is empty.")
 		}
 		return Upload{}, uploadInterrupted()
 	}
@@ -261,9 +243,9 @@ func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField
 	upload.Name = cleanFileName(part.FileName())
 	upload.Type = detectFileType(head, upload.Name)
 	if !field.accepts(upload.Type) {
-		return Upload{}, refuseFile(http.StatusUnsupportedMediaType, "wrong-type", "This field does not accept this type of file.")
+		return Upload{}, refuse(http.StatusUnsupportedMediaType, CodeWrongType, "This field does not accept this type of file.")
 	}
-	failed := func(err error) (Upload, *fileRefusal) {
+	failed := func(err error) (Upload, *Refusal) {
 		log.Printf("org: file upload: %v", err)
 		return Upload{}, uploadFailed()
 	}

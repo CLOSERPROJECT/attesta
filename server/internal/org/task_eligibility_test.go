@@ -239,16 +239,16 @@ func TestCommitReadsEveryGateOnItsOwnClock(t *testing.T) {
 	task, _ := TaskByID(cfg.Jobs.Values["visit"].(Job).Tasks, "many")
 	delete(task, "readyWhen")
 	task["doneWhen"] = `$today >= "2030-01-01"`
-	for day, want := range map[int]string{2026: "", 2030: "unauthorized"} {
+	for day, want := range map[int]RefusalCode{2026: "", 2030: CodeTaskDone} {
 		h := newRulesHarness(t, cfg, roleAuthorizer{}, OperatorIdentity{UserID: "olga", Org: "acme", Roles: operatorOnly}, rulesDomain())
 		h.api.TaskCommitter.Now = func() time.Time { return time.Date(day, 6, 1, 9, 0, 0, 0, time.UTC) }
 		_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, h.op, CommitRequest{
 			TaskPath: "visit/many", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
 		})
-		got := ""
-		var ce *CommitError
-		if asCommitError(err, &ce) {
-			got = ce.Kind
+		got := RefusalCode("")
+		var ce *Refusal
+		if asRefusal(err, &ce) {
+			got = ce.Code
 		}
 		if got != want {
 			t.Errorf("%d: commit = %v, want %q", day, err, want)

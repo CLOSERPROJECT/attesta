@@ -1,9 +1,11 @@
 package org
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -78,19 +80,6 @@ type CommitResult struct {
 	HttpErrors         []string        `json:"httpErrors,omitempty"`
 }
 
-// CommitError maps to HTTP status in the handler.
-type CommitError struct {
-	Kind    string
-	Message string
-}
-
-func (e *CommitError) Error() string {
-	if e.Message == "" {
-		return "org: " + e.Kind
-	}
-	return "org: " + e.Kind + ": " + e.Message
-}
-
 type TaskCommitter struct {
 	Domains    OpenDomainStore
 	Configs    ConfigStore
@@ -130,7 +119,7 @@ func (c *TaskCommitter) clock() time.Time {
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "forbidden", Message: "organization and stream required"}
+		return CommitResult{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
 	}
 	org := scope.Org
 	if c.Domains == nil || c.Configs == nil || c.Authorizer == nil {
@@ -140,20 +129,17 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	taskPath := strings.TrimSpace(req.TaskPath)
 	ref, err := ParseTaskPath(taskPath)
 	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "unknown-target", Message: err.Error()}
+		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, err.Error())
 	}
 	mintKind := req.mintKind()
 	switch mintKind {
 	case MintKindNone, MintKindStartingNew:
 	default:
-		return CommitResult{}, &CommitError{Kind: "prep", Message: "mint.kind must be startingNew or none"}
+		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "mint.kind must be startingNew or none")
 	}
 	jobInstanceID := strings.TrimSpace(req.JobInstanceID)
 	if jobInstanceID == "_new" {
-		return CommitResult{}, &CommitError{
-			Kind:    "prep",
-			Message: "jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId",
-		}
+		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId")
 	}
 	switch mintKind {
 	case MintKindStartingNew:
@@ -161,11 +147,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		jobInstanceID = ""
 	case MintKindNone:
 		if jobInstanceID == "" {
-			return CommitResult{}, &CommitError{Kind: "prep", Message: "jobInstanceId required"}
+			return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "jobInstanceId required")
 		}
 	}
 	if req.Value == nil {
-		return CommitResult{}, &CommitError{Kind: "prep", Message: "value required"}
+		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "value required")
 	}
 
 	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
@@ -174,14 +160,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	}
 	job, task, err := lookupLeafTask(cfg, ref)
 	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "unknown-target", Message: err.Error()}
+		return CommitResult{}, refuse(http.StatusBadRequest, CodeTaskNotFound, err.Error())
 	}
 	transform, hasTransform := taskOnSubmitTransform(task)
 	if !hasTransform {
-		return CommitResult{}, &CommitError{
-			Kind:    "unknown-target",
-			Message: fmt.Sprintf("Task %q has no onSubmit.transform", taskPath),
-		}
+		return CommitResult{}, refuseExpr(fmt.Errorf("Task %q has no onSubmit.transform", taskPath))
 	}
 	act := taskAct{
 		Ref:              ref,
@@ -217,6 +200,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			at.StartID = seedBindingOf(job).startingNewSeed(ev, value, stream)
 		}
 		gates := EvaluateTaskEligibility(cfg, ev, at)
+		roles := rolesAllowedForPath(cfg, ref)
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
 			Org:           org,
@@ -225,7 +209,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			JobID:         ref.JobID,
 			TaskID:        ref.TaskID,
 			JobInstanceID: jobInstanceID,
-			RolesAllowed:  rolesAllowedForPath(cfg, ref),
+			RolesAllowed:  roles,
 			SequenceOk:    !gates.Done && gates.StartsWhenOk,
 			ReadyWhenOk:   gates.ReadyWhenOk,
 		})
@@ -233,10 +217,18 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			return Domain{}, err
 		}
 		if !allowed {
-			return Domain{}, &CommitError{Kind: "unauthorized"}
+			code := explainDenial(rolesIntersect(op.Roles, roles), gates)
+			refusal := refuse(http.StatusForbidden, code, denialMessages[code])
+			switch code {
+			case CodeRoleNotAllowed:
+				refusal.Roles = roles
+			case CodeNotReady:
+				refusal.Detail = evaluateBlockedReason(ev, task, cmp.Or(at.JobInstanceID, at.StartID), at.Stream)
+			}
+			return Domain{}, refusal
 		}
 		if mintKind == MintKindStartingNew && jobStartSpent(ev, ref.JobID, job) {
-			return Domain{}, &CommitError{Kind: "conflict", Message: "this Job starts only once, and it has started"}
+			return Domain{}, refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
 		}
 		userName := strings.TrimSpace(op.DisplayName)
 		if userName == "" {
@@ -255,11 +247,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		}
 		if wantsPassport {
 			if c.DPPs == nil {
-				return Domain{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
+				return Domain{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
 			}
 			// Fail closed before the Domain write so a second lock does not rewrite Domain then error.
 			if _, err := c.DPPs.Get(ctx, scope, applied.JobInstanceID); err == nil {
-				return Domain{}, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"}
+				return Domain{}, refusePassportExists()
 			} else if !errors.Is(err, ErrNotFound) {
 				return Domain{}, err
 			}
@@ -271,13 +263,13 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		return applied.Domain, nil
 	})
 	if errors.Is(err, ErrDomainConflict) {
-		return CommitResult{}, &CommitError{Kind: "conflict", Message: "the data changed while saving; please retry"}
+		return CommitResult{}, refuse(http.StatusConflict, CodeDataChanged, "the data changed while saving; please retry")
 	}
 	if errors.Is(err, ErrFileTaken) {
-		return CommitResult{}, &CommitError{Kind: "file-taken", Message: "a file in this form is already part of another submission. Remove it and upload it again."}
+		return CommitResult{}, refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
 	}
 	if errors.Is(err, ErrClosedRecord) {
-		return CommitResult{}, &CommitError{Kind: "mutate", Message: err.Error()}
+		return CommitResult{}, refuse(http.StatusConflict, CodeAlreadyExists, err.Error())
 	}
 	if err != nil {
 		return CommitResult{}, err
@@ -344,13 +336,13 @@ func commitInstanceError(answer instanceAnswer) error {
 	case instanceOK:
 		return nil
 	case instanceNotFirstTask:
-		return &CommitError{Kind: "prep", Message: "mint.startingNew requires the first Task in Job order"}
+		return refuse(http.StatusBadRequest, CodeBadRequest, "mint.startingNew requires the first Task in Job order")
 	case instanceUnknown:
-		return &CommitError{Kind: "conflict", Message: "stream instance is closed or not started"}
+		return refuse(http.StatusConflict, CodeClosed, "stream instance is closed or not started")
 	case instanceWrong:
-		return &CommitError{Kind: "conflict", Message: "job instance is not a member of the stream instance"}
+		return refuse(http.StatusConflict, CodeWrongInstance, "job instance is not a member of the stream instance")
 	default:
-		return &CommitError{Kind: "conflict", Message: "job instance is closed or not started"}
+		return refuse(http.StatusConflict, CodeClosed, "job instance is closed or not started")
 	}
 }
 
@@ -427,6 +419,36 @@ func resolveDefaultCommitDestination(
 		return CommitNextTask, b, nil
 	}
 	return CommitNextHome, nil, nil
+}
+
+// explainDenial says why the Authorizer refused, from what is already known. It decides
+// nothing: with every gate open it can only say forbidden. A person without the role is told
+// nothing about the gates.
+func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
+	switch {
+	case !hasRole:
+		return CodeRoleNotAllowed
+	case gates.Done:
+		return CodeTaskDone
+	case !gates.StartsWhenOk:
+		return CodeJobNotStarted
+	case !gates.ReadyWhenOk:
+		return CodeNotReady
+	default:
+		return CodeForbidden
+	}
+}
+
+var denialMessages = map[RefusalCode]string{
+	CodeRoleNotAllowed: "Your role cannot complete this Task.",
+	CodeTaskDone:       "This Task is already done.",
+	CodeJobNotStarted:  "This Job cannot start yet.",
+	CodeNotReady:       "This Task is not ready yet.",
+	CodeForbidden:      "forbidden",
+}
+
+func refusePassportExists() *Refusal {
+	return refuse(http.StatusConflict, CodePassportExists, "passport already issued for subject")
 }
 
 func lookupLeafTask(cfg OrgConfig, ref TaskPathRef) (Job, map[string]any, error) {

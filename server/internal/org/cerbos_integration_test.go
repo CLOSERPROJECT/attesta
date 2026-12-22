@@ -42,8 +42,8 @@ func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
 		Value:    truckArriveValue(),
 		Mint:     startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("logistic should be denied: %v", err)
 	}
 	if _, getErr := denyDomains.GetOpen(t.Context(), FeragameScope()); getErr == nil {

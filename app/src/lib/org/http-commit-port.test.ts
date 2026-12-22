@@ -291,4 +291,24 @@ describe('HttpCommitDomainPort', () => {
 			});
 		}
 	});
+
+	test.each([
+		[
+			'{"code":"not-ready","message":"This Task is not ready yet.","detail":"Seal the visit"}',
+			{ code: 'not-ready', message: 'Seal the visit', details: { detail: 'Seal the visit' } }
+		],
+		[
+			'{"code":"file-too-many","message":"Reports: too many files","label":"Reports","row":[1],"max":2}',
+			{
+				code: 'file-too-many',
+				message: 'Reports: too many files',
+				details: { label: 'Reports', row: [1], max: 2 }
+			}
+		]
+	])('a refusal keeps its code and details: %s', async (body, refused) => {
+		const fetchFn = vi.fn(async () => new Response(body, { status: 403 }));
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		await expect(port.commit(req)).rejects.toMatchObject({ status: 403, ...refused });
+	});
 });

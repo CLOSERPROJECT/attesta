@@ -19,9 +19,9 @@ func TestRegisterRejectsTruckWeightAfterAtOrAbovePrior(t *testing.T) {
 			JobInstanceID: truckID,
 			Value:         val,
 		})
-		var ce *CommitError
-		if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-			t.Fatalf("after %#v: err = %v, want prep CommitError", after, err)
+		var ce *Refusal
+		if err == nil || !asRefusal(err, &ce) || ce.Code != CodeConfigRule {
+			t.Fatalf("after %#v: err = %v, want config-rule", after, err)
 		}
 		if !strings.Contains(ce.Message, "inferiore al peso precedente") {
 			t.Fatalf("after %#v: message = %q, want after-weight guard", after, ce.Message)

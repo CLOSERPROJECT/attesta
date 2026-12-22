@@ -30,8 +30,8 @@ func TestCommitStartLotStartingNewTwiceDeniesDuplicate(t *testing.T) {
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeAlreadyExists {
 		t.Fatalf("second startingNew must prep-deny: %v", err)
 	}
 

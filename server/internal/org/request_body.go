@@ -19,16 +19,25 @@ func drainBody(r *http.Request, limit int64) {
 
 // readJSONBody writes the HTTP error itself when ok is false.
 func readJSONBody(w http.ResponseWriter, r *http.Request) (body []byte, ok bool) {
+	body, refusal := jsonBody(w, r)
+	if refusal != nil {
+		writePlainRefusal(w, refusal)
+		return nil, false
+	}
+	return body, true
+}
+
+func jsonBody(w http.ResponseWriter, r *http.Request) ([]byte, *Refusal) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
 		drainBody(r, maxDrainedJSONBytes)
-		http.Error(w, "the request is too large: a form can hold at most 1 MB of text", http.StatusRequestEntityTooLarge)
-		return nil, false
+		refusal := refuse(http.StatusRequestEntityTooLarge, CodeRequestTooLarge, "the request is too large: a form can hold at most 1 MB of text")
+		refusal.MaxBytes = maxJSONBodyBytes
+		return nil, refusal
 	case err != nil:
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return nil, false
+		return nil, refuse(http.StatusBadRequest, CodeBadRequest, "failed to read body")
 	}
-	return body, true
+	return body, nil
 }

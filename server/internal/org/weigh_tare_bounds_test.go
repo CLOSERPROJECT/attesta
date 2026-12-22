@@ -62,9 +62,9 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 		},
 	} {
 		err := commitWeighErr(t, c, loadID, caseVal.value)
-		var ce *CommitError
-		if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-			t.Fatalf("%s: err = %v, want prep CommitError", caseVal.name, err)
+		var ce *Refusal
+		if err == nil || !asRefusal(err, &ce) || ce.Code != CodeConfigRule {
+			t.Fatalf("%s: err = %v, want config-rule", caseVal.name, err)
 		}
 		if !strings.Contains(ce.Message, "maggiore della tara") {
 			t.Fatalf("%s: message = %q, want tare guard", caseVal.name, ce.Message)

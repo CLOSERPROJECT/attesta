@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,7 +24,7 @@ const (
 func (c *TaskCommitter) takeFiles(ctx context.Context, scope Scope, op OperatorIdentity, ref TaskPathRef, jobInstanceID string, task, value map[string]any, now time.Time) (map[string]any, []string, error) {
 	shape, err := taskFileShape(task)
 	if err != nil {
-		return nil, nil, &CommitError{Kind: "prep", Message: err.Error()}
+		return nil, nil, refuseExpr(err)
 	}
 	t := &fileTaker{
 		ctx: ctx, files: c.Files, maxBytes: c.MaxFileBytes, now: now,
@@ -45,11 +46,27 @@ type fileTaker struct {
 	taken    []string
 }
 
-func refuseValue(where, problem string) error {
-	return &CommitError{Kind: "file", Message: where + ": " + problem}
+func refuseValue(code RefusalCode, where, problem string) *Refusal {
+	return refuse(http.StatusBadRequest, code, where+": "+problem)
 }
 
-// rows are the 1-based list positions on the way to a value, for messages only.
+func refuseField(code RefusalCode, field fileField, rows []int, problem string) *Refusal {
+	r := refuseValue(code, fieldLabel(field, rows), problem)
+	r.Field, r.Label, r.Row = propertyPath(field.Path), field.Title, rows
+	return r
+}
+
+func refuseShape(at string, rows []int, problem string) *Refusal {
+	r := refuseValue(CodeInvalidValue, at, problem)
+	r.Field, r.Row = propertyPath(at), rows
+	return r
+}
+
+func propertyPath(at string) []string {
+	return strings.Split(strings.ReplaceAll(at, "[]", ""), ".")
+}
+
+// rows are the 1-based list positions on the way to a value.
 func (t *fileTaker) object(shape *fileShape, value map[string]any, at string, rows []int) (map[string]any, error) {
 	if _, forged := value[fileIDKey]; forged {
 		return nil, refuseReference(at)
@@ -80,7 +97,7 @@ func (t *fileTaker) object(shape *fileShape, value map[string]any, at string, ro
 			continue
 		}
 		if child.field != nil {
-			return nil, refuseValue(fieldLabel(*child.field, rows), "a file is required.")
+			return nil, refuseField(CodeFileRequired, *child.field, rows, "a file is required.")
 		}
 		// A required object left out must still answer for the required files inside it.
 		if _, err := t.object(child, nil, joinPath(at, name), rows); err != nil {
@@ -99,13 +116,13 @@ func (t *fileTaker) value(shape *fileShape, raw any, at string, rows []int) (any
 	case shape.items != nil:
 		list, ok := raw.([]any)
 		if !ok {
-			return nil, refuseValue(at, "must be a list.")
+			return nil, refuseShape(at, rows, "must be a list.")
 		}
 		out := make([]any, len(list))
 		for i, item := range list {
 			row, ok := item.(map[string]any)
 			if !ok {
-				return nil, refuseValue(at, "every row must be an object.")
+				return nil, refuseShape(at, rows, "every row must be an object.")
 			}
 			taken, err := t.object(shape.items, row, at+"[]", append(slices.Clone(rows), i+1))
 			if err != nil {
@@ -117,22 +134,25 @@ func (t *fileTaker) value(shape *fileShape, raw any, at string, rows []int) (any
 	}
 	nested, ok := raw.(map[string]any)
 	if !ok {
-		return nil, refuseValue(at, "must be an object.")
+		return nil, refuseShape(at, rows, "must be an object.")
 	}
 	return t.object(shape, nested, at, rows)
 }
 
 func (t *fileTaker) takeMany(field fileField, raw any, rows []int) (any, error) {
-	label := fieldLabel(field, rows)
 	list, ok := raw.([]any)
 	if !ok {
-		return nil, refuseValue(label, "must be a list of files.")
+		return nil, refuseField(CodeInvalidValue, field, rows, "must be a list of files.")
 	}
 	if len(list) < field.Min {
-		return nil, refuseValue(label, fmt.Sprintf("too few files, at least %d needed.", field.Min))
+		r := refuseField(CodeFileTooFew, field, rows, fmt.Sprintf("too few files, at least %d needed.", field.Min))
+		r.Min = field.Min
+		return nil, r
 	}
 	if field.Max > 0 && len(list) > field.Max {
-		return nil, refuseValue(label, fmt.Sprintf("too many files, at most %d allowed.", field.Max))
+		r := refuseField(CodeFileTooMany, field, rows, fmt.Sprintf("too many files, at most %d allowed.", field.Max))
+		r.Max = field.Max
+		return nil, r
 	}
 	out := make([]any, len(list))
 	for i, item := range list {
@@ -146,20 +166,19 @@ func (t *fileTaker) takeMany(field fileField, raw any, rows []int) (any, error) 
 }
 
 func (t *fileTaker) take(field fileField, raw any, rows []int) (any, error) {
-	label := fieldLabel(field, rows)
 	sent, _ := raw.(map[string]any)
 	id, _ := sent[fileIDKey].(string)
 	if id == "" {
-		return nil, refuseValue(label, "this is not an uploaded file.")
+		return nil, refuseField(CodeFileNotUploaded, field, rows, "this is not an uploaded file.")
 	}
 	if t.files == nil {
 		return nil, fmt.Errorf("org: Task %s/%s was sent a file, but no file store is configured", t.want.JobID, t.want.TaskID)
 	}
 	if slices.Contains(t.taken, id) {
-		return nil, refuseValue(label, "the same file is in the form twice.")
+		return nil, refuseField(CodeFileDuplicate, field, rows, "the same file is in the form twice.")
 	}
 	// One answer for a missing file and for someone else's: an id must not tell which exist.
-	unavailable := refuseValue(label, "this file is no longer available. Upload it again.")
+	unavailable := refuseField(CodeFileUnavailable, field, rows, "this file is no longer available. Upload it again.")
 	if !fileIDRE.MatchString(id) {
 		return nil, unavailable
 	}
@@ -176,11 +195,13 @@ func (t *fileTaker) take(field fileField, raw any, rows []int) (any, error) {
 	}
 	switch {
 	case t.now.Sub(u.UploadedAt) > uploadUsableFor:
-		return nil, refuseValue(label, "this file was uploaded more than 3 days ago. Upload it again.")
+		return nil, refuseField(CodeFileExpired, field, rows, "this file was uploaded more than 3 days ago. Upload it again.")
 	case t.maxBytes > 0 && u.Size > t.maxBytes:
-		return nil, refuseValue(label, "this file is too large.")
+		r := refuseField(CodeTooLarge, field, rows, "this file is too large.")
+		r.MaxBytes = t.maxBytes
+		return nil, r
 	case !field.accepts(u.Type):
-		return nil, refuseValue(label, "this type of file is not accepted.")
+		return nil, refuseField(CodeWrongType, field, rows, "this type of file is not accepted.")
 	}
 	t.taken = append(t.taken, id)
 	return u.reference(), nil
@@ -213,7 +234,9 @@ func refuseReference(at string) error {
 	if at == "" {
 		at = "form"
 	}
-	return refuseValue(at, "a file can only be sent in a file field.")
+	r := refuseValue(CodeFileNotAllowed, at, "a file can only be sent in a file field.")
+	r.Field = propertyPath(at)
+	return r
 }
 
 func joinPath(at, name string) string {

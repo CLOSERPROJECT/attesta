@@ -243,7 +243,7 @@ describe('OrgSession', () => {
 			load: { load: async () => sample },
 			commit: {
 				commit: async () => {
-					throw new CommitDomainError('forbidden', 403);
+					throw new CommitDomainError('forbidden', 403, 'forbidden');
 				}
 			},
 			hydrate: false
@@ -548,7 +548,7 @@ describe('OrgSession', () => {
 		};
 		const load = vi.fn(async () => reloaded);
 		const commit = vi.fn(async () => {
-			throw new CommitDomainError('forbidden', 403);
+			throw new CommitDomainError('forbidden', 403, 'forbidden');
 		});
 		const session = new OrgSession({
 			load: { load },

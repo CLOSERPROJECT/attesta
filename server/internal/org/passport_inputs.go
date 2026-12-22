@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -43,7 +44,7 @@ func (r *inputResolver) resolve(ctx context.Context, link string) (DPPRecord, er
 		return rec, nil
 	}
 	if r.store == nil {
-		return DPPRecord{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
+		return DPPRecord{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
 	}
 	gtin, lot, serial, err := untp.ParsePath(link)
 	if err != nil {
@@ -73,6 +74,16 @@ const (
 type inputRefusal struct {
 	reason inputRefusalReason
 	issuer PassportSource
+}
+
+func (f inputRefusal) code() RefusalCode {
+	switch f.reason {
+	case refusedNotAPassport:
+		return CodeInputNotPassport
+	case refusedNotFound:
+		return CodeInputNotFound
+	}
+	return CodeInputWrongSource
 }
 
 // err words the refusal; declared, when non-empty, names the sources the input
@@ -144,11 +155,11 @@ func checkInputWrites(ctx context.Context, cfg OrgConfig, before, after Domain, 
 				continue
 			}
 			if err := checkInputValue(ctx, spec.Inputs[field], now[field], r); err != nil {
-				var ce *CommitError
-				if errors.As(err, &ce) {
+				var bad inputValueError
+				if !errors.As(err, &bad) {
 					return err
 				}
-				return &CommitError{Kind: "input", Message: fmt.Sprintf("%s.%s: %v", touch.Entity, field, err)}
+				return bad.refusal(string(touch.Entity)+"."+field, []string{string(touch.Entity), field})
 			}
 		}
 	}
@@ -158,35 +169,49 @@ func checkInputWrites(ctx context.Context, cfg OrgConfig, before, after Domain, 
 // inputValueError names the offending value, so an operator can tell which of
 // several picked Passports was refused.
 type inputValueError struct {
+	code   RefusalCode
 	link   string
+	max    int
 	reason error
 }
 
-func (e inputValueError) Error() string { return fmt.Sprintf("%v (%s)", e.reason, e.link) }
+func (e inputValueError) Error() string {
+	if e.link == "" {
+		return e.reason.Error()
+	}
+	return fmt.Sprintf("%v (%s)", e.reason, e.link)
+}
 
 func (e inputValueError) Unwrap() error { return e.reason }
+
+// refusal names the input as label; field is nil for a link no input field holds.
+func (e inputValueError) refusal(label string, field []string) *Refusal {
+	r := refuse(http.StatusBadRequest, e.code, label+": "+e.Error())
+	r.Field, r.Link, r.Max = field, e.link, e.max
+	return r
+}
 
 func checkInputValue(ctx context.Context, in PassportInputSpec, value any, r *inputResolver) error {
 	links, err := inputLinks(in, value)
 	if err != nil {
-		return err
+		return inputValueError{code: CodeInvalidValue, reason: err}
 	}
 	if in.Max > 0 && len(links) > in.Max {
-		return fmt.Errorf("holds %d Passports, more than max %d", len(links), in.Max)
+		return inputValueError{code: CodeInputTooMany, max: in.Max, reason: fmt.Errorf("holds %d Passports, more than max %d", len(links), in.Max)}
 	}
 	seen := map[string]struct{}{}
 	for _, link := range links {
 		if err := canonicalPassportPath(link); err != nil {
-			return inputValueError{link, err}
+			return inputValueError{code: CodeInputNotPassport, link: link, reason: err}
 		}
 		if _, dup := seen[link]; dup {
-			return inputValueError{link, errors.New("listed twice")}
+			return inputValueError{code: CodeInputDuplicate, link: link, reason: errors.New("listed twice")}
 		}
 		seen[link] = struct{}{}
 		if _, refusal, err := r.admit(ctx, []PassportInputSpec{in}, link); err != nil {
 			return err
 		} else if refusal != nil {
-			return inputValueError{link, refusal.err(in.From)}
+			return inputValueError{code: refusal.code(), link: link, reason: refusal.err(in.From)}
 		}
 	}
 	return nil
@@ -286,7 +311,7 @@ func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, su
 	} else {
 		links, err := evalDPPInputs(expr, ev.passportBindings(subjectID))
 		if err != nil {
-			return nil, &CommitError{Kind: "input", Message: err.Error()}
+			return nil, refuseExpr(err)
 		}
 		for _, link := range links {
 			kind, field := holderOf(cfg.Domain, holders, link)
@@ -307,13 +332,13 @@ func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, su
 		}
 		rec, err := resolveInput(ctx, specs, p.link, r)
 		if err != nil {
-			var ce *CommitError
-			if errors.As(err, &ce) {
-				return nil, err
-			}
 			var bad inputValueError
 			if errors.As(err, &bad) {
-				return nil, &CommitError{Kind: "input", Message: fmt.Sprintf("%s: %v", label, err)}
+				var field []string
+				if p.field != "" {
+					field = []string{p.holder, p.field}
+				}
+				return nil, bad.refusal(label, field)
 			}
 			return nil, err
 		}
@@ -392,11 +417,18 @@ func checkInputMins(dc DomainConfig, holders []inputHolder) error {
 		for _, field := range sortedKeys(inputs) {
 			in := inputs[field]
 			links, err := inputLinks(in, h.facts[field])
+			refused := func(code RefusalCode, message string) *Refusal {
+				r := refuse(http.StatusBadRequest, code, fmt.Sprintf("%s.%s: %s (%s %s)", h.kind, field, message, h.kind, h.id))
+				r.Field, r.ID = []string{h.kind, field}, h.id
+				return r
+			}
 			if err != nil {
-				return &CommitError{Kind: "input", Message: fmt.Sprintf("%s.%s: %v (%s %s)", h.kind, field, err, h.kind, h.id)}
+				return refused(CodeInvalidValue, err.Error())
 			}
 			if len(links) < in.Min {
-				return &CommitError{Kind: "input", Message: fmt.Sprintf("%s.%s: holds %d Passports, fewer than min %d (%s %s)", h.kind, field, len(links), in.Min, h.kind, h.id)}
+				r := refused(CodeInputTooFew, fmt.Sprintf("holds %d Passports, fewer than min %d", len(links), in.Min))
+				r.Min = in.Min
+				return r
 			}
 		}
 	}
@@ -433,14 +465,14 @@ func allInputSpecs(dc DomainConfig) []PassportInputSpec {
 // value was written, and dpp.inputs paths were never checked on write.
 func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r *inputResolver) (DPPRecord, error) {
 	if err := canonicalPassportPath(link); err != nil {
-		return DPPRecord{}, inputValueError{link, err}
+		return DPPRecord{}, inputValueError{code: CodeInputNotPassport, link: link, reason: err}
 	}
 	rec, refusal, err := r.admit(ctx, specs, link)
 	if err != nil {
 		return DPPRecord{}, err
 	}
 	if refusal != nil {
-		return DPPRecord{}, inputValueError{link, refusal.err(nil)}
+		return DPPRecord{}, inputValueError{code: refusal.code(), link: link, reason: refusal.err(nil)}
 	}
 	return rec, nil
 }

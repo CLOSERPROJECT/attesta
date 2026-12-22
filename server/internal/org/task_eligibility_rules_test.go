@@ -84,6 +84,8 @@ type taskRule struct {
 	stream        string
 
 	commit int
+	// code is the refusal code of the Commit; "" when it is stored.
+	code   RefusalCode
 	form   int
 	upload string
 	// status is what the instance page shows for the Task on instance or row; "" when it has no such row.
@@ -105,27 +107,27 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "another role's Task", roles: inspectorOnly, job: "visit", task: "once", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "forbidden", status: TaskStatusActive,
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "forbidden", status: TaskStatusActive,
 	},
 	{
 		name: "no role", job: "visit", task: "once", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "forbidden", status: TaskStatusActive,
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "forbidden", status: TaskStatusActive,
 	},
 	{
 		name: "once, done", given: []func(*Domain){alreadySubmitted("visit", "once", "V1")}, roles: operatorOnly, job: "visit", task: "once", instance: "V1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusDone,
+		commit: 403, code: CodeTaskDone, form: 403, upload: "stored", status: TaskStatusDone,
 	},
 	{
 		name: "once, done, another role's Task", given: []func(*Domain){alreadySubmitted("visit", "once", "V1")}, roles: inspectorOnly, job: "visit", task: "once", instance: "V1", stream: "V1",
-		commit: 403, form: 403, upload: "forbidden", status: TaskStatusDone,
+		commit: 403, code: CodeRoleNotAllowed, form: 403, upload: "forbidden", status: TaskStatusDone,
 	},
 	{
 		name: "readyWhen false", roles: operatorOnly, job: "visit", task: "ready", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "readyWhen false, another role's Task", roles: inspectorOnly, job: "visit", task: "ready", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "forbidden", status: TaskStatusUpcoming,
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "forbidden", status: TaskStatusUpcoming,
 	},
 	{
 		name: "readyWhen true", given: []func(*Domain){setFact("visit", "V1", "ready", true)}, roles: operatorOnly, job: "visit", task: "ready", instance: "V1", stream: "V1",
@@ -133,7 +135,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "readyWhen fails to evaluate", roles: operatorOnly, job: "visit", task: "broken", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "many, open, no entry yet", given: []func(*Domain){setFact("visit", "V1", "ready", true)}, roles: operatorOnly, job: "visit", task: "many", instance: "V1", stream: "V1",
@@ -145,43 +147,43 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "many, not ready, no entry yet", roles: operatorOnly, job: "visit", task: "many", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "many, not ready, with an entry", given: []func(*Domain){alreadySubmitted("visit", "many", "V1")}, roles: operatorOnly, job: "visit", task: "many", instance: "V1", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusIdle,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusIdle,
 	},
 	{
 		name: "many, done", given: []func(*Domain){setFact("visit", "V1", "ready", true), setFact("visit", "V1", "sealed", true)}, roles: operatorOnly, job: "visit", task: "many", instance: "V1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusDone,
+		commit: 403, code: CodeTaskDone, form: 403, upload: "stored", status: TaskStatusDone,
 	},
 	{
 		name: "many, done but not ready", given: []func(*Domain){setFact("visit", "V1", "sealed", true)}, roles: operatorOnly, job: "visit", task: "many", instance: "V1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusDone,
+		commit: 403, code: CodeTaskDone, form: 403, upload: "stored", status: TaskStatusDone,
 	},
 	{
 		name: "closed instance", roles: operatorOnly, job: "visit", task: "once", instance: "V0", stream: "V0",
-		commit: 409, form: 403, upload: "closed",
+		commit: 409, code: CodeClosed, form: 403, upload: "closed",
 	},
 	{
 		name: "closed instance, not ready", roles: operatorOnly, job: "visit", task: "ready", instance: "V0", stream: "V0",
-		commit: 409, form: 403, upload: "closed",
+		commit: 409, code: CodeClosed, form: 403, upload: "closed",
 	},
 	{
 		name: "instance of another visit", roles: operatorOnly, job: "visit", task: "once", instance: "V2", stream: "V1",
-		commit: 409, form: 403, upload: "wrong-instance",
+		commit: 409, code: CodeWrongInstance, form: 403, upload: "wrong-instance",
 	},
 	{
 		name: "unknown Job instance", roles: operatorOnly, job: "lot", task: "finish", instance: "L9", stream: "V1",
-		commit: 409, form: 403, upload: "wrong-instance", canStart: true,
+		commit: 409, code: CodeWrongInstance, form: 403, upload: "wrong-instance", canStart: true,
 	},
 	{
 		name: "row not started, sent as an instance", roles: operatorOnly, job: "lot", task: "finish", instance: "L1", stream: "V1",
-		commit: 409, form: 403, upload: "closed", status: TaskStatusUpcoming, canStart: true,
+		commit: 409, code: CodeClosed, form: 403, upload: "closed", status: TaskStatusUpcoming, canStart: true,
 	},
 	{
 		name: "unknown visit", roles: operatorOnly, job: "visit", task: "once", instance: "V7", stream: "V7",
-		commit: 404, form: 404, upload: "instance-not-found",
+		commit: 404, code: CodeInstanceNotFound, form: 404, upload: "instance-not-found",
 	},
 	{
 		name: "start a visit", roles: operatorOnly, job: "visit", task: "open",
@@ -189,7 +191,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "start a visit, another role's Task", roles: inspectorOnly, job: "visit", task: "open",
-		commit: 403, form: 403, upload: "forbidden",
+		commit: 403, code: CodeRoleNotAllowed, form: 403, upload: "forbidden",
 	},
 	{
 		name: "start a visit from inside another", roles: operatorOnly, job: "visit", task: "open", stream: "V1",
@@ -197,7 +199,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "start at a later Task", roles: operatorOnly, job: "visit", task: "once", stream: "V1",
-		commit: 400, form: 200, upload: "bad-request",
+		commit: 400, code: CodeBadRequest, form: 200, upload: "bad-request",
 	},
 	{
 		name: "start a row", roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V1",
@@ -205,31 +207,31 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "start a row, another role's Task", roles: inspectorOnly, job: "lot", task: "take", row: "L1", stream: "V1",
-		commit: 403, form: 403, upload: "forbidden", status: TaskStatusActive,
+		commit: 403, code: CodeRoleNotAllowed, form: 403, upload: "forbidden", status: TaskStatusActive,
 	},
 	{
 		name: "start a row that is not ready, another row is", roles: operatorOnly, job: "lot", task: "take", row: "L2", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusUpcoming, canStart: true,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusUpcoming, canStart: true,
 	},
 	{
 		name: "start a row that is not ready, no row is", given: []func(*Domain){setFact("lot", "L1", "ready", false)}, roles: operatorOnly, job: "lot", task: "take", row: "L2", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeNotReady, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "start a row, none named", roles: operatorOnly, job: "lot", task: "take", stream: "V1",
-		commit: 403, form: 200, upload: "stored", canStart: true,
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", canStart: true,
 	},
 	{
 		name: "start a row of another visit", roles: operatorOnly, job: "lot", task: "take", row: "L3", stream: "V1",
-		commit: 409, form: 200, upload: "stored", canStart: true,
+		commit: 409, code: CodeWrongInstance, form: 200, upload: "stored", canStart: true,
 	},
 	{
 		name: "start a row that has started", given: []func(*Domain){alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V1",
-		commit: 400, form: 403, upload: "stored", status: TaskStatusDone,
+		commit: 400, code: CodeAlreadyExists, form: 403, upload: "stored", status: TaskStatusDone,
 	},
 	{
 		name: "start a row from a closed visit", roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V0",
-		commit: 409, form: 403, upload: "closed",
+		commit: 409, code: CodeClosed, form: 403, upload: "closed",
 	},
 	{
 		name: "start a Job on no step", roles: operatorOnly, job: "loose", task: "start", row: "L1", stream: "V1",
@@ -237,11 +239,11 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "Job on no step, started", given: []func(*Domain){alreadyStarted("loose", "start", "L1")}, roles: operatorOnly, job: "loose", task: "finish", instance: "L1", stream: "V1",
-		commit: 409, form: 403, upload: "wrong-instance", canStart: true,
+		commit: 409, code: CodeWrongInstance, form: 403, upload: "wrong-instance", canStart: true,
 	},
 	{
 		name: "startsWhen some, none", roles: operatorOnly, job: "some", task: "start", row: "L1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeJobNotStarted, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "startsWhen some, met", given: []func(*Domain){alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "some", task: "start", row: "L2", stream: "V1",
@@ -253,7 +255,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "startsWhen all, none", roles: operatorOnly, job: "all", task: "start", row: "L1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeJobNotStarted, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "startsWhen all, met by every started row", given: []func(*Domain){alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "all", task: "start", row: "L2", stream: "V1",
@@ -261,11 +263,11 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "startsWhen all, one started row without it", given: []func(*Domain){alreadyStarted("lot", "take", "L1"), alreadyStarted("lot", "finish", "L2")}, roles: operatorOnly, job: "all", task: "start", row: "L1", stream: "V1",
-		commit: 403, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 403, code: CodeJobNotStarted, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "startsWhen no longer met, Job started", given: []func(*Domain){alreadyStarted("some", "start", "L1")}, roles: operatorOnly, job: "some", task: "finish", instance: "L1", stream: "V1",
-		commit: 403, form: 200, upload: "stored", status: TaskStatusTodo,
+		commit: 403, code: CodeJobNotStarted, form: 200, upload: "stored", status: TaskStatusTodo,
 	},
 	{
 		name: "startsWhen met, Job started", given: []func(*Domain){alreadyStarted("some", "start", "L1"), alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "some", task: "finish", instance: "L1", stream: "V1",
@@ -277,15 +279,15 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "not repeatable, second start", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: operatorOnly, job: "single", task: "start", row: "L2", stream: "V1",
-		commit: 409, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 409, code: CodeJobStartsOnce, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "not repeatable, second start, another role's Task", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: inspectorOnly, job: "single", task: "start", row: "L2", stream: "V1",
-		commit: 403, form: 403, upload: "forbidden", status: TaskStatusUpcoming,
+		commit: 403, code: CodeRoleNotAllowed, form: 403, upload: "forbidden", status: TaskStatusUpcoming,
 	},
 	{
 		name: "not repeatable, started in another visit", given: []func(*Domain){alreadyStarted("single", "start", "L3")}, roles: operatorOnly, job: "single", task: "start", row: "L1", stream: "V1",
-		commit: 409, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 409, code: CodeJobStartsOnce, form: 403, upload: "stored", status: TaskStatusUpcoming,
 	},
 	{
 		name: "not repeatable, next Task", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: operatorOnly, job: "single", task: "finish", instance: "L1", stream: "V1",
@@ -406,8 +408,13 @@ func testTaskRules(t *testing.T, auth Authorizer) {
 			}
 
 			commitURL := "/api/org/commit" + (taskRule{stream: rule.stream}).query(false)
-			if rec := h.serve(http.MethodPost, commitURL, "application/json", rule.commitBody(t)); rec.Code != rule.commit {
-				t.Errorf("commit = %d %.200s, want %d", rec.Code, rec.Body, rule.commit)
+			rec = h.serve(http.MethodPost, commitURL, "application/json", rule.commitBody(t))
+			var answer Refusal
+			if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+				t.Fatalf("commit body %.200s: %v", rec.Body, err)
+			}
+			if rec.Code != rule.commit || answer.Code != rule.code {
+				t.Errorf("commit = %d %q %.200s, want %d %q", rec.Code, answer.Code, rec.Body, rule.commit, rule.code)
 			}
 		})
 	}
@@ -459,9 +466,9 @@ func testTaskRulesOtherOrganization(t *testing.T, auth Authorizer) {
 	_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
 		TaskPath: "visit/once", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
 	})
-	var ce *CommitError
-	if !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
-		t.Errorf("commit = %v, want unauthorized", err)
+	var ce *Refusal
+	if !asRefusal(err, &ce) || ce.Code != CodeForbidden {
+		t.Errorf("commit = %v, want forbidden", err)
 	}
 }
 
