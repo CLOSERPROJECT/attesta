@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -1234,8 +1235,6 @@ func detectAttachmentContentType(filename string) string {
 	return mimeType
 }
 
-var nonSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
-
 const maxIdentityRoleNameLen = 35
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
@@ -1250,14 +1249,7 @@ func canonifyIdentityRoleSlug(input string) string {
 }
 
 func canonifySlug(input string) string {
-	normalized := strings.ToLower(strings.TrimSpace(input))
-	normalized = strings.ReplaceAll(normalized, "_", "-")
-	normalized = nonSlugPattern.ReplaceAllString(normalized, "-")
-	normalized = strings.Trim(normalized, "-")
-	if normalized == "" {
-		return "item"
-	}
-	return normalized
+	return slug.From(input)
 }
 
 func canonifyRoleSlugs(roleSlugs []string) []string {
