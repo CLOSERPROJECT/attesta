@@ -54,7 +54,8 @@ type Store interface {
 	DeleteCategory(ctx context.Context, categorySlug string) error
 	DeleteSubCategory(ctx context.Context, categorySlug, subSlug string) error
 	// Replace puts these records in the place of all the others. On failure the
-	// old ones stay.
+	// old ones stay, except in Mongo once the new categories are in place: if the
+	// sub-categories then fail to follow, the old ones stay under the new categories.
 	Replace(ctx context.Context, categories []Category, subs []SubCategory) error
 }
 

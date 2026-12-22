@@ -186,6 +186,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
 				{Slug: "org-admin", Name: "Org Admin"},
+				{Slug: "org_admin", Name: "Org Admin"},
 			},
 		}, nil
 	}
@@ -253,6 +254,9 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	}
 	if strings.Contains(dialogBody, `data-value="org-admin"`) {
 		t.Fatalf("join role picker must omit org-admin, got:\n%s", dialogBody)
+	}
+	if strings.Contains(dialogBody, `data-value="org_admin"`) {
+		t.Fatalf("join role picker must omit org_admin, got:\n%s", dialogBody)
 	}
 	if strings.Contains(dialogBody, `type="checkbox" name="roles"`) {
 		t.Fatalf("expected roles-picker dialog, not inline checkboxes, got:\n%s", dialogBody)

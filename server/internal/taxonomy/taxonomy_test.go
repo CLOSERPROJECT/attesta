@@ -207,3 +207,85 @@ func TestIconKeys(t *testing.T) {
 		t.Fatalf("keys = %v", keys)
 	}
 }
+
+// failingStore fails the second order write from now on, and lists of
+// sub-categories with listErr.
+type failingStore struct {
+	taxonomy.Store
+	orderWrites int
+	orderErr    error
+	listErr     error
+}
+
+func (s *failingStore) ListSubCategories(ctx context.Context, categorySlug string) ([]taxonomy.SubCategory, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
+	return s.Store.ListSubCategories(ctx, categorySlug)
+}
+
+func (s *failingStore) orderWrite() error {
+	s.orderWrites++
+	if s.orderWrites == 2 {
+		return s.orderErr
+	}
+	return nil
+}
+
+func (s *failingStore) SetCategoryOrder(ctx context.Context, categorySlug string, order int) error {
+	if err := s.orderWrite(); err != nil {
+		return err
+	}
+	return s.Store.SetCategoryOrder(ctx, categorySlug, order)
+}
+
+func (s *failingStore) SetSubCategoryOrder(ctx context.Context, categorySlug, subSlug string, order int) error {
+	if err := s.orderWrite(); err != nil {
+		return err
+	}
+	return s.Store.SetSubCategoryOrder(ctx, categorySlug, subSlug, order)
+}
+
+func TestMoveReportsAFailingSecondWrite(t *testing.T) {
+	down := errors.New("down")
+	store := &failingStore{Store: taxonomy.NewMemoryStore(), orderErr: down}
+	subject := taxonomy.New(store, languages, nil)
+	ctx := t.Context()
+	must(t, subject.AddCategory(ctx, english("A"), "weee"))
+	must(t, subject.AddCategory(ctx, english("B"), "weee"))
+	must(t, subject.AddSubCategory(ctx, "a", english("X"), nil, "weee"))
+	must(t, subject.AddSubCategory(ctx, "a", english("Y"), nil, "weee"))
+
+	refused(t, "category", subject.MoveCategory(ctx, "a", "down"), down)
+	store.orderWrites = 0
+	refused(t, "sub-category", subject.MoveSubCategory(ctx, "a", "x", "down"), down)
+}
+
+func TestTreeHasNoURLForAnIconItDoesNotKnow(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	ctx := t.Context()
+	for _, icon := range []string{"", "nope"} {
+		must(t, store.InsertCategory(ctx, taxonomy.Category{Slug: "c" + icon, Icon: icon}))
+		must(t, store.InsertSubCategory(ctx, taxonomy.SubCategory{CategorySlug: "c" + icon, Slug: "s", Icon: icon}))
+	}
+	tree, err := taxonomy.New(store, languages, nil).Tree(ctx, "en")
+	must(t, err)
+	if len(tree) != 2 {
+		t.Fatalf("tree = %+v", tree)
+	}
+	for _, category := range tree {
+		if len(category.SubCategories) != 1 || category.IconURL != "" || category.SubCategories[0].IconURL != "" {
+			t.Errorf("category = %+v", category)
+		}
+	}
+}
+
+func TestTreeFailsWithItsSubCategories(t *testing.T) {
+	down := errors.New("down")
+	store := &failingStore{Store: taxonomy.NewMemoryStore()}
+	subject := taxonomy.New(store, languages, nil)
+	must(t, subject.AddCategory(t.Context(), english("A"), "weee"))
+	store.listErr = down
+	_, err := subject.Tree(t.Context(), "en")
+	refused(t, "tree", err, down)
+}

@@ -264,3 +264,12 @@ func failRoles(context.Context, identity.User, []string, bool) (identity.User, e
 }
 
 func failMemberships(context.Context, string) ([]identity.Membership, error) { return nil, errDown }
+
+func TestDecideJoinByADeciderWithNoOrganization(t *testing.T) {
+	w := newWorld(t)
+	id := adaAsks(t, w)
+	must(t, w.RejectJoin(t.Context(), id, identity.User{ID: "platform", OrgSlug: " "}, ""))
+	if got := storedJoin(t, w, id); got.Status != "rejected" || got.DecidedByUserID != "platform" {
+		t.Errorf("stored %+v", got)
+	}
+}

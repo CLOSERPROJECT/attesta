@@ -28,15 +28,21 @@ func TestMongoStore(t *testing.T) {
 
 	t.Run("unreadable documents are left out of the lists", func(t *testing.T) {
 		store := affiliation.NewMongoStore(db)
+		broken := map[string]any{}
 		for _, collection := range []string{"join_requests", "organization_creation_requests"} {
-			_, err := db.Collection(collection).InsertOne(t.Context(), bson.M{"status": "pending", "orgSlug": "broken", "createdAt": "yesterday"})
+			inserted, err := db.Collection(collection).InsertOne(t.Context(), bson.M{"status": "pending", "orgSlug": "broken", "createdAt": "yesterday"})
 			must(t, err)
+			broken[collection] = inserted.InsertedID
 		}
 		if got, err := store.ListPendingJoinRequestsByOrg(t.Context(), "broken"); err != nil || len(got) != 0 {
 			t.Errorf("join requests %+v (%v)", got, err)
 		}
-		if _, err := store.ListPendingOrganizationCreationRequests(t.Context()); err != nil {
-			t.Error(err)
+		creations, err := store.ListPendingOrganizationCreationRequests(t.Context())
+		must(t, err)
+		for _, request := range creations {
+			if request.ID == broken["organization_creation_requests"] {
+				t.Errorf("creation request %+v", request)
+			}
 		}
 	})
 }
