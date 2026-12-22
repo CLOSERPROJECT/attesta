@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
-	byLocale := loadTestCatalogs(t)
-	tmpl := byLocale["en"]
+	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
@@ -25,8 +26,8 @@ func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
 }
 
 func TestLoginTemplateShowsConfirmation(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	want := loadTestCatalogs(t)[defaultLocale].T("login_notice_password_reset_success")
+	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
+	want := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}.T("login_notice_password_reset_success")
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{Confirmation: "login_notice_password_reset_success"}); err != nil {
@@ -40,8 +41,7 @@ func TestLoginTemplateShowsConfirmation(t *testing.T) {
 }
 
 func TestLoginTemplateShowsPlaceholdersAndSignupSwitch(t *testing.T) {
-	byLocale := loadTestCatalogs(t)
-	tmpl := byLocale["en"]
+	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{ShowSignup: true}); err != nil {
@@ -70,10 +70,8 @@ func TestLoginTemplateShowsPlaceholdersAndSignupSwitch(t *testing.T) {
 }
 
 func TestSignupTemplateShowsConfirmPasswordAndLoginSwitch(t *testing.T) {
-	byLocale := loadTestCatalogs(t)
-	cats := byLocale
-	tmpl := byLocale["en"]
-	mismatch := cats["en"].T("signup_error_password_mismatch")
+	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
+	mismatch := tmpl.T("signup_error_password_mismatch")
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "signup_body", SignupView{}); err != nil {

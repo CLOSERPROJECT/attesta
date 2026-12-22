@@ -12,8 +12,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
@@ -25,7 +23,7 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 	var acceptedSecret string
 	var establishedUserID string
 	var establishedVerified bool
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 				acceptedTeamID = teamID
@@ -43,13 +41,12 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 				return nil
 			},
 		},
-		store: taxonomy.NewMemoryStore(),
-		now:   time.Now,
+		now: time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -72,7 +69,7 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
 	establishCalled := false
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 				return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
@@ -85,13 +82,12 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 				return nil
 			},
 		},
-		store: taxonomy.NewMemoryStore(),
-		now:   time.Now,
+		now: time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -106,7 +102,7 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 
 func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 				return identitytest.Session("invite-session", userID, now.Add(24*time.Hour)), nil
@@ -118,13 +114,12 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 				return errors.New("establish boom")
 			},
 		},
-		store: taxonomy.NewMemoryStore(),
-		now:   time.Now,
+		now: time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -142,76 +137,74 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 
 func TestHandleInviteAcceptBranches(t *testing.T) {
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{now: time.Now}
+		server := &testArea{now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
 	})
 
 	t.Run("invalid params", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
 	})
 
 	t.Run("accept failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 					return identity.Session{}, errors.New("boom")
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			now:   time.Now,
+			now: time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
 	})
 
 	t.Run("write session cookie failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				AcceptInviteFunc: func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error) {
 					return identity.Session{UserID: userID}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			now:   time.Now,
+			now: time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
 
 	t.Run("legacy path removed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/legacy-token", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}

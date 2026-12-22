@@ -18,6 +18,10 @@ type accountPages struct {
 	now         func() time.Time
 }
 
+func newAccountPages(site *page.Site, people identity.Store, affiliation *affiliation.Affiliation, guards access.Guards, turnstile Turnstile, now func() time.Time) accountPages {
+	return accountPages{site: site, people: people, affiliation: affiliation, guards: guards, turnstile: turnstile, now: now}
+}
+
 func (s accountPages) verification() *EmailVerification {
 	return NewEmailVerification(s.people)
 }

@@ -117,11 +117,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	turnstile := Turnstile{
-		siteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
-		secretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
-		client:    http.DefaultClient,
-	}
+	turnstile := turnstileFromEnv()
 	site, err := page.Load(page.Settings{
 		Files:            os.DirFS("."),
 		Assets:           "../web/dist",

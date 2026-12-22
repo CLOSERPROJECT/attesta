@@ -14,7 +14,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
@@ -31,30 +30,11 @@ func (e loginStatusError) GetStatusCode() int {
 	return e.status
 }
 
-func TestHandleHomeRedirectsToLoginWhenUnauthenticated(t *testing.T) {
-	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  pagetest.SiteOf(testTemplates()),
-	}
-	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	rec := httptest.NewRecorder()
-
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
-	}
-	location := rec.Header().Get("Location")
-	if location != "/login?next=%2Fmy" {
-		t.Fatalf("location = %q, want /login?next=%%2Fmy", location)
-	}
-}
-
 func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	var loginEmail string
 	var loginPassword string
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				loginEmail = email
@@ -62,7 +42,7 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 				return identitytest.Session("session-secret", "user-1", now.Add(24*time.Hour)), nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -74,7 +54,7 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -101,7 +81,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 
 	t.Run("unaffiliated next home goes to onboarding", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("login-session", "user-1", now.Add(24*time.Hour)), nil
@@ -110,9 +90,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		form := url.Values{}
 		form.Set("email", "newbie@example.com")
@@ -122,7 +101,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -133,7 +112,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 	})
 
 	t.Run("unaffiliated explicit next still wins", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("login-session-next", "user-1", now.Add(24*time.Hour)), nil
@@ -142,9 +121,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		form := url.Values{}
 		form.Set("email", "newbie@example.com")
@@ -154,7 +132,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -165,7 +143,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 	})
 
 	t.Run("affiliated next home stays home", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("login-session-affiliated", "user-2", now.Add(24*time.Hour)), nil
@@ -174,9 +152,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		form := url.Values{}
 		form.Set("email", "member@example.com")
@@ -186,7 +163,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -197,7 +174,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 	})
 
 	t.Run("unverified goes to verification waiting", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				RespectEmailVerified: true,
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -207,9 +184,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-3", Email: "pending@example.com", Status: "active", EmailVerified: false}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		form := url.Values{}
 		form.Set("email", "pending@example.com")
@@ -219,7 +195,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -235,8 +211,8 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
-	server := &Server{
-		site: pagetest.SiteOf(testTemplates()),
+	server := &testArea{
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -248,7 +224,7 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -270,8 +246,8 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
-	server := &Server{
-		site: pagetest.SiteOf(testTemplates()),
+	server := &testArea{
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -282,7 +258,7 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 	loginReq := httptest.NewRequest(http.MethodPost, "http://localhost:3000/login", strings.NewReader(form.Encode()))
 	loginReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	loginRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(loginRec, loginReq)
+	server.ServeHTTP(loginRec, loginReq)
 
 	cookies := loginRec.Result().Cookies()
 	var sessionCookie *http.Cookie
@@ -325,7 +301,7 @@ func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	form := url.Values{}
 	form.Set("email", "admin@example.com")
 	form.Set("password", "wrong-password")
@@ -333,7 +309,7 @@ func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
@@ -342,7 +318,7 @@ func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 
 func TestHandleLogoutClearsSession(t *testing.T) {
 	var deletedSecret string
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
 				deletedSecret = sessionSecret
@@ -355,7 +331,7 @@ func TestHandleLogoutClearsSession(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -377,7 +353,7 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	var deleteCalls int
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
 				deleteCalls++
@@ -390,7 +366,7 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -401,14 +377,13 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 }
 
 func TestHandleLoginPageHidesAdminTopbarLinks(t *testing.T) {
-	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  testSite(t),
+	server := &testArea{
+		site: pagetest.Site(t),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -422,41 +397,13 @@ func TestHandleLoginPageHidesAdminTopbarLinks(t *testing.T) {
 	}
 }
 
-func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	server := &Server{
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-	body := rec.Body.String()
-	adminLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_admin")
-	if !strings.Contains(body, `href="/admin"`) || !strings.Contains(body, adminLabel) {
-		t.Fatalf("expected Admin link to /admin, got:\n%s", body)
-	}
-	if strings.Contains(body, `href="/admin/orgs"`) || strings.Contains(body, ">Orgs<") {
-		t.Fatalf("legacy Orgs link still present")
-	}
-}
-
 func TestHandleLoginPageShowsSignupWhenEnabled(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: testSite(t)}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.Site(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -467,12 +414,12 @@ func TestHandleLoginPageShowsSignupWhenEnabled(t *testing.T) {
 }
 
 func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
-	server := &Server{site: testSite(t)}
+	server := &testArea{site: pagetest.Site(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login?notice=login_notice_password_reset_success", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -484,7 +431,7 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 
 func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret != "session-auth-login" {
@@ -496,14 +443,14 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u-auth-login@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-auth-login"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -514,8 +461,8 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 }
 
 func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
-	server := &Server{
-		site: testSite(t),
+	server := &testArea{
+		site: pagetest.Site(t),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				return identity.Session{}, identity.ErrUnauthorized
@@ -531,7 +478,7 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
@@ -542,8 +489,8 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 }
 
 func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
-	server := &Server{
-		site: testSite(t),
+	server := &testArea{
+		site: pagetest.Site(t),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				return identity.Session{}, loginStatusError{status: http.StatusBadRequest}
@@ -559,7 +506,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
@@ -570,7 +517,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 }
 
 func TestHandleLoginIdentityUnavailable(t *testing.T) {
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	form := url.Values{}
 	form.Set("email", "u1@example.com")
 	form.Set("password", "secure-password")
@@ -578,7 +525,7 @@ func TestHandleLoginIdentityUnavailable(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -586,10 +533,10 @@ func TestHandleLoginIdentityUnavailable(t *testing.T) {
 }
 
 func TestHandleLogoutWithoutCookieStillRedirects(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
@@ -597,11 +544,11 @@ func TestHandleLogoutWithoutCookieStillRedirects(t *testing.T) {
 
 func TestHandleLogoutBranches(t *testing.T) {
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/logout", nil)
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -609,12 +556,12 @@ func TestHandleLogoutBranches(t *testing.T) {
 	})
 
 	t.Run("secure cookie follows forwarded proto", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/logout", nil)
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		cookies := rec.Result().Cookies()
 		if len(cookies) == 0 {
@@ -627,30 +574,30 @@ func TestHandleLogoutBranches(t *testing.T) {
 }
 
 func TestHandleLoginFailureReturnsServerError(t *testing.T) {
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				return identity.Session{}, errors.New("boom")
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=u1%40example.com&password=secret"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 }
 
 func TestHandleLoginMethodNotAllowed(t *testing.T) {
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/login", nil)
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -658,20 +605,20 @@ func TestHandleLoginMethodNotAllowed(t *testing.T) {
 }
 
 func TestHandleLoginWriteSessionCookieFailure(t *testing.T) {
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 				return identity.Session{UserID: "user-1", ExpiresAt: time.Now().Add(time.Hour)}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=u1%40example.com&password=secret"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -680,11 +627,11 @@ func TestHandleLoginWriteSessionCookieFailure(t *testing.T) {
 
 func TestHandleSignupDisabledReturnsNotFound(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "false")
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -693,11 +640,11 @@ func TestHandleSignupDisabledReturnsNotFound(t *testing.T) {
 
 func TestHandleSignupPageRendersWhenEnabled(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -710,7 +657,7 @@ func TestHandleSignupPageRendersWhenEnabled(t *testing.T) {
 func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -719,14 +666,14 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u1@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(signupTemplates()),
 		now:  func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-auth-signup"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -738,12 +685,12 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 
 func TestHandleSignupRejectsMissingName(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -755,12 +702,12 @@ func TestHandleSignupRejectsMissingName(t *testing.T) {
 
 func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=short&confirm_password=short"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -772,12 +719,12 @@ func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 
 func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=other-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -789,12 +736,12 @@ func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 
 func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -806,12 +753,12 @@ func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 
 func TestHandleSignupIdentityUnavailable(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
+	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -828,7 +775,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 		var createdName string
 		var sessionEmail string
 		var sessionPassword string
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					createdEmail = email
@@ -845,15 +792,14 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "new@example.com", Status: "active"}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=New+User&email=New%40Example.com&password=secure-password&confirm_password=secure-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -874,7 +820,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 	})
 
 	t.Run("existing org membership redirects to verification waiting", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					return identity.User{}, identity.ErrUnauthorized
@@ -886,15 +832,14 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active"}, nil
 				},
 			},
-			store: taxonomy.NewMemoryStore(),
-			site:  pagetest.SiteOf(testTemplates()),
-			now:   func() time.Time { return now },
+			site: pagetest.SiteOf(signupTemplates()),
+			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=Member&email=member%40example.com&password=secure-password&confirm_password=secure-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -910,20 +855,20 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 
 	t.Run("create account failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					return identity.User{}, errors.New("boom")
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(signupTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -931,7 +876,7 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 	})
 
 	t.Run("load current user failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
@@ -943,14 +888,14 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 					return identity.User{}, errors.New("boom")
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(signupTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -963,11 +908,11 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/signup", nil)
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -975,12 +920,12 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(signupTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -988,7 +933,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("create session failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
@@ -997,14 +942,14 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 					return identity.Session{}, errors.New("boom")
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(signupTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -1012,7 +957,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("write session cookie failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateAccountFunc: func(ctx context.Context, email, password, name string) (identity.User, error) {
 					return identity.User{ID: "user-1", Email: email, Status: "active"}, nil
@@ -1021,14 +966,14 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 					return identity.Session{UserID: "user-1", ExpiresAt: now.Add(24 * time.Hour)}, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(signupTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

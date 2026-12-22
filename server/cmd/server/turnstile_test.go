@@ -33,7 +33,7 @@ func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
 	}))
 	defer verification.Close()
 
-	server := &Server{turnstile: Turnstile{
+	server := &testArea{turnstile: Turnstile{
 		siteKey:   "site-key",
 		secretKey: "secret-key",
 		client:    verification.Client(),
@@ -67,7 +67,7 @@ func TestVerifyTurnstileRejectsInvalidSiteverifyResponses(t *testing.T) {
 			}))
 			defer verification.Close()
 
-			server := &Server{turnstile: Turnstile{
+			server := &testArea{turnstile: Turnstile{
 				siteKey:   "site-key",
 				secretKey: "secret-key",
 				verifyURL: verification.URL,
@@ -137,19 +137,19 @@ func TestRequestRemoteIP(t *testing.T) {
 
 func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 	called := false
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{CreateEmailPasswordSessionFunc: func(context.Context, string, string) (identity.Session, error) {
 			called = true
 			return identity.Session{}, nil
 		}},
-		site:      pagetest.SiteOf(testTemplates()),
+		site:      pagetest.SiteOf(signupTemplates()),
 		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=user%40example.com&password=password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -161,12 +161,12 @@ func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 
 func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) {
 	called := false
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{CreateAccountFunc: func(context.Context, string, string, string) (identity.User, error) {
 			called = true
 			return identity.User{}, nil
 		}},
-		site:      pagetest.SiteOf(testTemplates()),
+		site:      pagetest.SiteOf(signupTemplates()),
 		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
@@ -174,7 +174,7 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -200,7 +200,7 @@ func TestTurnstileSiteKeyRequiresBothKeys(t *testing.T) {
 }
 
 func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 	for name, view := range map[string]any{
 		"login_body":  LoginView{Base: page.Base{TurnstileSiteKey: "site-key"}},
 		"signup_body": SignupView{Base: page.Base{TurnstileSiteKey: "site-key"}},

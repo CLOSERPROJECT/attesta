@@ -45,10 +45,7 @@ func (s *Server) routes() []router.Route {
 }
 
 func (s *Server) accountPages() accountPages {
-	return accountPages{
-		site: s.site, people: s.identity, affiliation: s.affiliation,
-		guards: s.guards(), turnstile: s.turnstile, now: s.nowUTC,
-	}
+	return newAccountPages(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
 func (s *Server) guards() access.Guards {

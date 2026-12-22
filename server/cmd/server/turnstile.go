@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -26,6 +27,14 @@ type Turnstile struct {
 	siteKey, secretKey string
 	client             *http.Client
 	verifyURL          string // empty: Cloudflare's
+}
+
+func turnstileFromEnv() Turnstile {
+	return Turnstile{
+		siteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
+		secretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
+		client:    http.DefaultClient,
+	}
 }
 
 // SiteKey is empty unless both keys are set, so that no page shows a widget that the

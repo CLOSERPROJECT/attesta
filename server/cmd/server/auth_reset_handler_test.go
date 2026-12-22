@@ -13,7 +13,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func resetTemplates() string {
@@ -37,7 +36,7 @@ func invitePasswordTemplates() string {
 func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	var recoveryEmail string
 	var recoveryURL string
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
 				recoveryEmail = email
@@ -53,7 +52,7 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Host = "attesta.local"
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -70,20 +69,20 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 }
 
 func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
-	server := &Server{
-		site: testSite(t),
+	server := &testArea{
+		site: pagetest.Site(t),
 		now:  time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	want := loadTestCatalogs(t)["en"].T("reset_notice_request_sent")
+	want := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}.T("reset_notice_request_sent")
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
@@ -93,7 +92,7 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
 	var updatedSecret string
 	var updatedPassword string
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
@@ -115,7 +114,7 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -130,8 +129,8 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 
 func TestHandleInvitePasswordBranches(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
-	baseServer := func(identity *identitytest.Store) *Server {
-		return &Server{
+	baseServer := func(identity *identitytest.Store) *testArea {
+		return &testArea{
 			identity: identity,
 			site:     pagetest.SiteOf(invitePasswordTemplates()),
 			now:      func() time.Time { return now },
@@ -151,7 +150,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "INVITE_PASSWORD") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -172,7 +171,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invite_error_password_mismatch") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -196,7 +195,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -216,7 +215,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -224,11 +223,11 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{site: pagetest.SiteOf(invitePasswordTemplates()), now: func() time.Time { return now }}
+		server := &testArea{site: pagetest.SiteOf(invitePasswordTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login") {
 			t.Fatalf("response = %d %q, want the login page", rec.Code, rec.Header().Get("Location"))
@@ -240,7 +239,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -261,7 +260,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "auth_error_password_min_length") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -275,7 +274,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	var completedPassword string
 	var establishedUserID string
 	var establishedVerified bool
-	server := &Server{
+	server := &testArea{
 		identity: &identitytest.Store{
 			CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 				completedUserID = userID
@@ -296,7 +295,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -314,10 +313,10 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 
 func TestHandleResetSetBranches(t *testing.T) {
 	t.Run("confirm get renders form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -327,55 +326,55 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("missing params", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
 	})
 
 	t.Run("short password", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=short&confirm_password=short"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
 	})
 
 	t.Run("password mismatch", func(t *testing.T) {
-		cats := loadTestCatalogs(t)
-		server := &Server{
+		tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
+		server := &testArea{
 			identity: &identitytest.Store{},
-			site:     testSite(t),
+			site:     pagetest.Site(t),
 			now:      time.Now,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=one&confirm_password=two"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
-		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
+		server.ServeHTTP(rec, req)
+		want := tmpl.T("reset_set_error_password_mismatch")
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPut, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
 	})
 
 	t.Run("completion failure", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 					return errors.New("boom")
@@ -387,14 +386,14 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
 
 	t.Run("establish failure fails closed", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CompleteRecoveryFunc: func(ctx context.Context, userID, secret, password string) error {
 					return nil
@@ -409,7 +408,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
@@ -419,10 +418,10 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("legacy reset path removed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/legacy-token", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
@@ -430,14 +429,13 @@ func TestHandleResetSetBranches(t *testing.T) {
 }
 
 func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
-	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  testSite(t),
+	server := &testArea{
+		site: pagetest.Site(t),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -449,10 +447,10 @@ func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
 }
 
 func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/reset", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -460,11 +458,11 @@ func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
 }
 
 func TestHandleResetRequestInvalidForm(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+	server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("%zz"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -473,7 +471,7 @@ func TestHandleResetRequestInvalidForm(t *testing.T) {
 
 func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 	t.Run("missing identity redirects to neutral notice", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
 					return identity.ErrNotFound
@@ -486,7 +484,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -497,7 +495,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("recovery failure renders error", func(t *testing.T) {
-		server := &Server{
+		server := &testArea{
 			identity: &identitytest.Store{
 				CreateRecoveryFunc: func(ctx context.Context, email, redirectURL string) error {
 					return errors.New("boom")
@@ -510,7 +508,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
@@ -523,11 +521,11 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 
 func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -535,12 +533,12 @@ func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid post form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
+		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
