@@ -1730,18 +1730,6 @@ func passwordPolicyErrorKey(err error) string {
 	return "auth_error_generic"
 }
 
-func (s accountPages) Invite(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/invite/accept") {
-		s.AcceptInvite(w, r)
-		return
-	}
-	if strings.HasPrefix(r.URL.Path, "/invite/password") {
-		s.handleInvitePassword(w, r)
-		return
-	}
-	http.NotFound(w, r)
-}
-
 func inviteAcceptParams(r *http.Request) (string, string, string, string) {
 	query := r.URL.Query()
 	return strings.TrimSpace(query.Get("teamId")),
@@ -1796,66 +1784,55 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, established.RedirectPath, http.StatusSeeOther)
 }
 
-func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
-	if s.identity == nil {
-		http.NotFound(w, r)
+func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+	user := visitor.User
+	view := InviteView{
+		PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
+		Token:    "password",
+		Email:    strings.TrimSpace(user.Email),
+		Org:      strings.TrimSpace(user.OrgSlug),
+		Roles:    append([]string(nil), user.RoleSlugs...),
+	}
+	if err := s.render(w, r, "invite.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+	user, session := visitor.User, visitor.Session
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse invite password form")
 		return
 	}
-	user, session, ok := s.requireAuthenticatedPage(w, r)
-	if !ok {
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		view := InviteView{
+	password := strings.TrimSpace(r.FormValue("password"))
+	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
+	if password != confirmPassword {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
 			PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
 			Roles:    append([]string(nil), user.RoleSlugs...),
-		}
-		if err := s.render(w, r, "invite.html", view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
+			ErrorKey: "invite_error_password_mismatch",
+		})
 		return
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse invite password form")
-			return
-		}
-		password := strings.TrimSpace(r.FormValue("password"))
-		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
-		if password != confirmPassword {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
-				Token:    "password",
-				Email:    strings.TrimSpace(user.Email),
-				Org:      strings.TrimSpace(user.OrgSlug),
-				Roles:    append([]string(nil), user.RoleSlugs...),
-				ErrorKey: "invite_error_password_mismatch",
-			})
-			return
-		}
-		if err := validatePassword(password); err != nil {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
-				Token:    "password",
-				Email:    strings.TrimSpace(user.Email),
-				Org:      strings.TrimSpace(user.OrgSlug),
-				Roles:    append([]string(nil), user.RoleSlugs...),
-				ErrorKey: passwordPolicyErrorKey(err),
-			})
-			return
-		}
-		if err := s.identity.UpdateCurrentPassword(r.Context(), session.Secret, password); err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "failed to update password", err, "failed to update invited user password for %s", user.Email)
-			return
-		}
-		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
-		return
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+	if err := validatePassword(password); err != nil {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+			PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
+			Token:    "password",
+			Email:    strings.TrimSpace(user.Email),
+			Org:      strings.TrimSpace(user.OrgSlug),
+			Roles:    append([]string(nil), user.RoleSlugs...),
+			ErrorKey: passwordPolicyErrorKey(err),
+		})
+		return
+	}
+	if err := s.identity.UpdateCurrentPassword(r.Context(), session.Secret, password); err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to update password", err, "failed to update invited user password for %s", user.Email)
+		return
+	}
+	http.Redirect(w, r, appHomePath, http.StatusSeeOther)
 }
 
 func requestBaseURL(r *http.Request) string {

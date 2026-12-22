@@ -29,6 +29,7 @@ var (
 var audiences = map[string]audience{
 	"anyone":                            {in: everybody},
 	"anyone, while sign-up is open":     {in: everybody},
+	"anyone signed in":                  {in: signedIn},
 	"signed in, email not verified yet": {in: []string{"not verified"}},
 	"signed in, email verified":         {in: verified},
 	"the Platform Admin":                {in: []string{"Platform Admin"}},
@@ -52,11 +53,10 @@ var audiences = map[string]audience{
 			"/reset/confirm":        nobody,
 		},
 	},
-	"/invite/accept…: anyone with a valid invitation link; /invite/password…: anyone signed in": {
+	"anyone with a valid invitation link; it signs them in": {
 		in: everybody, served: map[string][]string{
 			"/invite/accept?{invitation}&{link}":     everybody,
 			"/invite/accept?{invitation}&{bad link}": nobody,
-			"/invite/password":                       signedIn,
 		},
 	},
 	"signed in, email verified; each address below it asks for more": {
@@ -81,7 +81,7 @@ var audiences = map[string]audience{
 func TestAudiences(t *testing.T) {
 	app := appUnderTest(t)
 	const reached = 299
-	open := app
+	stubbed := app
 	rows := slices.Clone(app.rows)
 	for i := range rows {
 		rows[i].Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -89,7 +89,7 @@ func TestAudiences(t *testing.T) {
 			w.WriteHeader(reached)
 		})
 	}
-	open.Handler = router.New(rows...)
+	stubbed.Handler = router.New(rows...)
 
 	asked := make([]bool, len(rows))
 	for _, part := range routes {
@@ -102,7 +102,7 @@ func TestAudiences(t *testing.T) {
 				}
 				in, row := nobody, -1
 				for i, visitor := range visitors {
-					got := open.ask(t, visitor, method, address)
+					got := stubbed.ask(t, visitor, method, address)
 					if got.Code != reached {
 						continue
 					}

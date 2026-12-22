@@ -32,6 +32,10 @@ func (g Guards) AnyoneWhileSignupIsOpen(pattern string, h http.HandlerFunc) rout
 	return router.Row("anyone, while sign-up is open", pattern, h, g.signupIsOpen)
 }
 
+func (g Guards) SignedIn(pattern string, h func(http.ResponseWriter, *http.Request, SignedIn)) router.Route {
+	return router.Row("anyone signed in", pattern, given(h), g.signedIn)
+}
+
 // Unverified sends those who already confirmed their email to where they belong.
 func (g Guards) Unverified(pattern string, h func(http.ResponseWriter, *http.Request, SignedIn)) router.Route {
 	return router.Row("signed in, email not verified yet", pattern, given(h), g.signedIn, g.unverified)

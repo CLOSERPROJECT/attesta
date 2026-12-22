@@ -45,7 +45,7 @@ func openToAll(is Guards, on pages) []router.Route {
 }
 
 func signingIn(is Guards, on pages) []router.Route {
-	return []router.Route{
+	rows := []router.Route{
 		is.Anyone("GET /login", on.account.LoginForm),
 		is.Anyone("POST /login", on.account.Login),
 		is.AnyoneWhileSignupIsOpen("GET /signup", on.account.SignupForm),
@@ -61,9 +61,13 @@ func signingIn(is Guards, on pages) []router.Route {
 		is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
 			"/reset/confirm", on.account.SetPassword),
 
-		is.ChecksItself("/invite/accept…: anyone with a valid invitation link; /invite/password…: anyone signed in",
-			"/invite/", on.account.Invite),
+		is.Anyone("/invite/", nothingHere),
 	}
+	return append(rows, router.WithSlash(
+		is.ChecksItself("anyone with a valid invitation link; it signs them in", "/invite/accept", on.account.AcceptInvite),
+		is.SignedIn("GET /invite/password", on.account.InvitePasswordForm),
+		is.SignedIn("POST /invite/password", on.account.SetInvitePassword),
+	)...)
 }
 
 func myOrganization(is Guards, on pages) []router.Route {

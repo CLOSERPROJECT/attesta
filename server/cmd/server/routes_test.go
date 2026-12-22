@@ -154,17 +154,16 @@ any  | /invite/                               | everybody: 404                  
 any  | /invite/x                              | everybody: 404                                                                                                             |
 any  | /invite                                | everybody: 301 /invite/                                                                                                    |
 `},
-	{"longer addresses that still count as an invitation", `
-ask  | address           | signed out | not verified | no Org | member | Org admin | other Org | Platform Admin | what they get
-any  | /invite/accept/   | everybody: 400                                                                       |
-any  | /invite/acceptX   | everybody: 400                                                                       |
-any  | /invite/accept/x  | everybody: 400                                                                       |
-GET  | /invite/password/ | login      | in           | in     | in     | in        | in        | in             | page "<h1>Accept Invite</h1>"
-POST | /invite/password/ | login      | 400*         | 400*   | 400*   | 400*      | 400*      | 400*           | page "<h1>Accept Invite</h1>"
-rest | /invite/password/ | login      | 405          | 405    | 405    | 405       | 405       | 405            |
-GET  | /invite/passwordX | login      | in           | in     | in     | in        | in        | in             | page "<h1>Accept Invite</h1>"
-POST | /invite/passwordX | login      | 400*         | 400*   | 400*   | 400*      | 400*      | 400*           | page "<h1>Accept Invite</h1>"
-rest | /invite/passwordX | login      | 405          | 405    | 405    | 405       | 405       | 405            |
+	{"invitation addresses with more at the end", `
+ask  | address            | signed out | not verified | no Org | member | Org admin | other Org | Platform Admin | what they get
+any  | /invite/accept/    | everybody: 400                                                                       |
+any  | /invite/acceptX    | everybody: 404                                                                       |
+any  | /invite/accept/x   | everybody: 404                                                                       |
+GET  | /invite/password/  | login      | in           | in     | in     | in        | in        | in             | page "<h1>Accept Invite</h1>"
+POST | /invite/password/  | login      | 400*         | 400*   | 400*   | 400*      | 400*      | 400*           | page "<h1>Accept Invite</h1>"
+rest | /invite/password/  | login      | 405          | 405    | 405    | 405       | 405       | 405            |
+any  | /invite/passwordX  | everybody: 404                                                                       |
+any  | /invite/password/x | everybody: 404                                                                       |
 `},
 	{"my home and my Organization's Stages", `
 ask         | address                                    | signed out | not verified | no Org         | member                       | Org admin                    | other Org                     | Platform Admin | what they get

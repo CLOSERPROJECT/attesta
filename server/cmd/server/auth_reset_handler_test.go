@@ -229,8 +229,8 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 
 		server.newMux().ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login") {
+			t.Fatalf("response = %d %q, want the login page", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 
