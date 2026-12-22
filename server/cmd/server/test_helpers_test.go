@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func testTemplates() *template.Template {
@@ -129,18 +131,18 @@ func fakeCanAccessDecision(user *AccountUser, resourceKind string, resourceAttr 
 // testMux gives the server an empty affiliation when the test did not bring its own.
 func testMux(server *Server) http.Handler {
 	if server.affiliation == nil {
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	}
 	return server.newMux()
 }
 
-func testAffiliation(server *Server, store affiliationStore) *Affiliation {
-	return NewAffiliation(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
+func testAffiliation(server *Server, store affiliation.Store) *affiliation.Affiliation {
+	return affiliation.New(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
 }
 
 // failingAffiliationStore fails the calls whose error is set.
 type failingAffiliationStore struct {
-	affiliationStore
+	affiliation.Store
 	listErr           error
 	findJoinErr       error
 	findCreationErr   error
@@ -148,44 +150,44 @@ type failingAffiliationStore struct {
 	deleteCreationErr error
 }
 
-func (s failingAffiliationStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug string) ([]JoinRequest, error) {
+func (s failingAffiliationStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug string) ([]affiliation.JoinRequest, error) {
 	if s.listErr != nil {
 		return nil, s.listErr
 	}
-	return s.affiliationStore.ListPendingJoinRequestsByOrg(ctx, orgSlug)
+	return s.Store.ListPendingJoinRequestsByOrg(ctx, orgSlug)
 }
 
-func (s failingAffiliationStore) ListPendingOrganizationCreationRequests(ctx context.Context) ([]OrganizationCreationRequest, error) {
+func (s failingAffiliationStore) ListPendingOrganizationCreationRequests(ctx context.Context) ([]affiliation.OrganizationCreationRequest, error) {
 	if s.listErr != nil {
 		return nil, s.listErr
 	}
-	return s.affiliationStore.ListPendingOrganizationCreationRequests(ctx)
+	return s.Store.ListPendingOrganizationCreationRequests(ctx)
 }
 
-func (s failingAffiliationStore) FindPendingJoinRequestByUser(ctx context.Context, userID string) (*JoinRequest, error) {
+func (s failingAffiliationStore) FindPendingJoinRequestByUser(ctx context.Context, userID string) (*affiliation.JoinRequest, error) {
 	if s.findJoinErr != nil {
 		return nil, s.findJoinErr
 	}
-	return s.affiliationStore.FindPendingJoinRequestByUser(ctx, userID)
+	return s.Store.FindPendingJoinRequestByUser(ctx, userID)
 }
 
-func (s failingAffiliationStore) FindPendingOrganizationCreationRequestByUser(ctx context.Context, userID string) (*OrganizationCreationRequest, error) {
+func (s failingAffiliationStore) FindPendingOrganizationCreationRequestByUser(ctx context.Context, userID string) (*affiliation.OrganizationCreationRequest, error) {
 	if s.findCreationErr != nil {
 		return nil, s.findCreationErr
 	}
-	return s.affiliationStore.FindPendingOrganizationCreationRequestByUser(ctx, userID)
+	return s.Store.FindPendingOrganizationCreationRequestByUser(ctx, userID)
 }
 
 func (s failingAffiliationStore) DeleteJoinRequest(ctx context.Context, id primitive.ObjectID) error {
 	if s.deleteJoinErr != nil {
 		return s.deleteJoinErr
 	}
-	return s.affiliationStore.DeleteJoinRequest(ctx, id)
+	return s.Store.DeleteJoinRequest(ctx, id)
 }
 
 func (s failingAffiliationStore) DeleteOrganizationCreationRequest(ctx context.Context, id primitive.ObjectID) error {
 	if s.deleteCreationErr != nil {
 		return s.deleteCreationErr
 	}
-	return s.affiliationStore.DeleteOrganizationCreationRequest(ctx, id)
+	return s.Store.DeleteOrganizationCreationRequest(ctx, id)
 }

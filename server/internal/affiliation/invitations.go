@@ -1,4 +1,4 @@
-package main
+package affiliation
 
 import (
 	"context"
@@ -51,7 +51,7 @@ func (a *Affiliation) AcceptInvitation(ctx context.Context, req InvitationAccept
 		return a.acceptInvitationWithSecret(ctx, req)
 	}
 	if strings.TrimSpace(req.User.ID) == "" || strings.TrimSpace(req.MembershipID) == "" {
-		return InvitationAcceptResult{}, ErrAffiliationNotFound
+		return InvitationAcceptResult{}, ErrNotFound
 	}
 	if err := a.acceptPendingInvitation(ctx, req.User, req.MembershipID, req.RedirectURL); err != nil {
 		return InvitationAcceptResult{}, err
@@ -65,14 +65,14 @@ func (a *Affiliation) acceptInvitationWithSecret(ctx context.Context, req Invita
 	userID := strings.TrimSpace(req.UserID)
 	secret := strings.TrimSpace(req.Secret)
 	if teamID == "" || membershipID == "" || userID == "" || secret == "" {
-		return InvitationAcceptResult{}, ErrAffiliationNotFound
+		return InvitationAcceptResult{}, ErrNotFound
 	}
 	if err := a.ensureInviteAcceptCompatible(ctx, userID, teamID); err != nil {
 		return InvitationAcceptResult{}, err
 	}
 	session, err := a.identity.AcceptInvite(ctx, teamID, membershipID, userID, secret)
 	if err != nil {
-		return InvitationAcceptResult{}, fmt.Errorf("%w: %w", ErrAffiliationInviteAcceptFailed, err)
+		return InvitationAcceptResult{}, fmt.Errorf("%w: %w", ErrInviteAcceptFailed, err)
 	}
 	result := InvitationAcceptResult{Session: session, HasSession: true}
 	identityUser, err := a.identity.GetCurrentUser(ctx, session.Secret)
@@ -87,7 +87,7 @@ func (a *Affiliation) acceptInvitationWithSecret(ctx context.Context, req Invita
 
 func (a *Affiliation) acceptPendingInvitation(ctx context.Context, user identity.User, membershipID, redirectURL string) error {
 	if a.IsAffiliated(user) {
-		return ErrAffiliationAlreadyAffiliated
+		return ErrAlreadyAffiliated
 	}
 	invite, err := a.findPendingInvite(ctx, user.ID, membershipID)
 	if err != nil {
@@ -130,7 +130,7 @@ func (a *Affiliation) InviteUser(ctx context.Context, cmd InviteUserCommand) (In
 	email := strings.ToLower(strings.TrimSpace(cmd.Email))
 	redirectURL := strings.TrimSpace(cmd.RedirectURL)
 	if orgSlug == "" || email == "" {
-		return InviteUserResult{}, ErrAffiliationNotFound
+		return InviteUserResult{}, ErrNotFound
 	}
 	existingUser, err := a.identity.GetUserByEmail(ctx, email)
 	switch {
@@ -163,7 +163,7 @@ func (a *Affiliation) CancelPendingInvite(ctx context.Context, sessionSecret, or
 	orgSlug = strings.TrimSpace(orgSlug)
 	membershipID = strings.TrimSpace(membershipID)
 	if sessionSecret == "" || orgSlug == "" || membershipID == "" {
-		return ErrAffiliationNotFound
+		return ErrNotFound
 	}
 	memberships, err := a.identity.ListOrganizationMemberships(ctx, orgSlug)
 	if err != nil {
@@ -178,10 +178,10 @@ func (a *Affiliation) CancelPendingInvite(ctx context.Context, sessionSecret, or
 		break
 	}
 	if target == nil || target.Confirmed {
-		return ErrAffiliationNotFound
+		return ErrNotFound
 	}
 	if identity.IsPlatformAdmin(target.Email) {
-		return ErrAffiliationNotFound
+		return ErrNotFound
 	}
 	if err := a.identity.DeleteOrganizationMembership(ctx, sessionSecret, orgSlug, target.ID); err != nil {
 		return err

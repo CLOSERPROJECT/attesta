@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -335,14 +337,14 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-join-page"
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	for i := 0; i < joinCount; i++ {
-		if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+		if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 			RequesterUserID: "joiner-" + strconv.Itoa(i+1),
 			RequesterEmail:  "joiner" + strconv.Itoa(i+1) + "@example.com",
 			OrgSlug:         "acme",
 			RoleSlugs:       []string{"viewer"},
-			Status:          AffiliationStatusPending,
+			Status:          affiliation.StatusPending,
 			CreatedAt:       now.Add(-time.Duration(i) * time.Minute),
 			UpdatedAt:       now,
 		}); err != nil {
@@ -383,15 +385,15 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	for i := 0; i < orgCount; i++ {
 		n := strconv.Itoa(i + 1)
-		if _, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+		if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 			RequesterUserID: "founder-" + n,
 			RequesterEmail:  "founder" + n + "@example.com",
 			ProposedName:    "Org " + n,
 			ProposedSlug:    "org-" + n,
-			Status:          AffiliationStatusPending,
+			Status:          affiliation.StatusPending,
 			CreatedAt:       now.Add(-time.Duration(i) * time.Minute),
 			UpdatedAt:       now,
 		}); err != nil {

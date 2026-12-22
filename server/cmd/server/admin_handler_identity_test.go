@@ -17,6 +17,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestRenderPlatformAdmin(t *testing.T) {
@@ -34,7 +36,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		rec := httptest.NewRecorder()
 		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
@@ -72,7 +74,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 				},
 			},
 		}
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 
 		view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 		if len(view.Organizations) != 3 {
@@ -107,7 +109,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
 		server.renderPlatformAdminResults(rec, req, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
@@ -1915,7 +1917,7 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), reasonSoleOrgAdminDemote) {
+	if !strings.Contains(rec.Body.String(), affiliation.ReasonSoleOrgAdminDemote) {
 		t.Fatalf("expected sole Org admin message, got %q", rec.Body.String())
 	}
 	if !users[0].IsOrgAdmin {

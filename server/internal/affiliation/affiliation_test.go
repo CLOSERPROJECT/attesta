@@ -1,4 +1,4 @@
-package main
+package affiliation
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 func TestAffiliationIsAffiliated(t *testing.T) {
-	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+	aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 
 	if aff.IsAffiliated(identity.User{}) {
 		t.Fatal("empty OrgSlug should not be affiliated")
@@ -46,7 +46,7 @@ func TestAffiliationInviteUserCompatibility(t *testing.T) {
 				return identity.Membership{ID: "m1", Confirmed: false}, nil
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		result, err := aff.InviteUser(ctx, InviteUserCommand{
 			OrgSlug: "acme", Email: "a@example.com", RedirectURL: "http://x/invite/accept",
 			IsOrgAdmin: true, SessionSecret: "sess",
@@ -65,7 +65,7 @@ func TestAffiliationInviteUserCompatibility(t *testing.T) {
 				return identity.Membership{ID: "m1"}, nil
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		if _, err := aff.InviteUser(ctx, InviteUserCommand{
 			OrgSlug: "acme", Email: "a@example.com", SessionSecret: "sess",
 		}); err != nil {
@@ -83,11 +83,11 @@ func TestAffiliationInviteUserCompatibility(t *testing.T) {
 				return identity.Membership{}, nil
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		_, err := aff.InviteUser(ctx, InviteUserCommand{
 			OrgSlug: "other", Email: "a@example.com", SessionSecret: "sess",
 		})
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if !errors.Is(err, ErrAlreadyAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -106,7 +106,7 @@ func TestAffiliationInviteUserCompatibility(t *testing.T) {
 				return identity.Membership{ID: "m2"}, nil
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		if _, err := aff.InviteUser(ctx, InviteUserCommand{
 			OrgSlug: "acme", Email: "new@example.com", RoleSlugs: []string{"viewer"},
 		}); err != nil || !adminPath {
@@ -133,11 +133,11 @@ func TestAffiliationAcceptInvitationSecretPath(t *testing.T) {
 				return identity.Session{}, errors.New("nope")
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		_, err := aff.AcceptInvitation(ctx, InvitationAccept{
 			TeamID: "team-other", MembershipID: "m1", UserID: "u1", Secret: "s1",
 		})
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) || acceptCalled {
+		if !errors.Is(err, ErrAlreadyAffiliated) || acceptCalled {
 			t.Fatalf("err=%v acceptCalled=%v", err, acceptCalled)
 		}
 	})
@@ -157,7 +157,7 @@ func TestAffiliationAcceptInvitationSecretPath(t *testing.T) {
 				return identity.User{ID: "u1", PasswordSet: false}, nil
 			},
 		}
-		aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+		aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 		result, err := aff.AcceptInvitation(ctx, InvitationAccept{
 			TeamID: "team-acme", MembershipID: "m1", UserID: "u1", Secret: "s1",
 		})
@@ -190,7 +190,7 @@ func TestAffiliationAcceptInvitationRestoresInviteOnGrantFailure(t *testing.T) {
 			return identity.Membership{ID: "m-restored"}, nil
 		},
 	}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+	aff := New(idp, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 	_, err := aff.AcceptInvitation(ctx, InvitationAccept{
 		User: identity.User{ID: "u1", Email: "a@example.com"}, MembershipID: "m1",
 		RedirectURL: "http://x/invite/accept",
@@ -226,9 +226,9 @@ func TestAffiliationCancelPendingInvite(t *testing.T) {
 			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 		},
 	}
-	aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, time.Now, nil)
+	aff := New(identity, NewMemoryStore(), &mail.Recorder{}, time.Now, nil)
 
-	if err := aff.CancelPendingInvite(ctx, "sess", "acme", "confirmed"); !errors.Is(err, ErrAffiliationNotFound) {
+	if err := aff.CancelPendingInvite(ctx, "sess", "acme", "confirmed"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("confirmed err=%v", err)
 	}
 	if err := aff.CancelPendingInvite(ctx, "sess", "acme", "pending"); err != nil {
@@ -241,8 +241,8 @@ func TestAffiliationCancelPendingInvite(t *testing.T) {
 
 func TestAffiliationPendingIntentEmpty(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
-	aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
+	store := NewMemoryStore()
+	aff := New(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
 
 	join, err := aff.PendingJoinRequestForUser(ctx, "user-1")
 	if err != nil {
@@ -271,7 +271,7 @@ func TestAffiliationPendingIntentEmpty(t *testing.T) {
 
 func TestWithdrawPendingJoinAndOrgCreationRequests(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	idp := &identitytest.Store{
 		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 			if slug == "acme" {
@@ -287,7 +287,7 @@ func TestWithdrawPendingJoinAndOrgCreationRequests(t *testing.T) {
 			return []identity.User{{ID: "admin-1", Email: "a@example.com", IsOrgAdmin: true}}, nil
 		},
 	}
-	aff := NewAffiliation(idp, store, &mail.Recorder{}, time.Now, []string{"platform@example.com"})
+	aff := New(idp, store, &mail.Recorder{}, time.Now, []string{"platform@example.com"})
 	user := identity.User{ID: "user-1", Email: "u@example.com"}
 
 	if _, err := aff.SubmitJoinRequest(ctx, user, "acme", []string{"operator"}); err != nil {
@@ -300,7 +300,7 @@ func TestWithdrawPendingJoinAndOrgCreationRequests(t *testing.T) {
 	if err != nil || pending {
 		t.Fatalf("pending after join withdraw=%v err=%v", pending, err)
 	}
-	if err := aff.WithdrawPendingJoinRequest(ctx, user); !errors.Is(err, ErrAffiliationNotFound) {
+	if err := aff.WithdrawPendingJoinRequest(ctx, user); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second withdraw err=%v, want NotFound", err)
 	}
 
@@ -318,8 +318,8 @@ func TestWithdrawPendingJoinAndOrgCreationRequests(t *testing.T) {
 
 func TestAffiliationJoinRequestRoundTrip(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
-	aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
+	store := NewMemoryStore()
+	aff := New(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
 
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
@@ -333,7 +333,7 @@ func TestAffiliationJoinRequestRoundTrip(t *testing.T) {
 	if saved.ID.IsZero() {
 		t.Fatal("expected assigned ID")
 	}
-	if saved.Status != AffiliationStatusPending {
+	if saved.Status != StatusPending {
 		t.Fatalf("status=%q, want pending", saved.Status)
 	}
 	if saved.CreatedAt.IsZero() || saved.UpdatedAt.IsZero() {
@@ -369,7 +369,7 @@ func TestAffiliationJoinRequestRoundTrip(t *testing.T) {
 	}
 
 	updated := *loaded
-	updated.Status = AffiliationStatusApproved
+	updated.Status = StatusApproved
 	updated.DecidedByUserID = "admin-1"
 	updated.DecidedAt = time.Now().UTC()
 	updated.UpdatedAt = time.Time{}
@@ -377,7 +377,7 @@ func TestAffiliationJoinRequestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateJoinRequest: %v", err)
 	}
-	if got.Status != AffiliationStatusApproved || got.UpdatedAt.IsZero() {
+	if got.Status != StatusApproved || got.UpdatedAt.IsZero() {
 		t.Fatalf("updated=%+v", got)
 	}
 
@@ -393,8 +393,8 @@ func TestAffiliationJoinRequestRoundTrip(t *testing.T) {
 
 func TestAffiliationOrganizationCreationRequestRoundTrip(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
-	aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
+	store := NewMemoryStore()
+	aff := New(&identitytest.Store{}, store, &mail.Recorder{}, time.Now, nil)
 
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-2",
@@ -405,7 +405,7 @@ func TestAffiliationOrganizationCreationRequestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
-	if saved.ID.IsZero() || saved.Status != AffiliationStatusPending {
+	if saved.ID.IsZero() || saved.Status != StatusPending {
 		t.Fatalf("saved=%+v", saved)
 	}
 
@@ -425,12 +425,12 @@ func TestAffiliationOrganizationCreationRequestRoundTrip(t *testing.T) {
 	}
 
 	updated := *loaded
-	updated.Status = AffiliationStatusRejected
+	updated.Status = StatusRejected
 	updated.RejectReason = "duplicate"
 	updated.DecidedByUserID = "admin-1"
 	updated.DecidedAt = time.Now().UTC()
 	got, err := store.UpdateOrganizationCreationRequest(ctx, updated)
-	if err != nil || got.Status != AffiliationStatusRejected {
+	if err != nil || got.Status != StatusRejected {
 		t.Fatalf("updated=%+v err=%v", got, err)
 	}
 
@@ -446,16 +446,16 @@ func TestAffiliationOrganizationCreationRequestRoundTrip(t *testing.T) {
 
 func TestSubmitOrganizationCreationRequestHappyPath(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{BaseURL: "https://attesta.example"}
-	aff := NewAffiliation(&identitytest.Store{}, store, mailer, fixedNow, []string{"platform@example.com"})
+	aff := New(&identitytest.Store{}, store, mailer, fixedNow, []string{"platform@example.com"})
 
 	user := identity.User{ID: "user-1", Email: "founder@example.com"}
 	saved, err := aff.SubmitOrganizationCreationRequest(ctx, user, "  New Org  ")
 	if err != nil {
 		t.Fatalf("SubmitOrganizationCreationRequest: %v", err)
 	}
-	if saved.ID.IsZero() || saved.Status != AffiliationStatusPending {
+	if saved.ID.IsZero() || saved.Status != StatusPending {
 		t.Fatalf("saved=%+v", saved)
 	}
 	if saved.ProposedName != "New Org" || saved.ProposedSlug != "new-org" {
@@ -469,7 +469,7 @@ func TestSubmitOrganizationCreationRequestHappyPath(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("messages=%d, want 1", len(msgs))
 	}
-	if msgs[0].Kind != MailKindOrgCreationSubmitted {
+	if msgs[0].Kind != mailKindOrgCreationSubmitted {
 		t.Fatalf("kind=%q", msgs[0].Kind)
 	}
 	if len(msgs[0].To) != 1 || msgs[0].To[0] != "platform@example.com" {
@@ -489,36 +489,36 @@ func TestSubmitOrganizationCreationRequestInvariants(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("empty name", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u"}, "  ")
-		if !errors.Is(err, ErrAffiliationInvalidName) {
+		if !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("already affiliated", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", OrgSlug: "acme"}, "New Org")
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if !errors.Is(err, ErrAlreadyAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("pending create exists", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
 		if _, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "First"); err != nil {
 			t.Fatalf("first submit: %v", err)
 		}
 		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "Second")
-		if !errors.Is(err, ErrAffiliationPendingExists) {
+		if !errors.Is(err, ErrPendingExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("pending join exists", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
 		if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "u",
 			RequesterEmail:  "u@example.com",
@@ -527,7 +527,7 @@ func TestSubmitOrganizationCreationRequestInvariants(t *testing.T) {
 			t.Fatalf("InsertJoinRequest: %v", err)
 		}
 		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "New Org")
-		if !errors.Is(err, ErrAffiliationPendingExists) {
+		if !errors.Is(err, ErrPendingExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -541,9 +541,9 @@ func TestSubmitOrganizationCreationRequestInvariants(t *testing.T) {
 				return nil, identity.ErrNotFound
 			},
 		}
-		aff := NewAffiliation(idp, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(idp, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "Taken Org")
-		if !errors.Is(err, ErrAffiliationOrganizationSlugExists) {
+		if !errors.Is(err, ErrOrganizationSlugExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -553,12 +553,12 @@ func TestSubmitOrganizationCreationRequestMailFailureDoesNotFailCommand(t *testi
 	ctx := context.Background()
 
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
-	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), mailer, fixedNow, []string{"platform@example.com"})
+	aff := New(&identitytest.Store{}, NewMemoryStore(), mailer, fixedNow, []string{"platform@example.com"})
 	saved, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "New Org")
 	if err != nil {
 		t.Fatalf("submit should succeed despite mail failure: %v", err)
 	}
-	if saved.Status != AffiliationStatusPending {
+	if saved.Status != StatusPending {
 		t.Fatalf("saved=%+v", saved)
 	}
 	if len(mailer.Messages()) != 1 {
@@ -568,7 +568,7 @@ func TestSubmitOrganizationCreationRequestMailFailureDoesNotFailCommand(t *testi
 
 func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 
 	var createdName string
@@ -611,7 +611,7 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 			return user, nil
 		},
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
@@ -628,7 +628,7 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApproveOrganizationCreationRequest: %v", err)
 	}
-	if updated.Status != AffiliationStatusApproved || updated.DecidedByUserID != "admin-1" {
+	if updated.Status != StatusApproved || updated.DecidedByUserID != "admin-1" {
 		t.Fatalf("updated=%+v", updated)
 	}
 	if updated.DecidedAt.IsZero() {
@@ -645,7 +645,7 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 	}
 
 	msgs := mailer.Messages()
-	if len(msgs) != 1 || msgs[0].Kind != MailKindOrgCreationApproved {
+	if len(msgs) != 1 || msgs[0].Kind != mailKindOrgCreationApproved {
 		t.Fatalf("messages=%+v", msgs)
 	}
 	if len(msgs[0].To) != 1 || msgs[0].To[0] != "founder@example.com" {
@@ -663,16 +663,16 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 	decidedBy := identity.User{ID: "admin-1"}
 
 	t.Run("not found", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, _, err := aff.ApproveOrganizationCreationRequest(ctx, primitive.NewObjectID(), decidedBy)
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("not pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -682,24 +682,24 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed: %v", err)
 		}
-		saved.Status = AffiliationStatusRejected
+		saved.Status = StatusRejected
 		if _, err := store.UpdateOrganizationCreationRequest(ctx, saved); err != nil {
 			t.Fatalf("update: %v", err)
 		}
 		_, _, err = aff.ApproveOrganizationCreationRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationNotPending) {
+		if !errors.Is(err, ErrNotPending) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("requester now affiliated leaves pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
+		store := NewMemoryStore()
 		identity := &identitytest.Store{
 			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
 				return identity.User{ID: "user-1", Email: "u@example.com", OrgSlug: "other"}, nil
 			},
 		}
-		aff := NewAffiliation(identity, store, &mail.Recorder{}, fixedNow, nil)
+		aff := New(identity, store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -710,17 +710,17 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, _, err = aff.ApproveOrganizationCreationRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if !errors.Is(err, ErrAlreadyAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 		loaded, err := store.LoadOrganizationCreationRequestByID(ctx, saved.ID)
-		if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+		if err != nil || loaded == nil || loaded.Status != StatusPending {
 			t.Fatalf("loaded=%+v err=%v", loaded, err)
 		}
 	})
 
 	t.Run("slug collision", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
+		store := NewMemoryStore()
 		identity := &identitytest.Store{
 			GetUserByIDFunc: func(_ context.Context, _ string) (identity.User, error) {
 				return identity.User{ID: "user-1", Email: "u@example.com"}, nil
@@ -732,7 +732,7 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 				return nil, identity.ErrNotFound
 			},
 		}
-		aff := NewAffiliation(identity, store, &mail.Recorder{}, fixedNow, nil)
+		aff := New(identity, store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -743,7 +743,7 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, _, err = aff.ApproveOrganizationCreationRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationOrganizationSlugExists) {
+		if !errors.Is(err, ErrOrganizationSlugExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -751,7 +751,7 @@ func TestApproveOrganizationCreationRequestInvariants(t *testing.T) {
 
 func TestApproveOrganizationCreationRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "founder@example.com"},
@@ -778,7 +778,7 @@ func TestApproveOrganizationCreationRequestMailFailureDoesNotFailCommand(t *test
 			return user, nil
 		},
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "founder@example.com",
@@ -792,7 +792,7 @@ func TestApproveOrganizationCreationRequestMailFailureDoesNotFailCommand(t *test
 	if err != nil {
 		t.Fatalf("approve should succeed despite mail failure: %v", err)
 	}
-	if updated.Status != AffiliationStatusApproved {
+	if updated.Status != StatusApproved {
 		t.Fatalf("updated=%+v", updated)
 	}
 }
@@ -800,9 +800,9 @@ func TestApproveOrganizationCreationRequestMailFailureDoesNotFailCommand(t *test
 func TestRejectOrganizationCreationRequestAndResubmit(t *testing.T) {
 	ctx := context.Background()
 
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
-	aff := NewAffiliation(&identitytest.Store{}, store, mailer, fixedNow, []string{"platform@example.com"})
+	aff := New(&identitytest.Store{}, store, mailer, fixedNow, []string{"platform@example.com"})
 	user := identity.User{ID: "user-1", Email: "founder@example.com"}
 
 	saved, err := aff.SubmitOrganizationCreationRequest(ctx, user, "New Org")
@@ -814,7 +814,7 @@ func TestRejectOrganizationCreationRequestAndResubmit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reject: %v", err)
 	}
-	if rejected.Status != AffiliationStatusRejected || rejected.RejectReason != "duplicate brand" {
+	if rejected.Status != StatusRejected || rejected.RejectReason != "duplicate brand" {
 		t.Fatalf("rejected=%+v", rejected)
 	}
 	if rejected.DecidedByUserID != "admin-1" || rejected.DecidedAt.IsZero() {
@@ -825,7 +825,7 @@ func TestRejectOrganizationCreationRequestAndResubmit(t *testing.T) {
 	if len(msgs) != 2 {
 		t.Fatalf("messages=%d, want submit+reject", len(msgs))
 	}
-	if msgs[1].Kind != MailKindOrgCreationRejected || msgs[1].To[0] != "founder@example.com" {
+	if msgs[1].Kind != mailKindOrgCreationRejected || msgs[1].To[0] != "founder@example.com" {
 		t.Fatalf("reject mail=%+v", msgs[1])
 	}
 
@@ -838,7 +838,7 @@ func TestRejectOrganizationCreationRequestAndResubmit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resubmit: %v", err)
 	}
-	if resubmitted.Status != AffiliationStatusPending || resubmitted.ProposedSlug != "fresh-org" {
+	if resubmitted.Status != StatusPending || resubmitted.ProposedSlug != "fresh-org" {
 		t.Fatalf("resubmitted=%+v", resubmitted)
 	}
 }
@@ -848,16 +848,16 @@ func TestRejectOrganizationCreationRequestInvariants(t *testing.T) {
 	decidedBy := identity.User{ID: "admin-1"}
 
 	t.Run("not found", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.RejectOrganizationCreationRequest(ctx, primitive.NewObjectID(), decidedBy, "")
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("not pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -867,12 +867,12 @@ func TestRejectOrganizationCreationRequestInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed: %v", err)
 		}
-		saved.Status = AffiliationStatusApproved
+		saved.Status = StatusApproved
 		if _, err := store.UpdateOrganizationCreationRequest(ctx, saved); err != nil {
 			t.Fatalf("update: %v", err)
 		}
 		_, err = aff.RejectOrganizationCreationRequest(ctx, saved.ID, decidedBy, "late")
-		if !errors.Is(err, ErrAffiliationNotPending) {
+		if !errors.Is(err, ErrNotPending) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -880,9 +880,9 @@ func TestRejectOrganizationCreationRequestInvariants(t *testing.T) {
 
 func TestRejectOrganizationCreationRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
-	aff := NewAffiliation(&identitytest.Store{}, store, mailer, fixedNow, nil)
+	aff := New(&identitytest.Store{}, store, mailer, fixedNow, nil)
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "founder@example.com",
@@ -896,15 +896,15 @@ func TestRejectOrganizationCreationRequestMailFailureDoesNotFailCommand(t *testi
 	if err != nil {
 		t.Fatalf("reject should succeed despite mail failure: %v", err)
 	}
-	if updated.Status != AffiliationStatusRejected {
+	if updated.Status != StatusRejected {
 		t.Fatalf("updated=%+v", updated)
 	}
 }
 
 func TestListPendingOrganizationCreationRequestsFiltersNonPending(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
-	aff := NewAffiliation(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
+	store := NewMemoryStore()
+	aff := New(&identitytest.Store{}, store, &mail.Recorder{}, fixedNow, nil)
 
 	pendingReq, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
@@ -924,7 +924,7 @@ func TestListPendingOrganizationCreationRequestsFiltersNonPending(t *testing.T) 
 	if err != nil {
 		t.Fatalf("seed rejected: %v", err)
 	}
-	rejected.Status = AffiliationStatusRejected
+	rejected.Status = StatusRejected
 	if _, err := store.UpdateOrganizationCreationRequest(ctx, rejected); err != nil {
 		t.Fatalf("mark rejected: %v", err)
 	}
@@ -957,17 +957,17 @@ func TestAffiliationRequestableJoinRoles(t *testing.T) {
 
 func TestSubmitJoinRequestHappyPath(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 	idp := joinRequestTestIdentity(nil)
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 
 	user := identity.User{ID: "user-1", Email: "joiner@example.com"}
 	saved, err := aff.SubmitJoinRequest(ctx, user, "acme", []string{" viewer ", "editor", "viewer"})
 	if err != nil {
 		t.Fatalf("SubmitJoinRequest: %v", err)
 	}
-	if saved.ID.IsZero() || saved.Status != AffiliationStatusPending {
+	if saved.ID.IsZero() || saved.Status != StatusPending {
 		t.Fatalf("saved=%+v", saved)
 	}
 	if saved.OrgSlug != "acme" || saved.RequesterUserID != "user-1" || saved.RequesterEmail != "joiner@example.com" {
@@ -978,7 +978,7 @@ func TestSubmitJoinRequestHappyPath(t *testing.T) {
 	}
 
 	msgs := mailer.Messages()
-	if len(msgs) != 1 || msgs[0].Kind != MailKindJoinSubmitted {
+	if len(msgs) != 1 || msgs[0].Kind != mailKindJoinSubmitted {
 		t.Fatalf("messages=%+v", msgs)
 	}
 	if len(msgs[0].To) != 1 || msgs[0].To[0] != "owner@example.com" {
@@ -995,29 +995,29 @@ func TestSubmitJoinRequestInvariants(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("already affiliated", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", OrgSlug: "other"}, "acme", []string{"viewer"})
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if !errors.Is(err, ErrAlreadyAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("pending join exists", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		user := identity.User{ID: "u", Email: "u@example.com"}
 		if _, err := aff.SubmitJoinRequest(ctx, user, "acme", []string{"viewer"}); err != nil {
 			t.Fatalf("first: %v", err)
 		}
 		_, err := aff.SubmitJoinRequest(ctx, user, "acme", []string{"editor"})
-		if !errors.Is(err, ErrAffiliationPendingExists) {
+		if !errors.Is(err, ErrPendingExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("pending create exists", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			RequesterUserID: "u",
 			RequesterEmail:  "u@example.com",
@@ -1027,55 +1027,55 @@ func TestSubmitJoinRequestInvariants(t *testing.T) {
 			t.Fatalf("seed create: %v", err)
 		}
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
-		if !errors.Is(err, ErrAffiliationPendingExists) {
+		if !errors.Is(err, ErrPendingExists) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org missing", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "missing", []string{"viewer"})
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("empty org slug", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u"}, "  ", []string{"viewer"})
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("zero roles", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", nil)
-		if !errors.Is(err, ErrAffiliationInvalidRoles) {
+		if !errors.Is(err, ErrInvalidRoles) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("unknown role", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"ghost"})
-		if !errors.Is(err, ErrAffiliationInvalidRoles) {
+		if !errors.Is(err, ErrInvalidRoles) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org-admin rejected", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"org-admin"})
-		if !errors.Is(err, ErrAffiliationInvalidRoles) {
+		if !errors.Is(err, ErrInvalidRoles) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("org_admin rejected", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"org_admin"})
-		if !errors.Is(err, ErrAffiliationInvalidRoles) {
+		if !errors.Is(err, ErrInvalidRoles) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -1084,12 +1084,12 @@ func TestSubmitJoinRequestInvariants(t *testing.T) {
 func TestSubmitJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	ctx := context.Background()
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
-	aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), mailer, fixedNow, nil)
+	aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), mailer, fixedNow, nil)
 	saved, err := aff.SubmitJoinRequest(ctx, identity.User{ID: "u", Email: "u@example.com"}, "acme", []string{"viewer"})
 	if err != nil {
 		t.Fatalf("submit should succeed despite mail failure: %v", err)
 	}
-	if saved.Status != AffiliationStatusPending {
+	if saved.Status != StatusPending {
 		t.Fatalf("saved=%+v", saved)
 	}
 	if len(mailer.Messages()) != 1 {
@@ -1099,7 +1099,7 @@ func TestSubmitJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 
 func TestApproveJoinRequestHappyPath(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 
 	var addedSlug, addedUserID string
@@ -1125,7 +1125,7 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 		users[userID] = user
 		return user, nil
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
@@ -1142,7 +1142,7 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ApproveJoinRequest: %v", err)
 	}
-	if updated.Status != AffiliationStatusApproved || updated.DecidedByUserID != "admin-1" {
+	if updated.Status != StatusApproved || updated.DecidedByUserID != "admin-1" {
 		t.Fatalf("updated=%+v", updated)
 	}
 	if updated.DecidedAt.IsZero() {
@@ -1159,7 +1159,7 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 	}
 
 	msgs := mailer.Messages()
-	if len(msgs) != 1 || msgs[0].Kind != MailKindJoinApproved {
+	if len(msgs) != 1 || msgs[0].Kind != mailKindJoinApproved {
 		t.Fatalf("messages=%+v", msgs)
 	}
 	if len(msgs[0].To) != 1 || msgs[0].To[0] != "joiner@example.com" {
@@ -1177,16 +1177,16 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 	decidedBy := identity.User{ID: "admin-1", OrgSlug: "acme"}
 
 	t.Run("not found", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.ApproveJoinRequest(ctx, primitive.NewObjectID(), decidedBy)
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("not pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1196,19 +1196,19 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed: %v", err)
 		}
-		saved.Status = AffiliationStatusRejected
+		saved.Status = StatusRejected
 		if _, err := store.UpdateJoinRequest(ctx, saved); err != nil {
 			t.Fatalf("update: %v", err)
 		}
 		_, err = aff.ApproveJoinRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationNotPending) {
+		if !errors.Is(err, ErrNotPending) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("decider org mismatch", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1219,21 +1219,21 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, err = aff.ApproveJoinRequest(ctx, saved.ID, identity.User{ID: "admin-1", OrgSlug: "other"})
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 		loaded, err := store.LoadJoinRequestByID(ctx, saved.ID)
-		if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+		if err != nil || loaded == nil || loaded.Status != StatusPending {
 			t.Fatalf("loaded=%+v err=%v", loaded, err)
 		}
 	})
 
 	t.Run("requester now affiliated leaves pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
+		store := NewMemoryStore()
 		users := map[string]identity.User{
 			"user-1": {ID: "user-1", Email: "u@example.com", OrgSlug: "other"},
 		}
-		aff := NewAffiliation(joinRequestTestIdentity(users), store, &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(users), store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1244,17 +1244,17 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, err = aff.ApproveJoinRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if !errors.Is(err, ErrAlreadyAffiliated) {
 			t.Fatalf("err=%v", err)
 		}
 		loaded, err := store.LoadJoinRequestByID(ctx, saved.ID)
-		if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+		if err != nil || loaded == nil || loaded.Status != StatusPending {
 			t.Fatalf("loaded=%+v err=%v", loaded, err)
 		}
 	})
 
 	t.Run("roles revalidated on approve", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
+		store := NewMemoryStore()
 		users := map[string]identity.User{
 			"user-1": {ID: "user-1", Email: "u@example.com"},
 		}
@@ -1273,7 +1273,7 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 				},
 			}, nil
 		}
-		aff := NewAffiliation(idp, store, &mail.Recorder{}, fixedNow, nil)
+		aff := New(idp, store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1284,11 +1284,11 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, err = aff.ApproveJoinRequest(ctx, saved.ID, decidedBy)
-		if !errors.Is(err, ErrAffiliationInvalidRoles) {
+		if !errors.Is(err, ErrInvalidRoles) {
 			t.Fatalf("err=%v", err)
 		}
 		loaded, err := store.LoadJoinRequestByID(ctx, saved.ID)
-		if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+		if err != nil || loaded == nil || loaded.Status != StatusPending {
 			t.Fatalf("loaded=%+v err=%v", loaded, err)
 		}
 	})
@@ -1296,7 +1296,7 @@ func TestApproveJoinRequestInvariants(t *testing.T) {
 
 func TestApproveJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "joiner@example.com"},
@@ -1313,7 +1313,7 @@ func TestApproveJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 		users[userID] = user
 		return user, nil
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "joiner@example.com",
@@ -1327,16 +1327,16 @@ func TestApproveJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve should succeed despite mail failure: %v", err)
 	}
-	if updated.Status != AffiliationStatusApproved {
+	if updated.Status != StatusApproved {
 		t.Fatalf("updated=%+v", updated)
 	}
 }
 
 func TestRejectJoinRequestAndResubmit(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
-	aff := NewAffiliation(joinRequestTestIdentity(nil), store, mailer, fixedNow, nil)
+	aff := New(joinRequestTestIdentity(nil), store, mailer, fixedNow, nil)
 	user := identity.User{ID: "user-1", Email: "joiner@example.com"}
 
 	saved, err := aff.SubmitJoinRequest(ctx, user, "acme", []string{"viewer"})
@@ -1348,7 +1348,7 @@ func TestRejectJoinRequestAndResubmit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reject: %v", err)
 	}
-	if rejected.Status != AffiliationStatusRejected || rejected.RejectReason != "not a fit" {
+	if rejected.Status != StatusRejected || rejected.RejectReason != "not a fit" {
 		t.Fatalf("rejected=%+v", rejected)
 	}
 	if rejected.DecidedByUserID != "admin-1" || rejected.DecidedAt.IsZero() {
@@ -1359,7 +1359,7 @@ func TestRejectJoinRequestAndResubmit(t *testing.T) {
 	if len(msgs) != 2 {
 		t.Fatalf("messages=%d, want submit+reject", len(msgs))
 	}
-	if msgs[1].Kind != MailKindJoinRejected || msgs[1].To[0] != "joiner@example.com" {
+	if msgs[1].Kind != mailKindJoinRejected || msgs[1].To[0] != "joiner@example.com" {
 		t.Fatalf("reject mail=%+v", msgs[1])
 	}
 
@@ -1372,7 +1372,7 @@ func TestRejectJoinRequestAndResubmit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resubmit: %v", err)
 	}
-	if resubmitted.Status != AffiliationStatusPending || len(resubmitted.RoleSlugs) != 1 || resubmitted.RoleSlugs[0] != "editor" {
+	if resubmitted.Status != StatusPending || len(resubmitted.RoleSlugs) != 1 || resubmitted.RoleSlugs[0] != "editor" {
 		t.Fatalf("resubmitted=%+v", resubmitted)
 	}
 }
@@ -1382,16 +1382,16 @@ func TestRejectJoinRequestInvariants(t *testing.T) {
 	decidedBy := identity.User{ID: "admin-1", OrgSlug: "acme"}
 
 	t.Run("not found", func(t *testing.T) {
-		aff := NewAffiliation(joinRequestTestIdentity(nil), newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+		aff := New(joinRequestTestIdentity(nil), NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 		_, err := aff.RejectJoinRequest(ctx, primitive.NewObjectID(), decidedBy, "")
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("not pending", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1401,19 +1401,19 @@ func TestRejectJoinRequestInvariants(t *testing.T) {
 		if err != nil {
 			t.Fatalf("seed: %v", err)
 		}
-		saved.Status = AffiliationStatusApproved
+		saved.Status = StatusApproved
 		if _, err := store.UpdateJoinRequest(ctx, saved); err != nil {
 			t.Fatalf("update: %v", err)
 		}
 		_, err = aff.RejectJoinRequest(ctx, saved.ID, decidedBy, "late")
-		if !errors.Is(err, ErrAffiliationNotPending) {
+		if !errors.Is(err, ErrNotPending) {
 			t.Fatalf("err=%v", err)
 		}
 	})
 
 	t.Run("decider org mismatch", func(t *testing.T) {
-		store := newAffiliationMemoryStore()
-		aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+		store := NewMemoryStore()
+		aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 		saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "user-1",
 			RequesterEmail:  "u@example.com",
@@ -1424,7 +1424,7 @@ func TestRejectJoinRequestInvariants(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 		_, err = aff.RejectJoinRequest(ctx, saved.ID, identity.User{ID: "admin-1", OrgSlug: "other"}, "nope")
-		if !errors.Is(err, ErrAffiliationNotFound) {
+		if !errors.Is(err, ErrNotFound) {
 			t.Fatalf("err=%v", err)
 		}
 	})
@@ -1432,9 +1432,9 @@ func TestRejectJoinRequestInvariants(t *testing.T) {
 
 func TestRejectJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{Err: errors.New("smtp down")}
-	aff := NewAffiliation(joinRequestTestIdentity(nil), store, mailer, fixedNow, nil)
+	aff := New(joinRequestTestIdentity(nil), store, mailer, fixedNow, nil)
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "joiner@example.com",
@@ -1448,15 +1448,15 @@ func TestRejectJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reject should succeed despite mail failure: %v", err)
 	}
-	if updated.Status != AffiliationStatusRejected {
+	if updated.Status != StatusRejected {
 		t.Fatalf("updated=%+v", updated)
 	}
 }
 
 func TestListPendingJoinRequestsFiltersNonPending(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
-	aff := NewAffiliation(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
+	store := NewMemoryStore()
+	aff := New(joinRequestTestIdentity(nil), store, &mail.Recorder{}, fixedNow, nil)
 
 	pendingReq, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
@@ -1476,7 +1476,7 @@ func TestListPendingJoinRequestsFiltersNonPending(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed rejected: %v", err)
 	}
-	rejected.Status = AffiliationStatusRejected
+	rejected.Status = StatusRejected
 	if _, err := store.UpdateJoinRequest(ctx, rejected); err != nil {
 		t.Fatalf("mark rejected: %v", err)
 	}
@@ -1539,10 +1539,10 @@ func fixedNow() time.Time {
 }
 
 func TestAffiliationLeaveOrganizationNotAffiliated(t *testing.T) {
-	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+	aff := New(&identitytest.Store{}, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 	err := aff.LeaveOrganization(context.Background(), "session", identity.User{ID: "user-1"})
-	if !errors.Is(err, ErrAffiliationNotAffiliated) {
-		t.Fatalf("LeaveOrganization error = %v, want %v", err, ErrAffiliationNotAffiliated)
+	if !errors.Is(err, ErrNotAffiliated) {
+		t.Fatalf("LeaveOrganization error = %v, want %v", err, ErrNotAffiliated)
 	}
 }
 
@@ -1617,7 +1617,7 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 			return user, nil
 		},
 	}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), mailer, fixedNow, nil)
+	aff := New(idp, NewMemoryStore(), mailer, fixedNow, nil)
 
 	err := aff.LeaveOrganization(ctx, "session-member", identity.User{
 		ID:      "member-1",
@@ -1639,7 +1639,7 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("expected leave notify mail, got %#v", msgs)
 	}
-	if msgs[0].Kind != MailKindMemberLeft {
+	if msgs[0].Kind != mailKindMemberLeft {
 		t.Fatalf("kind = %q", msgs[0].Kind)
 	}
 	if len(msgs[0].To) != 1 || msgs[0].To[0] != "owner@example.com" {
@@ -1692,7 +1692,7 @@ func TestAffiliationRemoveOrganizationMemberDeletesMembershipAndClearsLabels(t *
 			return user, nil
 		},
 	}
-	aff := NewAffiliation(identity, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+	aff := New(identity, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 
 	err := aff.RemoveOrganizationMember(ctx, "session-admin", "acme", "mem-member-2", "member-2")
 	if err != nil {
@@ -1754,7 +1754,7 @@ func TestAffiliationLeaveOrganizationOrgAdminWithPeerAllowed(t *testing.T) {
 			return user, nil
 		},
 	}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), mailer, fixedNow, nil)
+	aff := New(idp, NewMemoryStore(), mailer, fixedNow, nil)
 
 	if err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "admin-1", OrgSlug: "acme"}); err != nil {
 		t.Fatalf("LeaveOrganization: %v", err)
@@ -1769,7 +1769,7 @@ func TestAffiliationLeaveOrganizationOrgAdminWithPeerAllowed(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("expected leave notify to peer admin, got %#v", msgs)
 	}
-	if msgs[0].Kind != MailKindMemberLeft || len(msgs[0].To) != 1 || msgs[0].To[0] != "co@example.com" {
+	if msgs[0].Kind != mailKindMemberLeft || len(msgs[0].To) != 1 || msgs[0].To[0] != "co@example.com" {
 		t.Fatalf("leave mail = %#v", msgs[0])
 	}
 }
@@ -1802,11 +1802,11 @@ func TestAffiliationLeaveOrganizationSoleOrgAdminDenied(t *testing.T) {
 			return identity.User{RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 		},
 	}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+	aff := New(idp, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 
 	err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "admin-1", OrgSlug: "acme"})
-	if !errors.Is(err, ErrAffiliationSoleOrgAdmin) {
-		t.Fatalf("LeaveOrganization error = %v, want %v", err, ErrAffiliationSoleOrgAdmin)
+	if !errors.Is(err, ErrSoleOrgAdmin) {
+		t.Fatalf("LeaveOrganization error = %v, want %v", err, ErrSoleOrgAdmin)
 	}
 	if deleteCalled || labelsCalled {
 		t.Fatalf("sole admin leave must not mutate: delete=%v roles=%v", deleteCalled, labelsCalled)
@@ -1819,7 +1819,7 @@ func TestAffiliationLeaveOrganizationSessionUserMismatch(t *testing.T) {
 			return identity.User{ID: "other-user", OrgSlug: "acme", MembershipID: "mem-1"}, nil
 		},
 	}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
+	aff := New(idp, NewMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 	err := aff.LeaveOrganization(context.Background(), "session", identity.User{ID: "user-1", OrgSlug: "acme"})
 	if !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("LeaveOrganization error = %v, want %v", err, identity.ErrUnauthorized)
@@ -1828,7 +1828,7 @@ func TestAffiliationLeaveOrganizationSessionUserMismatch(t *testing.T) {
 
 func TestAffiliationLeaveOrganizationThenJoinAllowed(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	left := false
 	idp := joinRequestTestIdentity(map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "member@example.com"},
@@ -1865,7 +1865,7 @@ func TestAffiliationLeaveOrganizationThenJoinAllowed(t *testing.T) {
 			RoleSlugs: []string{"viewer"},
 		}, nil
 	}
-	aff := NewAffiliation(idp, store, &mail.Recorder{}, fixedNow, nil)
+	aff := New(idp, store, &mail.Recorder{}, fixedNow, nil)
 
 	if err := aff.LeaveOrganization(ctx, "session", identity.User{ID: "user-1", OrgSlug: "acme"}); err != nil {
 		t.Fatalf("LeaveOrganization: %v", err)
@@ -1874,14 +1874,14 @@ func TestAffiliationLeaveOrganizationThenJoinAllowed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubmitJoinRequest after leave: %v", err)
 	}
-	if saved.Status != AffiliationStatusPending {
+	if saved.Status != StatusPending {
 		t.Fatalf("join status = %q", saved.Status)
 	}
 }
 
 func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "joiner@example.com"},
@@ -1891,7 +1891,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 	var calls []string
 	idp.AddOrganizationUserByIDAsAdminFunc = func(_ context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 		loaded, err := store.LoadJoinRequestByID(ctx, savedID)
-		if err != nil || loaded == nil || loaded.Status != AffiliationStatusApproved {
+		if err != nil || loaded == nil || loaded.Status != StatusApproved {
 			t.Fatalf("expected approved status before identity add: loaded=%+v err=%v", loaded, err)
 		}
 		calls = append(calls, "add")
@@ -1901,7 +1901,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 		calls = append(calls, "labels")
 		return identity.User{}, nil
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
@@ -1922,7 +1922,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 		t.Fatalf("calls=%v", calls)
 	}
 	loaded, err := store.LoadJoinRequestByID(ctx, saved.ID)
-	if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+	if err != nil || loaded == nil || loaded.Status != StatusPending {
 		t.Fatalf("loaded=%+v err=%v", loaded, err)
 	}
 	if loaded.DecidedByUserID != "" || !loaded.DecidedAt.IsZero() || loaded.RejectReason != "" {
@@ -1935,7 +1935,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 
 func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "joiner@example.com"},
@@ -1957,7 +1957,7 @@ func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 		deletedMembershipID = membershipID
 		return nil
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 
 	saved, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "user-1",
@@ -1980,7 +1980,7 @@ func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 		t.Fatalf("delete args org=%q membership=%q", deletedOrgSlug, deletedMembershipID)
 	}
 	loaded, err := store.LoadJoinRequestByID(ctx, saved.ID)
-	if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+	if err != nil || loaded == nil || loaded.Status != StatusPending {
 		t.Fatalf("loaded=%+v err=%v", loaded, err)
 	}
 	if loaded.DecidedByUserID != "" || !loaded.DecidedAt.IsZero() || loaded.RejectReason != "" {
@@ -1993,7 +1993,7 @@ func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 
 func TestApproveOrganizationCreationRequestCompensatesWhenCreateOrgFails(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "founder@example.com"},
@@ -2009,7 +2009,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenCreateOrgFails(t *test
 		},
 		CreateOrganizationAsAdminFunc: func(_ context.Context, name string) (identity.Org, error) {
 			loaded, err := store.LoadOrganizationCreationRequestByID(ctx, savedID)
-			if err != nil || loaded == nil || loaded.Status != AffiliationStatusApproved {
+			if err != nil || loaded == nil || loaded.Status != StatusApproved {
 				t.Fatalf("expected approved before create: loaded=%+v err=%v", loaded, err)
 			}
 			calls = append(calls, "create")
@@ -2024,7 +2024,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenCreateOrgFails(t *test
 			return nil
 		},
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "founder@example.com",
@@ -2044,7 +2044,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenCreateOrgFails(t *test
 		t.Fatalf("calls=%v", calls)
 	}
 	loaded, err := store.LoadOrganizationCreationRequestByID(ctx, saved.ID)
-	if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+	if err != nil || loaded == nil || loaded.Status != StatusPending {
 		t.Fatalf("loaded=%+v err=%v", loaded, err)
 	}
 	if len(mailer.Messages()) != 0 {
@@ -2054,7 +2054,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenCreateOrgFails(t *test
 
 func TestApproveOrganizationCreationRequestCompensatesWhenAddMembershipFails(t *testing.T) {
 	ctx := context.Background()
-	store := newAffiliationMemoryStore()
+	store := NewMemoryStore()
 	mailer := &mail.Recorder{}
 	users := map[string]identity.User{
 		"user-1": {ID: "user-1", Email: "founder@example.com"},
@@ -2086,7 +2086,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenAddMembershipFails(t *
 			return identity.User{}, nil
 		},
 	}
-	aff := NewAffiliation(idp, store, mailer, fixedNow, nil)
+	aff := New(idp, store, mailer, fixedNow, nil)
 	saved, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "founder@example.com",
@@ -2108,7 +2108,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenAddMembershipFails(t *
 		t.Fatalf("deletedSlug=%q", deletedSlug)
 	}
 	loaded, err := store.LoadOrganizationCreationRequestByID(ctx, saved.ID)
-	if err != nil || loaded == nil || loaded.Status != AffiliationStatusPending {
+	if err != nil || loaded == nil || loaded.Status != StatusPending {
 		t.Fatalf("loaded=%+v err=%v", loaded, err)
 	}
 	if loaded.DecidedByUserID != "" || !loaded.DecidedAt.IsZero() {
@@ -2122,7 +2122,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenAddMembershipFails(t *
 func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
 	ctx := context.Background()
 	idp := &identitytest.Store{}
-	aff := NewAffiliation(idp, newAffiliationMemoryStore(), nil, nil, nil)
+	aff := New(idp, NewMemoryStore(), nil, nil, nil)
 
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return []identity.Membership{{
@@ -2160,7 +2160,7 @@ func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
 	if deleted != "acme:m1" {
 		t.Fatalf("deleted=%q", deleted)
 	}
-	if err := aff.RejectPendingInvite(ctx, user, "missing"); !errors.Is(err, ErrAffiliationNotFound) {
+	if err := aff.RejectPendingInvite(ctx, user, "missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("RejectPendingInvite missing = %v", err)
 	}
 }

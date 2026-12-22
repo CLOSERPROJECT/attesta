@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
@@ -88,7 +90,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusNotFound {
@@ -121,7 +123,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "/invite/token", OrgAdminErrors{Users: " user error "})
 
 		if rec.Code != http.StatusOK {
@@ -164,7 +166,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusOK {
@@ -196,7 +198,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 
-		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		server.renderOrgAdminWithErrors(rec, req, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusInternalServerError {

@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -170,7 +172,7 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 	if canLeave {
 		t.Fatal("sole Org admin must not leave")
 	}
-	if reason != reasonSoleOrgAdminLeave {
+	if reason != affiliation.ReasonSoleOrgAdminLeave {
 		t.Fatalf("LeaveReason = %q", reason)
 	}
 

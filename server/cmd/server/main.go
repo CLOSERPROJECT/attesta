@@ -37,6 +37,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 type WorkflowDef struct {
@@ -47,7 +49,7 @@ type WorkflowDef struct {
 type Server struct {
 	store              Store
 	identity           identity.Store
-	affiliation        *Affiliation
+	affiliation        *affiliation.Affiliation
 	emailVerification  *EmailVerification
 	tmpl               *template.Template
 	tmplByLocale       map[string]*template.Template
@@ -382,7 +384,7 @@ func main() {
 	server := &Server{
 		store:              NewMongoStore(db),
 		identity:           people,
-		affiliation:        NewAffiliation(people, newAffiliationMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
+		affiliation:        affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
 		tmpl:               tmpl,
 		tmplByLocale:       tmplByLocale,
 		catalogs:           catalogs,
@@ -1489,7 +1491,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	result, err := s.affiliation.AcceptInvitation(r.Context(), InvitationAccept{
+	result, err := s.affiliation.AcceptInvitation(r.Context(), affiliation.InvitationAccept{
 		TeamID:       teamID,
 		MembershipID: membershipID,
 		UserID:       userID,
@@ -1497,9 +1499,9 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, ErrAffiliationAlreadyAffiliated):
+		case errors.Is(err, affiliation.ErrAlreadyAffiliated):
 			http.Error(w, "already belongs to another organization", http.StatusBadRequest)
-		case errors.Is(err, ErrAffiliationInviteAcceptFailed):
+		case errors.Is(err, affiliation.ErrInviteAcceptFailed):
 			logAndHTTPError(w, r, http.StatusBadRequest, "failed to accept invite", err, "failed to accept invite team=%s membership=%s user=%s", teamID, membershipID, userID)
 		default:
 			logAndHTTPError(w, r, http.StatusInternalServerError, "failed to accept invite", err, "failed invite affiliation gate team=%s user=%s", teamID, userID)
@@ -2069,7 +2071,7 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 		}
 		return paConfirmationOrgAdminAccessUpdated, nil
 	}
-	if _, err := s.affiliation.InviteUser(ctx, InviteUserCommand{
+	if _, err := s.affiliation.InviteUser(ctx, affiliation.InviteUserCommand{
 		OrgSlug:       org.Slug,
 		Email:         email,
 		RedirectURL:   redirectURL,
@@ -2077,7 +2079,7 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 		IsOrgAdmin:    true,
 		SessionSecret: sessionSecret,
 	}); err != nil {
-		if errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+		if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
 			return "", errPlatformAdminInviteCrossOrg
 		}
 		return "", err
@@ -2639,7 +2641,7 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []i
 		}
 		eligible = append(eligible, orgUser)
 	}
-	adminCount := CountOrgAdmins(users)
+	adminCount := affiliation.CountOrgAdmins(users)
 
 	orgUsers := make([]OrgAdminUserRow, 0, len(eligible))
 	for _, orgUser := range eligible {
@@ -2754,7 +2756,7 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]Or
 		return nil, nil
 	}
 	identity := identityUserForAffiliation(user)
-	pending, err := NewAttention(s.affiliation).PendingJoinRequests(ctx, identity)
+	pending, err := affiliation.NewAttention(s.affiliation).PendingJoinRequests(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
@@ -3286,7 +3288,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite creation in %s", admin.OrgSlug)
 			return
 		}
-		if _, err := s.affiliation.InviteUser(r.Context(), InviteUserCommand{
+		if _, err := s.affiliation.InviteUser(r.Context(), affiliation.InviteUserCommand{
 			OrgSlug:       admin.OrgSlug,
 			Email:         email,
 			RedirectURL:   inviteRedirectURL(r),
@@ -3294,7 +3296,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			IsOrgAdmin:    isOrgAdmin,
 			SessionSecret: sessionSecret,
 		}); err != nil {
-			if errors.Is(err, ErrAffiliationAlreadyAffiliated) {
+			if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
@@ -3428,7 +3430,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				}
 				otherAdmins++
 			}
-			if decision := CanChangeOrgAdmin(true, false, otherAdmins); !decision.Allowed {
+			if decision := affiliation.CanChangeOrgAdmin(true, false, otherAdmins); !decision.Allowed {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: decision.Reason})
 				return
 			}
@@ -3491,7 +3493,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		if err := s.affiliation.CancelPendingInvite(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
-			if errors.Is(err, ErrAffiliationNotFound) {
+			if errors.Is(err, affiliation.ErrNotFound) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteNotFound})
 				return
 			}

@@ -14,6 +14,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -27,7 +29,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
@@ -38,12 +40,12 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	}
 	server.affiliation = testAffiliation(server, requests)
 
-	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-org-pending",
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Co",
 		ProposedSlug:    "fresh-co",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -154,7 +156,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
 		store := NewMemoryStore()
-		requests := newAffiliationMemoryStore()
+		requests := affiliation.NewMemoryStore()
 		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
@@ -168,12 +170,12 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 			now:         func() time.Time { return now },
 		}
 		srv.affiliation = testAffiliation(srv, requests)
-		if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+		if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 			RequesterUserID: "user-edges",
 			RequesterEmail:  "edges@example.com",
 			OrgSlug:         "ghost-org",
 			RoleSlugs:       []string{"viewer"},
-			Status:          AffiliationStatusPending,
+			Status:          affiliation.StatusPending,
 			CreatedAt:       now,
 			UpdatedAt:       now,
 		}); err != nil {
@@ -452,7 +454,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("store down")}
+	hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("store down")}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       NewMemoryStore(),
@@ -460,7 +462,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
-		affiliation: NewAffiliation(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		affiliation: affiliation.New(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
@@ -547,7 +549,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw join load error", func(t *testing.T) {
-		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("join load failed")}
+		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("join load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -555,7 +557,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -568,11 +570,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw join fails renders form error", func(t *testing.T) {
-		requests := newAffiliationMemoryStore()
-		if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{RequesterUserID: "user-form-err"}); err != nil {
+		requests := affiliation.NewMemoryStore()
+		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "user-form-err"}); err != nil {
 			t.Fatal(err)
 		}
-		hook := failingAffiliationStore{affiliationStore: requests, deleteJoinErr: errors.New("cannot delete")}
+		hook := failingAffiliationStore{Store: requests, deleteJoinErr: errors.New("cannot delete")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -580,7 +582,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -596,7 +598,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw org load error", func(t *testing.T) {
-		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findCreationErr: errors.New("org load failed")}
+		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("org load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -604,7 +606,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -617,11 +619,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw org fails renders form error", func(t *testing.T) {
-		requests := newAffiliationMemoryStore()
-		if _, err := requests.InsertOrganizationCreationRequest(t.Context(), OrganizationCreationRequest{RequesterUserID: "user-form-err", ProposedName: "X", ProposedSlug: "x"}); err != nil {
+		requests := affiliation.NewMemoryStore()
+		if _, err := requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{RequesterUserID: "user-form-err", ProposedName: "X", ProposedSlug: "x"}); err != nil {
 			t.Fatal(err)
 		}
-		hook := failingAffiliationStore{affiliationStore: requests, deleteCreationErr: errors.New("cannot delete org")}
+		hook := failingAffiliationStore{Store: requests, deleteCreationErr: errors.New("cannot delete org")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -629,7 +631,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -645,7 +647,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("hub render join pending load error", func(t *testing.T) {
-		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("hub join failed")}
+		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("hub join failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -653,7 +655,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -665,7 +667,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("hub render org pending load error", func(t *testing.T) {
-		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findCreationErr: errors.New("hub org failed")}
+		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("hub org failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -673,7 +675,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -805,13 +807,13 @@ func TestMapAffiliationFormErrorBranches(t *testing.T) {
 		err  error
 		want string
 	}{
-		{ErrAffiliationAlreadyAffiliated, "a"},
-		{ErrAffiliationPendingExists, "p"},
-		{ErrAffiliationNotFound, "n"},
-		{ErrAffiliationNotPending, "np"},
-		{ErrAffiliationInvalidRoles, "ir"},
-		{ErrAffiliationInvalidName, "in"},
-		{ErrAffiliationOrganizationSlugExists, "ose"},
+		{affiliation.ErrAlreadyAffiliated, "a"},
+		{affiliation.ErrPendingExists, "p"},
+		{affiliation.ErrNotFound, "n"},
+		{affiliation.ErrNotPending, "np"},
+		{affiliation.ErrInvalidRoles, "ir"},
+		{affiliation.ErrInvalidName, "in"},
+		{affiliation.ErrOrganizationSlugExists, "ose"},
 		{errors.New("other"), "d"},
 	}
 	for _, tc := range cases {
@@ -819,13 +821,13 @@ func TestMapAffiliationFormErrorBranches(t *testing.T) {
 			t.Fatalf("err=%v got=%q want=%q", tc.err, got, tc.want)
 		}
 	}
-	if got := affiliationWithdrawErrorKey(ErrAffiliationNotPending); got != "onboarding_error_withdraw_not_pending" {
+	if got := affiliationWithdrawErrorKey(affiliation.ErrNotPending); got != "onboarding_error_withdraw_not_pending" {
 		t.Fatalf("withdraw not pending=%q", got)
 	}
-	if got := affiliationInviteErrorKey(ErrAffiliationAlreadyAffiliated); got != "onboarding_error_already_affiliated" {
+	if got := affiliationInviteErrorKey(affiliation.ErrAlreadyAffiliated); got != "onboarding_error_already_affiliated" {
 		t.Fatalf("invite already affiliated=%q", got)
 	}
-	if got := affiliationInviteErrorKey(ErrAffiliationNotFound); got != "onboarding_error_invite_not_found" {
+	if got := affiliationInviteErrorKey(affiliation.ErrNotFound); got != "onboarding_error_invite_not_found" {
 		t.Fatalf("invite not found=%q", got)
 	}
 	if got := affiliationInviteErrorKey(errors.New("boom")); got != "onboarding_error_invite_default" {

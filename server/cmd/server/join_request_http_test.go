@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
@@ -517,13 +519,13 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	saved, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "newbie@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -603,24 +605,24 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 
-	approveReq, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	approveReq, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-approve",
 		RequesterEmail:  "approve@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
 	}
-	rejectReq, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	rejectReq, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-reject",
 		RequesterEmail:  "reject@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"editor"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert reject request: %v", err)
@@ -712,7 +714,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		t.Fatalf("approve roles = %#v admin = %v", stampedRoles, stampedAdmin)
 	}
 	loadedApprove, err := requests.LoadJoinRequestByID(context.Background(), approveReq.ID)
-	if err != nil || loadedApprove == nil || loadedApprove.Status != AffiliationStatusApproved {
+	if err != nil || loadedApprove == nil || loadedApprove.Status != affiliation.StatusApproved {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
 
@@ -729,7 +731,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		t.Fatalf("reject location = %q", loc)
 	}
 	loadedReject, err := requests.LoadJoinRequestByID(context.Background(), rejectReq.ID)
-	if err != nil || loadedReject == nil || loadedReject.Status != AffiliationStatusRejected || loadedReject.RejectReason != "not a fit" {
+	if err != nil || loadedReject == nil || loadedReject.Status != affiliation.StatusRejected || loadedReject.RejectReason != "not a fit" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *AccountUser) {
@@ -11,7 +13,7 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 		return
 	}
 	identity := identityUserForAffiliation(user)
-	attention := NewAttention(s.affiliation)
+	attention := affiliation.NewAttention(s.affiliation)
 
 	// Platform-admin Organization-creation Attention does not require an Appwrite user id.
 	// PA sessions stay org-creation-only — no stream Attention.

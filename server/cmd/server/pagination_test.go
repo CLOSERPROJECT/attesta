@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestPaginationTemplateRendersPrevPagesNext(t *testing.T) {
@@ -288,7 +290,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 		},
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
-	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(
 		nil,
 		&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true},

@@ -1,4 +1,4 @@
-package main
+package affiliation
 
 import (
 	"testing"
@@ -61,7 +61,7 @@ func TestCanChangeOrgAdmin(t *testing.T) {
 			wantAdmin:       false,
 			otherAdminCount: 0,
 			wantAllowed:     false,
-			wantReason:      reasonSoleOrgAdminDemote,
+			wantReason:      ReasonSoleOrgAdminDemote,
 		},
 	}
 	for _, tc := range tests {
@@ -91,14 +91,14 @@ func TestCanLeaveOrganization(t *testing.T) {
 			isOrgAdmin:  true,
 			adminCount:  1,
 			wantAllowed: false,
-			wantReason:  reasonSoleOrgAdminLeave,
+			wantReason:  ReasonSoleOrgAdminLeave,
 		},
 		{
 			name:        "zero admins denied for admin",
 			isOrgAdmin:  true,
 			adminCount:  0,
 			wantAllowed: false,
-			wantReason:  reasonSoleOrgAdminLeave,
+			wantReason:  ReasonSoleOrgAdminLeave,
 		},
 	}
 	for _, tc := range tests {

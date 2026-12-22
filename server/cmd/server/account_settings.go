@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 // affiliationLeaveGate returns whether the user may Leave and a reason when blocked.
@@ -24,7 +26,7 @@ func affiliationLeaveGate(ctx context.Context, identity identity.Store, user *Ac
 	if err != nil {
 		return true, ""
 	}
-	decision := CanLeaveOrganization(true, CountOrgAdmins(users))
+	decision := affiliation.CanLeaveOrganization(true, affiliation.CountOrgAdmins(users))
 	return decision.Allowed, decision.Reason
 }
 

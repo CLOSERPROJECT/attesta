@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor Verified) {
@@ -25,9 +27,9 @@ func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor V
 	switch {
 	case err == nil:
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-	case errors.Is(err, ErrAffiliationSoleOrgAdmin):
+	case errors.Is(err, affiliation.ErrSoleOrgAdmin):
 		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_leave_sole_admin")
-	case errors.Is(err, ErrAffiliationNotAffiliated):
+	case errors.Is(err, affiliation.ErrNotAffiliated):
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 	default:
 		logRequestError(r, err, "failed to leave organization for user %s", identityUserForAffiliation(user).ID)

@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -155,7 +157,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
@@ -180,12 +182,12 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	}
 	server.affiliation = testAffiliation(server, requests)
 
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-pending",
 		RequesterEmail:  "pending@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -529,9 +531,9 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{
-		RequesterUserID: "waiting", OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: now,
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
+		RequesterUserID: "waiting", OrgSlug: "acme", Status: affiliation.StatusPending, CreatedAt: now,
 	}); err != nil {
 		t.Fatal(err)
 	}

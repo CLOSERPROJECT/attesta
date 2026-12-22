@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 // Repro: approve org creation → platform admin deletes the org → founder requests again.
@@ -33,7 +35,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	}
 
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	idp := newLifecycleIdentityStore(founder)
 
 	server := &Server{
@@ -157,7 +159,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	idp := newLifecycleIdentityStore(founder)
 	idp.DeleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
 		idp.mu.Lock()

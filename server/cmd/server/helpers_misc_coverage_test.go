@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHelperCoverageBranches(t *testing.T) {
@@ -53,7 +55,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 		},
 		now: func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	rec := httptest.NewRecorder()
 
 	server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{Invite: " invite failed "})
@@ -68,7 +70,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	broken := &Server{
 		authorizer: fakeAuthorizer{}, tmpl: template.Must(template.New("broken").Parse(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`)), now: func() time.Time { return now }}
 	errRec := httptest.NewRecorder()
-	broken.affiliation = testAffiliation(broken, newAffiliationMemoryStore())
+	broken.affiliation = testAffiliation(broken, affiliation.NewMemoryStore())
 	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if errRec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", errRec.Code, http.StatusInternalServerError)

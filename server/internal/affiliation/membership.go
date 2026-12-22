@@ -1,4 +1,4 @@
-package main
+package affiliation
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 // On success, remaining Org admins are emailed (log-and-continue on mail failure).
 func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret string, user identity.User) error {
 	if !a.IsAffiliated(user) {
-		return ErrAffiliationNotAffiliated
+		return ErrNotAffiliated
 	}
 
 	current, err := a.identity.GetCurrentUser(ctx, sessionSecret)
@@ -26,7 +26,7 @@ func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret strin
 		return identity.ErrUnauthorized
 	}
 	if !a.IsAffiliated(current) {
-		return ErrAffiliationNotAffiliated
+		return ErrNotAffiliated
 	}
 
 	orgSlug := strings.TrimSpace(current.OrgSlug)
@@ -38,7 +38,7 @@ func (a *Affiliation) LeaveOrganization(ctx context.Context, sessionSecret strin
 		}
 		orgUsers = users
 		if decision := CanLeaveOrganization(true, CountOrgAdmins(users)); !decision.Allowed {
-			return ErrAffiliationSoleOrgAdmin
+			return ErrSoleOrgAdmin
 		}
 	} else if listErr == nil {
 		orgUsers = users
@@ -89,7 +89,7 @@ func (a *Affiliation) notifyMemberLeft(ctx context.Context, orgSlug string, leav
 		leaverEmail = strings.TrimSpace(leaver.ID)
 	}
 	a.notify(ctx, mail.Message{
-		Kind:    MailKindMemberLeft,
+		Kind:    mailKindMemberLeft,
 		To:      to,
 		Subject: "Member left: " + orgName,
 		Body: fmt.Sprintf(

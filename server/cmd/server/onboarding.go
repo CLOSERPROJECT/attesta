@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -90,7 +92,7 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 	switch intent {
 	case "accept_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
-		if _, err := aff.AcceptInvitation(r.Context(), InvitationAccept{
+		if _, err := aff.AcceptInvitation(r.Context(), affiliation.InvitationAccept{
 			User:         identityUser,
 			MembershipID: membershipID,
 			RedirectURL:  inviteRedirectURL(r),
@@ -484,7 +486,7 @@ func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *h
 }
 
 func requestableRoles(org identity.Org) []Role {
-	org.Roles = RequestableJoinRoles(org)
+	org.Roles = affiliation.RequestableJoinRoles(org)
 	return rolesFromIdentityOrg(org)
 }
 
@@ -536,19 +538,19 @@ func mapAffiliationFormErrorKey(err error, keys affiliationFormErrorKeys) string
 	switch {
 	case err == nil:
 		return ""
-	case keys.AlreadyAffiliated != "" && errors.Is(err, ErrAffiliationAlreadyAffiliated):
+	case keys.AlreadyAffiliated != "" && errors.Is(err, affiliation.ErrAlreadyAffiliated):
 		return keys.AlreadyAffiliated
-	case keys.PendingExists != "" && errors.Is(err, ErrAffiliationPendingExists):
+	case keys.PendingExists != "" && errors.Is(err, affiliation.ErrPendingExists):
 		return keys.PendingExists
-	case keys.NotFound != "" && errors.Is(err, ErrAffiliationNotFound):
+	case keys.NotFound != "" && errors.Is(err, affiliation.ErrNotFound):
 		return keys.NotFound
-	case keys.NotPending != "" && errors.Is(err, ErrAffiliationNotPending):
+	case keys.NotPending != "" && errors.Is(err, affiliation.ErrNotPending):
 		return keys.NotPending
-	case keys.InvalidRoles != "" && errors.Is(err, ErrAffiliationInvalidRoles):
+	case keys.InvalidRoles != "" && errors.Is(err, affiliation.ErrInvalidRoles):
 		return keys.InvalidRoles
-	case keys.InvalidName != "" && errors.Is(err, ErrAffiliationInvalidName):
+	case keys.InvalidName != "" && errors.Is(err, affiliation.ErrInvalidName):
 		return keys.InvalidName
-	case keys.OrganizationSlugExists != "" && errors.Is(err, ErrAffiliationOrganizationSlugExists):
+	case keys.OrganizationSlugExists != "" && errors.Is(err, affiliation.ErrOrganizationSlugExists):
 		return keys.OrganizationSlugExists
 	default:
 		return keys.Default

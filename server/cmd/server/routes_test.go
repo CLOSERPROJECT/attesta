@@ -24,6 +24,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -639,18 +641,18 @@ func appUnderTest(t *testing.T) routesApp {
 
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 	server := &Server{
 		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},
 		store: store, tmpl: parseTestTemplates(t), catalogs: loadTestCatalogs(t),
 		enforceAuth: true, now: func() time.Time { return now },
 	}
 	seedPlatformAdminTaxonomy(t, store)
-	_, joinErr := requests.InsertJoinRequest(t.Context(), JoinRequest{
-		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: now,
+	_, joinErr := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
+		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", Status: affiliation.StatusPending, CreatedAt: now,
 	})
-	_, foundErr := requests.InsertOrganizationCreationRequest(t.Context(), OrganizationCreationRequest{
-		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", Status: AffiliationStatusPending, CreatedAt: now,
+	_, foundErr := requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{
+		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", Status: affiliation.StatusPending, CreatedAt: now,
 	})
 	if err := errors.Join(joinErr, foundErr); err != nil {
 		t.Fatal(err)

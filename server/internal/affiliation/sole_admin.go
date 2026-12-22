@@ -1,4 +1,4 @@
-package main
+package affiliation
 
 import "github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
@@ -9,8 +9,8 @@ type PolicyDecision struct {
 }
 
 const (
-	reasonSoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
-	reasonSoleOrgAdminLeave  = "admin_policy_sole_org_admin_leave"
+	ReasonSoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
+	ReasonSoleOrgAdminLeave  = "admin_policy_sole_org_admin_leave"
 )
 
 // CountOrgAdmins returns how many non-platform-admin users hold Org admin standing.
@@ -29,7 +29,7 @@ func CountOrgAdmins(users []identity.User) int {
 
 func CanChangeOrgAdmin(targetIsAdmin, wantAdmin bool, otherAdminCount int) PolicyDecision {
 	if targetIsAdmin && !wantAdmin && otherAdminCount == 0 {
-		return PolicyDecision{Reason: reasonSoleOrgAdminDemote}
+		return PolicyDecision{Reason: ReasonSoleOrgAdminDemote}
 	}
 	return PolicyDecision{Allowed: true}
 }
@@ -39,7 +39,7 @@ func CanLeaveOrganization(isOrgAdmin bool, adminCount int) PolicyDecision {
 		return PolicyDecision{Allowed: true}
 	}
 	if adminCount < 2 {
-		return PolicyDecision{Reason: reasonSoleOrgAdminLeave}
+		return PolicyDecision{Reason: ReasonSoleOrgAdminLeave}
 	}
 	return PolicyDecision{Allowed: true}
 }

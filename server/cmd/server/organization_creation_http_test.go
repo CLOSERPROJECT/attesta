@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -128,13 +130,13 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	requests := affiliation.NewMemoryStore()
+	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "newbie@example.com",
 		ProposedName:    "Fresh Org",
 		ProposedSlug:    "fresh-org",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -186,24 +188,24 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
+	requests := affiliation.NewMemoryStore()
 
-	approveReq, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	approveReq, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-approve",
 		RequesterEmail:  "approve@example.com",
 		ProposedName:    "Approve Org",
 		ProposedSlug:    "approve-org",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
 	}
-	rejectReq, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	rejectReq, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-reject",
 		RequesterEmail:  "reject@example.com",
 		ProposedName:    "Reject Org",
 		ProposedSlug:    "reject-org",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 	})
 	if err != nil {
 		t.Fatalf("insert reject request: %v", err)
@@ -266,7 +268,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		t.Fatalf("approve wiring createdName=%q stampedUserID=%q", createdName, stampedUserID)
 	}
 	loadedApprove, err := requests.LoadOrganizationCreationRequestByID(context.Background(), approveReq.ID)
-	if err != nil || loadedApprove == nil || loadedApprove.Status != AffiliationStatusApproved {
+	if err != nil || loadedApprove == nil || loadedApprove.Status != affiliation.StatusApproved {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
 
@@ -283,7 +285,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		t.Fatalf("reject location = %q", loc)
 	}
 	loadedReject, err := requests.LoadOrganizationCreationRequestByID(context.Background(), rejectReq.ID)
-	if err != nil || loadedReject == nil || loadedReject.Status != AffiliationStatusRejected || loadedReject.RejectReason != "duplicate brand" {
+	if err != nil || loadedReject == nil || loadedReject.Status != affiliation.StatusRejected || loadedReject.RejectReason != "duplicate brand" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}
 }

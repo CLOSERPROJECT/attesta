@@ -18,6 +18,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
 func TestPopulateAttentionNilSafe(t *testing.T) {
@@ -36,7 +38,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
+			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,
@@ -56,7 +58,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
+			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,
@@ -75,8 +77,8 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 	})
 
 	t.Run("stage catalog down keeps the join mark", func(t *testing.T) {
-		requests := newAffiliationMemoryStore()
-		if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
+		requests := affiliation.NewMemoryStore()
+		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
 			t.Fatal(err)
 		}
 		server := &Server{identity: &identitytest.Store{}, store: NewMemoryStore()}
@@ -120,7 +122,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
@@ -134,13 +136,13 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "waiter-1",
 		RequesterEmail:  "waiter@example.com",
 		OrgSlug:         "acme",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -227,14 +229,14 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -281,14 +283,14 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "founder-1",
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "New Co",
 		ProposedSlug:    "new-co",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -326,7 +328,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	emptyStore.affiliation = testAffiliation(emptyStore, newAffiliationMemoryStore())
+	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
 	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
@@ -337,13 +339,13 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-attention"
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	saved, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -484,7 +486,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 		tmpl:       parseTestTemplates(t),
 		authorizer: fakeAuthorizer{},
 	}
-	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	stage := org.Scope{Org: "acme", Stream: "weighing"}
 	putStage(t, server, stage, testStage{Title: "Weighing"})
 	putItems(t, server, stage, "I-1")
@@ -507,13 +509,13 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	sessionID := "session-your-turn"
 
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "org1",
 		RoleSlugs:       []string{"dep1"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -629,13 +631,13 @@ func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
 func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
@@ -683,13 +685,13 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	requests := affiliation.NewMemoryStore()
+	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "founder-1",
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Org",
 		ProposedSlug:    "fresh-org",
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -895,14 +897,14 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
-	requests := newAffiliationMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "user-waiting",
 		RequesterEmail:  "waiting@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
+		Status:          affiliation.StatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
