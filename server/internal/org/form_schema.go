@@ -127,7 +127,10 @@ func adaptSchema(node map[string]any, at string) error {
 	// In draft 7 the library ignores what stands beside a $ref; Ajv checks it. The $ref moves, so
 	// that pointers to the other keywords still hold.
 	if ref, ok := node["$ref"]; ok && len(node) > 1 {
-		all, _ := node["allOf"].([]any)
+		all, isList := node["allOf"].([]any)
+		if !isList && hasKey(node, "allOf") {
+			return fmt.Errorf("%s.allOf must be a list", at)
+		}
 		node["allOf"] = append(all, map[string]any{"$ref": ref})
 		delete(node, "$ref")
 	}

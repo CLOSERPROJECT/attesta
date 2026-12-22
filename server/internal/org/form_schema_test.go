@@ -106,6 +106,7 @@ func TestFormSchemaThatCannotBeChecked(t *testing.T) {
 		"$data inside a branch":      {map[string]any{"anyOf": []any{property(map[string]any{"minimum": data(3.0)})}}, "schema.anyOf[0].properties.a.minimum"},
 		"a keyword of a wrong type":  {property(map[string]any{"minimum": "3"}), "minimum"},
 		"a pattern Go cannot read":   {property(map[string]any{"pattern": "(?=x)"}), "pattern"},
+		"a $ref and a broken allOf":  {property(map[string]any{"$ref": "#", "allOf": map[string]any{"maximum": 5.0}}), "schema.properties.a.allOf"},
 		"a reference to a file":      {property(map[string]any{"$ref": "file:///etc/hosts"}), "file"},
 		"a reference to the network": {property(map[string]any{"$ref": "https://example.com/s.json"}), "https"},
 	} {
