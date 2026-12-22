@@ -13,10 +13,12 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
-	admin := &AccountUser{
+	admin := &access.User{
 		IdentityUserID: "owner",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",
@@ -64,7 +66,7 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 
 func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
-	admin := &AccountUser{
+	admin := &access.User{
 		IdentityUserID: "owner",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",

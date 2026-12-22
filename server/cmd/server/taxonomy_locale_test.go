@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 var categoryNameInput = regexp.MustCompile(`<input id="categories-editor-name" name="(name_[a-z]+)" type="text" lang="[a-z]+" value="([^"]*)"`)
@@ -27,7 +29,7 @@ func nameField(t *testing.T, p shownPage) string {
 
 func (b *adminStreamsBench) submit(target string, form url.Values) shownPage {
 	b.Helper()
-	rec := b.do(http.MethodPost, target, platformAdminSessionValue(), form)
+	rec := b.do(http.MethodPost, target, access.PlatformAdminSessionValue(), form)
 	if rec.Code != http.StatusOK {
 		b.Fatalf("POST %s = %d: %s", target, rec.Code, rec.Body)
 	}

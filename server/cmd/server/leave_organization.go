@@ -8,9 +8,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user, session := visitor.User, visitor.Session
 	sessionSecret := ""
 	if session != nil {
@@ -18,14 +20,14 @@ func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor V
 	}
 	if sessionSecret == "" {
 		var err error
-		sessionSecret, err = sessionSecretFromRequest(r)
+		sessionSecret, err = access.SessionSecret(r)
 		if err != nil {
 			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for leave organization")
 			return
 		}
 	}
 
-	err := s.affiliation.Leave(r.Context(), sessionSecret, identityUserForAffiliation(user))
+	err := s.affiliation.Leave(r.Context(), sessionSecret, access.ForAffiliation(user))
 	switch {
 	case err == nil:
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
@@ -34,7 +36,7 @@ func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor V
 	case errors.Is(err, affiliation.ErrNotAffiliated):
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 	default:
-		page.LogError(r, err, "failed to leave organization for user %s", identityUserForAffiliation(user).ID)
+		page.LogError(r, err, "failed to leave organization for user %s", access.ForAffiliation(user).ID)
 		redirectHomeWithError(w, r, "home_leave_failed")
 	}
 }

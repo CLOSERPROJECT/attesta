@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestRemovedRoutesAnswerNotFound(t *testing.T) {
@@ -18,20 +20,20 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 	}
 
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
-	user := func(email, orgSlug string, roles ...string) AccountUser {
-		return AccountUser{
+	user := func(email, orgSlug string, roles ...string) access.User {
+		return access.User{
 			Email: email, OrgSlug: orgSlug, RoleSlugs: roles,
 			Status: "active",
 		}
 	}
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		"org-admin":    user("admin@feragame.test", "feragame", "org-admin", "administration"),
 		"member":       user("line@feragame.test", "feragame", "line"),
 		"other-org":    user("member@other.test", "other", "administration"),
 		"unaffiliated": user("new@attesta.test", ""),
 	})
 	sessions := map[string]string{
-		"platform admin": platformAdminSessionValue(),
+		"platform admin": access.PlatformAdminSessionValue(),
 		"org admin":      "org-admin",
 		"member":         "member",
 		"other org":      "other-org",

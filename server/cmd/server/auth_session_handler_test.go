@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 type loginStatusError struct {
@@ -258,8 +260,8 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	if len(cookies) == 0 || cookies[0].Name != "attesta_session" {
 		t.Fatalf("expected attesta_session cookie, got %#v", cookies)
 	}
-	if cookies[0].Value != platformAdminSessionValue() {
-		t.Fatalf("session cookie value = %q, want %q", cookies[0].Value, platformAdminSessionValue())
+	if cookies[0].Value != access.PlatformAdminSessionValue() {
+		t.Fatalf("session cookie value = %q, want %q", cookies[0].Value, access.PlatformAdminSessionValue())
 	}
 }
 
@@ -313,7 +315,7 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 
 	// Browser-shared legacy name must not authenticate once ports are in use.
 	legacyReq := httptest.NewRequest(http.MethodGet, "http://localhost:15383/admin", nil)
-	legacyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	legacyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	if _, err := server.guards().Visitor(legacyReq); err == nil {
 		t.Fatal("expected legacy attesta_session cookie to be ignored on a port-scoped host")
 	}
@@ -385,7 +387,7 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 		now: time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -431,7 +433,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 

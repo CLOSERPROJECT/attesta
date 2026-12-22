@@ -8,9 +8,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
@@ -40,7 +42,7 @@ func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visito
 	s.renderStreamDashboard(w, r, view)
 }
 
-func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
 	instanceID := strings.TrimSpace(r.PathValue("instance"))
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
@@ -69,7 +71,7 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 	}
 }
 
-func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUser, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
+func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *access.User, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
 	op := org.OperatorIdentity{Org: orgSlug}
 	focus, err := org.TimelineInstance(instanceID)
 	if err != nil {
@@ -82,7 +84,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
 
-	base := s.site.BaseFor(r, admin.person(), "process_body")
+	base := s.site.BaseFor(r, admin.Person(), "process_body")
 	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	return ProcessPageView{
 		Base: base,

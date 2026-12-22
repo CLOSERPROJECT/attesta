@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
@@ -29,7 +31,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 
 	ownerSession := "org-discovery-owner"
 	otherSession := "org-discovery-other"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		ownerSession: {
 			Email: "owner@example.com", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -79,14 +81,14 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	}
 	seedOrgDemo(t, server)
 	sessionID := "org-single-stream"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		sessionID: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 	})
 
-	items, err := server.listDiscoveryStreams(t.Context(), &AccountUser{
+	items, err := server.listDiscoveryStreams(t.Context(), &access.User{
 		OrgSlug: "feragame", RoleSlugs: []string{"administration"}, Status: "active",
 	})
 	if err != nil {
@@ -133,7 +135,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" || cfg.Stream.History == nil {
 		t.Fatalf("seed stream/history = %#v", cfg.Stream)
 	}
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		orgDashboardSession: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
@@ -383,7 +385,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 
 	adminSession := "org-play-admin"
 	lineSession := "org-play-line"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		adminSession: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -440,7 +442,7 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	now := server.now()
 	// Both hold the role that starts the stage: only the Organization is missing.
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		"other-org": {
 			Email: "x@other.test", OrgSlug: "other-org",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -467,7 +469,7 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 	}
 	stage := "/my/streams/pv-recovery"
 	for name, session := range map[string]string{
-		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": platformAdminSessionValue(),
+		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": access.PlatformAdminSessionValue(),
 	} {
 		for _, tc := range []struct{ method, path string }{
 			{http.MethodGet, stage + "/"},

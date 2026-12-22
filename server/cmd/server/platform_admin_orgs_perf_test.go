@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
@@ -59,7 +61,7 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	if hydratedCalls.Load() != 0 {
 		t.Fatalf("hydratedCalls = %d", hydratedCalls.Load())
@@ -168,7 +170,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 	idp := identity.New(identity.Config{Endpoint: appwriteAPI.URL + "/v1", ProjectID: "project-1", APIKey: "api-key-1"}, appwriteAPI.Client())
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	_ = server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	_ = server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	// 1 list page + 12 list memberships by team ID = 13 (no slug GETs, no user calls)
 	if userRequests.Load() != 0 {
@@ -200,7 +202,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 	}
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
+	view := server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}
@@ -236,7 +238,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	}
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if seenTeamID != "hashed-team-id" {
 		t.Fatalf("seenTeamID = %q", seenTeamID)
 	}

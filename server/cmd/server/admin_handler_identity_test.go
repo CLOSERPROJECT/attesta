@@ -20,6 +20,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestRenderPlatformAdmin(t *testing.T) {
@@ -38,7 +40,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
+		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -77,7 +79,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 
-		view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+		view := server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 		if len(view.Organizations) != 3 {
 			t.Fatalf("organizations = %#v", view.Organizations)
 		}
@@ -112,7 +114,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdminResults(rec, req, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
+		server.renderPlatformAdminResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 "+paConfirmationOrganizationUpdated) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -134,7 +136,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -151,7 +153,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -172,7 +174,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now: func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -193,7 +195,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now: func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -207,7 +209,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("non platform admin is forbidden", func(t *testing.T) {
-		user := AccountUser{
+		user := access.User{
 			Email:     "member@example.com",
 			RoleSlugs: []string{"org-admin"},
 			OrgSlug:   "acme",
@@ -215,7 +217,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		}
 		server := &Server{
 			authorizer: fakeAuthorizer{},
-			identity:   testIdentityForSessions(now, map[string]AccountUser{"session-member": user}),
+			identity:   testIdentityForSessions(now, map[string]access.User{"session-member": user}),
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
@@ -267,7 +269,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -322,7 +324,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", &body)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -380,7 +382,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader("name=Fresh+Org&invite_email=owner%40example.com"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -422,7 +424,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations?q=acme", nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", "platform-admin-results")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -437,7 +439,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 
 	t.Run("logo handler streams file", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -496,7 +498,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		form.Set("name", "Acme Updated")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -544,7 +546,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		form.Set("org_slug", "acme")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -579,7 +581,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -596,7 +598,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		server := &Server{
 			authorizer: fakeAuthorizer{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -610,7 +612,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		server := &Server{
 			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/unknown", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -625,7 +627,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(""))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -649,7 +651,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -663,7 +665,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		server := &Server{
 			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -689,7 +691,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -767,7 +769,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	form.Set("email", "owner@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -848,7 +850,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	form.Set("email", "new-owner@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -919,7 +921,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	form.Set("email", "member@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -975,7 +977,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "member@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1016,7 +1018,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1034,7 +1036,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("org_slug", "acme")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1052,7 +1054,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1079,7 +1081,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1110,7 +1112,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1151,7 +1153,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1195,7 +1197,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1261,7 +1263,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -1308,7 +1310,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1338,7 +1340,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1387,7 +1389,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1439,7 +1441,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -2405,12 +2407,12 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 	if got := pagetest.SiteOf("").InviteURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); got != "https://app.example/invite/accept" {
 		t.Fatalf("configured invite redirect = %q", got)
 	}
-	if _, err := sessionSecretFromRequest(httptest.NewRequest(http.MethodGet, "/", nil)); err == nil {
+	if _, err := access.SessionSecret(httptest.NewRequest(http.MethodGet, "/", nil)); err == nil {
 		t.Fatal("expected missing cookie error")
 	}
 	reqEmpty := httptest.NewRequest(http.MethodGet, "/", nil)
 	reqEmpty.AddCookie(&http.Cookie{Name: "attesta_session", Value: "   "})
-	if _, err := sessionSecretFromRequest(reqEmpty); !errors.Is(err, identity.ErrUnauthorized) {
+	if _, err := access.SessionSecret(reqEmpty); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Fatalf("empty cookie error = %v", err)
 	}
 
@@ -2958,7 +2960,7 @@ func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 		},
 		now: func() time.Time { return now },
 	}
-	admin := &AccountUser{IdentityUserID: "owner", Email: "owner@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
+	admin := &access.User{IdentityUserID: "owner", Email: "owner@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
 	gotOrg, roles, users, invites, err := server.loadOrgAdminState(t.Context(), admin, "acme-org")
 	if err != nil {
 		t.Fatalf("loadOrgAdminState error: %v", err)

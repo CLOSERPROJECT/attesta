@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 )
 
 func TestAccountUserFromIdentity(t *testing.T) {
-	user := accountUserFromIdentity(identity.User{
+	user := FromIdentity(identity.User{
 		ID:            "user-1",
 		Email:         "legacy@example.com",
 		OrgSlug:       "acme",
@@ -24,7 +24,7 @@ func TestAccountUserFromIdentity(t *testing.T) {
 		t.Fatalf("EmailVerified = %#v, want true", user.EmailVerified)
 	}
 
-	unverified := accountUserFromIdentity(identity.User{
+	unverified := FromIdentity(identity.User{
 		ID:            "user-2",
 		Email:         "new@example.com",
 		EmailVerified: false,
@@ -37,72 +37,72 @@ func TestAccountUserFromIdentity(t *testing.T) {
 func TestLanding(t *testing.T) {
 	cases := []struct {
 		name string
-		user *AccountUser
+		user *User
 		next string
 		want string
 	}{
 		{name: "nil user", user: nil, want: page.VerifyEmailPath},
 		{
 			name: "unverified goes verify",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: false},
+			user: &User{Email: "u@example.com", EmailVerified: false},
 			next: page.HomePath,
 			want: page.VerifyEmailPath,
 		},
 		{
 			name: "unaffiliated empty next goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
+			user: &User{Email: "u@example.com", EmailVerified: true},
 			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated app home goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
+			user: &User{Email: "u@example.com", EmailVerified: true},
 			next: page.HomePath,
 			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated app home slash goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
+			user: &User{Email: "u@example.com", EmailVerified: true},
 			next: page.HomePath + "/",
 			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated explicit next wins",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
+			user: &User{Email: "u@example.com", EmailVerified: true},
 			next: "/my/streams/workflow/",
 			want: "/my/streams/workflow/",
 		},
 		{
 			name: "affiliated empty next goes home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
+			user: &User{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
 			want: page.HomePath,
 		},
 		{
 			name: "affiliated app home stays home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
+			user: &User{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
 			next: page.HomePath,
 			want: page.HomePath,
 		},
 		{
 			name: "affiliated explicit next wins",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
+			user: &User{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
 			next: "/admin/organizations",
 			want: "/admin/organizations",
 		},
 		{
 			name: "unsafe next unaffiliated goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
+			user: &User{Email: "u@example.com", EmailVerified: true},
 			next: "https://evil.example/",
 			want: page.OnboardingPath,
 		},
 		{
 			name: "unsafe next affiliated goes home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
+			user: &User{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
 			next: "https://evil.example/",
 			want: page.HomePath,
 		},
 		{
 			name: "platform admin unverified unaffiliated goes onboarding",
-			user: &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true, EmailVerified: false},
+			user: &User{Email: "admin@example.com", IsPlatformAdmin: true, EmailVerified: false},
 			want: page.OnboardingPath,
 		},
 	}
@@ -121,13 +121,13 @@ func TestMayUseApp(t *testing.T) {
 	}
 	cases := []struct {
 		name string
-		user AccountUser
+		user User
 		want bool
 	}{
-		{name: "platform admin unverified", user: AccountUser{IsPlatformAdmin: true, EmailVerified: false}, want: true},
-		{name: "platform admin default", user: AccountUser{IsPlatformAdmin: true}, want: true},
-		{name: "verified", user: AccountUser{EmailVerified: true}, want: true},
-		{name: "unverified", user: AccountUser{EmailVerified: false}, want: false},
+		{name: "platform admin unverified", user: User{IsPlatformAdmin: true, EmailVerified: false}, want: true},
+		{name: "platform admin default", user: User{IsPlatformAdmin: true}, want: true},
+		{name: "verified", user: User{EmailVerified: true}, want: true},
+		{name: "unverified", user: User{EmailVerified: false}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -139,10 +139,10 @@ func TestMayUseApp(t *testing.T) {
 }
 
 func TestUserIsOrgAdmin(t *testing.T) {
-	if userIsOrgAdmin(nil) {
+	if UserIsOrgAdmin(nil) {
 		t.Error("nobody is no Organization admin")
 	}
-	if !userIsOrgAdmin(&AccountUser{RoleSlugs: []string{"org_admin"}}) {
+	if !UserIsOrgAdmin(&User{RoleSlugs: []string{"org_admin"}}) {
 		t.Error("the role org_admin should count")
 	}
 }

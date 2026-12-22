@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
@@ -26,7 +28,7 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -71,7 +73,7 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -96,7 +98,7 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -122,7 +124,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 
 	for _, path := range []string{"/admin/orgs", "/admin/orgs/", "/admin/orgs/logo/x"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
@@ -148,7 +150,7 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

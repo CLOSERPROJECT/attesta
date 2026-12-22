@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const (
@@ -61,7 +63,7 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 		orgDPPs:    store,
 		now:        func() time.Time { return now },
 	}
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		memberSession: {Email: "m@lab-a.test", OrgSlug: "lab-a", Status: "active"},
 		otherSession:  {Email: "o@elsewhere.test", OrgSlug: "elsewhere", Status: "active"},
 	})
@@ -101,7 +103,7 @@ func TestOrgDPPPageShowsInputsToAnonymousButNotUsedIn(t *testing.T) {
 
 func TestOrgDPPPageUsedInVisibleToOrgMemberAndPlatformAdmin(t *testing.T) {
 	server, recs := chainTestServer(t)
-	for name, session := range map[string]string{"member": memberSession, "platform admin": platformAdminSessionValue()} {
+	for name, session := range map[string]string{"member": memberSession, "platform admin": access.PlatformAdminSessionValue()} {
 		body := getChainPage(server, recs["E"].DigitalLink, session).Body.String()
 		if !strings.Contains(body, `id="dpp-used-in"`) || !strings.Contains(body, recs["R1"].DigitalLink) || !strings.Contains(body, recs["R2"].DigitalLink) {
 			t.Fatalf("%s must see consumers:\n%s", name, body)
@@ -121,7 +123,7 @@ func TestOrgDPPPageUsedInVisibleToOrgMemberAndPlatformAdmin(t *testing.T) {
 
 func TestOrgDPPPageShowsEmptyUsedInToMember(t *testing.T) {
 	server, recs := chainTestServer(t)
-	body := getChainPage(server, recs["M"].DigitalLink, platformAdminSessionValue()).Body.String()
+	body := getChainPage(server, recs["M"].DigitalLink, access.PlatformAdminSessionValue()).Body.String()
 	if !strings.Contains(body, `id="dpp-used-in"`) || !strings.Contains(body, "No Passport uses this one yet.") {
 		t.Fatalf("platform admin sees the empty Used in state:\n%s", body)
 	}
@@ -170,7 +172,7 @@ func TestOrgDPPChainJSONUpIsPublicDownIsGated(t *testing.T) {
 			t.Fatalf("member of lab-a must not see lab-b's consumers: %#v", c)
 		}
 	}
-	got = decodeChain(t, getChainPage(server, down+"&depth=2", platformAdminSessionValue()))
+	got = decodeChain(t, getChainPage(server, down+"&depth=2", access.PlatformAdminSessionValue()))
 	if len(got.Root.Children) != 2 || len(got.Root.Children[0].Children)+len(got.Root.Children[1].Children) != 2 {
 		t.Fatalf("platform admin must see both levels: %#v", got)
 	}
@@ -183,7 +185,7 @@ func TestOrgDPPChainDownShowsConsumersOnlyOfNodesTheViewerMaySee(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := server.now()
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		"b-member": {Email: "b@lab-b.test", OrgSlug: "lab-b", Status: "active"},
 		"c-member": {Email: "c@lab-c.test", OrgSlug: "lab-c", Status: "active"},
 	})

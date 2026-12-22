@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
@@ -56,12 +58,12 @@ func TestAffiliationOrganizationCreationErrorKey(t *testing.T) {
 func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-page-zero"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-page-zero",
 		Email:          "zero@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	var seenOffset int
 	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		seenOffset = opts.Offset
@@ -89,7 +91,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+		identity:   testIdentityForSessions(now, map[string]access.User{}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -104,7 +106,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 
 	// The guard always brings a session, so only a direct call gets here without one.
 	bare := httptest.NewRecorder()
-	onboardingPages{server}.Leave(bare, req, Verified{Visitor{User: &AccountUser{}}})
+	onboardingPages{server}.Leave(bare, req, access.Verified{Visitor: access.Visitor{User: &access.User{}}})
 	if bare.Code != http.StatusUnauthorized {
 		t.Fatalf("empty session status=%d body=%q", bare.Code, bare.Body.String())
 	}
@@ -113,7 +115,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+		identity:   testIdentityForSessions(now, map[string]access.User{}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -152,7 +154,7 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
 		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {

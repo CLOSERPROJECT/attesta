@@ -6,9 +6,11 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s adminPages) Categories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) Categories(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	s.renderCategoriesEditor(w, r, visitor.User, "", "", nil)
 }
 
@@ -36,14 +38,14 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 }
 
 // refuseCategoriesForm gives the form back, in English when English is what is missing.
-func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *AccountUser, errKey string, form *CategoriesEditorForm) {
+func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *access.User, errKey string, form *CategoriesEditorForm) {
 	if errKey == adminTextErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
 		form.locale = localized.Primary
 	}
 	s.renderCategoriesEditor(w, r, admin, "", errKey, form)
 }
 
-func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	admin := visitor.User
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
@@ -88,7 +90,7 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 	}
 }
 
-func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	admin, parentSlug := visitor.User, strings.TrimSpace(r.PathValue("category"))
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
@@ -133,14 +135,14 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, admin *AccountUser, confirmation, formErr string, formState *CategoriesEditorForm) {
+func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, admin *access.User, confirmation, formErr string, formState *CategoriesEditorForm) {
 	editor, err := s.buildCategoriesEditorView(r.Context(), r.URL.Query(), page.Language(r), formErr, confirmation, formState)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load categories editor", err, "failed to load platform admin categories")
 		return
 	}
 	view := PlatformAdminView{
-		Base:             s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:             s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:      "categories",
 		CategoriesEditor: editor,
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("categories"),

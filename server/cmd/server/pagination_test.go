@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
@@ -33,7 +35,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(
 		nil,
-		&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true},
+		&access.User{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",
 		PlatformAdminErrors{SearchQuery: "ac", Page: 2},
 	)
@@ -86,7 +88,7 @@ func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	rec := httptest.NewRecorder()
-	view, ok := server.buildOnboardingJoinView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "acme", "", 1)
+	view, ok := server.buildOnboardingJoinView(rec, req, &access.User{IdentityUserID: "u"}, "", "acme", "", 1)
 	if !ok {
 		t.Fatal("expected buildOnboardingJoinView ok")
 	}

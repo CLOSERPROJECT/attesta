@@ -13,17 +13,19 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-invite-admin-labels"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "user-invitee",
 		Email:          "invitee@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: account})
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return []identity.Membership{
 			{ID: "m-admin-only", TeamID: "t1", OrgSlug: "acme", OrgName: "Acme", UserID: userID, IsOrgAdmin: true, Confirmed: false, InvitedAt: now},
@@ -58,11 +60,11 @@ func TestBuildOnboardingJoinDialogViewEdges(t *testing.T) {
 	server := &Server{site: testSite(t)}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	rec := httptest.NewRecorder()
-	view, ok := server.buildOnboardingJoinDialogView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "", "q", 0)
+	view, ok := server.buildOnboardingJoinDialogView(rec, req, &access.User{IdentityUserID: "u"}, "", "", "q", 0)
 	if !ok || view.CurrentPage != 1 || view.ErrorKey != "onboarding_error_org_not_found" {
 		t.Fatalf("empty selected = %#v ok=%v", view, ok)
 	}
-	view, ok = server.buildOnboardingJoinDialogView(rec, req, &AccountUser{IdentityUserID: "u"}, "keep me", "", "q", 2)
+	view, ok = server.buildOnboardingJoinDialogView(rec, req, &access.User{IdentityUserID: "u"}, "keep me", "", "q", 2)
 	if !ok || view.ErrorKey != "keep me" || view.CurrentPage != 2 {
 		t.Fatalf("preserve form error = %#v ok=%v", view, ok)
 	}

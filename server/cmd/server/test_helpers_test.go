@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func testTemplates() string {
@@ -49,7 +51,7 @@ func testTemplates() string {
 `
 }
 
-func identityUserFromAccountUser(user AccountUser) identity.User {
+func identityUserFromAccountUser(user access.User) identity.User {
 	orgSlug := strings.TrimSpace(user.OrgSlug)
 	identityUserID := firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email))
 	roleSlugs := make([]string, 0, len(user.RoleSlugs))
@@ -72,7 +74,7 @@ func identityUserFromAccountUser(user AccountUser) identity.User {
 	}
 }
 
-func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *identitytest.Store {
+func testIdentityForSessions(now time.Time, sessions map[string]access.User) *identitytest.Store {
 	return &identitytest.Store{
 		// Default respectEmailVerified=false force-verifies GetCurrentUser so app-flow
 		// fixtures need not set AccountUser.EmailVerified. Tests that need unverified
@@ -96,7 +98,7 @@ func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *id
 
 // testIdentityForSessionsRespectingEmailVerified honors AccountUser.EmailVerified
 // (including false) instead of force-verifying GetCurrentUser.
-func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[string]AccountUser) *identitytest.Store {
+func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[string]access.User) *identitytest.Store {
 	identity := testIdentityForSessions(now, sessions)
 	identity.RespectEmailVerified = true
 	return identity
@@ -114,25 +116,25 @@ func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Sto
 }
 
 type fakeAuthorizer struct {
-	accessDecide func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
+	accessDecide func(user *access.User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }
 
-func (f fakeAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
+func (f fakeAuthorizer) CanAccess(ctx context.Context, user *access.User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 	if f.accessDecide == nil {
 		return fakeCanAccessDecision(user, resourceKind, resourceAttr, action), nil
 	}
 	return f.accessDecide(user, resourceKind, resourceID, resourceAttr, action)
 }
 
-func fakeCanAccessDecision(user *AccountUser, resourceKind string, resourceAttr map[string]interface{}, action string) bool {
+func fakeCanAccessDecision(user *access.User, resourceKind string, resourceAttr map[string]interface{}, action string) bool {
 	if user == nil {
 		return false
 	}
 	switch {
-	case resourceKind == cerbosResourcePlatformAdminConsole && action == cerbosActionAccess:
+	case resourceKind == access.CerbosResourcePlatformAdminConsole && action == access.CerbosActionAccess:
 		return user.IsPlatformAdmin
-	case resourceKind == cerbosResourceOrgAdminConsole && action == cerbosActionAccess:
-		return userIsOrgAdmin(user)
+	case resourceKind == access.CerbosResourceOrgAdminConsole && action == access.CerbosActionAccess:
+		return access.UserIsOrgAdmin(user)
 	default:
 		return false
 	}
@@ -151,12 +153,12 @@ func testMux(server *Server) http.Handler {
 
 // pageFor is what every page says to user. The server gets a site when the test did not
 // bring its own.
-func pageFor(server *Server, user *AccountUser) page.Base {
+func pageFor(server *Server, user *access.User) page.Base {
 	if server.site == nil {
 		server.site = pagetest.SiteOf("")
 	}
 	testMux(server)
-	return server.site.BaseFor(httptest.NewRequest(http.MethodGet, "/", nil), user.person(), "any_body")
+	return server.site.BaseFor(httptest.NewRequest(http.MethodGet, "/", nil), user.Person(), "any_body")
 }
 
 func testAffiliation(server *Server, store affiliation.Store) *affiliation.Affiliation {

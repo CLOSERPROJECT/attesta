@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestTheLanguageLinkLeadsBackToThePage(t *testing.T) {
@@ -38,8 +40,8 @@ func TestStageRowsWhileTheConfigStoreIsDown(t *testing.T) {
 		status int
 		body   string
 	}{
-		myOrgLineSession:            {http.StatusInternalServerError, "failed to load stream\n"},
-		platformAdminSessionValue(): {http.StatusNotFound, "404 page not found\n"},
+		myOrgLineSession:                   {http.StatusInternalServerError, "failed to load stream\n"},
+		access.PlatformAdminSessionValue(): {http.StatusNotFound, "404 page not found\n"},
 	} {
 		for _, request := range []string{
 			"GET /my/streams/pv-recovery",

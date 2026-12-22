@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -77,18 +79,18 @@ type OnboardingJoinView struct {
 	Pagination       page.Pagination
 }
 
-func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	s.renderOnboardingHub(w, r, visitor.User, "")
 }
 
-func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
 		return
 	}
 	intent := strings.TrimSpace(r.FormValue("intent"))
-	identityUser := identityUserForAffiliation(user)
+	identityUser := access.ForAffiliation(user)
 	aff := s.affiliation
 	switch intent {
 	case "accept_invite":
@@ -124,9 +126,9 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 	}
 }
 
-func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey string) {
+func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *access.User, errorKey string) {
 	view := OnboardingHubView{
-		Base:               s.site.BaseFor(r, user.person(), "onboarding_body"),
+		Base:               s.site.BaseFor(r, user.Person(), "onboarding_body"),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
 		WithdrawActionHref: page.OnboardingPath,
@@ -134,7 +136,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		ErrorKey:           strings.TrimSpace(errorKey),
 		Confirmation:       s.site.FlashCode(r, "notice"),
 	}
-	identityUser := identityUserForAffiliation(user)
+	identityUser := access.ForAffiliation(user)
 	aff := s.affiliation
 
 	if invites, err := aff.Invitations(r.Context(), identityUser); err != nil {
@@ -210,7 +212,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
 	shownPage := parsePositiveInt(r.URL.Query().Get("page"), 1)
@@ -221,7 +223,7 @@ func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visito
 	s.renderOnboardingJoin(w, r, user, "", searchQuery, "", shownPage)
 }
 
-func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
@@ -231,7 +233,7 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Ve
 	roles := requestedRoleSlugs(r.Form)
 	searchQuery := strings.TrimSpace(r.FormValue("q"))
 	shownPage := parsePositiveInt(r.FormValue("page"), 1)
-	err := s.affiliation.RequestToJoin(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
+	err := s.affiliation.RequestToJoin(r.Context(), access.ForAffiliation(user), orgSlug, roles)
 	if err != nil {
 		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, shownPage)
 		return
@@ -239,18 +241,18 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Ve
 	http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 }
 
-func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	s.renderOnboardingRequestOrganization(w, r, visitor.User, "", "")
 }
 
-func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
-	err := s.affiliation.RequestOrganization(r.Context(), identityUserForAffiliation(user), name)
+	err := s.affiliation.RequestOrganization(r.Context(), access.ForAffiliation(user), name)
 	if err != nil {
 		s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
 		return
@@ -258,7 +260,7 @@ func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor
 	http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 }
 
-func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {
+func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {
 	view, ok := s.buildOnboardingJoinView(w, r, user, errorKey, searchQuery, selectedOrgSlug, requestedPage)
 	if !ok {
 		return
@@ -272,7 +274,7 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 	}
 }
 
-func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, page int) {
+func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, selectedOrgSlug, searchQuery string, page int) {
 	view, ok := s.buildOnboardingJoinDialogView(w, r, user, errorKey, selectedOrgSlug, searchQuery, page)
 	if !ok {
 		return
@@ -282,7 +284,7 @@ func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, shownPage int) (OnboardingJoinView, bool) {
+func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, selectedOrgSlug, searchQuery string, shownPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
@@ -318,9 +320,9 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	return view, true
 }
 
-func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
+func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		Base:            s.site.BaseFor(r, user.person(), "onboarding_join_body"),
+		Base:            s.site.BaseFor(r, user.Person(), "onboarding_join_body"),
 		BackLink:        BackLinkView{Href: page.OnboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
@@ -422,9 +424,9 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 	return raw
 }
 
-func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
+func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		Base:      s.site.BaseFor(r, user.person(), "onboarding_request_organization_body"),
+		Base:      s.site.BaseFor(r, user.Person(), "onboarding_request_organization_body"),
 		BackLink:  BackLinkView{Href: page.OnboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),

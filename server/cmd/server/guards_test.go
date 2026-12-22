@@ -6,13 +6,15 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestAPICaller(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	guards := NewGuards(testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	guards := access.New(testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		"waiting":  {Email: "waiting@example.com"},
 		"verified": {Email: "verified@example.com", EmailVerified: true},
 	}), nil, nil, func() time.Time { return now })
@@ -25,7 +27,7 @@ func TestAPICaller(t *testing.T) {
 		{"nobody", "", http.StatusUnauthorized, "unauthorized\n"},
 		{"waiting", "", http.StatusForbidden, "email verification required\n"},
 		{"verified", "verified@example.com", http.StatusOK, ""},
-		{platformAdminSessionValue(), "admin@example.com", http.StatusOK, ""},
+		{access.PlatformAdminSessionValue(), "admin@example.com", http.StatusOK, ""},
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/anything", nil)
 		if tc.session != "" {
@@ -44,17 +46,17 @@ func TestAPICaller(t *testing.T) {
 
 func TestOrgAdminGuard(t *testing.T) {
 	now := time.Now().UTC()
-	people := map[string]AccountUser{
+	people := map[string]access.User{
 		"admin":  {OrgSlug: "acme", Email: "admin@example.com", RoleSlugs: []string{"org-admin"}},
 		"member": {OrgSlug: "acme", Email: "member@example.com", RoleSlugs: []string{"qa-reviewer"}},
 		"orphan": {Email: "orphan@example.com", RoleSlugs: []string{"org-admin"}},
 	}
-	cerbosDown := fakeAuthorizer{accessDecide: func(*AccountUser, string, string, map[string]interface{}, string) (bool, error) {
+	cerbosDown := fakeAuthorizer{accessDecide: func(*access.User, string, string, map[string]interface{}, string) (bool, error) {
 		return true, errors.New("down")
 	}}
 	for name, tc := range map[string]struct {
 		session    string
-		authorizer Authorizer
+		authorizer access.Authorizer
 		status     int
 		location   string
 	}{
@@ -87,10 +89,10 @@ func TestPlatformAdminGuard(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	member := AccountUser{Email: "member@example.com", Status: "active"}
+	member := access.User{Email: "member@example.com", Status: "active"}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		identity:   testIdentityForSessions(now, map[string]AccountUser{"session-member": member}),
+		identity:   testIdentityForSessions(now, map[string]access.User{"session-member": member}),
 		now:        func() time.Time { return now },
 	}
 
@@ -105,7 +107,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 
 	t.Run("platform admin allowed", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/organizations" {
@@ -125,11 +127,11 @@ func TestPlatformAdminGuard(t *testing.T) {
 
 	t.Run("nobody while Cerbos does not answer", func(t *testing.T) {
 		down := *server
-		down.authorizer = fakeAuthorizer{accessDecide: func(*AccountUser, string, string, map[string]interface{}, string) (bool, error) {
+		down.authorizer = fakeAuthorizer{accessDecide: func(*access.User, string, string, map[string]interface{}, string) (bool, error) {
 			return true, errors.New("down")
 		}}
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		testMux(&down).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadGateway {

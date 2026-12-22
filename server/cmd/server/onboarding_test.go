@@ -13,18 +13,20 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-hub"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -64,7 +66,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-verified-notice"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
@@ -72,7 +74,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	server := &Server{
 		site:       testSite(t),
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		authorizer: fakeAuthorizer{},
 		now:        func() time.Time { return now },
@@ -109,14 +111,14 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-affiliated"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-2",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -139,14 +141,14 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-pending"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-pending",
 		Email:          "pending@example.com",
 		Status:         "active",
 	}
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
 			return nil, identity.ErrNotFound
@@ -262,13 +264,13 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-unaffiliated"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-home",
 		Email:          "home@example.com",
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -303,12 +305,12 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-forms"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-3",
 		Email:          "joiner@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{}, nil
 	}
@@ -374,12 +376,12 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-invite"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-invitee",
 		Email:          "invitee@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
 			return nil, identity.ErrNotFound
@@ -516,7 +518,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	}
 	server := &Server{
 		authorizer: fakeAuthorizer{}, store: store, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now },
-		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
+		identity: testIdentityForSessions(now, map[string]access.User{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
 	server.affiliation = testAffiliation(server, requests)
 	for _, address := range []string{"/my/onboarding/join", "/my/onboarding/request-organization"} {

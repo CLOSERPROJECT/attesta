@@ -9,6 +9,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func appOrgStreamNewPath(streamKey string) string {
@@ -46,7 +48,7 @@ func (s *Server) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.
 }
 
 // resolveWorkflowForUser finds a stage of the user's own Organization.
-func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *AccountUser) (RuntimeConfig, org.OrgConfig, error) {
+func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *access.User) (RuntimeConfig, org.OrgConfig, error) {
 	streamKey = strings.TrimSpace(streamKey)
 	notFound := fmt.Errorf("workflow %q: %w", streamKey, org.ErrNotFound)
 	if user == nil || user.IsPlatformAdmin || streamKey == "" || strings.Contains(streamKey, "/") {
@@ -66,7 +68,7 @@ func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, u
 	return runtimeConfigFromOrgStream(cfg, orgSlug), cfg, nil
 }
 
-func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {
+func orgStreamIsStartable(user *access.User, cfg org.OrgConfig) bool {
 	if user == nil || user.IsPlatformAdmin {
 		return false
 	}

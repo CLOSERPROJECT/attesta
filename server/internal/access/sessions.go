@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"crypto/sha256"
@@ -18,7 +18,7 @@ import (
 
 // Visitor fails for somebody who is signed out.
 func (g Guards) Visitor(r *http.Request) (Visitor, error) {
-	secret, err := sessionSecretFromRequest(r)
+	secret, err := SessionSecret(r)
 	if err != nil {
 		return Visitor{}, err
 	}
@@ -40,7 +40,7 @@ func (g Guards) Visitor(r *http.Request) (Visitor, error) {
 	if err != nil {
 		return Visitor{}, err
 	}
-	return Visitor{User: accountUserFromIdentity(person), Session: &session}, nil
+	return Visitor{User: FromIdentity(person), Session: &session}, nil
 }
 
 // StartSession signs the visitor in with a session that identity made for them.
@@ -76,7 +76,7 @@ func (g Guards) StartPlatformAdminSession(w http.ResponseWriter, r *http.Request
 
 // EndSession signs the visitor out here even when identity cannot forget the session.
 func (g Guards) EndSession(w http.ResponseWriter, r *http.Request) {
-	secret, err := sessionSecretFromRequest(r)
+	secret, err := SessionSecret(r)
 	if err == nil && g.people != nil && !isPlatformAdminSessionValue(secret) {
 		if err := g.people.DeleteSession(r.Context(), secret); err != nil {
 			page.LogError(r, err, "failed to delete session during logout")
@@ -148,7 +148,7 @@ func clearCookie(w http.ResponseWriter, r *http.Request, name string) {
 
 const platformAdminSessionPrefix = "platform-admin:"
 
-func platformAdminSessionValue() string {
+func PlatformAdminSessionValue() string {
 	email, password, ok := identity.PlatformAdmin()
 	if !ok {
 		return ""
@@ -158,7 +158,7 @@ func platformAdminSessionValue() string {
 }
 
 func isPlatformAdminSessionValue(value string) bool {
-	expected := platformAdminSessionValue()
+	expected := PlatformAdminSessionValue()
 	actual := strings.TrimSpace(value)
 	if expected == "" || actual == "" || len(expected) != len(actual) {
 		return false
@@ -166,12 +166,12 @@ func isPlatformAdminSessionValue(value string) bool {
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(actual)) == 1
 }
 
-func platformAdminAccountUser() *AccountUser {
+func PlatformAdminAccountUser() *User {
 	email, _, ok := identity.PlatformAdmin()
 	if !ok {
 		return nil
 	}
-	return &AccountUser{
+	return &User{
 		Email:           email,
 		IsPlatformAdmin: true,
 		Status:          "active",
@@ -179,7 +179,7 @@ func platformAdminAccountUser() *AccountUser {
 }
 
 func platformAdminUserID() string {
-	if user := platformAdminAccountUser(); user != nil {
+	if user := PlatformAdminAccountUser(); user != nil {
 		email := strings.TrimSpace(user.Email)
 		if email != "" {
 			return "platform-admin:" + email
@@ -190,18 +190,18 @@ func platformAdminUserID() string {
 
 // platformAdminVisitor fails while the server has no Platform Admin.
 func (g Guards) platformAdminVisitor() (Visitor, error) {
-	user := platformAdminAccountUser()
+	user := PlatformAdminAccountUser()
 	if user == nil {
 		return Visitor{}, identity.ErrUnauthorized
 	}
 	return Visitor{User: user, Session: &identity.Session{
-		Secret:    platformAdminSessionValue(),
+		Secret:    PlatformAdminSessionValue(),
 		UserID:    platformAdminUserID(),
 		ExpiresAt: g.now().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
 	}}, nil
 }
 
-func sessionSecretFromRequest(r *http.Request) (string, error) {
+func SessionSecret(r *http.Request) (string, error) {
 	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil {
 		return "", err

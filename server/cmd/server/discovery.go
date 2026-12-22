@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 type StreamDiscoveryItem struct {
@@ -18,7 +20,7 @@ type StreamDiscoveryItem struct {
 	StartAction     string
 }
 
-func (s *Server) listDiscoveryStreams(ctx context.Context, user *AccountUser) ([]StreamDiscoveryItem, error) {
+func (s *Server) listDiscoveryStreams(ctx context.Context, user *access.User) ([]StreamDiscoveryItem, error) {
 	if s == nil || user == nil || user.IsPlatformAdmin {
 		return nil, nil
 	}

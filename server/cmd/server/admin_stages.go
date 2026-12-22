@@ -7,6 +7,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const (
@@ -14,11 +16,11 @@ const (
 	platformStagesResultsTargetID = "platform-admin-stage-results"
 )
 
-func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	s.renderStagesCatalog(w, r, visitor.User)
 }
 
-func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
+func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *access.User) {
 	categories, stages, err := s.adminStageCatalog(r.Context(), page.Language(r))
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
@@ -38,7 +40,7 @@ func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, adm
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		Base:          s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:          s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:   "stages",
 		StreamCatalog: streamCatalog,
 		Breadcrumbs:   buildPlatformAdminBreadcrumbs("stages"),

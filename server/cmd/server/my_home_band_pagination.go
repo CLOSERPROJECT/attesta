@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const myHomeBandPageSize = 5
@@ -174,7 +176,7 @@ func (s *Server) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta m
 	}
 }
 
-func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -188,7 +190,7 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor Ver
 	s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
 }
 
-func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -202,7 +204,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor Ver
 	s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
 }
 
-func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -216,7 +218,7 @@ func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor
 	s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
 }
 
-func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}

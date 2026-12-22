@@ -11,6 +11,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const appMountPath = "/app"
@@ -25,7 +27,7 @@ func appBuildDir() string {
 	return filepath.Join("..", "app", "build")
 }
 
-func (s *Server) appSPA(w http.ResponseWriter, r *http.Request, _ Verified) {
+func (s *Server) appSPA(w http.ResponseWriter, r *http.Request, _ access.Verified) {
 	if s.appDevServer != "" {
 		s.proxyAppDev(w, r)
 		return

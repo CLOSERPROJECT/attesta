@@ -6,11 +6,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor Verified) {
+func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
-	if !affiliation.IsAffiliated(identityUserForAffiliation(user)) {
+	if !affiliation.IsAffiliated(access.ForAffiliation(user)) {
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return
 	}

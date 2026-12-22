@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 const (
@@ -32,13 +34,13 @@ func newMyOrgServer(t *testing.T) *Server {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
-	user := func(email string, roles ...string) AccountUser {
-		return AccountUser{
+	user := func(email string, roles ...string) access.User {
+		return access.User{
 			IdentityUserID: email, Email: email, OrgSlug: "feragame",
 			RoleSlugs: roles, Status: "active",
 		}
 	}
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		myOrgAdminSession: user("admin@feragame.test", "administration"),
 		myOrgLineSession:  user("line@feragame.test", "line"),
 	})
@@ -240,7 +242,7 @@ func TestMyHomeRendersWhenOneStageDomainFailsToLoad(t *testing.T) {
 func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 	server := newMyOrgServer(t)
 	arriveIntakeTruck(t, server, myOrgAdminSession)
-	for name, user := range map[string]*AccountUser{
+	for name, user := range map[string]*access.User{
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "feragame", RoleSlugs: []string{"administration"}},
 		"unaffiliated":   {RoleSlugs: []string{"administration"}},
 	} {

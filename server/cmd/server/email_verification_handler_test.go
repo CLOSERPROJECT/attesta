@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func emailVerificationTemplates() string {
@@ -33,7 +35,7 @@ func emailVerificationTemplates() string {
 func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-unverified"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "unverified@example.com",
@@ -65,7 +67,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-waiting"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -100,7 +102,7 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-waiting-cooldown"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -221,12 +223,12 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name    string
-		user    AccountUser
+		user    access.User
 		wantLoc string
 	}{
 		{
 			name: "unaffiliated goes onboarding",
-			user: AccountUser{
+			user: access.User{
 				IdentityUserID: "user-1",
 				Email:          "verified@example.com",
 				Status:         "active",
@@ -236,7 +238,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 		},
 		{
 			name: "affiliated goes home",
-			user: AccountUser{
+			user: access.User{
 				IdentityUserID: "user-2",
 				Email:          "member@example.com",
 				OrgSlug:        "acme",
@@ -250,7 +252,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			sessionID := "session-" + tc.name
 			server := &Server{
-				identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: tc.user}),
+				identity: testIdentityForSessions(now, map[string]access.User{sessionID: tc.user}),
 				store:    taxonomy.NewMemoryStore(),
 				site:     pagetest.SiteOf(emailVerificationTemplates()),
 				now:      func() time.Time { return now },
@@ -273,7 +275,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-ok"
 	startCalled := false
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -332,7 +334,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-wait"
 	startCalled := false
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -377,7 +379,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-fail"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -415,7 +417,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-method"
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",
@@ -441,7 +443,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	sessionID := "session-notice"
 	server := &Server{
 		site: testSite(t),
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",
@@ -499,7 +501,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	t.Run("logged in failure goes to waiting", func(t *testing.T) {
 		sessionID := "session-fail-logged-in"
 		server := &Server{
-			identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+			identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 				sessionID: {
 					IdentityUserID: "user-1",
 					Email:          "waiting@example.com",
@@ -572,14 +574,14 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-nested-gate"
-	unverified := AccountUser{
+	unverified := access.User{
 		IdentityUserID: "user-1",
 		Email:          "waiting@example.com",
 		Status:         "active",
 		EmailVerified:  false,
 	}
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{sessionID: unverified}),
+		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{sessionID: unverified}),
 		store:    taxonomy.NewMemoryStore(),
 		site:     pagetest.SiteOf(emailVerificationTemplates()),
 		now:      func() time.Time { return now },
@@ -727,7 +729,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-parse"
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",
@@ -752,7 +754,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 func TestRenderEmailVerificationWaitingTemplateError(t *testing.T) {
 	server := &Server{site: pagetest.SiteOf(""), now: time.Now}
 	rec := httptest.NewRecorder()
-	server.renderEmailVerificationWaiting(rec, httptest.NewRequest(http.MethodGet, "/", nil), &AccountUser{
+	server.renderEmailVerificationWaiting(rec, httptest.NewRequest(http.MethodGet, "/", nil), &access.User{
 		Email: "waiting@example.com",
 	}, "", "")
 	if rec.Code != http.StatusInternalServerError {

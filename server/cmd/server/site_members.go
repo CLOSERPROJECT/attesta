@@ -9,18 +9,20 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 // siteMembers answers what the pages ask about a visitor's Organization and account.
 type siteMembers struct {
 	people      identity.Store
 	affiliation *affiliation.Affiliation
-	guards      Guards
+	guards      access.Guards
 }
 
 func (m siteMembers) AccountMenu(visitor identity.User) page.AccountMenu {
 	ctx := context.Background()
-	user := accountUserOf(visitor)
+	user := access.FromPage(visitor)
 	menu := page.AccountMenu{ShowLogout: true}
 	var err error
 	if menu.ShowAdminLink, err = m.guards.MayOpenPlatformConsole(ctx, user); err != nil {

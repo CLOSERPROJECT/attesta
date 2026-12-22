@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -184,7 +186,7 @@ func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount in
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-band-page"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: {
+		identity: testIdentityForSessions(now, map[string]access.User{sessionID: {
 			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
@@ -284,7 +286,7 @@ func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
 
 func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 	server := newMyHomeOrgCreationPaginationServer(t, 1)
-	sessionID := platformAdminSessionValue()
+	sessionID := access.PlatformAdminSessionValue()
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -301,7 +303,7 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 
 func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	server := newMyHomeOrgCreationPaginationServer(t, myHomeBandPageSize+1)
-	sessionID := platformAdminSessionValue()
+	sessionID := access.PlatformAdminSessionValue()
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.Header.Set("HX-Request", "true")
@@ -349,14 +351,14 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		}
 	}
 
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "admin-1",
 		Email:          "admin@acme.example",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org_admin"},
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{
 			ID: "team-1", Slug: "acme", Name: "Acme Org",

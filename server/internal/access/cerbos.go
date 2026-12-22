@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"bytes"
@@ -11,26 +11,26 @@ import (
 )
 
 type Authorizer interface {
-	CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
+	CanAccess(ctx context.Context, user *User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }
 
-type CerbosAuthorizer struct {
+type Cerbos struct {
 	url    string
 	client *http.Client
 	now    func() time.Time
 }
 
-func NewCerbosAuthorizer(url string, client *http.Client, now func() time.Time) *CerbosAuthorizer {
+func NewCerbos(url string, client *http.Client, now func() time.Time) *Cerbos {
 	if client == nil {
 		client = http.DefaultClient
 	}
 	if now == nil {
 		now = time.Now
 	}
-	return &CerbosAuthorizer{url: url, client: client, now: now}
+	return &Cerbos{url: url, client: client, now: now}
 }
 
-func (a *CerbosAuthorizer) checkResourceAction(ctx context.Context, principal map[string]interface{}, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
+func (a *Cerbos) checkResourceAction(ctx context.Context, principal map[string]interface{}, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 	request := map[string]interface{}{
 		"requestId": fmt.Sprintf("req-%d", a.now().UnixNano()),
 		"principal": principal,
@@ -81,7 +81,7 @@ func (a *CerbosAuthorizer) checkResourceAction(ctx context.Context, principal ma
 	return false, nil
 }
 
-func principalForAccountUser(user *AccountUser) (string, []string, map[string]interface{}) {
+func principalForAccountUser(user *User) (string, []string, map[string]interface{}) {
 	if user == nil {
 		return "", nil, nil
 	}
@@ -90,7 +90,7 @@ func principalForAccountUser(user *AccountUser) (string, []string, map[string]in
 	if user.IsPlatformAdmin {
 		roles = append(roles, "platform_admin")
 	}
-	if userIsOrgAdmin(user) {
+	if UserIsOrgAdmin(user) {
 		roles = append(roles, "org_admin")
 	}
 
@@ -105,13 +105,13 @@ func principalForAccountUser(user *AccountUser) (string, []string, map[string]in
 		"orgSlug":         strings.TrimSpace(user.OrgSlug),
 		"roleSlugs":       append([]string(nil), user.RoleSlugs...),
 		"isPlatformAdmin": user.IsPlatformAdmin,
-		"isOrgAdmin":      userIsOrgAdmin(user),
+		"isOrgAdmin":      UserIsOrgAdmin(user),
 		"status":          strings.TrimSpace(user.Status),
 	}
 	return principalID, roles, attr
 }
 
-func (a *CerbosAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
+func (a *Cerbos) CanAccess(ctx context.Context, user *User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 	if user == nil {
 		return false, nil
 	}

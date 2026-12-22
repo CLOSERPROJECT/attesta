@@ -8,13 +8,15 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
 	s.renderEmailVerificationWaiting(w, r, visitor.User, s.site.FlashCode(r, "notice"), "")
 }
 
-func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
 	user, session := visitor.User, visitor.Session
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
@@ -131,10 +133,10 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 	http.Redirect(w, r, "/login?notice="+notice, http.StatusSeeOther)
 }
 
-func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errorKey string) {
+func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *access.User, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
-		Base:                   s.site.BaseFor(r, user.person(), "verify_email_body"),
+		Base:                   s.site.BaseFor(r, user.Person(), "verify_email_body"),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
 		ErrorKey:               errorKey,
@@ -156,7 +158,7 @@ func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string
 		return page.HomePath
 	}
 	user.EmailVerified = true // the link has just proven it
-	return s.guards().Landing(accountUserFromIdentity(user), "")
+	return s.guards().Landing(access.FromIdentity(user), "")
 }
 
 type emailVerificationResendState struct {

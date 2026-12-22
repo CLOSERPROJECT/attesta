@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewCerbosAuthorizerDefaults(t *testing.T) {
-	authorizer := NewCerbosAuthorizer("http://localhost:3592", nil, nil)
+	authorizer := NewCerbos("http://localhost:3592", nil, nil)
 	if authorizer.client == nil {
 		t.Fatal("expected default client to be set")
 	}
@@ -45,10 +45,10 @@ func TestCerbosAuthorizerCanAccessMapsDenyAndUnknownToFalse(t *testing.T) {
 			}))
 			defer pdp.Close()
 
-			authorizer := NewCerbosAuthorizer(pdp.URL, pdp.Client(), func() time.Time {
+			authorizer := NewCerbos(pdp.URL, pdp.Client(), func() time.Time {
 				return time.Unix(1700000000, 0)
 			})
-			allowed, err := authorizer.CanAccess(context.Background(), &AccountUser{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
+			allowed, err := authorizer.CanAccess(context.Background(), &User{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
 			if err != nil {
 				t.Fatalf("CanAccess returned error: %v", err)
 			}
@@ -65,8 +65,8 @@ func TestCerbosAuthorizerCanAccessReturnsErrorForBadStatusAndBadJSON(t *testing.
 	}))
 	defer badStatus.Close()
 
-	authorizer := NewCerbosAuthorizer(badStatus.URL, badStatus.Client(), time.Now)
-	_, err := authorizer.CanAccess(context.Background(), &AccountUser{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
+	authorizer := NewCerbos(badStatus.URL, badStatus.Client(), time.Now)
+	_, err := authorizer.CanAccess(context.Background(), &User{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
 	if err == nil {
 		t.Fatal("expected error for non-200 cerbos status")
 	}
@@ -76,8 +76,8 @@ func TestCerbosAuthorizerCanAccessReturnsErrorForBadStatusAndBadJSON(t *testing.
 	}))
 	defer badJSON.Close()
 
-	authorizer = NewCerbosAuthorizer(badJSON.URL, badJSON.Client(), time.Now)
-	_, err = authorizer.CanAccess(context.Background(), &AccountUser{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
+	authorizer = NewCerbos(badJSON.URL, badJSON.Client(), time.Now)
+	_, err = authorizer.CanAccess(context.Background(), &User{IdentityUserID: "u1", OrgSlug: "org1", RoleSlugs: []string{"dep1"}}, "org_admin_console", "console-1", nil, "access")
 	if err == nil {
 		t.Fatal("expected JSON decode error")
 	}
@@ -94,8 +94,8 @@ func TestCerbosAuthorizerCanAccessTrimsItsArguments(t *testing.T) {
 		_, _ = w.Write([]byte(`{"resourceInstances":{"resource-1":{"actions":{"view":"EFFECT_ALLOW"}}}}`))
 	}))
 	defer pdp.Close()
-	authorizer := NewCerbosAuthorizer(pdp.URL, pdp.Client(), func() time.Time { return time.Unix(1700000000, 0) })
-	user := &AccountUser{
+	authorizer := NewCerbos(pdp.URL, pdp.Client(), func() time.Time { return time.Unix(1700000000, 0) })
+	user := &User{
 		Email:     "owner@example.com",
 		OrgSlug:   "org-a",
 		RoleSlugs: []string{"role-a"},
@@ -114,7 +114,7 @@ func TestCerbosAuthorizerCanAccessTrimsItsArguments(t *testing.T) {
 }
 
 func TestCerbosAuthorizerNilUsersDenyWrapperActions(t *testing.T) {
-	authorizer := NewCerbosAuthorizer("http://127.0.0.1:1", nil, time.Now)
+	authorizer := NewCerbos("http://127.0.0.1:1", nil, time.Now)
 	if allowed, err := authorizer.CanAccess(context.Background(), nil, "kind", "id", nil, "view"); err != nil || allowed {
 		t.Fatalf("CanAccess nil user allowed=%v err=%v", allowed, err)
 	}
@@ -132,8 +132,8 @@ func TestCerbosAuthorizerPlatformAdminRequestCarriesRole(t *testing.T) {
 	}))
 	defer pdp.Close()
 
-	authorizer := NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now)
-	allowed, err := authorizer.CanAccess(context.Background(), &AccountUser{
+	authorizer := NewCerbos(pdp.URL, pdp.Client(), time.Now)
+	allowed, err := authorizer.CanAccess(context.Background(), &User{
 		Email:           "admin@example.com",
 		IsPlatformAdmin: true,
 		Status:          "active",
@@ -164,8 +164,8 @@ func TestCerbosAuthorizerCanAccessBuildsRequestAndMapsAllow(t *testing.T) {
 	}))
 	defer pdp.Close()
 
-	authorizer := NewCerbosAuthorizer(pdp.URL+"/", pdp.Client(), func() time.Time { return time.Unix(1700000000, 123) })
-	allowed, err := authorizer.CanAccess(context.Background(), &AccountUser{
+	authorizer := NewCerbos(pdp.URL+"/", pdp.Client(), func() time.Time { return time.Unix(1700000000, 123) })
+	allowed, err := authorizer.CanAccess(context.Background(), &User{
 		IdentityUserID: "user-1",
 		OrgSlug:        "acme-org",
 		RoleSlugs:      []string{"org-admin", "approver"},

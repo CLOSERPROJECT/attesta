@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -167,7 +169,7 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 	server = &Server{
 		authorizer: fakeAuthorizer{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: {
+		identity: testIdentityForSessions(now, map[string]access.User{sessionID: {
 			Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
@@ -319,7 +321,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			now:        server.now,
 		}
 		paReq := httptest.NewRequest(http.MethodGet, "/my", nil)
-		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		paRec := httptest.NewRecorder()
 		testMux(paServer).ServeHTTP(paRec, paReq)
 		if paRec.Code != http.StatusOK {
@@ -398,7 +400,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 
 func TestListDiscoveryStreams(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
-	for name, user := range map[string]*AccountUser{
+	for name, user := range map[string]*access.User{
 		"nobody":         nil,
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},
@@ -408,7 +410,7 @@ func TestListDiscoveryStreams(t *testing.T) {
 		}
 	}
 
-	reviewer := &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"somebody-else"}, Status: "active"}
+	reviewer := &access.User{OrgSlug: "acme", RoleSlugs: []string{"somebody-else"}, Status: "active"}
 	items, err := server.listDiscoveryStreams(t.Context(), reviewer)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
@@ -425,7 +427,7 @@ func TestListDiscoveryStreams(t *testing.T) {
 func TestListDiscoveryStreamsReportsAStoreError(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
 	server.orgConfigs = unlistableStagesStore{server.orgConfigs}
-	user := &AccountUser{OrgSlug: "acme", Status: "active"}
+	user := &access.User{OrgSlug: "acme", Status: "active"}
 	if items, err := server.listDiscoveryStreams(t.Context(), user); err == nil {
 		t.Fatalf("discovery = %+v, nil; want the store error", items)
 	}
@@ -437,14 +439,14 @@ func TestOrgStreamIsStartable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	operator := AccountUser{OrgSlug: "acme", RoleSlugs: []string{"operator"}, Status: "active"}
+	operator := access.User{OrgSlug: "acme", RoleSlugs: []string{"operator"}, Status: "active"}
 	if !orgStreamIsStartable(&operator, cfg) {
 		t.Fatal("the role of the first Task must be able to start")
 	}
 	if orgStreamIsStartable(&operator, org.OrgConfig{}) {
 		t.Fatal("a Config without a stream must not be startable")
 	}
-	for name, user := range map[string]*AccountUser{
+	for name, user := range map[string]*access.User{
 		"nobody":         nil,
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},

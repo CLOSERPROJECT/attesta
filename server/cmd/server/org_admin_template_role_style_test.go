@@ -9,6 +9,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
@@ -180,7 +182,7 @@ func TestAnnotateOrgAdminUserRowsDisablesSelfDelete(t *testing.T) {
 		{UserID: "admin-1", Email: "owner@example.com", CanDelete: true},
 		{UserID: "member-1", Email: "member@example.com", CanDelete: true},
 	}
-	annotateOrgAdminUserRows(rows, &AccountUser{IdentityUserID: "admin-1", Email: "owner@example.com"})
+	annotateOrgAdminUserRows(rows, &access.User{IdentityUserID: "admin-1", Email: "owner@example.com"})
 	if !rows[0].IsSelf || rows[0].CanDelete {
 		t.Fatalf("self row = %#v", rows[0])
 	}

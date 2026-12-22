@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 type orgStageActNow struct {
@@ -31,7 +33,7 @@ func withActNowMemo(ctx context.Context) context.Context {
 
 // viewerActNow skips, and logs, a stage that fails to load. A non-nil enough ends
 // the walk at the first stage it accepts.
-func (s *Server) viewerActNow(ctx context.Context, user *AccountUser, enough func(org.ActNow) bool) ([]orgStageActNow, error) {
+func (s *Server) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]orgStageActNow, error) {
 	memo, _ := ctx.Value(actNowMemoKey{}).(*actNowMemo)
 	if memo != nil && memo.loaded {
 		return memo.stages, nil
@@ -75,7 +77,7 @@ func hasActNowGroup(actNow org.ActNow, kind org.ActNowGroupKind) bool {
 
 // hasOrgActNow reports whether any stage has a group of kind, projecting no further
 // than the first that does: the attention dot is on every page.
-func (s *Server) hasOrgActNow(ctx context.Context, user *AccountUser, kind org.ActNowGroupKind) (bool, error) {
+func (s *Server) hasOrgActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
 	has := func(actNow org.ActNow) bool { return hasActNowGroup(actNow, kind) }
 	stages, err := s.viewerActNow(ctx, user, has)
 	return slices.ContainsFunc(stages, func(stage orgStageActNow) bool { return has(stage.actNow) }), err
@@ -88,7 +90,7 @@ type orgActNowRow struct {
 	href       string
 }
 
-func (s *Server) orgActNowRows(ctx context.Context, user *AccountUser, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
+func (s *Server) orgActNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
 	stages, err := s.viewerActNow(ctx, user, nil)
 	if err != nil {
 		return nil, err

@@ -28,6 +28,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -660,8 +662,8 @@ func appUnderTest(t *testing.T) routesApp {
 		t.Fatal(err)
 	}
 
-	people, sessions := map[string]AccountUser{}, map[string]string{}
-	for visitor, user := range map[string]AccountUser{
+	people, sessions := map[string]access.User{}, map[string]string{}
+	for visitor, user := range map[string]access.User{
 		"not verified": {Email: "unverified@acme.test", OrgSlug: "acme", RoleSlugs: []string{"org-admin", "operator"}},
 		"no Org":       {Email: "new@example.test", EmailVerified: true},
 		"member":       {Email: "member@acme.test", EmailVerified: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
@@ -717,7 +719,7 @@ func appUnderTest(t *testing.T) routesApp {
 	}
 	server.identity = idp
 	server.affiliation = testAffiliation(server, requests)
-	sessions["Platform Admin"] = platformAdminSessionValue()
+	sessions["Platform Admin"] = access.PlatformAdminSessionValue()
 
 	acme, other := org.Scope{Org: "acme", Stream: "acme-stage"}, org.Scope{Org: "other", Stream: "other-stage"}
 	server.ensureOrgStores()

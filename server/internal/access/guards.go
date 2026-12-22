@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"context"
@@ -24,7 +24,7 @@ type Guards struct {
 	now         func() time.Time
 }
 
-func NewGuards(people identity.Store, members *affiliation.Affiliation, authorizer Authorizer, now func() time.Time) Guards {
+func New(people identity.Store, members *affiliation.Affiliation, authorizer Authorizer, now func() time.Time) Guards {
 	return Guards{people: people, affiliation: members, authorizer: authorizer, now: now}
 }
 
@@ -97,7 +97,7 @@ func With[T any](g Guards, audience string,
 }
 
 func (g Guards) signupIsOpen(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	if !anyoneCanCreateAccount() {
+	if !SignupIsOpen() {
 		http.NotFound(w, r)
 		return nil, false
 	}
@@ -159,7 +159,7 @@ func (g Guards) APICaller(w http.ResponseWriter, r *http.Request) (Verified, boo
 
 func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	if affiliation.IsAffiliated(identityUserForAffiliation(user)) {
+	if affiliation.IsAffiliated(ForAffiliation(user)) {
 		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
 		return nil, false
 	}
@@ -168,7 +168,7 @@ func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Requ
 
 func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	waiting, err := g.affiliation.Waiting(r.Context(), identityUserForAffiliation(user))
+	waiting, err := g.affiliation.Waiting(r.Context(), ForAffiliation(user))
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
 		return nil, false
@@ -213,27 +213,27 @@ func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Req
 }
 
 const (
-	cerbosResourceOrgAdminConsole      = "org_admin_console"
-	cerbosResourcePlatformAdminConsole = "platform_admin_console"
+	CerbosResourceOrgAdminConsole      = "org_admin_console"
+	CerbosResourcePlatformAdminConsole = "platform_admin_console"
 
-	cerbosActionAccess = "access"
+	CerbosActionAccess = "access"
 )
 
-func (g Guards) MayOpenPlatformConsole(ctx context.Context, user *AccountUser) (bool, error) {
-	return g.mayOpen(ctx, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil)
+func (g Guards) MayOpenPlatformConsole(ctx context.Context, user *User) (bool, error) {
+	return g.mayOpen(ctx, user, CerbosResourcePlatformAdminConsole, "platform-admin-console", nil)
 }
 
-func (g Guards) MayOpenOrgConsole(ctx context.Context, user *AccountUser) (bool, error) {
-	return g.mayOpen(ctx, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
+func (g Guards) MayOpenOrgConsole(ctx context.Context, user *User) (bool, error) {
+	return g.mayOpen(ctx, user, CerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
 		"orgSlug": strings.TrimSpace(user.OrgSlug),
 	})
 }
 
-func (g Guards) mayOpen(ctx context.Context, user *AccountUser, kind, id string, about map[string]interface{}) (bool, error) {
+func (g Guards) mayOpen(ctx context.Context, user *User, kind, id string, about map[string]interface{}) (bool, error) {
 	if g.authorizer == nil {
 		return false, errors.New("authorizer unavailable")
 	}
-	return g.authorizer.CanAccess(ctx, user, kind, id, about, cerbosActionAccess)
+	return g.authorizer.CanAccess(ctx, user, kind, id, about, CerbosActionAccess)
 }
 
 type memory[T any] struct{}
@@ -251,7 +251,7 @@ func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) { h(w, r, remembered[T](r)) }
 }
 
-func anyoneCanCreateAccount() bool {
+func SignupIsOpen() bool {
 	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
 }
 

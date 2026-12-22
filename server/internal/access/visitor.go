@@ -1,4 +1,4 @@
-package main
+package access
 
 import (
 	"cmp"
@@ -11,7 +11,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
-type AccountUser struct {
+type User struct {
 	IdentityUserID  string
 	OrgSlug         string
 	Email           string
@@ -24,12 +24,12 @@ type AccountUser struct {
 
 // Landing is where a user goes who asked for no page in particular. next may be empty, and
 // is trusted: take it from page.NextPath.
-func (Guards) Landing(user *AccountUser, next string) string {
+func (Guards) Landing(user *User, next string) string {
 	if !mayUseApp(user) {
 		return page.VerifyEmailPath
 	}
 	next = strings.TrimSpace(next)
-	affiliated := affiliation.IsAffiliated(identityUserForAffiliation(user))
+	affiliated := affiliation.IsAffiliated(ForAffiliation(user))
 	switch {
 	case !affiliated && (next == "" || isAppHomePath(next)):
 		return page.OnboardingPath
@@ -48,7 +48,7 @@ func isAppHomePath(path string) bool {
 }
 
 type Visitor struct {
-	User    *AccountUser
+	User    *User
 	Session *identity.Session
 }
 
@@ -56,7 +56,7 @@ func (v Visitor) MayUseApp() bool { return mayUseApp(v.User) }
 
 // mayUseApp holds everybody back until they have confirmed their email, except the
 // Platform Admin, whose account comes from the settings of the server.
-func mayUseApp(user *AccountUser) bool {
+func mayUseApp(user *User) bool {
 	return user != nil && (user.IsPlatformAdmin || user.EmailVerified)
 }
 
@@ -71,13 +71,13 @@ type (
 
 // person keeps the ID empty when there is none. The questions about an affiliation want
 // identityUserForAffiliation instead.
-func (u *AccountUser) person() identity.User {
+func (u *User) Person() identity.User {
 	return identity.User{
 		ID:              strings.TrimSpace(u.IdentityUserID),
 		Email:           strings.TrimSpace(u.Email),
 		OrgSlug:         strings.TrimSpace(u.OrgSlug),
 		RoleSlugs:       u.RoleSlugs,
-		IsOrgAdmin:      userIsOrgAdmin(u),
+		IsOrgAdmin:      UserIsOrgAdmin(u),
 		IsPlatformAdmin: u.IsPlatformAdmin,
 		Status:          strings.TrimSpace(u.Status),
 		EmailVerified:   u.EmailVerified,
@@ -86,17 +86,17 @@ func (u *AccountUser) person() identity.User {
 
 // accountUserOf is the way back from person. Signing in goes through
 // accountUserFromIdentity, which makes nobody a Platform Admin.
-func accountUserOf(person identity.User) *AccountUser {
-	user := accountUserFromIdentity(person)
+func FromPage(person identity.User) *User {
+	user := FromIdentity(person)
 	user.IsPlatformAdmin = person.IsPlatformAdmin
 	return user
 }
 
-func identityUserForAffiliation(user *AccountUser) identity.User {
+func ForAffiliation(user *User) identity.User {
 	if user == nil {
 		return identity.User{}
 	}
-	person := user.person()
+	person := user.Person()
 	person.ID = cmp.Or(person.ID, person.Email)
 	person.RoleSlugs = make([]string, 0, len(user.RoleSlugs))
 	for _, slug := range user.RoleSlugs {
@@ -109,12 +109,12 @@ func identityUserForAffiliation(user *AccountUser) identity.User {
 	return person
 }
 
-func accountUserFromIdentity(identityUser identity.User) *AccountUser {
+func FromIdentity(identityUser identity.User) *User {
 	roleSlugs := append([]string{}, identityUser.RoleSlugs...)
 	if identityUser.IsOrgAdmin {
 		roleSlugs = slug.Unique(append(roleSlugs, "org-admin"))
 	}
-	user := &AccountUser{
+	user := &User{
 		IdentityUserID: strings.TrimSpace(identityUser.ID),
 		Email:          strings.TrimSpace(identityUser.Email),
 		OrgSlug:        strings.TrimSpace(identityUser.OrgSlug),
@@ -128,7 +128,7 @@ func accountUserFromIdentity(identityUser identity.User) *AccountUser {
 	return user
 }
 
-func userIsOrgAdmin(user *AccountUser) bool {
+func UserIsOrgAdmin(user *User) bool {
 	return user != nil && slices.ContainsFunc(user.RoleSlugs, func(slug string) bool {
 		slug = strings.TrimSpace(slug)
 		return slug == "org-admin" || slug == "org_admin"

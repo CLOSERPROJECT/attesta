@@ -8,9 +8,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUser, items []StreamDiscoveryItem) []ManagedStageCardView {
+func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *access.User, items []StreamDiscoveryItem) []ManagedStageCardView {
 	cards := make([]ManagedStageCardView, 0, len(items))
 	for _, item := range items {
 		cfg, _, err := s.resolveWorkflowForUser(ctx, item.WorkflowKey, user)

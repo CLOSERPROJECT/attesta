@@ -6,6 +6,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 // StreamUpcomingItem is an active stream instance the user cannot act on yet, from the
@@ -18,7 +20,7 @@ type StreamUpcomingItem struct {
 	Href   string
 }
 
-func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {
+func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
 	if !s.hasStreamRows(user) {
 		return nil, nil
 	}

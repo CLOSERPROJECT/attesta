@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 type countingPastInstancesStore struct {
@@ -63,7 +65,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 		t.Fatal(err)
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
-	user := &AccountUser{Email: "op@example.com", OrgSlug: scope.Org, RoleSlugs: []string{"administration"}}
+	user := &access.User{Email: "op@example.com", OrgSlug: scope.Org, RoleSlugs: []string{"administration"}}
 	target := streamPath(scope.Stream) + "/"
 	if rawQuery != "" {
 		target += "?" + rawQuery
@@ -153,7 +155,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	base := "/admin/streams/org/feragame/pv-recovery/"
 
 	req := httptest.NewRequest(http.MethodGet, base+"?tab=past-instances&page=2", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -193,7 +195,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	}
 
 	req = httptest.NewRequest(http.MethodGet, base, nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec = httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	body = rec.Body.String()
@@ -404,7 +406,7 @@ func TestAdminOrgStreamPastInstancesShowsWorkEndedEarly(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=past-instances", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	body := rec.Body.String()

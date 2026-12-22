@@ -11,23 +11,25 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load platform admin streams")
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		Base:        s.site.BaseFor(r, visitor.User.person(), "platform_admin_body"),
+		Base:        s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
 		ActivePanel: "streams",
 		Streams:     pages.list(),
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("streams"),
 	})
 }
 
-func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	locale := chosenLanguage(r.URL.Query().Get("lang"))
 	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
 }
@@ -51,7 +53,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 }
 
 // renderAdminStream shows the Stream as it is now, with what the admin typed.
-func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *AccountUser, ref string, status int, form adminStreamForm, problem page.Message) {
+func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *access.User, ref string, status int, form adminStreamForm, problem page.Message) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
@@ -65,7 +67,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 	view := pages.detail(review, form)
 	view.Error = problem
 	s.renderAdminConsole(w, r, status, PlatformAdminView{
-		Base:         s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:         s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:  "streams",
 		Stream:       &view,
 		Breadcrumbs:  view.Breadcrumbs,
@@ -112,7 +114,7 @@ func (f adminStreamForm) over(saved streams.Text) streams.Text {
 	return text
 }
 
-func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	admin, ref := visitor.User, r.PathValue("stream")
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
@@ -158,7 +160,7 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 	}
 }
 
-func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *AccountUser, pages adminStreamPages, review streams.Review, form adminStreamForm) {
+func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *access.User, pages adminStreamPages, review streams.Review, form adminStreamForm) {
 	text := form.over(review.Record.Text)
 	published := review.Record.Status == streams.Published
 	refuse := func(status int, problem page.Message) {
@@ -202,7 +204,7 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 
 // renderAdminStreamVanished gives the typed text back when its Stream is no longer
 // calculated: a new Stream has no record that could keep it.
-func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *AccountUser, form adminStreamForm) {
+func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *access.User, form adminStreamForm) {
 	view := AdminStreamVanishedView{}
 	for _, locale := range page.Languages {
 		text := AdminStreamVanishedText{Locale: locale, Name: form.text.names[locale], Description: form.text.descriptions[locale]}
@@ -211,7 +213,7 @@ func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	s.renderAdminConsole(w, r, http.StatusNotFound, PlatformAdminView{
-		Base:           s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:           s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:    "streams",
 		StreamVanished: &view,
 		Breadcrumbs:    buildPlatformAdminBreadcrumbs("streams"),

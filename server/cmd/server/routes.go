@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 // routeTable is every address the server answers, and who gets in.
@@ -12,7 +14,7 @@ import (
 // Addresses are written as for http.ServeMux: one that ends in "/" also takes everything
 // below it, {$} takes that away again, and the most precise address wins. A row without a
 // method takes any. A wrong method is refused after the visitor is.
-func routeTable(is Guards, on pages) []router.Route {
+func routeTable(is access.Guards, on pages) []router.Route {
 	return slices.Concat(
 		openToAll(is, on),
 		signingIn(is, on),
@@ -22,7 +24,7 @@ func routeTable(is Guards, on pages) []router.Route {
 	)
 }
 
-func openToAll(is Guards, on pages) []router.Route {
+func openToAll(is access.Guards, on pages) []router.Route {
 	return []router.Route{
 		is.Anyone("/{$}", on.public.Home),
 		is.Anyone("GET /streams/public", on.public.StreamList),
@@ -44,7 +46,7 @@ func openToAll(is Guards, on pages) []router.Route {
 	}
 }
 
-func signingIn(is Guards, on pages) []router.Route {
+func signingIn(is access.Guards, on pages) []router.Route {
 	rows := []router.Route{
 		is.Anyone("GET /login", on.account.LoginForm),
 		is.Anyone("POST /login", on.account.Login),
@@ -70,8 +72,8 @@ func signingIn(is Guards, on pages) []router.Route {
 	)...)
 }
 
-func myOrganization(is Guards, on pages) []router.Route {
-	ownStage := With(is, "members of the Stage's Organization", on.stages.Own)
+func myOrganization(is access.Guards, on pages) []router.Route {
+	ownStage := access.With(is, "members of the Stage's Organization", on.stages.Own)
 	rows := router.WithSlash(
 		is.Verified("/my", on.stages.Home),
 		is.Verified("GET /my/home/your-turn", on.stages.YourTurn),
@@ -111,7 +113,7 @@ func myOrganization(is Guards, on pages) []router.Route {
 	)
 }
 
-func platformAdmin(is Guards, on pages) []router.Route {
+func platformAdmin(is access.Guards, on pages) []router.Route {
 	rows := router.WithSlash(
 		is.PlatformAdmin("GET /admin", on.admin.Landing),
 		is.PlatformAdmin("GET /admin/organizations", on.admin.Organizations),
@@ -136,7 +138,7 @@ func platformAdmin(is Guards, on pages) []router.Route {
 	)
 }
 
-func orgApp(is Guards, on pages) []router.Route {
+func orgApp(is access.Guards, on pages) []router.Route {
 	return []router.Route{
 		// One empty shell for every verified visitor. What it shows comes from /api/org.
 		router.MethodFirst(is.Verified("GET,HEAD /app", on.app)),
@@ -150,8 +152,12 @@ func orgApp(is Guards, on pages) []router.Route {
 
 func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
-func nothingForYou(w http.ResponseWriter, r *http.Request, _ Verified) { http.NotFound(w, r) }
+func nothingForYou(w http.ResponseWriter, r *http.Request, _ access.Verified) { http.NotFound(w, r) }
 
-func nothingInStage(w http.ResponseWriter, r *http.Request, _ Verified, _ Stage) { http.NotFound(w, r) }
+func nothingInStage(w http.ResponseWriter, r *http.Request, _ access.Verified, _ Stage) {
+	http.NotFound(w, r)
+}
 
-func nothingToRun(w http.ResponseWriter, r *http.Request, _ PlatformAdmin) { http.NotFound(w, r) }
+func nothingToRun(w http.ResponseWriter, r *http.Request, _ access.PlatformAdmin) {
+	http.NotFound(w, r)
+}

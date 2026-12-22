@@ -15,19 +15,21 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-ok"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	sessions := map[string]AccountUser{sessionID: account}
+	sessions := map[string]access.User{sessionID: account}
 	var deletedMembershipID string
 	idp := testIdentityForSessions(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
@@ -82,14 +84,14 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-sole"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "admin-1",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
 	}
-	sessions := map[string]AccountUser{sessionID: account}
+	sessions := map[string]access.User{sessionID: account}
 	var deleteCalled bool
 	idp := testIdentityForSessions(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
@@ -144,12 +146,12 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-edges"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "solo-1",
 		Email:          "solo@example.com",
 		Status:         "active",
 	}
-	sessions := map[string]AccountUser{sessionID: account}
+	sessions := map[string]access.User{sessionID: account}
 	identity := testIdentityForSessions(now, sessions)
 
 	server := &Server{
@@ -180,14 +182,14 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-err"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "member-err",
 		Email:          "member-err@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	sessions := map[string]AccountUser{sessionID: account}
+	sessions := map[string]access.User{sessionID: account}
 	idp := testIdentityForSessions(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]

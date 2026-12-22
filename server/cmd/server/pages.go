@@ -7,6 +7,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 // pages is what the route table calls, by area. An area reaches into Server until it
@@ -19,7 +21,7 @@ type pages struct {
 	organization organizationPages
 	onboarding   onboardingPages
 	admin        adminPages
-	app          func(http.ResponseWriter, *http.Request, Verified)
+	app          func(http.ResponseWriter, *http.Request, access.Verified)
 	orgAPI       http.Handler
 }
 
@@ -43,8 +45,8 @@ func (s *Server) routes() []router.Route {
 	})
 }
 
-func (s *Server) guards() Guards {
-	return NewGuards(s.identity, s.affiliation, s.authorizer, s.nowUTC)
+func (s *Server) guards() access.Guards {
+	return access.New(s.identity, s.affiliation, s.authorizer, s.nowUTC)
 }
 
 // greeting is who the site asks about a visitor.

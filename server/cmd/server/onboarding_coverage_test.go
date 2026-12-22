@@ -18,12 +18,14 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-org-pending"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-org-pending",
 		Email:          "founder@example.com",
 		Status:         "active",
@@ -31,7 +33,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      store,
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -94,13 +96,13 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-edges"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-edges",
 		Email:          "edges@example.com",
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -152,7 +154,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
 		store := taxonomy.NewMemoryStore()
 		requests := affiliation.NewMemoryStore()
-		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
 		}
@@ -190,12 +192,12 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-join-post"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-join-post",
 		Email:          "joiner@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
 			return nil, identity.ErrNotFound
@@ -277,12 +279,12 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-join-page"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-join-page",
 		Email:          "pager@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	var offsets []int
 	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		offsets = append(offsets, opts.Offset)
@@ -328,12 +330,12 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-join-selected"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-join-selected",
 		Email:          "selected@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 		return nil, identity.ErrNotFound
 	}
@@ -362,13 +364,13 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-req-org"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-req-org",
 		Email:          "req@example.com",
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
@@ -420,7 +422,7 @@ func TestNormalizeOnboardingJoinPage(t *testing.T) {
 }
 
 func TestIdentityUserForAffiliationNil(t *testing.T) {
-	if got := identityUserForAffiliation(nil); got.ID != "" || got.Email != "" {
+	if got := access.ForAffiliation(nil); got.ID != "" || got.Email != "" {
 		t.Fatalf("nil user = %+v", got)
 	}
 }
@@ -428,19 +430,19 @@ func TestIdentityUserForAffiliationNil(t *testing.T) {
 func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-pending-err"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-pending-err",
 		Email:          "err@example.com",
 		Status:         "active",
 	}
 	hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("store down")}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		identity:    testIdentityForSessions(now, map[string]access.User{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
 		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		now:         func() time.Time { return now },
-		affiliation: affiliation.New(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		affiliation: affiliation.New(testIdentityForSessions(now, map[string]access.User{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
@@ -460,12 +462,12 @@ func (errReadCloser) Close() error             { return nil }
 func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-form-err"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-form-err",
 		Email:          "form@example.com",
 		Status:         "active",
 	}
-	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	identity := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 
 	t.Run("hub parse form error", func(t *testing.T) {
 		server := &Server{
@@ -657,14 +659,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-search-err"
-	user := AccountUser{
+	user := access.User{
 		IdentityUserID: "user-search-err",
 		Email:          "search@example.com",
 		Status:         "active",
 	}
 
 	t.Run("search error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 		idp.ListOrganizationsPageFunc = func(_ context.Context, _ identity.OrgListOptions) (identity.OrgPage, error) {
 			return identity.OrgPage{}, errors.New("search failed")
 		}
@@ -685,7 +687,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("selected org load error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, errors.New("org lookup failed")
 		}
@@ -708,7 +710,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("page clamp refetch error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
 		calls := 0
 		idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			calls++
@@ -735,7 +737,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 
 	t.Run("unauthenticated onboarding", func(t *testing.T) {
 		server := &Server{
-			identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+			identity:   testIdentityForSessions(now, map[string]access.User{}),
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
 			authorizer: fakeAuthorizer{},
@@ -799,12 +801,12 @@ func TestMapAffiliationFormErrorBranches(t *testing.T) {
 func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-invite-errors"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "user-invitee",
 		Email:          "invitee@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
+	idp := testIdentityForSessions(now, map[string]access.User{sessionID: account})
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, errors.New("invite list failed")
 	}

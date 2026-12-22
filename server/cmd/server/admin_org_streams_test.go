@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func newAdminOrgStreamServer(t *testing.T) *Server {
@@ -64,7 +66,7 @@ func seedAdminOrgMatrix(t *testing.T, server *Server) {
 func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		"member-session": {
 			Email: "member@example.com", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -85,7 +87,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -151,7 +153,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	assertNoOrgScopeCookie(t, rec)
 
 	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history&view=rows", nil)
-	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	lotRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(lotRec, lotReq)
 	if lotRec.Code != http.StatusOK {
@@ -202,7 +204,7 @@ func TestHandleAdminOrgStreamListLoadsActiveConfigOnce(t *testing.T) {
 	server.orgConfigs = counted
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -225,7 +227,7 @@ func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 
 	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
-	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
+	admin := &access.User{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
 	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
 	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
 		Scope:     scope,
@@ -242,7 +244,7 @@ func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/missing-org/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -250,7 +252,7 @@ func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/missing-stream/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec = httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -263,7 +265,7 @@ func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
 
 	path := "/admin/streams/org/feragame/pv-recovery/" + org.SeedTruckID + "/"
 	req := httptest.NewRequest(http.MethodGet, path, nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -298,7 +300,7 @@ func TestHandleAdminOrgStreamInstanceMissingNotFound(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/missing-instance/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -321,7 +323,7 @@ func TestHandleAdminOrgStreamMutationsFailClosed(t *testing.T) {
 		{http.MethodPost, "/admin/streams/org/feragame/pv-recovery/delete"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
@@ -339,7 +341,7 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 
 	t.Run("list", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, listPath, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -363,7 +365,7 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 
 	t.Run("instance", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, instancePath, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -464,7 +466,7 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
 	if len(view.Timeline) == 0 {
 		t.Fatal("want a done board with steps")
 	}
@@ -503,7 +505,7 @@ func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
 	var out strings.Builder
 	if err := parseTestTemplates(t).ExecuteTemplate(&out, "process_body", view); err != nil {
 		t.Fatal(err)
@@ -541,7 +543,7 @@ func TestAdminOrgStreamInstanceWhileTheDomainStoreIsDown(t *testing.T) {
 	logs := captureLog(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/missing-instance/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 

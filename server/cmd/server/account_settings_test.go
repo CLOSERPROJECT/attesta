@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -23,14 +25,14 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 
 	t.Run("member to app home", func(t *testing.T) {
 		sessionID := "session-org-root-member"
-		account := AccountUser{
+		account := access.User{
 			IdentityUserID: "member-1",
 			Email:          "member@example.com",
 			OrgSlug:        "acme",
 			RoleSlugs:      []string{"viewer"},
 			Status:         "active",
 		}
-		sessions := map[string]AccountUser{sessionID: account}
+		sessions := map[string]access.User{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
 		server := &Server{
 			identity:   identity,
@@ -53,22 +55,22 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 
 	t.Run("org admin to profile", func(t *testing.T) {
 		sessionID := "session-org-root-admin"
-		account := AccountUser{
+		account := access.User{
 			IdentityUserID: "admin-1",
 			Email:          "admin@example.com",
 			OrgSlug:        "acme",
 			RoleSlugs:      []string{"org-admin"},
 			Status:         "active",
 		}
-		sessions := map[string]AccountUser{sessionID: account}
+		sessions := map[string]access.User{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
 		server := &Server{
 			identity: identity,
 			store:    taxonomy.NewMemoryStore(),
 			site:     testSite(t),
 			authorizer: fakeAuthorizer{
-				accessDecide: func(user *AccountUser, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
-					if resourceKind == cerbosResourceOrgAdminConsole && action == cerbosActionAccess {
+				accessDecide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
+					if resourceKind == access.CerbosResourceOrgAdminConsole && action == access.CerbosActionAccess {
 						return true, nil
 					}
 					return fakeCanAccessDecision(user, resourceKind, nil, action), nil
@@ -90,12 +92,12 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 
 	t.Run("unaffiliated to onboarding", func(t *testing.T) {
 		sessionID := "session-org-root-unaffiliated"
-		account := AccountUser{
+		account := access.User{
 			IdentityUserID: "user-1",
 			Email:          "solo@example.com",
 			Status:         "active",
 		}
-		sessions := map[string]AccountUser{sessionID: account}
+		sessions := map[string]access.User{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
 		server := &Server{
 			identity:   identity,
@@ -118,13 +120,13 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		sessionID := "session-org-root-post"
-		account := AccountUser{
+		account := access.User{
 			IdentityUserID: "member-1",
 			Email:          "member@example.com",
 			OrgSlug:        "acme",
 			Status:         "active",
 		}
-		sessions := map[string]AccountUser{sessionID: account}
+		sessions := map[string]access.User{sessionID: account}
 		server := &Server{
 			identity:   testIdentityForSessions(now, sessions),
 			store:      taxonomy.NewMemoryStore(),
@@ -147,16 +149,16 @@ func TestAccountSettingsBlockLeaveOfSoleOrgAdmin(t *testing.T) {
 	coOwner := identity.User{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true}
 	for _, tc := range []struct {
 		name       string
-		user       *AccountUser
+		user       *access.User
 		members    []identity.User
 		listErr    error
 		wantLeave  bool
 		wantReason string
 	}{
-		{name: "sole Org admin", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner}, wantReason: adminPolicySoleOrgAdminLeave},
-		{name: "shared admins", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner, coOwner}, wantLeave: true},
-		{name: "member", user: &AccountUser{RoleSlugs: []string{"viewer"}}, members: []identity.User{owner}, wantLeave: true},
-		{name: "members unknown", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, listErr: errors.New("list failed"), wantLeave: true},
+		{name: "sole Org admin", user: &access.User{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner}, wantReason: adminPolicySoleOrgAdminLeave},
+		{name: "shared admins", user: &access.User{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner, coOwner}, wantLeave: true},
+		{name: "member", user: &access.User{RoleSlugs: []string{"viewer"}}, members: []identity.User{owner}, wantLeave: true},
+		{name: "members unknown", user: &access.User{RoleSlugs: []string{"org-admin"}}, listErr: errors.New("list failed"), wantLeave: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := &Server{identity: &identitytest.Store{
@@ -193,7 +195,7 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 		authorizer: fakeAuthorizer{},
 		now:        func() time.Time { return now },
 	}
-	user := &AccountUser{
+	user := &access.User{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
@@ -227,7 +229,7 @@ func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		now:        func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := pageFor(server, &AccountUser{
+	base := pageFor(server, &access.User{
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
 		Status:         "active",
@@ -239,7 +241,7 @@ func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 
 func TestAccountMenuOrganizationName(t *testing.T) {
 	server := &Server{}
-	base := pageFor(server, &AccountUser{
+	base := pageFor(server, &access.User{
 		OrgSlug:   "acme",
 		RoleSlugs: []string{"viewer"},
 	})
@@ -252,7 +254,7 @@ func TestAccountMenuOrganizationName(t *testing.T) {
 			return nil, identity.ErrNotFound
 		},
 	}
-	base = pageFor(server, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
+	base = pageFor(server, &access.User{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
 	if base.AccountOrgName != "acme" {
 		t.Fatalf("missing org keeps slug name = %q", base.AccountOrgName)
 	}
@@ -262,7 +264,7 @@ func TestAccountMenuOrganizationName(t *testing.T) {
 			return &identity.Org{Slug: "acme", Name: "   "}, nil
 		},
 	}
-	base = pageFor(server, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
+	base = pageFor(server, &access.User{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
 	if base.AccountOrgName != "acme" {
 		t.Fatalf("blank org name keeps slug = %q", base.AccountOrgName)
 	}
@@ -271,7 +273,7 @@ func TestAccountMenuOrganizationName(t *testing.T) {
 func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-org-root-cerbos"
-	account := AccountUser{
+	account := access.User{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
@@ -279,12 +281,12 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 		Status:         "active",
 	}
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: account}),
+		identity: testIdentityForSessions(now, map[string]access.User{sessionID: account}),
 		store:    taxonomy.NewMemoryStore(),
 		site:     testSite(t),
 		authorizer: fakeAuthorizer{
-			accessDecide: func(user *AccountUser, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
-				if resourceKind == cerbosResourceOrgAdminConsole {
+			accessDecide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
+				if resourceKind == access.CerbosResourceOrgAdminConsole {
 					return false, errors.New("cerbos down")
 				}
 				return fakeCanAccessDecision(user, resourceKind, nil, action), nil

@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
@@ -24,7 +26,7 @@ func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/org/timeline?stream=pv-recovery", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	server.orgAPI().ServeHTTP(rec, req)
 
@@ -49,7 +51,7 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/org/timeline?org=feragame&stream=pv-recovery", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 	server.orgAPI().ServeHTTP(rec, req)
 
@@ -67,7 +69,7 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	sessionID := "affiliate-org-scope"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]AccountUser{
+		identity: testIdentityForSessions(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-aff",
 				Email:          "op@example.com",

@@ -9,6 +9,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
@@ -23,7 +25,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	seedOrgDemo(t, server)
 
 	sessionID := "org-instance-timeline"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		sessionID: {
 			Email: "ops@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
@@ -56,7 +58,7 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	}
 	seedOrgDemo(t, server)
 	sessionID := "org-instance-mutations"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+	server.identity = testIdentityForSessions(now, map[string]access.User{
 		sessionID: {
 			Email: "ops@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic"}, Status: "active",

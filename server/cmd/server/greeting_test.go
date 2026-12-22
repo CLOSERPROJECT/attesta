@@ -10,6 +10,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
@@ -23,17 +25,17 @@ func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		user *AccountUser
+		user *access.User
 		want principal
 	}{
-		{"Platform Admin", platformAdminAccountUser(), principal{
+		{"Platform Admin", access.PlatformAdminAccountUser(), principal{
 			ID: "platform-admin:admin@example.com", Roles: []string{"authenticated", "platform_admin"},
 			Attr: map[string]any{
 				"userId": "platform-admin:admin@example.com", "identityUserId": "", "orgSlug": "", "roleSlugs": nil,
 				"isPlatformAdmin": true, "isOrgAdmin": false, "status": "active",
 			},
 		}},
-		{"Org admin", accountUserFromIdentity(identity.User{ID: "u-1", Email: "a@acme.test", OrgSlug: "acme", RoleSlugs: []string{"operator"}, IsOrgAdmin: true}), principal{
+		{"Org admin", access.FromIdentity(identity.User{ID: "u-1", Email: "a@acme.test", OrgSlug: "acme", RoleSlugs: []string{"operator"}, IsOrgAdmin: true}), principal{
 			ID: "u-1", Roles: []string{"authenticated", "org_admin"},
 			Attr: map[string]any{
 				"userId": "u-1", "identityUserId": "u-1", "orgSlug": "acme", "roleSlugs": []any{"operator", "org-admin"},
@@ -58,8 +60,8 @@ func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
 				_, _ = w.Write([]byte(`{}`))
 			}))
 			defer cerbos.Close()
-			pageFor(&Server{identity: &identitytest.Store{}, authorizer: NewCerbosAuthorizer(cerbos.URL, nil, time.Now)}, tc.user)
-			if want := []string{cerbosResourcePlatformAdminConsole, cerbosResourceOrgAdminConsole}; !reflect.DeepEqual(asked, want) {
+			pageFor(&Server{identity: &identitytest.Store{}, authorizer: access.NewCerbos(cerbos.URL, nil, time.Now)}, tc.user)
+			if want := []string{access.CerbosResourcePlatformAdminConsole, access.CerbosResourceOrgAdminConsole}; !reflect.DeepEqual(asked, want) {
 				t.Fatalf("asked about %v, want %v", asked, want)
 			}
 		})
