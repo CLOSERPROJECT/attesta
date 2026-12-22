@@ -92,6 +92,41 @@ func TestReplayChainDemosNamesTheFailingStep(t *testing.T) {
 	}
 }
 
+func TestReplayRefusesWhatNobodyCouldDo(t *testing.T) {
+	const collect, start = "c/lab-a--chain-collect.yaml", "        startLabel: Register batch\n"
+	const lock = "            - id: lock\n"
+	for name, tc := range map[string]struct {
+		file, old, new string
+		want           []string
+	}{
+		"not ready":       {collect, lock, lock + "              readyWhen: $lookup($domain.batch, $instance.id).weightKg > 1000\n", []string{"step 2", "not-ready"}},
+		"not to be begun": {collect, start, start + "        startsWhen: {substep: batch/lock, quantifier: some}\n", []string{"step 1", "job-not-started"}},
+		"done already": {"c/demo.yaml", "steps:\n", "steps:\n" +
+			"    - {id: b0, org: lab-a, stream: chain-collect, task: batch/register, start: true, values: {batchId: B-0, weightKg: 1}}\n" +
+			"    - {org: lab-a, stream: chain-collect, task: batch/register, of: b0, values: {batchId: B-0, weightKg: 1}}\n", []string{"step 2", "task-done"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			set := replayTestSet(t, func(files map[string]string) {
+				edited := strings.Replace(files[tc.file], tc.old, tc.new, 1)
+				if edited == files[tc.file] {
+					t.Fatalf("%s has no %q", tc.file, tc.old)
+				}
+				files[tc.file] = edited
+			})
+			configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+			if err := SeedConfigSet(t.Context(), domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			err := ReplayChainDemos(t.Context(), domains, configs, dpps, NewMemoryFileStore(), set)
+			for _, want := range tc.want {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("err = %v, want %q", err, want)
+				}
+			}
+		})
+	}
+}
+
 const twoBatchDemo = `steps:
   - {id: b1, org: lab-a, stream: chain-collect, task: batch/register, role: operator, start: true, values: {batchId: B-1, weightKg: 1}}
   - {org: lab-a, stream: chain-collect, task: batch/lock, role: operator, of: b1}

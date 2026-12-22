@@ -388,7 +388,7 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 	committer := &TaskCommitter{
 		Domains:    domains,
 		Configs:    configs,
-		Authorizer: AllowAllAuthorizer{},
+		Authorizer: gatesAuthorizer{},
 		DPPs:       passports,
 		Now:        now,
 		Files:      files,

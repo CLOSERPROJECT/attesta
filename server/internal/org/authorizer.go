@@ -47,6 +47,14 @@ func (AllowAllAuthorizer) AllowUpload(context.Context, AuthorizeUpload) (bool, e
 	return true, nil
 }
 
+// gatesAuthorizer allows what a person with the role could do now. A demo runs under it, or it
+// would show work that the Config does not let anybody do.
+type gatesAuthorizer struct{ AllowAllAuthorizer }
+
+func (gatesAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, error) {
+	return q.SequenceOk && q.ReadyWhenOk, nil
+}
+
 type DenyAllAuthorizer struct{}
 
 func (DenyAllAuthorizer) AllowCommit(context.Context, AuthorizeCommit) (bool, error) {
