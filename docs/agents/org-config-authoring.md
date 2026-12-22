@@ -20,13 +20,13 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 
 ## What the server checks against the schema
 
-Every Commit (form, seed, demo) is checked against the same schema the form shows: catalog and read enums, one property for each row of `dynamicProperties`, file fields in their uploaded shape. The check uses the Domain as it is when the Commit arrives, before preparation, so a choice somebody else has used in the meantime is refused. It decides as the form's validator does (Ajv; `testdata/form_schema.json` holds both to it), and the refusal has code `schema` with one entry in `fields` for each error. What follows for a Config:
+Every Commit (form, seed, demo) is checked against the same schema the form shows: catalog and read enums, one property for each row of `dynamicProperties`, file fields in their uploaded shape. The check uses the Domain as it is when the Commit arrives, before preparation, so a choice somebody else has used in the meantime is refused. It decides as the form's validator does (Ajv; `testdata/form_schema.json` holds both to it), and the refusal has code `schema` with one entry in `fields` for each error, up to a limit. When a read or catalog gives no choice at all, the form shows the field without a list and the Commit refuses any value sent for it. What follows for a Config:
 
 - **Defaults belong to the form.** The server fills in no `default`, so a seed or demo step writes every `required` value itself.
 - **`format` is not checked**, on either side: it picks the widget. Use `pattern` when the text must have a shape.
 - **`$data` works on `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`** only, as `1/peer` (levels up, then the path) or `/path` from the root. A missing peer means no bound; a peer that is there but is no number refuses every value.
 - **A peer with `submit: false` proves nothing.** The browser computes it and sends it. An API client can leave it out or make it up, so a rule that must hold also needs the `$error` of part B below.
-- **A schema the server cannot read is refused with the Config**: an unknown type, a `$ref` to another document, a `pattern` that Go's regular expressions do not know (no look-ahead).
+- **A schema the server cannot read is refused with the Config**: an unknown type, a `$ref` to another document (a `$ref` within the schema is fine, and keywords beside it apply too), a `pattern` that Go's regular expressions do not know (no look-ahead).
 
 ## Dynamic numeric bounds (A+B pattern)
 
