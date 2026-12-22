@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
@@ -56,7 +57,7 @@ type OrgAdminView struct {
 	page.Base
 	Breadcrumbs         []page.Breadcrumb
 	ActivePanel         string
-	Organization        Organization
+	Organization        identity.Org
 	OrganizationLogoURL string
 	OrganizationError   string
 	RoleError           string
@@ -66,7 +67,7 @@ type OrgAdminView struct {
 	RoleDialogPalette   string
 	InviteError         string
 	UsersError          string
-	Roles               []Role
+	Roles               []identity.Role
 	RoleRows            []OrgAdminRoleRow
 	Users               []OrgAdminUserRow
 	Invites             []OrgAdminInviteRow
@@ -142,7 +143,7 @@ func (v OrgAdminView) InviteDialogAutoOpen() bool {
 }
 
 func withoutOrgAdmin(options []page.RoleOption) []page.RoleOption {
-	return slices.DeleteFunc(slices.Clone(options), func(option page.RoleOption) bool { return isOrgAdminRoleSlug(option.Slug) })
+	return slices.DeleteFunc(slices.Clone(options), func(option page.RoleOption) bool { return identity.IsOrgAdminSlug(option.Slug) })
 }
 
 func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {

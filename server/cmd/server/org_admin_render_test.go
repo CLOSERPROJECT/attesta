@@ -26,13 +26,6 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 		Status:         "active",
 	}
 
-	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{}
-		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, identity.ErrNotFound) {
-			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
-		}
-	})
-
 	t.Run("organization missing", func(t *testing.T) {
 		server := &Server{
 			identity: &identitytest.Store{

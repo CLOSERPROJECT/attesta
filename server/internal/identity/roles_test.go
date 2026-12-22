@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
@@ -96,5 +97,16 @@ func TestResolveRolePalettePaletteOnlyFixtures(t *testing.T) {
 				t.Fatalf("PaletteKey() = %q, want %q", got, tc.palette)
 			}
 		})
+	}
+}
+
+func TestPickableRolesLeaveOutOrgAdmin(t *testing.T) {
+	stored := []Role{{Slug: "org-admin"}, {Slug: "viewer"}, {Slug: " org_admin "}, {Slug: "org-administrator"}}
+	got := PickableRoles(stored)
+	if want := []Role{{Slug: "viewer"}, {Slug: "org-administrator"}}; !slices.Equal(got, want) {
+		t.Fatalf("PickableRoles = %#v, want %#v", got, want)
+	}
+	if stored[0].Slug != "org-admin" || len(stored) != 4 {
+		t.Fatalf("the stored roles changed: %#v", stored)
 	}
 }

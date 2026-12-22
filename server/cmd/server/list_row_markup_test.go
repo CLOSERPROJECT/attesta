@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
@@ -13,7 +14,7 @@ func TestOrgAdminListRowMarkup(t *testing.T) {
 
 	view := OrgAdminView{
 		ActivePanel:  "roles",
-		Organization: Organization{Name: "Acme Org", Slug: "acme-org"},
+		Organization: identity.Org{Name: "Acme Org", Slug: "acme-org"},
 		RoleRows: []OrgAdminRoleRow{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald", InUse: false, CanDelete: true},
 		},

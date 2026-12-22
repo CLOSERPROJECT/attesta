@@ -9,7 +9,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestRequestedRoleSlugs(t *testing.T) {
@@ -60,13 +59,6 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	}
 	if got := requestNotice(nil); got != "" {
 		t.Fatalf("nil request notice = %q", got)
-	}
-}
-
-func TestStableOrgHelpers(t *testing.T) {
-	orgID := stableOrgObjectID("Acme")
-	if orgID == primitive.NilObjectID {
-		t.Fatal("stable org object id should not be nil")
 	}
 }
 

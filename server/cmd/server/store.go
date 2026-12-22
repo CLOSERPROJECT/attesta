@@ -5,29 +5,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
-
-type Organization struct {
-	ID               primitive.ObjectID
-	Slug             string
-	Name             string
-	LogoAttachmentID string
-	CreatedAt        time.Time
-}
-
-type Role struct {
-	ID        primitive.ObjectID
-	OrgID     primitive.ObjectID
-	OrgSlug   string
-	Slug      string
-	Name      string
-	Palette   string
-	CreatedAt time.Time
-}
 
 func detectAttachmentContentType(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))

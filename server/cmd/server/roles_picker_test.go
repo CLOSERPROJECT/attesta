@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestRolesPickerFromRolesOmitsOrgAdminStanding(t *testing.T) {
-	options := catalogRoleOptions([]Role{
+	options := catalogRoleOptions([]identity.Role{
 		{Slug: "org-admin", Name: "Org Admin"},
 		{Slug: "viewer", Name: "Viewer", Palette: "sky"},
 	})

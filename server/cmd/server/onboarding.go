@@ -294,7 +294,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	if view.CurrentPage < 1 {
 		view.CurrentPage = 1
 	}
-	if view.SelectedOrgSlug == "" || s.identity == nil {
+	if view.SelectedOrgSlug == "" {
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
 		}
@@ -306,7 +306,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	case err == nil && org != nil:
 		view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
-		view.SelectedOrgRoles = catalogRoleOptions(rolesFromIdentityOrg(*org))
+		view.SelectedOrgRoles = catalogRoleOptions(org.Roles)
 	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
@@ -388,13 +388,13 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	if view.SelectedOrgSlug != "" && s.identity != nil {
+	if view.SelectedOrgSlug != "" {
 		org, err := s.identity.GetOrganizationBySlug(r.Context(), view.SelectedOrgSlug)
 		switch {
 		case err == nil && org != nil:
 			view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
-			view.SelectedOrgRoles = catalogRoleOptions(rolesFromIdentityOrg(*org))
+			view.SelectedOrgRoles = catalogRoleOptions(org.Roles)
 		case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 			if view.ErrorKey == "" {
 				view.ErrorKey = "onboarding_error_org_not_found"

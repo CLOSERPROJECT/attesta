@@ -2,8 +2,8 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
-	"crypto/sha1"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -551,79 +551,27 @@ func formRequestsOrgAdmin(form url.Values) bool {
 	}
 }
 
-func isOrgAdminRoleSlug(slug string) bool {
-	return containsRole([]string{slug}, "org-admin") || containsRole([]string{slug}, "org_admin")
-}
-
-// organizationCatalogRoles returns Organization roles only (never Org admin standing).
-func organizationCatalogRoles(roles []Role) []Role {
-	out := make([]Role, 0, len(roles))
-	for _, role := range roles {
-		if isOrgAdminRoleSlug(role.Slug) {
-			continue
-		}
-		out = append(out, role)
-	}
-	return out
-}
-
-func stableObjectID(seed string) primitive.ObjectID {
-	sum := sha1.Sum([]byte(strings.TrimSpace(seed)))
-	var id primitive.ObjectID
-	copy(id[:], sum[:len(id)])
-	return id
-}
-
-func stableOrgObjectID(slug string) primitive.ObjectID {
-	return stableObjectID("org:" + canonifySlug(slug))
-}
-
-func organizationFromIdentityOrg(org identity.Org) Organization {
-	return Organization{
-		ID:               stableOrgObjectID(org.Slug),
-		Slug:             strings.TrimSpace(org.Slug),
-		Name:             strings.TrimSpace(org.Name),
-		LogoAttachmentID: strings.TrimSpace(org.LogoFileID),
-	}
-}
-
-func rolesFromIdentityOrg(org identity.Org) []Role {
-	orgID := stableOrgObjectID(org.Slug)
-	roles := make([]Role, 0, len(org.Roles))
-	for _, role := range org.Roles {
-		roles = append(roles, Role{
-			OrgID:   orgID,
-			OrgSlug: strings.TrimSpace(org.Slug),
-			Slug:    strings.TrimSpace(role.Slug),
-			Name:    strings.TrimSpace(role.Name),
-			Palette: role.PaletteKey(),
-		})
-	}
-	return roles
-}
-
-// catalogRoleOptions leaves Org admin out: it is standing, never picked as a Role.
-func catalogRoleOptions(roles []Role) []page.RoleOption {
+func catalogRoleOptions(roles []identity.Role) []page.RoleOption {
+	roles = identity.PickableRoles(roles)
 	options := make([]page.RoleOption, 0, len(roles))
-	for _, role := range organizationCatalogRoles(roles) {
-		options = append(options, page.RoleOption{Slug: role.Slug, Name: role.Name, Palette: role.Palette})
+	for _, role := range roles {
+		options = append(options, roleOption(role))
 	}
 	return options
 }
 
-// ensureOrgAdminRoleOption reserves the Org admin slug when checking role-name
-// collisions. Org admin is membership standing, not a Role catalog entry — do not
-// use this to populate role pickers.
-func ensureOrgAdminRoleOption(roles []Role) []Role {
+func roleOption(role identity.Role) page.RoleOption {
+	return page.RoleOption{Slug: strings.TrimSpace(role.Slug), Name: strings.TrimSpace(role.Name), Palette: role.PaletteKey()}
+}
+
+// ensureOrgAdminRoleOption reserves the Org admin slug when checking role-name collisions.
+func ensureOrgAdminRoleOption(roles []identity.Role) []identity.Role {
 	for _, role := range roles {
-		if isOrgAdminRoleSlug(role.Slug) {
+		if identity.IsOrgAdminSlug(role.Slug) {
 			return roles
 		}
 	}
-	withAdmin := make([]Role, 0, len(roles)+1)
-	withAdmin = append(withAdmin, Role{Slug: "org-admin", Name: "Org Admin"})
-	withAdmin = append(withAdmin, roles...)
-	return withAdmin
+	return append([]identity.Role{{Slug: "org-admin", Name: "Org Admin"}}, roles...)
 }
 
 func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoUpload, string) {
@@ -1315,27 +1263,15 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func buildOrgAdminRolePills(roles []Role) []page.RoleOption {
-	rolePills := make([]page.RoleOption, 0, len(roles))
-	for _, role := range roles {
-		rolePills = append(rolePills, page.RoleOption{
-			Slug:    role.Slug,
-			Name:    role.Name,
-			Palette: role.Palette,
-		})
-	}
-	return rolePills
-}
-
 // roleOptionsForSlugs resolves requested role slugs against the org catalog for pill display.
-func roleOptionsForSlugs(catalog []Role, slugs []string) []page.RoleOption {
-	bySlug := make(map[string]Role, len(catalog))
+func roleOptionsForSlugs(catalog []identity.Role, slugs []string) []page.RoleOption {
+	bySlug := make(map[string]page.RoleOption, len(catalog))
 	for _, role := range catalog {
 		key := canonifySlug(role.Slug)
 		if key == "" {
 			continue
 		}
-		bySlug[key] = role
+		bySlug[key] = roleOption(role)
 	}
 	out := make([]page.RoleOption, 0, len(slugs))
 	seen := make(map[string]struct{}, len(slugs))
@@ -1349,19 +1285,12 @@ func roleOptionsForSlugs(catalog []Role, slugs []string) []page.RoleOption {
 		}
 		seen[key] = struct{}{}
 		if role, ok := bySlug[key]; ok {
-			name := strings.TrimSpace(role.Name)
-			if name == "" {
-				name = role.Slug
-			}
-			out = append(out, page.RoleOption{
-				Slug:    role.Slug,
-				Name:    name,
-				Palette: role.Palette,
-			})
+			role.Name = cmp.Or(role.Name, role.Slug)
+			out = append(out, role)
 			continue
 		}
 		name := slug
-		if isOrgAdminRoleSlug(slug) {
+		if identity.IsOrgAdminSlug(slug) {
 			name = "Org Admin"
 		}
 		out = append(out, page.RoleOption{
@@ -1392,8 +1321,8 @@ func organizationRoleInUse(roleSlug string, users []OrgAdminUserRow, invites []O
 	return false
 }
 
-func buildOrgAdminRoleRows(roles []Role, users []OrgAdminUserRow, invites []OrgAdminInviteRow) []OrgAdminRoleRow {
-	catalog := organizationCatalogRoles(roles)
+func buildOrgAdminRoleRows(roles []identity.Role, users []OrgAdminUserRow, invites []OrgAdminInviteRow) []OrgAdminRoleRow {
+	catalog := identity.PickableRoles(roles)
 	rows := make([]OrgAdminRoleRow, 0, len(catalog))
 	for _, role := range catalog {
 		inUse := organizationRoleInUse(role.Slug, users, invites)
@@ -1401,7 +1330,7 @@ func buildOrgAdminRoleRows(roles []Role, users []OrgAdminUserRow, invites []OrgA
 		rows = append(rows, OrgAdminRoleRow{
 			Slug:         strings.TrimSpace(role.Slug),
 			Name:         strings.TrimSpace(role.Name),
-			Palette:      role.Palette,
+			Palette:      role.PaletteKey(),
 			InUse:        inUse,
 			CanDelete:    decision.Allowed,
 			DeleteReason: decision.Reason,
@@ -1425,9 +1354,6 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []page.RoleOption, users []iden
 		roleSlugs := orgUser.RoleSlugs
 		roleOptions := make([]page.RoleOption, 0, len(rolePills))
 		for _, role := range rolePills {
-			if isOrgAdminRoleSlug(role.Slug) {
-				continue
-			}
 			roleOptions = append(roleOptions, page.RoleOption{
 				Slug:     role.Slug,
 				Name:     role.Name,
@@ -1473,7 +1399,7 @@ func annotateOrgAdminUserRows(rows []OrgAdminUserRow, current *access.User) {
 	}
 }
 
-func buildOrgAdminInviteRowsFromMemberships(memberships []identity.Membership, roles []Role, now time.Time) []OrgAdminInviteRow {
+func buildOrgAdminInviteRowsFromMemberships(memberships []identity.Membership, roles []identity.Role, now time.Time) []OrgAdminInviteRow {
 	orgInvites := make([]OrgAdminInviteRow, 0, len(memberships))
 	for _, membership := range memberships {
 		status := "accepted"
@@ -1511,7 +1437,7 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 	return pending
 }
 
-func joinRequestRows(pending []affiliation.JoinRequest, roles []Role) []page.JoinRequestRow {
+func joinRequestRows(pending []affiliation.JoinRequest, roles []identity.Role) []page.JoinRequestRow {
 	rows := make([]page.JoinRequestRow, 0, len(pending))
 	for _, req := range pending {
 		rows = append(rows, page.JoinRequestRow{
@@ -1525,22 +1451,17 @@ func joinRequestRows(pending []affiliation.JoinRequest, roles []Role) []page.Joi
 }
 
 func (s *Server) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
-	if s == nil || user == nil {
-		return nil, nil
-	}
-	identity := access.ForAffiliation(user)
-	pending, err := s.affiliation.JoinRequests(ctx, identity)
+	visitor := access.ForAffiliation(user)
+	pending, err := s.affiliation.JoinRequests(ctx, visitor)
 	if err != nil {
 		return nil, err
 	}
 	if len(pending) == 0 {
 		return nil, nil
 	}
-	var roles []Role
-	if s.identity != nil {
-		if org, orgErr := s.identity.GetOrganizationBySlug(ctx, identity.OrgSlug); orgErr == nil && org != nil {
-			roles = organizationCatalogRoles(rolesFromIdentityOrg(*org))
-		}
+	var roles []identity.Role
+	if org, orgErr := s.identity.GetOrganizationBySlug(ctx, visitor.OrgSlug); orgErr == nil && org != nil {
+		roles = identity.PickableRoles(org.Roles)
 	}
 	return joinRequestRows(pending, roles), nil
 }
@@ -1560,23 +1481,18 @@ func orgAdminPostRedirect(r *http.Request, fallback string) string {
 	return fallback
 }
 
-func (s *Server) loadOrgAdminState(ctx context.Context, user *access.User, orgSlug string) (Organization, []Role, []OrgAdminUserRow, []OrgAdminInviteRow, error) {
-	if s.identity == nil {
-		return Organization{}, nil, nil, nil, identity.ErrNotFound
+func (s *Server) loadOrgAdminState(ctx context.Context, user *access.User, orgSlug string) (*identity.Org, []identity.Role, []OrgAdminUserRow, []OrgAdminInviteRow, error) {
+	org, err := s.identity.GetOrganizationBySlug(ctx, orgSlug)
+	if err != nil || org == nil {
+		return nil, nil, nil, nil, identity.ErrNotFound
 	}
-	orgIdentity, err := s.identity.GetOrganizationBySlug(ctx, orgSlug)
-	if err != nil || orgIdentity == nil {
-		return Organization{}, nil, nil, nil, identity.ErrNotFound
-	}
-	org := organizationFromIdentityOrg(*orgIdentity)
-	roles := organizationCatalogRoles(rolesFromIdentityOrg(*orgIdentity))
-	rolePills := buildOrgAdminRolePills(roles)
+	roles := identity.PickableRoles(org.Roles)
 
 	identityUsers, identityUsersErr := s.identity.ListOrganizationUsers(ctx, org.Slug)
 	if identityUsersErr != nil {
-		return Organization{}, nil, nil, nil, identityUsersErr
+		return nil, nil, nil, nil, identityUsersErr
 	}
-	orgUsers := buildOrgAdminUserRowsFromIdentity(rolePills, identityUsers)
+	orgUsers := buildOrgAdminUserRowsFromIdentity(catalogRoleOptions(roles), identityUsers)
 	annotateOrgAdminUserRows(orgUsers, user)
 
 	if memberships, membershipsErr := s.identity.ListOrganizationMemberships(ctx, org.Slug); membershipsErr == nil {
@@ -1614,8 +1530,8 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		Base:                s.site.BaseFor(r, user.Person(), "org_admin_body"),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
-		Organization:        org,
-		OrganizationLogoURL: page.OrganizationPath("logo/" + strings.TrimSpace(org.LogoAttachmentID)),
+		Organization:        *org,
+		OrganizationLogoURL: page.OrganizationPath("logo/" + strings.TrimSpace(org.LogoFileID)),
 		OrganizationError:   errs.Organization,
 		RoleError:           errs.Role,
 		RoleDialogAction:    strings.TrimSpace(errs.RoleAction),
@@ -1632,7 +1548,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		InviteLink:          strings.TrimSpace(inviteLink),
 		Error:               firstNonEmpty(errs.Organization, errs.Role, errs.Invite, errs.Users),
 	}
-	if strings.TrimSpace(org.LogoAttachmentID) == "" {
+	if strings.TrimSpace(org.LogoFileID) == "" {
 		view.OrganizationLogoURL = ""
 	}
 	if page.SwapsConsole(r) {
@@ -1757,10 +1673,6 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 	if intent == "" {
 		intent = "create_role"
 	}
-	if s.identity == nil {
-		http.Error(w, "identity unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	org, err := s.identity.GetOrganizationBySlug(r.Context(), user.OrgSlug)
 	if err != nil || org == nil {
 		if err != nil {
@@ -1779,7 +1691,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
 		return
 	}
-	roleRows := buildOrgAdminRoleRows(rolesFromIdentityOrg(*org), buildOrgAdminUserRowsFromIdentity(buildOrgAdminRolePills(rolesFromIdentityOrg(*org)), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, rolesFromIdentityOrg(*org), s.nowUTC()))
+	roleRows := buildOrgAdminRoleRows(org.Roles, buildOrgAdminUserRowsFromIdentity(catalogRoleOptions(org.Roles), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, org.Roles, s.nowUTC()))
 
 	findRoleRow := func(roleSlug string) *OrgAdminRoleRow {
 		for idx := range roleRows {
@@ -1806,7 +1718,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		if palette == "" {
 			palette = identity.DefaultPalette(name)
 		}
-		for _, existingRole := range ensureOrgAdminRoleOption(rolesFromIdentityOrg(*org)) {
+		for _, existingRole := range ensureOrgAdminRoleOption(org.Roles) {
 			if strings.EqualFold(canonifyIdentityRoleSlug(existingRole.Slug), roleSlug) {
 				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 				return
@@ -1973,13 +1885,13 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		selectedRoles := requestedRoleSlugs(r.Form)
 		isOrgAdmin := formRequestsOrgAdmin(r.Form)
-		allowedRoles := organizationCatalogRoles(rolesFromIdentityOrg(*org))
+		allowedRoles := identity.PickableRoles(org.Roles)
 		allowed := make(map[string]struct{}, len(allowedRoles))
 		for _, role := range allowedRoles {
 			allowed[strings.TrimSpace(role.Slug)] = struct{}{}
 		}
 		for _, roleSlug := range selectedRoles {
-			if isOrgAdminRoleSlug(roleSlug) {
+			if identity.IsOrgAdminSlug(roleSlug) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteOrgAdminNotRole})
 				return
 			}
@@ -2138,13 +2050,13 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		selectedRoles := requestedRoleSlugs(r.Form)
 		isOrgAdmin := formRequestsOrgAdmin(r.Form)
-		allowedRoles := organizationCatalogRoles(rolesFromIdentityOrg(*org))
+		allowedRoles := identity.PickableRoles(org.Roles)
 		allowed := make(map[string]struct{}, len(allowedRoles))
 		for _, role := range allowedRoles {
 			allowed[strings.TrimSpace(role.Slug)] = struct{}{}
 		}
 		for _, roleSlug := range selectedRoles {
-			if isOrgAdminRoleSlug(roleSlug) {
+			if identity.IsOrgAdminSlug(roleSlug) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteOrgAdminNotRole})
 				return
 			}

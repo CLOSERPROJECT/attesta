@@ -2408,7 +2408,7 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 	if got := pagetest.SiteOf("").InviteURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); got != "https://app.example/invite/accept" {
 		t.Fatalf("configured invite redirect = %q", got)
 	}
-	withAdmin := ensureOrgAdminRoleOption([]Role{{Slug: "qa-reviewer", Name: "QA Reviewer"}})
+	withAdmin := ensureOrgAdminRoleOption([]identity.Role{{Slug: "qa-reviewer", Name: "QA Reviewer"}})
 	if len(withAdmin) != 2 || withAdmin[0].Slug != "org-admin" {
 		t.Fatalf("with admin = %#v", withAdmin)
 	}
@@ -2417,7 +2417,7 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 		{Email: "pending@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now().Add(-8 * 24 * time.Hour)},
 		{Email: "accepted@example.com", RoleSlugs: []string{"approver"}, Confirmed: true},
 		{Email: "waiting@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now()},
-	}, []Role{{Slug: "approver", Name: "Approver"}}, time.Now())
+	}, []identity.Role{{Slug: "approver", Name: "Approver"}}, time.Now())
 	if len(rows) != 3 || rows[0].Status != "expired" || rows[1].Status != "accepted" || rows[2].Status != "pending" {
 		t.Fatalf("invite rows = %#v", rows)
 	}

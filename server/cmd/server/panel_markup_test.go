@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
@@ -119,7 +120,7 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 	view := OrgAdminView{
 		ActivePanel: "roles",
-		Organization: Organization{
+		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},
@@ -191,11 +192,11 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 
 	view := OrgAdminView{
 		ActivePanel: "members",
-		Organization: Organization{
+		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},
-		Roles: []Role{
+		Roles: []identity.Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
 		PendingJoinRequests: []page.JoinRequestRow{
@@ -257,7 +258,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 
 	emptyView := OrgAdminView{
 		ActivePanel:  "members",
-		Organization: Organization{Name: "Acme Org", Slug: "acme-org"},
+		Organization: identity.Org{Name: "Acme Org", Slug: "acme-org"},
 	}
 	var emptyOut bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&emptyOut, "org_admin_body", emptyView); err != nil {

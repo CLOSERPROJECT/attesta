@@ -193,7 +193,7 @@ func assertOrgAdminActivePanel(t *testing.T, body, panel string) {
 func TestOrgAdminActivePanelTemplateRendering(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	base := OrgAdminView{
-		Organization: Organization{Name: "Acme Org", Slug: "acme"},
+		Organization: identity.Org{Name: "Acme Org", Slug: "acme"},
 	}
 
 	for _, panel := range []string{"profile", "roles", "members"} {

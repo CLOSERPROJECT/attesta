@@ -93,6 +93,8 @@ type OrgPage struct {
 	Total         int
 }
 
+// Role is a job in an Organization, picked from its list. Org admin is standing, not a Role
+// you can pick, even where its slug turns up among Roles.
 type Role struct {
 	Slug    string `json:"slug"`
 	Name    string `json:"name"`

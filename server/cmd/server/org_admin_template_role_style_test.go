@@ -18,7 +18,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 
 	view := OrgAdminView{
 		ActivePanel: "members",
-		Roles: []Role{
+		Roles: []identity.Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer"},
 		},
 		Users: []OrgAdminUserRow{
@@ -157,7 +157,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 }
 
 func TestBuildOrgAdminRoleRowsLastRoleCannotDelete(t *testing.T) {
-	rows := buildOrgAdminRoleRows([]Role{{Slug: "operator", Name: "Operator"}}, nil, nil)
+	rows := buildOrgAdminRoleRows([]identity.Role{{Slug: "operator", Name: "Operator"}}, nil, nil)
 	if len(rows) != 1 {
 		t.Fatalf("rows = %d, want 1", len(rows))
 	}
@@ -168,7 +168,7 @@ func TestBuildOrgAdminRoleRowsLastRoleCannotDelete(t *testing.T) {
 		t.Fatalf("DeleteReason = %q", rows[0].DeleteReason)
 	}
 
-	two := buildOrgAdminRoleRows([]Role{
+	two := buildOrgAdminRoleRows([]identity.Role{
 		{Slug: "operator", Name: "Operator"},
 		{Slug: "approver", Name: "Approver"},
 	}, nil, nil)

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
 func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
@@ -11,12 +13,12 @@ func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
 
 	view := OrgAdminView{
 		ActivePanel: "profile",
-		Organization: Organization{
+		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},
 		OrganizationLogoURL: "/my/organization/logo/logo-1",
-		Roles: []Role{
+		Roles: []identity.Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer"},
 		},
 		RoleRows: []OrgAdminRoleRow{
@@ -78,7 +80,7 @@ func TestOrgAdminTemplateRendersRolesPanelOnly(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := OrgAdminView{
 		ActivePanel: "roles",
-		Organization: Organization{
+		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"hash/fnv"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
@@ -39,4 +40,13 @@ func (role Role) PaletteKey() string {
 		return rolePaletteKeyFromStyle(color, role.Name)
 	}
 	return palette.Fallback
+}
+
+func IsOrgAdminSlug(slug string) bool {
+	slug = strings.TrimSpace(slug)
+	return slug == "org-admin" || slug == "org_admin"
+}
+
+func PickableRoles(roles []Role) []Role {
+	return slices.DeleteFunc(slices.Clone(roles), func(role Role) bool { return IsOrgAdminSlug(role.Slug) })
 }
