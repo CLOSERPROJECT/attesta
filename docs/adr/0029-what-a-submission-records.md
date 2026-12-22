@@ -30,11 +30,11 @@ A Submission said who did a Task and when, but not in which role, nor under whic
 
 **Closing is not part of a Submission.** It is a stamp on the Org stream instance, as in [ADR-0020](0020-org-open-domain.md). The store copies the stamp to the records the instance owns only to filter them. A closing gets no Submission of its own, because the Commit that causes it already has one.
 
-## What #291 still has to do
+**The reserved fields** keep these meanings when they are stored:
 
-- Store `payload` beside `facts`. It is for people and for later reconstruction: expressions never read it. It makes Submissions larger, so measure that.
-- Have `/app` send `clientId`, and answer a repeated Commit with what is already stored. The id must be unique in the Org stream and tied to the person who sent it. This also settles the case where the database's confirmation is lost and the person sends the form again.
-- Have `/app` send `occurredAt`. It is a claim by the client: no rule, order or numbering may depend on it. There is no third time, because a Commit is received and recorded in the same step.
+- `payload` is for people and for later reconstruction. Expressions never read it.
+- `clientId` is unique in the Org stream and tied to the person who sent it. A repeated Commit is answered with what is already stored.
+- `occurredAt` is a claim by the client. No rule, order or numbering may depend on it. There is no third time, because a Commit is received and recorded in the same step.
 
 ## Locked
 
