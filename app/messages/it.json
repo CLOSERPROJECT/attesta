@@ -219,5 +219,10 @@
 	"refusal_at": "{where}: {text}",
 	"refusal_row": "{label} (riga {row})",
 	"acting_as": "Ruolo",
-	"acting_as_missing": "Scegli il ruolo in cui agisci."
+	"acting_as_missing": "Scegli il ruolo in cui agisci.",
+	"effects_saved_but": "Il lavoro è salvato, ma non è stato possibile {what}.",
+	"effect_next_form": "aprire il modulo successivo",
+	"effect_http": "stampare un'etichetta o eseguire un altro passaggio automatico",
+	"effect_links": "salvare un collegamento",
+	"effect_other": "completare un passaggio automatico"
 }

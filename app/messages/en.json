@@ -219,5 +219,10 @@
 	"refusal_at": "{where}: {text}",
 	"refusal_row": "{label} (row {row})",
 	"acting_as": "Acting as",
-	"acting_as_missing": "Choose the role you are acting in."
+	"acting_as_missing": "Choose the role you are acting in.",
+	"effects_saved_but": "Your work is saved, but we could not {what}.",
+	"effect_next_form": "open the next form",
+	"effect_http": "print a label or run another automatic step",
+	"effect_links": "save a link",
+	"effect_other": "finish an automatic step"
 }

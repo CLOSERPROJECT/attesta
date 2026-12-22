@@ -7,7 +7,9 @@ import {
 	type HttpLinkItem,
 	CommitDomainError
 } from './commit-port.js';
+import { failedEffectsNotice } from './failed-effects.js';
 import { isPageOutOfDate } from './refusal-text.js';
+import { orgToast } from './toast.svelte.js';
 import { createHttpCommitDomainPort } from './http-commit-port.js';
 import {
 	draftKey,
@@ -397,6 +399,9 @@ export class OrgSession {
 				}
 			}
 			this.lastHttpLinks = committed.links ?? [];
+			const notice = failedEffectsNotice(committed.failedEffects);
+			// Longer than other toasts: the page may move on while it is being read.
+			if (notice) orgToast.show(notice, 15_000);
 			this.clearDraft(req.taskPath, bagKey ?? req.jobInstanceId);
 			this.clearOpenSeed(req.taskPath);
 			return {

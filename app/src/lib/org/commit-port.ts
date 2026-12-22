@@ -59,7 +59,11 @@ export type CommitResult = {
 	links?: HttpLinkItem[];
 	/** Domain revision this Commit wrote. */
 	revision?: number;
+	/** What went wrong after the work was stored. */
+	failedEffects?: FailedEffect[];
 };
+
+export type FailedEffect = { code: string };
 
 export type CommitOutcome = {
 	jobInstanceId: string;
