@@ -210,11 +210,7 @@ async function stubOrgApis(page: Page) {
 		const url = new URL(route.request().url());
 		const hasInstance = Boolean(url.searchParams.get('instance')?.trim());
 		const isPreview = url.searchParams.get('preview') === '1';
-		const body = hasInstance
-			? timelineStub
-			: isPreview
-				? previewTimelineStub
-				: bootTimelineStub;
+		const body = hasInstance ? timelineStub : isPreview ? previewTimelineStub : bootTimelineStub;
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -392,7 +388,6 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 });
 
 test('Play Commit soft-navs to instance timeline without task route', async ({ page }) => {
-
 	await stubOrgApis(page);
 	let taskFormHits = 0;
 	await page.unroute('**/api/org/task-form**');
@@ -453,4 +448,32 @@ test('start Task seed.* is stripped from the URL', async ({ page }) => {
 	);
 	expect(page.url()).not.toContain('seed.lotId');
 	expect(page.url()).toContain('keep=1');
+});
+
+test('a refused Commit brings its message into view on a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const rows = Object.fromEntries(
+		Array.from({ length: 12 }, (_, i) => [`f${i}`, { type: 'string', title: `Campo ${i}` }])
+	);
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: { type: 'object', properties: rows }
+			}
+		})
+	);
+	await page.route('**/api/org/commit**', (route) =>
+		route.fulfill({ status: 403, body: 'forbidden' })
+	);
+	await page.goto(homePath);
+	const submit = page.locator('form button[type=submit]');
+	await submit.scrollIntoViewIfNeeded();
+	await expect(page.getByTestId('board-chrome-label')).not.toBeInViewport();
+	await submit.click();
+	await expect(page.getByRole('alert')).toContainText('forbidden');
+	await expect(page.getByTestId('org-commit-error')).toBeInViewport({ ratio: 1 });
 });
