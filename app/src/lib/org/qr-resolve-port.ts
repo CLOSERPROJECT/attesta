@@ -11,6 +11,8 @@ export type QrNavigate = {
 	taskId: string;
 	/** Stream instance (anchor) owning the target Task. */
 	streamInstanceId?: string;
+	/** Seed entry that picks the provisional row of a seed-bound Job. */
+	seedField?: string;
 };
 
 export type QrResolveError = {
@@ -48,16 +50,18 @@ function parseNavigate(raw: unknown): QrNavigate | null {
 	const rec = asRecord(raw);
 	if (!rec) return null;
 	const jobId = typeof rec.jobId === 'string' ? rec.jobId : '';
-	const jobInstanceId = typeof rec.jobInstanceId === 'string' ? rec.jobInstanceId : '';
+	// Empty is the server's word for a first Task that starts a new instance.
+	const jobInstanceId = typeof rec.jobInstanceId === 'string' ? rec.jobInstanceId : null;
 	const taskId = typeof rec.taskId === 'string' ? rec.taskId : '';
-	if (!jobId || !jobInstanceId || !taskId) return null;
+	if (!jobId || jobInstanceId === null || !taskId) return null;
 	const streamInstanceId =
 		typeof rec.streamInstanceId === 'string' ? rec.streamInstanceId.trim() : '';
 	return {
 		jobId,
 		jobInstanceId,
 		taskId,
-		...(streamInstanceId ? { streamInstanceId } : {})
+		...(streamInstanceId ? { streamInstanceId } : {}),
+		...(typeof rec.seedField === 'string' && rec.seedField ? { seedField: rec.seedField } : {})
 	};
 }
 

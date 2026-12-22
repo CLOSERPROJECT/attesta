@@ -30,7 +30,10 @@ export function orgSpaTimelineTaskPath(target: {
 	jobInstanceId: string;
 	taskId: string;
 }): string {
-	const base = orgSpaInstanceHomePath(target.stream, target.instance);
+	// No stream instance yet: the Task lives on the Play board.
+	const base = target.instance
+		? orgSpaInstanceHomePath(target.stream, target.instance)
+		: p('/:stream/new', { params: { stream: target.stream } });
 	const task = encodeTimelineTaskParam({
 		jobId: target.jobId,
 		jobInstanceId: target.jobInstanceId,
@@ -70,18 +73,22 @@ export function navigateOrgTargetAsync(target: PostCommitTarget): Promise<unknow
 			}
 		});
 	}
+	const search = {
+		[TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam({
+			jobId: target.jobId,
+			jobInstanceId: target.jobInstanceId,
+			taskId: target.taskId
+		})
+	};
+	if (!target.instance) {
+		return navigate('/:stream/new', { params: { stream: target.stream }, search });
+	}
 	return navigate('/:stream/i/:instance', {
 		params: {
 			stream: target.stream,
 			instance: target.instance
 		},
-		search: {
-			[TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam({
-				jobId: target.jobId,
-				jobInstanceId: target.jobInstanceId,
-				taskId: target.taskId
-			})
-		}
+		search
 	});
 }
 

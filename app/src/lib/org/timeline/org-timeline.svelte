@@ -49,6 +49,7 @@
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { SCOPE_SEARCH_KEY } from '../scope-options.js';
 	import { stayAftermath } from './commit-stay-recap.js';
+	import { takeScanFocus } from './take-scan-focus.js';
 	import {
 		addressFromTimelineTask,
 		TIMELINE_TASK_SEARCH_KEY,
@@ -399,6 +400,13 @@
 		if (fromUrl) {
 			model.setFocusFromUrl(fromUrl);
 		}
+	});
+
+	$effect(() => {
+		void orgSession.scanFocus;
+		const s = stream;
+		const i = instance;
+		untrack(() => takeScanFocus(orgSession, model, s, i));
 	});
 
 	// Orphan chrome: open once when the orphan address appears (not on every re-run).

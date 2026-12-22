@@ -13,6 +13,7 @@ import {
 	type DraftEntry,
 	type ResolvedDraftAddress
 } from './drafts.js';
+import type { ScanFocus } from './qr-resolve-apply.js';
 import {
 	browserStorage,
 	orgDraftStorageKey,
@@ -89,6 +90,8 @@ export class OrgSession {
 	 * Timeline embeds with an href seed prop do not need this; deep-links do.
 	 */
 	openSeeds = $state.raw<Record<string, Record<string, string>>>({});
+	/** Waits for the timeline of its stream instance: `?task=` cannot name a seeded row. */
+	scanFocus = $state.raw<ScanFocus | null>(null);
 
 	constructor(options: OrgSessionOptions = {}) {
 		this.load = options.load ?? createHttpLoadDomainPort();
@@ -203,6 +206,10 @@ export class OrgSession {
 	getOpenSeed = (taskPath: string): Record<string, string> | null => {
 		const seed = this.openSeeds[taskPath];
 		return seed ? { ...seed } : null;
+	};
+
+	requestScanFocus = (focus: ScanFocus): void => {
+		this.scanFocus = focus;
 	};
 
 	draftAddress = (
