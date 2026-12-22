@@ -37,6 +37,8 @@ type SeedOptions struct {
 	// DPPs is wiped for the org when Domain is rebuilt; mise run seed must wire
 	// it so deterministic seed subject ids can Lock again.
 	DPPs DPPStore
+	// Files takes the uploads of the chain demos; with DPPs set, the replay needs it.
+	Files FileStore
 	// KeepDomain is valid only with Feragame Config/Identity: put Active Config
 	// and leave Domain (+ passports) untouched. Rejected for Domain/Full.
 	KeepDomain bool
@@ -77,7 +79,7 @@ func SeedDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore,
 		return OrgConfig{}, err
 	}
 	// After the Feragame stage: a demo may take inputs from the Passports staging issues.
-	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, *set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, opts.Files, *set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil
@@ -97,6 +99,7 @@ func seedFeragameTarget(ctx context.Context, domains OpenDomainStore, configs Co
 		return seedDemoBoth(ctx, domains, configs, SeedOptions{
 			WipeDomain: true,
 			DPPs:       opts.DPPs,
+			Files:      opts.Files,
 			Staging:    opts.Staging,
 		})
 	default:
@@ -215,7 +218,7 @@ func seedDemoBoth(ctx context.Context, domains OpenDomainStore, configs ConfigSt
 	if domains == nil {
 		return OrgConfig{}, fmt.Errorf("org: domain store required to seed Domain")
 	}
-	if err := opts.Staging.stage(ctx, domains, configs, opts.DPPs, scope); err != nil {
+	if err := opts.Staging.stage(ctx, domains, configs, opts.DPPs, opts.Files, scope); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil

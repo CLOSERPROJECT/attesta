@@ -153,6 +153,11 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 				return err
 			}
 			deps.OrgDPPs = dpps
+			files := org.NewMongoFileStore(ms.db)
+			if err := files.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.OrgFiles = files
 			records := streams.NewMongoRecords(ms.db)
 			if err := records.EnsureIndexes(ctx); err != nil {
 				return err
