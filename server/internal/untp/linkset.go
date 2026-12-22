@@ -5,18 +5,11 @@ import (
 	"strings"
 )
 
-// LinksetOptions selects the relations a digital link's linkset advertises.
-// DTE is opt-in because only issuers that serve an events endpoint may offer it.
-type LinksetOptions struct {
-	DTE bool
-}
-
-// BuildLinkset returns the identity resolver linkset for a digital link:
-// DPP credential (JSON), optionally the DTE events credential, and the HTML
-// product page.
-func BuildLinkset(baseURL, link string, opts LinksetOptions) Linkset {
+// BuildLinkset returns the identity resolver linkset for a digital link: the DPP
+// credential (JSON) and the HTML product page.
+func BuildLinkset(baseURL, link string) Linkset {
 	anchor := AbsoluteURL(baseURL, link)
-	context := LinksetContext{
+	return Linkset{Linkset: []LinksetContext{{
 		Anchor: anchor,
 		DPP: []LinksetTarget{{
 			Href:     anchor + "?format=json",
@@ -30,16 +23,7 @@ func BuildLinkset(baseURL, link string, opts LinksetOptions) Linkset {
 			Title:    "Product information page",
 			Hreflang: []string{"en"},
 		}},
-	}
-	if opts.DTE {
-		context.DTE = []LinksetTarget{{
-			Href:     anchor + "/events",
-			Type:     "application/json",
-			Title:    "Digital Traceability Events",
-			Hreflang: []string{"en"},
-		}}
-	}
-	return Linkset{Linkset: []LinksetContext{context}}
+	}}}
 }
 
 // LinksetScope maps a linkType query parameter (GS1 resolver / UNTP IDR-07)
@@ -49,7 +33,7 @@ func LinksetScope(linkType string) (string, bool) {
 	switch normalized {
 	case "linkset", "all":
 		return "all", true
-	case "dpp", "dte", "pip":
+	case "dpp", "pip":
 		return normalized, true
 	default:
 		return "", false
@@ -67,14 +51,12 @@ func FilterLinkset(linkset Linkset, relation string) (Linkset, bool) {
 	switch relation {
 	case "dpp":
 		filtered.DPP = context.DPP
-	case "dte":
-		filtered.DTE = context.DTE
 	case "pip":
 		filtered.PIP = context.PIP
 	default:
 		return Linkset{}, false
 	}
-	if filtered.DPP == nil && filtered.DTE == nil && filtered.PIP == nil {
+	if filtered.DPP == nil && filtered.PIP == nil {
 		return Linkset{}, false
 	}
 	return Linkset{Linkset: []LinksetContext{filtered}}, true

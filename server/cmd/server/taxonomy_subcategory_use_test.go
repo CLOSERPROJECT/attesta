@@ -181,17 +181,6 @@ func TestSubCategoryUsedByAStageAndAStreamRecord(t *testing.T) {
 	b.refuses("energy", adminTaxonomyInUseByBoth)
 }
 
-func TestSubCategoryUsedByAFormataStream(t *testing.T) {
-	b := newSubCategoryUseBench(t)
-	if _, err := b.store.SaveFormataBuilderStream(t.Context(), FormataBuilderStream{
-		Stream: minimalCategorizedWorkflowYAML("  categorySlug: energy\n  subCategorySlug: solar\n"),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	b.refuses("energy", adminTaxonomyInUseByStage)
-	b.deletes("metals")
-}
-
 func TestUnusedSubCategoryIsDeleted(t *testing.T) {
 	b := newSubCategoryUseBench(t)
 	b.stage("a", "", "")

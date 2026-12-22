@@ -97,21 +97,6 @@ func literalMessage(text string) Message {
 	return Message{Text: text}
 }
 
-func endedEarlyChrome(status, reason string) (reasonKey string, detail Message) {
-	switch status {
-	case processStatusTerminated:
-		detail = literalMessage(reason)
-		if detail.Text == "" {
-			detail = catalogMessage("stream_chrome_no_reason")
-		}
-		return "stream_chrome_ended_early_title", detail
-	case "skipped":
-		return "stream_chrome_ended_early_title", catalogMessage("stream_substep_skipped_detail")
-	default:
-		return "", Message{}
-	}
-}
-
 func (m Message) IsZero() bool {
 	return m.Key == "" && strings.TrimSpace(m.Text) == ""
 }
@@ -139,19 +124,7 @@ func (c Catalog) Has(key string) bool {
 	return ok
 }
 
-func (c Catalog) StreamTimelineStatus(status string) string {
-	s := strings.TrimSpace(status)
-	switch s {
-	case "available", "active", "locked", "done", "terminated":
-		return c.T("stream_status_" + s)
-	default:
-		return s
-	}
-}
-
-// TaskStatus labels an Org Task status (ADR-0018). Kept apart from
-// StreamTimelineStatus (Formata substeps) because both say "active" for
-// different states.
+// TaskStatus returns a status that is not in ADR-0018 unchanged.
 func (c Catalog) TaskStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch org.TaskStatus(s) {
@@ -159,16 +132,6 @@ func (c Catalog) TaskStatus(status string) string {
 		return c.T("stream_status_" + s)
 	default:
 		return s
-	}
-}
-
-func (c Catalog) StreamFilterStatus(status string) string {
-	s := strings.TrimSpace(status)
-	switch s {
-	case "all", "available", "active", "done", "terminated":
-		return c.T("stream_filter_status_" + s)
-	default:
-		return c.StreamTimelineStatus(status)
 	}
 }
 
@@ -263,13 +226,11 @@ func localeFromAcceptLanguage(header string) (string, bool) {
 func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template.Template {
 	cat := cats[locale]
 	return tmpl.Funcs(template.FuncMap{
-		"t":                    cat.T,
-		"tm":                   cat.Message,
-		"streamTimelineStatus": cat.StreamTimelineStatus,
-		"streamFilterStatus":   cat.StreamFilterStatus,
-		"taskStatus":           cat.TaskStatus,
-		"shortDay":             cat.ShortDay,
-		"lang":                 func() string { return locale },
+		"t":          cat.T,
+		"tm":         cat.Message,
+		"taskStatus": cat.TaskStatus,
+		"shortDay":   cat.ShortDay,
+		"lang":       func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)
 		},

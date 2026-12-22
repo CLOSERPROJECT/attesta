@@ -6,11 +6,12 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func newStagesAdminServer(t *testing.T, store Store) *Server {
@@ -18,25 +19,23 @@ func newStagesAdminServer(t *testing.T, store Store) *Server {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	tempDir := t.TempDir()
-	path := filepath.Join(tempDir, "accessible.yaml")
-	if err := os.WriteFile(path, []byte(minimalCategorizedWorkflowYAML(
-		"  categorySlug: supply-chain\n  subCategorySlug: procurement\n",
-	)), 0o644); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-	installPackIntoFormata(t, store, tempDir)
-
 	now := time.Now().UTC()
-	return &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    &fakeIdentityStore{},
+	server := &Server{
+		authorizer: fakeAuthorizer{},
+		store:      store,
+		identity: &fakeIdentityStore{
+			listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+				return []IdentityOrg{{Slug: "acme", Name: "Acme"}}, nil
+			},
+		},
 		tmpl:        parseTestTemplates(t),
-		configDir:   tempDir,
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	putStage(t, server, org.Scope{Org: "acme", Stream: "categorized"}, testStage{
+		Title: "Categorized stage", Category: "supply-chain", SubCategory: "procurement",
+	})
+	return server
 }
 
 func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
@@ -100,8 +99,6 @@ func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 		testCatalogT(t, "stream_taxonomy_all_subcategories"),
 		testCatalogT(t, "stream_taxonomy_uncategorized"),
 		"Supply Chain",
-		`href="/my/organization/formata-builder?new=true"`,
-		testCatalogT(t, "my_home_create_stream"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in streams catalog, got: %s", want, body)
@@ -163,13 +160,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
-	uncategorizedBody := strings.Replace(minimalCategorizedWorkflowYAML(""), `name: "Workflow"`, `name: "Uncategorized Workflow"`, 1)
-	if err := os.WriteFile(filepath.Join(server.configDir, "uncategorized.yaml"), []byte(uncategorizedBody), 0o644); err != nil {
-		t.Fatalf("write uncategorized config: %v", err)
-	}
-	if _, err := store.SaveFormataBuilderStream(t.Context(), FormataBuilderStream{Stream: uncategorizedBody}); err != nil {
-		t.Fatalf("SaveFormataBuilderStream uncategorized: %v", err)
-	}
+	putStage(t, server, org.Scope{Org: "acme", Stream: "uncategorized"}, testStage{Title: "Uncategorized stage"})
 
 	request := func(target, rawQuery string) string {
 		t.Helper()
@@ -193,6 +184,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		`value="supply-chain"`,
 		"Procurement",
 		"Order Fulfillment",
+		"Categorized stage",
 	} {
 		if !strings.Contains(categoryBody, want) {
 			t.Fatalf("category partial missing %q in %s", want, categoryBody)
@@ -201,18 +193,18 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 	if strings.Contains(categoryBody, "<html") || strings.Contains(categoryBody, `id="admin-console"`) {
 		t.Fatalf("category partial must only return filter and results, got: %s", categoryBody)
 	}
-	if strings.Contains(categoryBody, "Uncategorized Workflow") {
+	if strings.Contains(categoryBody, "Uncategorized stage") {
 		t.Fatalf("category partial must exclude uncategorized stream, got: %s", categoryBody)
 	}
 
 	resultsBody := request(platformStagesResultsTargetID, "category=uncategorized")
-	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized Workflow") {
+	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized stage") {
 		t.Fatalf("uncategorized results partial missing stream results: %s", resultsBody)
 	}
 	for _, gone := range []string{
 		`id="platform-admin-stage-catalog"`,
 		`id="platform-admin-stage-filter"`,
-		"Accessible workflow",
+		"Categorized stage",
 		"<html",
 	} {
 		if strings.Contains(resultsBody, gone) {
@@ -236,67 +228,46 @@ func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
 	}
 }
 
+type unlistableStagesStore struct{ org.ConfigStore }
+
+func (unlistableStagesStore) ListStreams(context.Context, string) ([]string, error) {
+	return nil, errors.New("config store down")
+}
+
 func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	store := &failingListFormataStore{
-		MemoryStore: NewMemoryStore(),
-		err:         errors.New("list formata streams failed"),
-	}
-	seedPlatformAdminTaxonomy(t, store.MemoryStore)
-	now := time.Now().UTC()
-	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    &fakeIdentityStore{},
-		tmpl:        parseTestTemplates(t),
-		configDir:   t.TempDir(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	rec := httptest.NewRecorder()
-	server.handleAdminStages(rec, req)
-
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
-	}
-}
-
-func TestHandleAdminStagesFormataAuthErrorStillRenders(t *testing.T) {
-	store := NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
-	server := newStagesAdminServer(t, store)
-	server.authorizer = fakeAuthorizer{
-		accessDecide: func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
-			if resourceKind == cerbosResourceFormataBuilder {
-				return false, errors.New("cerbos unavailable")
-			}
-			return fakeCanAccessDecision(user, resourceKind, resourceAttr, action), nil
+	for name, breakIt := range map[string]func(*Server){
+		"organizations": func(s *Server) {
+			s.identity = &fakeIdentityStore{listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+				return nil, errors.New("identity down")
+			}}
 		},
-	}
+		"stages": func(s *Server) { s.orgConfigs = unlistableStagesStore{s.orgConfigs} },
+		"config": func(s *Server) {
+			s.orgConfigs = failingStreamConfigStore{ConfigStore: s.orgConfigs, stream: "categorized"}
+		},
+		"domain": func(s *Server) {
+			s.orgDomains = failingStreamDomainStore{DomainStore: s.orgDomains, stream: "categorized"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := NewMemoryStore()
+			seedPlatformAdminTaxonomy(t, store)
+			server := newStagesAdminServer(t, store)
+			breakIt(server)
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	rec := httptest.NewRecorder()
-	server.handleAdminStages(rec, req)
+			req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+			rec := httptest.NewRecorder()
+			server.handleAdminStages(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `id="platform-admin-stages"`) {
-		t.Fatalf("expected streams catalog despite formata auth error, got: %s", body)
-	}
-	if strings.Contains(body, testCatalogT(t, "my_home_create_stream")) {
-		t.Fatalf("create stream must be hidden when formata auth check errors, got: %s", body)
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
+			}
+		})
 	}
 }
 
-func TestHandleAdminStagesIncludesOrgBackedStreams(t *testing.T) {
+func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
@@ -326,13 +297,47 @@ func TestHandleAdminStagesIncludesOrgBackedStreams(t *testing.T) {
 	if !strings.Contains(body, "Feragame") {
 		t.Fatalf("expected owning org visible on Org card, got: %s", body)
 	}
-	if strings.Contains(body, `href="/my/streams/org-`) {
-		t.Fatalf("Org cards must not use /my/streams/org-… hrefs, got: %s", body)
+	if strings.Contains(body, `href="/my/streams/`) {
+		t.Fatalf("Org cards must not use /my/streams/… hrefs, got: %s", body)
 	}
-	if strings.Contains(body, "formata-builder?stream=admin-org-feragame--pv-recovery") ||
-		strings.Contains(body, `id="delete-workflow-admin-org-feragame--pv-recovery"`) ||
-		strings.Contains(body, "formata-builder?stream=org-pv-recovery") {
-		t.Fatalf("Org cards must not expose Formata edit/delete, got: %s", body)
+	if strings.Contains(body, "stage-card-start") {
+		t.Fatalf("Platform Admin only reads: no card may offer Start, got: %s", body)
+	}
+}
+
+func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
+	server := newStagesAdminServer(t, NewMemoryStore())
+	server.ensureOrgStores()
+	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
+		Target:  org.SeedTargetFeragameDomain,
+		Staging: org.MatrixSeedStaging(),
+		DPPs:    server.orgDPPs, Files: server.orgFiles,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	server.identity = &fakeIdentityStore{
+		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+			return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
+		},
+	}
+
+	stages, err := server.adminStages(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(stages, func(stage streamTaxonomyCandidate) bool {
+		return stage.Card.Card.Href == adminOrgStreamPath("feragame", "pv-recovery")
+	})
+	if i < 0 {
+		t.Fatalf("no card links to the admin page in %#v", stages)
+	}
+	managed := stages[i].Card
+	// The matrix fixture stages two active trucks.
+	if managed.Card.InstanceCount != 2 || managed.Card.ActiveCount != 2 {
+		t.Fatalf("card counts = %+v, want 2 instances, 2 active", managed.Card)
+	}
+	if managed.Startable {
+		t.Fatalf("admin card = %+v, want a read-only card", managed)
 	}
 }
 
@@ -372,4 +377,42 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
+}
+
+func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
+	categories := []TaxonomyCategoryNode{{
+		Slug: "supply-chain",
+		SubCategories: []TaxonomySubCategoryNode{
+			{Slug: "procurement"},
+			{Slug: "order-fulfillment"},
+			{Slug: "no-stage-here"},
+		},
+	}}
+	stage := func(name, category, sub string) streamTaxonomyCandidate {
+		return streamTaxonomyCandidate{
+			Card:            ManagedStageCardView{Card: StageCardView{Name: name}},
+			CategorySlug:    category,
+			SubCategorySlug: sub,
+		}
+	}
+
+	got := orderByTaxonomy(categories, []streamTaxonomyCandidate{
+		stage("A", "supply-chain", "order-fulfillment"),
+		stage("B", "supply-chain", "procurement"),
+		stage("C", "", ""),
+		stage("D", "supply-chain", "not-in-the-taxonomy"),
+	})
+
+	var names []string
+	for _, candidate := range got {
+		names = append(names, candidate.Card.Card.Name)
+	}
+	if !slices.Equal(names, []string{"B", "A", "C", "D"}) {
+		t.Fatalf("order = %v", names)
+	}
+	for _, unknown := range got[2:] {
+		if unknown.CategorySlug != "" || unknown.SubCategorySlug != "" {
+			t.Fatalf("stage outside the taxonomy keeps a category: %+v", unknown)
+		}
+	}
 }

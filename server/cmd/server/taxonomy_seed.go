@@ -139,8 +139,8 @@ func seedTaxonomyFromFile(ctx context.Context, store Store, path string) error {
 	return nil
 }
 
-// Empty-store only (same pattern as Formata stream bootstrap). Missing seed file is a
-// no-op; full replace is Seed with Replace.
+// Runs at server start, so a fresh instance has its categories. Fills an empty store only;
+// a missing seed file is a no-op. Full replace is Seed with Replace.
 func bootstrapTaxonomy(ctx context.Context, store Store, configDir string) error {
 	if store == nil {
 		return nil

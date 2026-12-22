@@ -5,11 +5,9 @@ import (
 	"strings"
 )
 
-// StreamAttentionItem is an active Stream instance whose next actionable Substep
+// StreamAttentionItem is an active Stream instance whose next actionable Task
 // is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
 type StreamAttentionItem struct {
-	ProcessID    string
-	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
 	SubstepTitle string
@@ -17,7 +15,6 @@ type StreamAttentionItem struct {
 }
 
 // yourTurnStreamSource lists your-turn Stream Attention items for an affiliated user.
-// Implementations must reuse existing actionable-Substep helpers (not invent eligibility).
 type yourTurnStreamSource interface {
 	ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error)
 	// Must agree with ListYourTurn being non-empty.
@@ -127,7 +124,7 @@ func (a *Attention) hasStreamAttention(user IdentityUser) bool {
 
 // PendingStreamActions returns your-turn Stream Attention items for affiliated
 // Members and Org admins. Empty for platform admins, unaffiliated users, or when
-// no active instance has an actionable Substep for the user. Upcoming is excluded.
+// no active instance has an actionable Task for the user. Upcoming is excluded.
 func (a *Attention) PendingStreamActions(ctx context.Context, user IdentityUser) ([]StreamAttentionItem, error) {
 	if !a.hasStreamAttention(user) {
 		return nil, nil

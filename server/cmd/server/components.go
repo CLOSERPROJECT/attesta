@@ -1,57 +1,21 @@
 package main
 
-import (
-	"time"
-)
-
-// StreamCardView is the view model for templates/components/stream_card.html.
-type StreamCardView struct {
-	Key               string
-	Name              string
-	Description       string
-	Counts            WorkflowProcessCounts
-	HasUserTurn       bool
-	CanClone          bool
-	CanEdit           bool
-	EditAction        string
-	EditRequiresPurge bool
-	CanDelete         bool
-	DeleteReasonKey   string
-	DeleteAction      string
-}
-
-// PublicStreamCardOrgView is one participating organization avatar on a public stream card.
-type PublicStreamCardOrgView struct {
+type StageCardOrgView struct {
 	Name     string
-	LogoURL  string
 	Initials string
 }
 
 // StartStreamInstanceView is the view model for templates/components/start_stream_instance.html.
 type StartStreamInstanceView struct {
-	DialogID    string
 	StartAction string
-	ReturnPath  string
 	CardTrigger bool
-	// Direct skips the name dialog (Org Play → POST then redirect to /app/{stream}/new).
-	Direct bool
 }
 
-// ManagedPublicStreamCardView wraps a public stream card with optional /my management actions.
-type ManagedPublicStreamCardView struct {
-	Card              PublicStreamCardView
-	Key               string
-	CanClone          bool
-	CanEdit           bool
-	EditAction        string
-	EditRequiresPurge bool
-	CanDelete         bool
-	DeleteReasonKey   string
-	DeleteAction      string
-	Startable         bool
-	StartAction       string
-	ReturnPath        string
-	StartDirect       bool
+type ManagedStageCardView struct {
+	Card        StageCardView
+	Key         string
+	Startable   bool
+	StartAction string
 }
 
 // StreamTaxonomyOptionView is one option in a taxonomy filter select.
@@ -80,7 +44,7 @@ type StreamTaxonomyFilterView struct {
 // StreamTaxonomyResultsView is the independently swappable card-grid region.
 type StreamTaxonomyResultsView struct {
 	ID           string
-	Streams      []ManagedPublicStreamCardView
+	Streams      []ManagedStageCardView
 	EmptyHintKey string
 }
 
@@ -91,37 +55,17 @@ type StreamTaxonomyCatalogView struct {
 	Results StreamTaxonomyResultsView
 }
 
-// MyHomeStreamGroupView is one taxonomy (or Uncategorized) block on /my.
-// CategoryName/CategoryIconURL are always set; ShowCategoryHeader is true only
-// on the first non-empty subcategory under a category so the h2 is not repeated.
-type MyHomeStreamGroupView struct {
-	CategoryName           string
-	CategoryIconURL        string
-	CategorySlug           string
-	SubCategorySlug        string
-	SubCategoryName        string
-	SubCategoryIconURL     string
-	SubCategoryDescription string
-	AnchorID               string
-	ShowCategoryHeader     bool
-	Uncategorized          bool
-	Streams                []ManagedPublicStreamCardView
-}
-
-// PublicStreamCardView is the view model for templates/components/public_stream_card.html.
-type PublicStreamCardView struct {
-	Name                  string
-	Description           string
-	Href                  string // empty keeps a non-link article
-	PassportEnabled       bool
-	InstanceCount         int
-	ActiveCount           int  // active instances (dashboard Active: not done, not terminated)
-	AllCompleted          bool // true when T>=1 and no active instances (settled)
-	StepCount             int
-	RoleCount             int
-	OrganizationCount     int // total orgs before avatar truncation
-	Organizations         []PublicStreamCardOrgView
-	OrganizationsOverflow int // count beyond the first four avatars; 0 when none
+type StageCardView struct {
+	Name              string
+	Description       string
+	Href              string // empty keeps a non-link article
+	InstanceCount     int
+	ActiveCount       int
+	AllCompleted      bool // true when there are instances and none is active
+	StepCount         int
+	RoleCount         int
+	OrganizationCount int
+	Organizations     []StageCardOrgView
 }
 
 // CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
@@ -161,30 +105,6 @@ type CategorySidebarView struct {
 	CloseTargetID string // popover id for mobile drawer close; empty = no close control
 	All           *CategorySidebarLeafView
 	Categories    []CategorySidebarCategoryView
-}
-
-// WorkflowProcessCounts holds process status totals shown on a stream card.
-type WorkflowProcessCounts struct {
-	NotStarted int
-	Started    int
-	Terminated int
-}
-
-// StreamInstanceCard is the view model for templates/components/stream_instance_card.html.
-type StreamInstanceCard struct {
-	ID                 string
-	Name               string
-	Status             string
-	DetailHref         string
-	CreatedAt          string
-	CreatedAtISO       string
-	CreatedAtTime      time.Time
-	DoneSubsteps       int
-	TotalSubsteps      int
-	Percent            int
-	LastNotarizedAt    string
-	LastNotarizedAtISO string
-	LastDigestShort    string
 }
 
 // StreamPageTabView is one tab link on the Org stream page.
@@ -242,7 +162,7 @@ type StreamActNowTaskView struct {
 type StreamHistoryView struct {
 	HeadingKey  string
 	EmptyKey    string
-	QueryBase   string // WorkflowPath for hx-get / links
+	QueryBase   string // base of the hx-get and link addresses
 	ViewOptions []StreamHistoryViewOptionView
 	View        string // rows | totals
 	// Rows view: the table's headers and legend, then its rows, split measures first.
@@ -332,149 +252,11 @@ type StreamPastInstanceRowView struct {
 	ClosedAtISO string
 }
 
-// SubstepRoleBadge is a role pill on a substep body (preview/result modes).
-type SubstepRoleBadge struct {
-	ID      string
-	Label   string
-	Palette string
-}
-
-// SubstepRoleOption is a selectable role in termination / multi-role forms.
-type SubstepRoleOption struct {
-	Slug  string
-	Label string
-}
-
-// SubstepKV is a flattened submitted value row on a completed substep body.
-type SubstepKV struct {
-	Key   string
-	Value string
-}
-
-// SubstepAttachmentView is a file attachment on a substep body.
-type SubstepAttachmentView struct {
-	AttachmentID string
-	Key          string
-	Filename     string
-	URL          string
-	PreviewURL   string
-	PreviewKind  string
-	SHA256       string
-}
-
 // StepSummaryView is the view model for templates/components/stream_step_summary.html.
 type StepSummaryView struct {
-	StepID           string
-	Title            string
-	OrganizationName string
-	OrgLogoURL       string
-	HideOrgMark      bool
-	CompletedAt      string
-	CompletedAtHuman string
-	SubstepCount     int
-}
-
-// SubstepBodyMode is the render mode for templates/components/substep_body.html.
-type SubstepBodyMode string
-
-const (
-	SubstepBodyModePreview    SubstepBodyMode = "preview"
-	SubstepBodyModeActionable SubstepBodyMode = "actionable"
-	SubstepBodyModeResult     SubstepBodyMode = "result"
-	SubstepBodyModeMessage    SubstepBodyMode = "message"
-)
-
-// SubstepBodyView is the view model for templates/components/substep_body.html.
-type SubstepBodyView struct {
-	WorkflowKey    string
-	WorkflowPath   string // stream path base (no trailing slash); complete form posts under this
-	ProcessID      string
-	SubstepID      string
-	Title          string
-	Description    string
-	Role           string
-	RoleBadges     []SubstepRoleBadge
-	MatchingRoles  []SubstepRoleOption
-	RoleLabel      string
-	Palette        string
-	InputKey       string
-	InputType      string
-	FormSchema     string
-	FormUISchema   string
-	Status         string
-	Mode           SubstepBodyMode
-	DoneAt         string
-	DoneAtISO      string
-	DoneBy         string
-	DoneRole       string
-	Values         []SubstepKV
-	Attachments    []SubstepAttachmentView
-	Disabled       bool
-	ReadOnly       bool
-	ReasonKey      string
-	Detail         Message
-	CanAdaptForm   bool
-	AdaptURL       string
-	FormataArchURL string
-	OverrideReason string
-	HasOverride    bool
-	Digest         string
-}
-
-func resolveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
-	if !v.Detail.IsZero() {
-		return SubstepBodyModeMessage
-	}
-	if v.Status == "done" {
-		return SubstepBodyModeResult
-	}
-	if v.Status == "available" && !v.Disabled && !v.ReadOnly {
-		return SubstepBodyModeActionable
-	}
-	return SubstepBodyModePreview
-}
-
-func effectiveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
-	if v.Mode != "" {
-		return v.Mode
-	}
-	return resolveSubstepBodyMode(v)
-}
-
-// SubstepShellDisplay is resolved shell chrome for substep_shell (body-first, summary fallback).
-type SubstepShellDisplay struct {
-	Status string
-	// OrgTask keeps Org Task statuses (ADR-0018) off the Formata substep-<status>
-	// classes and labels: both vocabularies say "active" for different states.
-	OrgTask   bool
-	Palette   string
-	DoneAt    string
-	DoneAtISO string
-	DoneBy    string
-}
-
-func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
-	if sub.Body != nil {
-		status := sub.Body.Status
-		if status == "available" && sub.Body.Disabled {
-			status = "active"
-		}
-		return SubstepShellDisplay{
-			Status:    status,
-			Palette:   sub.Body.Palette,
-			DoneAt:    sub.Body.DoneAt,
-			DoneAtISO: sub.Body.DoneAtISO,
-			DoneBy:    sub.Body.DoneBy,
-		}
-	}
-	return SubstepShellDisplay{
-		Status:    sub.Status,
-		OrgTask:   sub.OrgTask,
-		Palette:   sub.Palette,
-		DoneAt:    sub.DoneAt,
-		DoneAtISO: sub.DoneAtISO,
-		DoneBy:    sub.DoneBy,
-	}
+	StepID       string
+	Title        string
+	SubstepCount int
 }
 
 // TimelineSubmissionView is one Domain Submission summary under an Org timeline accordion.
@@ -485,98 +267,19 @@ type TimelineSubmissionView struct {
 }
 
 // TimelineSubstep is one row in the stream timeline accordion.
-// Shell chrome reads from Body via substepShellDisplay; summary Status/Done* fields
-// remain for nil-body fallbacks and legacy builders until fully removed.
 type TimelineSubstep struct {
 	SubstepID     string
 	Title         string
-	Selected      bool
-	ViewerOwned   bool
-	OrgTask       bool // Status is an Org Task status (ADR-0018); Formata leaves false
-	OrgActionable bool // Org act-now (todo); Formata leaves false
-	SubmitMany    bool // Org submit: many; Formata leaves false
-	Body          *SubstepBodyView
-	Palette       string
-	Status        string
-	DoneBy        string
-	DoneRole      string
-	DoneAt        string
-	DoneAtISO     string
+	Status        string // an Org Task status (ADR-0018)
 	BlockedReason string
-	Href          string // Org /app Task link when set; Formata leaves empty
 	Submissions   []TimelineSubmissionView
 }
 
-// TimelineStep groups substeps under a blueprint step in the stream timeline.
 type TimelineStep struct {
 	Summary  StepSummaryView
-	OrgSlug  string
 	Expanded bool
 	Substeps []TimelineSubstep
-	Rows     []TimelineRowGroup // Org each-steps; empty for Formata / once steps
-}
-
-// StreamTimelineView is the view model for templates/components/stream_timeline.html.
-type StreamTimelineView struct {
-	Timeline   []TimelineStep
-	HideStatus bool
-}
-
-// StreamTimelineStepView wraps one timeline step for stream_timeline_step.
-type StreamTimelineStepView struct {
-	Step       TimelineStep
-	HideStatus bool
-}
-
-// StreamTimelineSubstepView wraps one timeline substep for substep_shell.
-type StreamTimelineSubstepView struct {
-	Substep    TimelineSubstep
-	HideStatus bool
-}
-
-// StreamTerminationDetailsView is the view model for templates/components/stream_termination_details.html.
-type StreamTerminationDetailsView struct {
-	EndedAt      string
-	EndedAtHuman string
-	EndedBy      string
-	SubstepID    string
-	Reason       string
-}
-
-type streamInstanceDetailOptions struct {
-	ShowMineFilter bool
-	PathBase       string // WorkflowPath / instance URL base (no trailing slash); empty → /my/streams/<key>
-}
-
-// StreamInstanceDetailView is the HTMX/SSE partial payload for stream instance detail content.
-type StreamInstanceDetailView struct {
-	WorkflowKey       string
-	WorkflowPath      string
-	ProcessID         string
-	CurrentUser       Actor
-	SelectedSubstepID string
-	ProcessDone       bool
-	SelectedBody      *SubstepBodyView
-	Error             string
-	Timeline          []TimelineStep
-	ShowMineFilter    bool
-	ShowAllFilter     bool // Org: actionable-only default + Show all checkbox
-	HideStatus        bool
-	DPPURL            string
-	DPPGS1            string
-	Attachments       []ProcessDownloadAttachment
-	CanTerminate      bool
-	TerminateAction   string
-	TerminateSubstep  string
-	TerminateRoles    []SubstepRoleOption
-	Termination       *StreamTerminationDetailsView
-}
-
-func (v StreamInstanceDetailView) StreamTimeline() StreamTimelineView {
-	return StreamTimelineView{
-		Timeline:   v.Timeline,
-		HideStatus: v.HideStatus,
-	}
+	Rows     []TimelineRowGroup // set on each-steps, instead of Substeps
 }
 
 // BackLinkView is the view model for templates/components/back_link.html.
@@ -636,13 +339,9 @@ type RolePillView struct {
 	Palette string
 }
 
-// RolePillRowView is the view model for templates/components/role_pill_row.html.
-// Size is "" (default), "sm", or "lg". Class is an optional extra class on the row (e.g. "u-m-0").
 type RolePillRowView struct {
-	Pills    []RolePillView
-	LabelKey string
-	Size     string
-	Class    string
+	Pills []RolePillView
+	Size  string // "" (default), "sm" or "lg"
 }
 
 // OrgPendingRowView is the view model for templates/components/org_pending_row.html.

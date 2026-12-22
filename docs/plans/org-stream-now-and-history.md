@@ -144,7 +144,7 @@ Attesta is not in production, so this phase breaks persistence outright: no guar
 - **Truck ids restart daily** (`261102-1`, `-2`, …). Today they carry the date but count every truck ever.
 - **One numbering scheme per entity kind.** A transform-level override can come later if a plant needs one.
 - **History measures must add up.** Only sums and counts; ratios are computed per group.
-- **Formata keeps its page.** Org pages branch on `isOrgKind()`.
+- **Formata keeps its page.** Org pages branch on `isOrgKind()`. History: the Formata runtime and that branch were removed later ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)).
 - **Change streams stay out of scope.** ADR-0015's in-process change feed is unchanged, even though the replica set makes change streams possible.
 
 ## 6. Settled in PR 0.2

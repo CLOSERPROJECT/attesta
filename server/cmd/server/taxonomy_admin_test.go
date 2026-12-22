@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"os"
-	"path/filepath"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func TestLoadTaxonomyTree(t *testing.T) {
@@ -217,15 +217,8 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 
-	tempDir := t.TempDir()
-	path := filepath.Join(tempDir, "workflow.yaml")
-	content := minimalCategorizedWorkflowYAML("  categorySlug: supply-chain\n  subCategorySlug: procurement\n")
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-	installPackIntoFormata(t, store, tempDir)
-
-	server := &Server{store: store, configDir: tempDir}
+	server := &Server{store: store}
+	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
 	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "saved", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
@@ -256,13 +249,7 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 
-	tempDir := t.TempDir()
-	path := filepath.Join(tempDir, "workflow.yaml")
-	if err := os.WriteFile(path, []byte(minimalCategorizedWorkflowYAML("")), 0o644); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-	installPackIntoFormata(t, store, tempDir)
-	server := &Server{store: store, configDir: tempDir}
+	server := &Server{store: store}
 
 	q := url.Values{
 		"edit":   {"sub"},

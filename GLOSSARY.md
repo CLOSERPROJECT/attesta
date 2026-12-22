@@ -1,17 +1,12 @@
 # Attesta
 
-**Org** and the legacy Formata **Stream** are different product nouns—do not mix them. The public **Stream**, calculated from connected Org Configs, and its **Stages** are in the Org glossary ([ADR-0026](docs/adr/0026-calculated-streams.md)). `/my` hosts Formata Streams and may host **Org-backed streams**; `/app` is the instance-scoped Org operator surface.
+The vocabulary of people, membership and standing: who may act, on every surface.
 
-- **Org** (`/app`, Org-backed `/my`): [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)
-- **Stream** (Formata `/my`): [`docs/stream/GLOSSARY.md`](docs/stream/GLOSSARY.md)
-
-Plant Config payloads (demo fixture nouns): [`docs/feragame/GLOSSARY.md`](docs/feragame/GLOSSARY.md). Which file to open: [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md).
-
-Below: vocabulary shared by both Org and Stream — people, membership, and standing (session → who may act).
+What they act on (**Stream**, **Stage**, **Org Config**, **Task**, **Passport**): [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md). Plant nouns of the demo fixture: [`docs/feragame/GLOSSARY.md`](docs/feragame/GLOSSARY.md). Which file to open: [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md).
 
 ## Language
 
-**Organization**: A party a user may affiliate with. Formata Streams list Organizations as step owners; Org gives each Organization one or more **Org streams**, each with its own **Org Config** and **Domain**.\
+**Organization**: A party a user may affiliate with. It owns zero or more **Stages**, each with its own **Org Config** and **Domain** ([`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)).\
 _Avoid_: Department, company, team (infra wording)
 
 **Registration**: Open self-serve account creation. A registered user may have zero organizations.\
@@ -41,7 +36,7 @@ _Avoid_: Signup (account creation), registration wizard, folding Onboarding into
 **Waiting**: The user’s own pending Join request or Organization creation request while another party decides. Visible to the requester; not an Attention item.\
 _Avoid_: Notification, Attention item, pending (when meaning actionable work for the current user)
 
-**Attention item**: Something that requires the current user to act (e.g. pending Join request, open Invitation, or a stream instance where they can act now, listed under **Your turn** on `/my`: an Org stream instance with a ready Task for them, or a Legacy Stream instance with an actionable Substep). Distinct from Waiting.\
+**Attention item**: Something that requires the current user to act (e.g. pending Join request, open Invitation, or an Org stream instance with a ready Task for them, listed under **Your turn** on `/my`). Distinct from Waiting.\
 _Avoid_: Notification, alert, badge, task (vague), pending (when meaning “waiting on others”)
 
 **Org admin**: Privileged standing within an Affiliation: can manage organization profile, Role catalog, and members. Orthogonal to Organization roles. Never an entry in the Role catalog. A sole Org admin cannot lose that standing (including via Leave) until another Org admin exists.\
@@ -69,4 +64,4 @@ _Avoid_: Delete self, resign, unlink, soft-delete (when meaning self-serve exit)
 
 - An **Affiliation** binds one user to at most one **Organization**.
 - **Org admin** / **Member** is standing; **Organization roles** are catalog entries—orthogonal.
-- **Org** and **Stream** share this membership layer; their operating nouns stay in [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md) and [`docs/stream/GLOSSARY.md`](docs/stream/GLOSSARY.md). Slug alignment across Organization / Stream / Config roles: [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md).
+- **Organization role** slugs should match **Config role** slugs: [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md).

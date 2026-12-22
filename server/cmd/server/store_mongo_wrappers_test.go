@@ -9,7 +9,7 @@ import (
 )
 
 func TestMongoStoreDatabaseHelperBranches(t *testing.T) {
-	storeWithPort := &MongoStore{dbPort: &fakeMongoDatabase{bucket: &fakeGridFSBucket{}}}
+	storeWithPort := &MongoStore{dbPort: &fakeMongoDatabase{}}
 	if storeWithPort.database() == nil {
 		t.Fatal("expected existing dbPort to be returned")
 	}
@@ -46,10 +46,7 @@ func TestMongoDriverAdaptersExecuteWrapperMethods(t *testing.T) {
 	}
 
 	runAndRecover(func() {
-		_ = mongoDriverDatabase{}.Collection("processes")
-	})
-	runAndRecover(func() {
-		_, _ = mongoDriverDatabase{}.NewGridFSBucket("attachments")
+		_ = mongoDriverDatabase{}.Collection("categories")
 	})
 	runAndRecover(func() {
 		_ = mongoDriverDatabase{}.RenameCollection(context.Background(), "from", "to", true)
@@ -79,22 +76,16 @@ func TestMongoDriverAdaptersExecuteWrapperMethods(t *testing.T) {
 	runAndRecover(func() {
 		_ = (mongoDriverCollection{}).CreateIndexes(context.Background(), []mongo.IndexModel{})
 	})
-	runAndRecover(func() {
-		_ = (mongoDriverCollection{}).DropIndex(context.Background(), "idx")
-	})
 
 	runAndRecover(func() {
-		_ = (mongoDriverSingleResult{}).Decode(&Process{})
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverSingleResult{}).Err()
+		_ = (mongoDriverSingleResult{}).Decode(&Category{})
 	})
 
 	runAndRecover(func() {
 		_ = (mongoDriverCursor{}).Next(context.Background())
 	})
 	runAndRecover(func() {
-		_ = (mongoDriverCursor{}).Decode(&Process{})
+		_ = (mongoDriverCursor{}).Decode(&Category{})
 	})
 	runAndRecover(func() {
 		_ = (mongoDriverCursor{}).Err()
@@ -103,13 +94,4 @@ func TestMongoDriverAdaptersExecuteWrapperMethods(t *testing.T) {
 		_ = (mongoDriverCursor{}).Close(context.Background())
 	})
 
-	runAndRecover(func() {
-		_ = (mongoDriverGridFSBucket{}).UploadFromStreamWithID("id", "name", nil)
-	})
-	runAndRecover(func() {
-		_, _ = (mongoDriverGridFSBucket{}).OpenDownloadStream("id")
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverGridFSBucket{}).Delete("id")
-	})
 }

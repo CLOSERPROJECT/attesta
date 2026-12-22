@@ -2,34 +2,37 @@
 
 How Attesta’s seams connect. Vocabulary layers: [`GLOSSARY-MAP.md`](../GLOSSARY-MAP.md). Decisions: [`adr/`](adr/). Ops: README / QUICKSTART / DOCKER. This is not a file inventory or runbook.
 
-## Two product surfaces
+## Surfaces
 
-| Surface | UI | Runtime law | HTTP |
+There is one stream runtime, `server/internal/org`: it evaluates an Organization's Active Org Config against its Domain. The surfaces differ in what they show and in how they reach it.
+
+| Surface | Who | UI | HTTP |
 | --- | --- | --- | --- |
-| **`/my`** | Go templates + HTMX + `web/` | Formata Streams in Mongo (catalog), **and** Org-backed streams via `server/internal/org` (Active Config + Domain) | `server/cmd/server` |
-| **`/app`** | SvelteKit `app/` | Active Org Config + Domain, scoped to one **Org stream instance** | `app/` → `/api/org/*` → `server/internal/org` |
+| **`/my`** | Affiliated users | Go templates + HTMX + `web/` | `server/cmd/server` calls the `org` package |
+| **`/app`** | Affiliated users, one **Org stream instance** at a time | SvelteKit `app/` | `app/` → `/api/org/*` → `server/internal/org` |
+| **`/admin`** | Platform Admin | Go templates | `server/cmd/server` |
+| **`/`**, **`/streams/{slug}`**, **`/01/…`** | Everyone | Go templates | `server/cmd/server` |
 
-`/my` is the affiliated landing: Stream discovery, Org-backed stream dashboards, and Formata stream chrome. `/app` is the instance-scoped operator Worklist for an Org stream instance ([ADR-0014](adr/0014-org-config-as-stream.md)). Shared membership (Organization, Affiliation, roles) gates both; see root [`GLOSSARY.md`](../GLOSSARY.md).
+`/my` is the landing: it lists the Organization's Stages, and `/my/streams/{stream}/` shows the instances of one. Opening an instance leads to its Worklist in `/app` ([ADR-0014](adr/0014-org-config-as-stream.md)). Shared membership (Organization, Affiliation, roles) gates both; see root [`GLOSSARY.md`](../GLOSSARY.md).
 
-Platform admin (`/admin`) and public home (`/`) stay on the `/my` shell. They are not the Org Worklist. The Platform stream catalog at `/admin/stages` opens Formata at `/admin/streams/<stream>/…` and Org-backed streams at `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`)—see [ADR-0017](adr/0017-platform-admin-org-stream-seam.md). `/admin/streams` is where the Platform Admin names and publishes the calculated Streams of [ADR-0026](adr/0026-calculated-streams.md); `server/internal/streams` decides, `server/cmd/server` only renders and posts.
+The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/streams/org/<org>/<stream>/…`, read-only (Cerbos `platform_admin`). See [ADR-0017](adr/0017-platform-admin-org-stream-seam.md). `/admin/streams` is where the Platform Admin names and publishes the calculated Streams of [ADR-0026](adr/0026-calculated-streams.md); `server/internal/streams` decides, `server/cmd/server` only renders and posts.
 
 ## Shell → Org executor → SPA
 
 ```text
 browser
-  ├─ /my/…          → cmd/server (Formata Streams + Org-backed stream catalog/dashboard/timeline
-  │                      via org package: ListStreams, instances, ProjectStreamTimeline)
+  ├─ /my/…          → cmd/server (Stages and their Org stream pages, via the org package;
+  │                      an instance address redirects to /app)
   ├─ /app/{stream}/… → cmd/server handleAppSPA → app/ build (or APP_DEV_SERVER)
   │                      └─ fetch /api/org/… → org.API (Gate = verified session
   │                           → OperatorIdentity from Affiliation; stream + instance scope)
   │                           └─ Load / Commit / QR / artifacts
   ├─ /admin/…       → cmd/server (platform admin; Cerbos platform_admin;
-  │                      Formata /admin/streams/<stream>/…;
-  │                      Org /admin/streams/org/<org>/<stream>/…)
-  └─ /01/…/10/…/21/… → cmd/server Digital Link (Org DPP first, else Stream)
+  │                      one Stage at /admin/streams/org/<org>/<stream>/…)
+  └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
 ```
 
-- **`cmd/server`** is the process shell: mux, Appwrite session, `/my` handlers (Formata and Org-backed), mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: mux, Appwrite session, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.
 - After Commit, the executor publishes the new **Domain revision** on an in-process, stream-scoped change feed; `/app` timelines subscribe per stream and refresh through the same Load path as after their own submit ([ADR-0015](adr/0015-org-domain-change-feed.md)).
@@ -53,12 +56,12 @@ stream_records ─────────────────────�
 
 ```text
 Appwrite ──session / teams / membership──► both /my and /app+/api/org
-Cerbos   ──one PDP, split policies──────► Stream (substep, formata, org_admin, …)
-                                         Org   (resource task / action commit)
-Mongo    ──one DB, split collections────► Formata: processes, formata_*, GridFS
-                                         Org:    org_domain_heads, org_domain_entities,
+Cerbos   ──one PDP──────────────────────► Org:    task (commit)
+                                         Shell:  org_admin_console, platform_admin_console
+Mongo    ──one DB, split collections────► Org:    org_domain_heads, org_domain_entities,
                                                  org_domain_submissions,
                                                  org_domain_job_instances,
+                                                 org_domain_counters,
                                                  org_configs, org_active_config,
                                                  org_dpps, org_submission_links,
                                                  org_uploads, GridFS org_files
@@ -66,9 +69,11 @@ Mongo    ──one DB, split collections────► Formata: processes, form
                                                   Config and Domain are per
                                                   (org, stream))
                                          Streams: stream_records
+                                         Shell:  categories, sub_categories, join_requests,
+                                                 organization_creation_requests
 ```
 
-Progress / entity keys with `.` are stored as `_` and normalized on read (same rule on Stream Process and Org Domain — see [`AGENTS.md`](../AGENTS.md)).
+Progress / entity keys with `.` are stored as `_` and normalized on read (see [`AGENTS.md`](../AGENTS.md)).
 
 Organization role slugs (Appwrite) should align with Config role slugs where Cerbos checks membership.
 
@@ -76,38 +81,32 @@ Organization role slugs (Appwrite) should align with Config role slugs where Cer
 
 ```text
 Seed / prepare
-  ├─ Formata catalog (+ demo Stream instances)  → Formata /my runtime
-  ├─ names of the demo Streams, after the Org Configs → streams.Catalog
-  └─ Org Active Config + Domain per stream (+ identity) → Org runtime
+  ├─ Organizations, users, categories  → Appwrite, taxonomy
+  ├─ Org Active Config + Domain per stream → Org runtime
+  └─ names of the demo Streams, after the Org Configs → streams.Catalog
          ▲
          │ authored plant payload (e.g. Feragame YAML with stream section)
          │ platform gates / onCommit / transforms → docs/agents/org-config-authoring.md
 ```
 
-- Empty Formata catalog fails closed on the production path (no disk-YAML fallback for live Formata Streams).
 - Org Active Config pins the Config version Domain is evaluated against, per **Org stream**.
 - Feragame is one Organization’s Config/Domain **payload**, not platform ADR law.
 
-## Dual passport, one Digital Link
-
-Issuance is isolated; the public URL is shared.
+## Passport and Digital Link
 
 ```text
-Commit (Org, Config passport)  → org_dpps  ─┐
-Process done (Stream dpp.*)    → process   ─┼─► GET /01/{gtin}/10/{lot}/21/{serial}
-                                            │      shell: Org identity hit first
-                                            │      else Stream process Digital Link
-                                            └─ shared untp helpers; stores stay apart
+Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{serial}
+                                                HTML, credential or linkset
 ```
 
-Org hit: Org HTML/credential/linkset; Stream-only extras (`/events`, process attachments) are not served on that branch. Detail: [`untp.md`](untp.md), ADR-0007.
+The shell looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
 
 ### Passport trace
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
 
 - Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `cmd/server/org_dpp.go`, not in the trace).
-- `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON on the Org branch of the Digital Link dispatch. `up` is public; `down` is `403` for everyone else.
+- `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON. `up` is public; `down` is `403` for everyone else.
 - `/api/org/passports` items carry `inputs` and `usedIn` for the `/app` Passports aside; that route is scoped to the caller's own Org.
 
 Indexes in `org_dpps`: unique partial `(gtin, lot, serial)` for the Digital Link, and `(inputs.org, inputs.stream, inputs.subjectId)` for the downstream direction (`DPPStore.ListConsumers`, capped at 200). Upstream steps are `Get` by `(org, stream, subjectId)`.
@@ -121,7 +120,7 @@ Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `
 ## Adjacent seams (not the executor)
 
 - **HttpPort** — Config-declared side effects after Commit; env sidecar (`ORG_HTTP_*`); artifact bytes via `/api/org/artifacts/` (ADR-0010). Not the passport issue path.
-- **Org-admin / Formata** under `/my/…` — shared membership + Cerbos `org_admin_console` / `formata_builder` on the `/my` shell; still not `/app`.
+- **Org admin console** at `/my/organization/…` — membership, roles and profile of one Organization, behind Cerbos `org_admin_console`; not `/app`.
 - **Public origin** — configured absolute origin for QR + auth/mail; see above.
 
 ## Where to go next

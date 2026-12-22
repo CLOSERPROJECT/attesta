@@ -23,10 +23,8 @@ type OnboardingHubView struct {
 	Pending            bool
 	PendingKind        string
 	PendingOrgName     string
-	PendingOrgSlug     string
 	PendingRoles       string
 	PendingName        string
-	PendingSlug        string
 	PendingCreated     string
 	WithdrawActionHref string
 	Invites            []OnboardingInviteView
@@ -38,7 +36,6 @@ type OnboardingHubView struct {
 type OnboardingInviteView struct {
 	MembershipID string
 	OrgName      string
-	OrgSlug      string
 	Roles        string
 	InvitedAt    string
 	InvitedAtISO string
@@ -192,7 +189,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey string) {
 	view := OnboardingHubView{
-		PageBase:           s.pageBaseForUser(r, user, "onboarding_body", "", ""),
+		PageBase:           s.pageBaseForUser(r, user, "onboarding_body", ""),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
 		WithdrawActionHref: onboardingPath(),
@@ -228,7 +225,6 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			view.Invites = append(view.Invites, OnboardingInviteView{
 				MembershipID: invite.MembershipID,
 				OrgName:      invite.OrgName,
-				OrgSlug:      invite.OrgSlug,
 				Roles:        roles,
 				InvitedAt:    humanReadableTraceabilityTime(invite.InvitedAt),
 				InvitedAtISO: rfc3339UTC(invite.InvitedAt),
@@ -247,7 +243,6 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 	if joinPending != nil {
 		view.Pending = true
 		view.PendingKind = onboardingPendingKindJoin
-		view.PendingOrgSlug = joinPending.OrgSlug
 		view.PendingCreated = humanReadableTraceabilityTime(joinPending.CreatedAt)
 		var orgRoles []IdentityRole
 		if s.identity != nil {
@@ -276,7 +271,6 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.Pending = true
 		view.PendingKind = onboardingPendingKindOrgCreation
 		view.PendingName = orgPending.ProposedName
-		view.PendingSlug = orgPending.ProposedSlug
 		view.PendingCreated = humanReadableTraceabilityTime(orgPending.CreatedAt)
 	}
 
@@ -412,7 +406,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 
 func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body", "", ""),
+		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body", ""),
 		BackLink:        BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
@@ -540,7 +534,7 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 
 func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body", "", ""),
+		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body", ""),
 		BackLink:  BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
 		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),

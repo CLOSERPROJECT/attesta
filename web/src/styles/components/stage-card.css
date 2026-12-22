@@ -1,0 +1,174 @@
+/*
+ * Stage card — stage tile on /my and /admin/stages (full component).
+ *
+ * .stage-card-shell
+ *   form > button.stage-card-start (optional, start_stream_instance)
+ *   a.stage-card | article.stage-card
+ *     .stage-card-header
+ *       h3.stage-card-title
+ *       p.stage-card-description?
+ *     .stage-card-foot
+ *       .stage-card-metrics
+ *         .stage-card-metrics-row > span.stream-metric[.stream-metric-active]
+ *       hr.stage-card-rule
+ *       .stage-card-orgs
+ *         .stage-card-orgs-head > strong + span.stage-card-orgs-count
+ *         .stage-card-avatars > span.stage-card-avatar
+ *
+ * Shared chips: stream-metric.css.
+ */
+
+.stage-card-shell {
+  position: relative;
+  height: 100%;
+}
+
+/* Fill the grid-stretched shell so absolute Start sits on the card, not below it. */
+.stage-card-shell .stage-card {
+  height: 100%;
+}
+
+.stage-card-start {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 10;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage-card-start {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  .stage-card-shell:hover .stage-card-start,
+  .stage-card-shell:focus-within .stage-card-start {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.stage-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 300px;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 2px 4px var(--shadow);
+  color: var(--secondary-foreground);
+}
+
+a.stage-card {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.stage-card:hover {
+  border-color: var(--primary);
+}
+
+.stage-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.stage-card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.5rem;
+  color: var(--foreground);
+}
+
+.stage-card-description {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+
+.stage-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.stage-card-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.stage-card-metrics-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.stage-card-rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.stage-card-orgs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.stage-card-orgs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
+.stage-card-orgs-head strong {
+  font-weight: var(--font-normal);
+}
+
+.stage-card-orgs-count {
+  font-size: inherit;
+  font-weight: var(--font-medium);
+  line-height: inherit;
+}
+
+.stage-card-avatars {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stage-card-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  font-weight: var(--font-semibold);
+}

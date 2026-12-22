@@ -6,206 +6,6 @@ import (
 	"testing"
 )
 
-func TestProcessDownloadsPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := ProcessPageView{
-		PageBase:  PageBase{WorkflowPath: "/my/streams/demo"},
-		ProcessID: "proc-1",
-	}
-	if err := tmpl.ExecuteTemplate(&out, "process_downloads", view); err != nil {
-		t.Fatalf("render process_downloads: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`id="process-downloads"`,
-		`class="panel"`,
-		`class="panel-head-actions"`,
-		`class="panel-heading"`,
-		"<h2>" + testCatalogT(t, "stream_chrome_downloads_heading") + "</h2>",
-		testCatalogT(t, "stream_chrome_downloads_lead"),
-		`class="btn btn-secondary js-download-link"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in process_downloads markup, got:\n%s", want, body)
-		}
-	}
-
-	headIdx := strings.Index(body, `class="panel-head-actions"`)
-	headingIdx := strings.Index(body, `class="panel-heading"`)
-	btnIdx := strings.Index(body, `class="btn btn-secondary js-download-link"`)
-	if headIdx == -1 || headingIdx == -1 || btnIdx == -1 {
-		t.Fatal("expected panel-head-actions, panel-heading, and action button")
-	}
-	if !(headIdx < headingIdx && headingIdx < btnIdx) {
-		t.Fatalf("expected panel-heading before action button inside panel-head-actions block")
-	}
-}
-
-func TestProcessDPPPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := ProcessPageView{
-		PageBase: PageBase{WorkflowPath: "/my/streams/demo"},
-		DPPURL:   "https://example.com/01/01234567890123/10/LOT1/21/SN1",
-		DPPGS1:   "01/01234567890123/10/LOT1/21/SN1",
-	}
-	if err := tmpl.ExecuteTemplate(&out, "process_dpp", view); err != nil {
-		t.Fatalf("render process_dpp: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="panel"`,
-		`id="process-dpp"`,
-		`class="panel-head-actions"`,
-		`class="panel-heading"`,
-		"<h2>" + testCatalogT(t, "stream_chrome_dpp_panel_heading") + "</h2>",
-		testCatalogT(t, "stream_chrome_dpp_panel_lead"),
-		`class="btn btn-primary"`,
-		testCatalogT(t, "stream_chrome_view_dpp_data"),
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in process_dpp markup, got:\n%s", want, body)
-		}
-	}
-
-	headIdx := strings.Index(body, `class="panel-head-actions"`)
-	headingIdx := strings.Index(body, `class="panel-heading"`)
-	btnIdx := strings.Index(body, `class="btn btn-primary"`)
-	if headIdx == -1 || headingIdx == -1 || btnIdx == -1 {
-		t.Fatal("expected panel-head-actions, panel-heading, and action button")
-	}
-	if !(headIdx < headingIdx && headingIdx < btnIdx) {
-		t.Fatalf("expected panel-heading before action button inside panel-head-actions block")
-	}
-}
-
-func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := StreamTerminationDetailsView{
-		Reason:       "Pilot ended early",
-		EndedAt:      "2026-03-05T14:30:00Z",
-		EndedAtHuman: "2026-03-05 14:30 UTC",
-		EndedBy:      "user-1",
-		SubstepID:    "2.1",
-	}
-	if err := tmpl.ExecuteTemplate(&out, "stream_termination_details", view); err != nil {
-		t.Fatalf("render stream_termination_details: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="warning warning--rich stream-termination-details"`,
-		`class="stream-termination-details-title"`,
-		testCatalogT(t, "stream_chrome_ended_early_title"),
-		`d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"`,
-		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
-		"2026-03-05 14:30 UTC",
-		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
-		"user-1",
-		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
-		"2.1",
-		"Pilot ended early",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in stream_termination_details markup, got:\n%s", want, body)
-		}
-	}
-
-	if strings.Contains(body, `class="panel"`) || strings.Contains(body, `class="panel-heading"`) {
-		t.Fatalf("termination details must use warning banner, not panel, got:\n%s", body)
-	}
-}
-
-func TestDPPBodyPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := DPPPageView{
-		DigitalLink: "https://example.com/01/09506000134352/10/LOT1/21/SN1",
-		GTIN:        "09506000134352",
-		Lot:         "LOT1",
-		Serial:      "SN1",
-		Workflow: WorkflowDef{
-			Name: "Demo workflow",
-		},
-		Integrity: DPPIntegrityView{
-			Root: DPPIntegrityHashView{
-				Full:  "abc123full",
-				Short: "abc123",
-			},
-		},
-	}
-	if err := tmpl.ExecuteTemplate(&out, "dpp_body", view); err != nil {
-		t.Fatalf("render dpp_body: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="page-header-head"`,
-		`class="page-header-subtitle"`,
-		`class="dpp-page-header-copy"`,
-		`class="dpp-ids"`,
-		"<h1>",
-		"Demo workflow",
-		testCatalogT(t, "dpp_chrome_subtitle"),
-		`class="page-header-actions"`,
-		`class="panel"`,
-		`class="btn btn-primary js-share-link"`,
-		testCatalogT(t, "dpp_chrome_share_button"),
-		testCatalogT(t, "dpp_chrome_gtin_label"),
-		"09506000134352",
-		testCatalogT(t, "dpp_chrome_serial_label"),
-		"SN1",
-		`class="dpp-history"`,
-		"<h2>" + testCatalogT(t, "dpp_chrome_history_heading") + "</h2>",
-		`class="dpp-integrity"`,
-		"<h2>" + testCatalogT(t, "dpp_chrome_integrity_heading") + "</h2>",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in dpp_body markup, got:\n%s", want, body)
-		}
-	}
-
-	if strings.Contains(body, `class="panel-head-actions"`) {
-		t.Fatalf("dpp share action must not use panel-head-actions, got:\n%s", body)
-	}
-	if strings.Contains(body, `class="dpp-overview"`) {
-		t.Fatalf("dpp ids must live in page header, not dpp-overview, got:\n%s", body)
-	}
-	if strings.Contains(body, `class="page-header-titles"`) {
-		t.Fatalf("page-header subtitle must be a span inside h1, not page-header-titles, got:\n%s", body)
-	}
-	if strings.Contains(body, "<h2>Demo workflow</h2>") {
-		t.Fatalf("workflow title must live in page header, not overview h2, got:\n%s", body)
-	}
-
-	titleIdx := strings.Index(body, "Demo workflow")
-	subtitleIdx := strings.Index(body, `class="page-header-subtitle"`)
-	copyIdx := strings.Index(body, `class="dpp-page-header-copy"`)
-	descIdx := strings.Index(body, testCatalogT(t, "dpp_chrome_lead"))
-	idsIdx := strings.Index(body, `class="dpp-ids"`)
-	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
-	btnIdx := strings.Index(body, `class="btn btn-primary js-share-link"`)
-	historyIdx := strings.Index(body, `class="dpp-history"`)
-	integrityIdx := strings.Index(body, `class="dpp-integrity"`)
-	if titleIdx == -1 || subtitleIdx == -1 || copyIdx == -1 || descIdx == -1 || idsIdx == -1 || headerActionsIdx == -1 || btnIdx == -1 {
-		t.Fatal("expected page-header title, copy (description + ids), and share button")
-	}
-	if !(titleIdx < subtitleIdx && subtitleIdx < copyIdx && copyIdx < descIdx && descIdx < idsIdx && idsIdx < headerActionsIdx && headerActionsIdx < btnIdx) {
-		t.Fatalf("expected title, then copy (description then ids), then page-header-actions")
-	}
-	if historyIdx == -1 || integrityIdx == -1 || !(btnIdx < historyIdx && historyIdx < integrityIdx) {
-		t.Fatalf("expected page header, then dpp-history, then dpp-integrity")
-	}
-}
-
 func TestPlatformAdminPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	orgsHeading := "<h2>" + testCatalogT(t, "platform_admin_organizations_heading") + "</h2>"
@@ -266,104 +66,47 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 	}
 }
 
-func TestStreamHomeBodyPanelMarkup(t *testing.T) {
+func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := HomeView{
-		PageBase: PageBase{
-			WorkflowKey:  "workflow",
-			WorkflowPath: "/my/streams/workflow",
-			WorkflowName: "Demo workflow",
-		},
-		StatusFilter:  "all",
-		Sort:          "time_desc",
-		FilterOptions: testHomeFilterOptions(),
-		ProcessGroups: testHomeActiveProcessGroups(nil, "all", "time_desc", 1),
-		ShowPreview:   true,
-		LiveUpdates:   true,
-		Start: &StartStreamInstanceView{
-			DialogID:    "new-instance-dialog",
-			StartAction: "/my/streams/workflow/instance/start",
-			ReturnPath:  "/my/streams/workflow/",
-		},
+	render := func(view HomeView) string {
+		t.Helper()
+		view.WorkflowName, view.WorkflowDescription = "Demo workflow", "What it does"
+		var out bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
+			t.Fatalf("render home_body: %v", err)
+		}
+		return out.String()
 	}
-	if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
-		t.Fatalf("render home_body: %v", err)
-	}
-	body := out.String()
 
+	body := render(HomeView{
+		PreviewIframeSrc: "/app/demo/preview",
+		OrgEventsURL:     "/my/streams/demo/org-events",
+		Start:            &StartStreamInstanceView{StartAction: "/my/streams/demo/instance/start"},
+		Org:              OrgStreamPageView{LiveRefresh: true},
+	})
+	assertContainsHTML(t, body, `data-org-events-url="/my/streams/demo/org-events" data-stream-list-live="1"`)
+	at := -1
 	for _, want := range []string{
-		`id="stream-dashboard-results"`,
-		`data-stream-list-live="1"`,
-		`data-workflow-key="workflow"`,
-		`data-workflow-path="/my/streams/workflow"`,
-		`class="rail-layout rail-layout-ready"`,
-		`class="panel panel-sticky"`,
-		`class="stream-status-filter-nav"`,
-		`class="stream-status-filter-select"`,
-		`class="stream-status-filter-option is-active"`,
-		`class="status-tag status-tag-compact"`,
-		`data-stream-status="all"`,
 		`class="page-header-head"`,
+		"<h1>Demo workflow</h1>",
+		"<p>What it does</p>",
 		`class="page-header-actions"`,
 		testCatalogT(t, "stream_chrome_view_preview"),
-		`id="new-instance-dialog"`,
-		`data-start-stream-submit`,
+		`action="/my/streams/demo/instance/start"`,
+		`id="stream-dashboard-results"`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in home_body markup, got:\n%s", want, body)
+		next := strings.Index(body, want)
+		if next <= at {
+			t.Fatalf("%q must come next in the page, got:\n%s", want, body)
 		}
+		at = next
 	}
 
-	if strings.Contains(body, `class="panel-head-actions"`) {
-		t.Fatalf("stream page header actions must not use panel-head-actions, got:\n%s", body)
-	}
-	if strings.Contains(body, "<h2>Stream instances</h2>") || strings.Contains(body, "View and manage all instances of this stream") {
-		t.Fatalf("stream instances panel heading must be removed, got:\n%s", body)
-	}
-	if strings.Contains(body, "<h2>Streams</h2>") || strings.Contains(body, "Jump to instances by status") {
-		t.Fatalf("streams sidebar panel heading must be removed, got:\n%s", body)
-	}
-
-	stickyStart := strings.Index(body, `class="panel panel-sticky"`)
-	stickyEnd := strings.Index(body, `class="rail-layout-main home-workflow-panel-main"`)
-	if stickyStart == -1 || stickyEnd == -1 || stickyStart >= stickyEnd {
-		t.Fatal("expected sticky sidebar before rail-layout-main")
-	}
-	stickyBlock := body[stickyStart:stickyEnd]
-	if strings.Contains(stickyBlock, `class="panel-heading"`) {
-		t.Fatalf("sticky sidebar must not include panel-heading, got:\n%s", stickyBlock)
-	}
-
-	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
-	previewIdx := strings.Index(body, testCatalogT(t, "stream_chrome_view_preview"))
-	startIdx := strings.Index(body, `id="new-instance-dialog"`)
-	sidebarIdx := strings.Index(body, `class="panel panel-sticky"`)
-	mainIdx := strings.Index(body, `class="rail-layout-main home-workflow-panel-main"`)
-	if headerActionsIdx == -1 || previewIdx == -1 || startIdx == -1 || sidebarIdx == -1 || mainIdx == -1 {
-		t.Fatal("expected page-header-actions, preview/Start, sidebar panel, and rail-layout-main")
-	}
-	if !(headerActionsIdx < previewIdx && previewIdx < startIdx && startIdx < sidebarIdx && sidebarIdx < mainIdx) {
-		t.Fatalf("expected page-header-actions (with View preview / Start) before sidebar and rail-layout-main")
-	}
-
-	railIdx := strings.Index(body, `class="rail-layout rail-layout-ready"`)
-	if railIdx == -1 || !(railIdx < sidebarIdx) {
-		t.Fatalf("expected rail-layout wrapping sticky sidebar")
-	}
-
-	mainStart := strings.Index(body, `class="rail-layout-main home-workflow-panel-main"`)
-	mainEnd := strings.Index(body, `class="stream-status-section"`)
-	if mainStart == -1 || mainEnd == -1 || mainStart >= mainEnd {
-		t.Fatal("expected rail-layout-main wrapping stream status section")
-	}
-	mainBlock := body[mainStart:mainEnd]
-	if strings.Contains(mainBlock, `<section class="panel"`) || strings.Contains(mainBlock, `<section class="panel `) {
-		t.Fatalf("rail-layout-main must not wrap instances in section.panel, got:\n%s", mainBlock)
-	}
-	if strings.Contains(mainBlock, `class="panel-heading"`) {
-		t.Fatalf("rail-layout-main must not include panel-heading, got:\n%s", mainBlock)
+	bare := render(HomeView{})
+	for _, unwanted := range []string{"stream-preview-dialog", "/instance/start", "data-stream-list-live"} {
+		if strings.Contains(bare, unwanted) {
+			t.Fatalf("a viewer with nothing to preview or start must not get %q, got:\n%s", unwanted, bare)
+		}
 	}
 }
 

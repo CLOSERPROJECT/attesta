@@ -8,6 +8,7 @@ import { normalizeTaskAddress } from '../org/task-address.js';
 import { taskPath } from '../org/types.js';
 import { resolveTaskDeepLink } from '../org/worklist-nav.js';
 import layout from './layout.svelte';
+import { orgMyStreamDashboardPath } from './navigate-target.js';
 
 // Longer Task paths first; sv-router also requires equal path length per pattern.
 // Legacy Task paths soft-land on the timeline with `?task=` (no separate Task remount).
@@ -65,7 +66,7 @@ export const { p, navigate, isActive, route } = createRouter({
 						});
 					}
 					if (gate.kind === 'myStream' || gate.kind === 'my') {
-						const href = gate.kind === 'my' ? '/my' : `/my/streams/org-${gate.stream}/`;
+						const href = gate.kind === 'my' ? '/my' : orgMyStreamDashboardPath(gate.stream);
 						if (typeof window !== 'undefined') {
 							window.location.assign(href);
 						}

@@ -4,11 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -124,18 +125,15 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 	body := rec.Body.String()
 	yourTurnStart := strings.Index(body, `id="my-home-your-turn"`)
 	upcomingStart := strings.Index(body, `id="my-home-upcoming"`)
-	if yourTurnStart < 0 || upcomingStart < 0 || yourTurnStart >= upcomingStart {
-		t.Fatalf("expected both band ids in order, yourTurn=%d upcoming=%d", yourTurnStart, upcomingStart)
+	chooseStart := strings.Index(body, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading"))
+	if yourTurnStart < 0 || yourTurnStart >= upcomingStart || upcomingStart >= chooseStart {
+		t.Fatalf("expected your turn, upcoming, then the stages; got %d, %d, %d", yourTurnStart, upcomingStart, chooseStart)
 	}
 	yourTurnSection := body[yourTurnStart:upcomingStart]
 	if got := strings.Count(yourTurnSection, `class="list-row"`); got != myHomeBandPageSize {
 		t.Fatalf("Your turn list-row count=%d, want %d", got, myHomeBandPageSize)
 	}
-	upcomingSection := body[upcomingStart:]
-	chooseIdx := strings.Index(upcomingSection, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading"))
-	if chooseIdx >= 0 {
-		upcomingSection = upcomingSection[:chooseIdx]
-	}
+	upcomingSection := body[upcomingStart:chooseStart]
 	if got := strings.Count(upcomingSection, `class="list-row"`); got != myHomeBandPageSize {
 		t.Fatalf("Upcoming list-row count=%d, want %d", got, myHomeBandPageSize)
 	}
@@ -176,58 +174,33 @@ func TestNormalizeMyHomeBandPage(t *testing.T) {
 	}
 }
 
-// newMyHomeBandPaginationServer seeds yourTurnCount org1-actionable processes and
-// upcomingCount processes waiting on org2. Uses the two-org workflow fixture.
 func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount int) (*Server, string) {
 	t.Helper()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-band-page"
-	tempDir := t.TempDir()
-	writeTwoOrgWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"))
-
-	store := NewMemoryStore()
-	key := mustPackCatalogKey(t, store, tempDir, "Two-org workflow")
-	for i := 0; i < yourTurnCount; i++ {
-		store.SeedProcess(Process{
-			WorkflowKey: key,
-			Name:        "Your turn " + strconv.Itoa(i+1),
-			Status:      processStatusActive,
-			CreatedAt:   now.Add(-time.Duration(i) * time.Minute),
-			Progress: map[string]ProcessStep{
-				"1.1": {State: "pending"},
-				"2.1": {State: "pending"},
-			},
-		})
-	}
-	for i := 0; i < upcomingCount; i++ {
-		store.SeedProcess(Process{
-			WorkflowKey: key,
-			Name:        "Upcoming " + strconv.Itoa(i+1),
-			Status:      processStatusActive,
-			CreatedAt:   now.Add(-time.Duration(100+i) * time.Minute),
-			Progress: map[string]ProcessStep{
-				"1.1": {State: "done", DoneAt: &now},
-				"2.1": {State: "pending"},
-			},
-		})
-	}
-
-	user := AccountUser{
-		IdentityUserID: "member-1",
-		Email:          "member@org1.example",
-		OrgSlug:        "org1",
-		RoleSlugs:      []string{"dep1"},
-		Status:         "active",
-	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       store,
+		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: {
+			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
+			RoleSlugs: []string{"operator"}, Status: "active",
+		}}),
+		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
+	items := func(prefix string, count int) []string {
+		ids := make([]string, count)
+		for i := range ids {
+			ids[i] = prefix + strconv.Itoa(i+1)
+		}
+		return ids
+	}
+	mine, theirs := org.Scope{Org: "acme", Stream: "mine"}, org.Scope{Org: "acme", Stream: "theirs"}
+	putStage(t, server, mine, testStage{Title: "Mine", First: "operator", Second: "somebody-else"})
+	putStage(t, server, theirs, testStage{Title: "Theirs", First: "somebody-else", Second: "operator"})
+	putItems(t, server, mine, items("your-turn-", yourTurnCount)...)
+	putItems(t, server, theirs, items("upcoming-", upcomingCount)...)
 	return server, sessionID
 }
 
@@ -357,9 +330,6 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 	t.Helper()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-join-page"
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-
 	store := NewMemoryStore()
 	for i := 0; i < joinCount; i++ {
 		if _, err := store.InsertJoinRequest(context.Background(), JoinRequest{
@@ -396,7 +366,6 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
 	return server, sessionID
@@ -407,9 +376,6 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-
 	store := NewMemoryStore()
 	for i := 0; i < orgCount; i++ {
 		n := strconv.Itoa(i + 1)
@@ -436,7 +402,6 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
 }

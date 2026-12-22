@@ -88,9 +88,9 @@ func (s *Server) handlePublicStreamsPartial(w http.ResponseWriter, r *http.Reque
 func (s *Server) publicPageBase(r *http.Request, body string) PageBase {
 	user, _, err := s.currentUser(r)
 	if err != nil {
-		return s.pageBase(r, body, "", "")
+		return s.pageBase(r, body, "")
 	}
-	return s.pageBaseForUser(r, user, body, "", "")
+	return s.pageBaseForUser(r, user, body, "")
 }
 
 func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {

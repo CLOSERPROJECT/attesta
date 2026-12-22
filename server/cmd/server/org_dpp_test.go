@@ -62,13 +62,15 @@ func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	}
 }
 
-func TestHandleLivingPassportEvents410(t *testing.T) {
+func TestPassportHasNothingBelowItsAddress(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink+"/events", nil)
-	rr := httptest.NewRecorder()
-	server.handleDigitalLinkDPP(rr, req)
-	if rr.Code != http.StatusGone {
-		t.Fatalf("status = %d, want %d", rr.Code, http.StatusGone)
+	for _, suffix := range []string{"/events", "/attachments/a1", "/attachment/a1/file", "/anything"} {
+		req := httptest.NewRequest(http.MethodGet, rec.DigitalLink+suffix, nil)
+		rr := httptest.NewRecorder()
+		server.handleDigitalLinkDPP(rr, req)
+		if rr.Code != http.StatusNotFound {
+			t.Fatalf("GET %s status = %d, want %d", suffix, rr.Code, http.StatusNotFound)
+		}
 	}
 }
 
@@ -123,25 +125,56 @@ func TestHandleLivingPassportHTMLHappyPath(t *testing.T) {
 	}
 }
 
-func TestHandleLivingPassportLinkset(t *testing.T) {
+func TestPassportLinkset(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+"?linkType=linkset", nil)
-	req.Header.Set("X-Forwarded-Proto", "https")
-	rr := httptest.NewRecorder()
-	server.handleDigitalLinkDPP(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d", rr.Code)
-	}
-	if got := rr.Header().Get("Content-Type"); got != "application/linkset+json" {
-		t.Fatalf("content-type = %q", got)
-	}
-	var linkset untp.Linkset
-	if err := json.Unmarshal(rr.Body.Bytes(), &linkset); err != nil {
-		t.Fatalf("decode: %v", err)
+	get := func(query, accept string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+query, nil)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("Accept", accept)
+		rr := httptest.NewRecorder()
+		server.handleDigitalLinkDPP(rr, req)
+		return rr
 	}
 	anchor := "https://dl.example.com" + rec.DigitalLink
-	if linkset.Linkset[0].Anchor != anchor {
-		t.Fatalf("anchor = %q", linkset.Linkset[0].Anchor)
+	for name, tc := range map[string]struct {
+		query, accept string
+		wantDPP       bool
+		wantPIP       bool
+	}{
+		"asked by link type":     {query: "?linkType=linkset", wantDPP: true, wantPIP: true},
+		"asked by Accept header": {accept: "application/linkset+json", wantDPP: true, wantPIP: true},
+		"only the passport":      {query: "?linkType=dpp", wantDPP: true},
+		"only the page":          {query: "?linkType=pip", wantPIP: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rr := get(tc.query, tc.accept)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d", rr.Code)
+			}
+			if got := rr.Header().Get("Content-Type"); got != "application/linkset+json" {
+				t.Fatalf("content-type = %q", got)
+			}
+			if strings.Contains(rr.Body.String(), `"dte"`) {
+				t.Fatalf("the linkset points to an events address that does not exist: %s", rr.Body.String())
+			}
+			var linkset untp.Linkset
+			if err := json.Unmarshal(rr.Body.Bytes(), &linkset); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			got := linkset.Linkset[0]
+			if got.Anchor != anchor || (got.DPP != nil) != tc.wantDPP || (got.PIP != nil) != tc.wantPIP {
+				t.Fatalf("linkset = %#v", got)
+			}
+			if tc.wantDPP && got.DPP[0].Href != anchor+"?format=json" {
+				t.Fatalf("passport href = %q", got.DPP[0].Href)
+			}
+		})
+	}
+
+	for _, linkType := range []string{"dte", "bogus"} {
+		if rr := get("?linkType="+linkType, ""); rr.Code != http.StatusNotFound {
+			t.Fatalf("linkType=%s status = %d, want %d", linkType, rr.Code, http.StatusNotFound)
+		}
 	}
 }
 

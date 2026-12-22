@@ -105,7 +105,7 @@ func feragameLivingUsers() []demoFixtureUser {
 	}
 }
 
-// Scoped so Feragame hard-reset never touches orgs 1–3 / the Formata marker org.
+// Scoped so Feragame hard-reset never touches orgs 1–3, the marker org among them.
 func feragameDemoFixture() demoFixture {
 	users := []demoFixtureUser{{
 		Email:         "admin@attesta.com",

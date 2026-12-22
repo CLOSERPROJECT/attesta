@@ -291,7 +291,7 @@ func plainBSONMap(m map[string]any) map[string]any {
 	return out
 }
 
-// encodeMongoKey mirrors Process progress key encoding for Mongo field names.
+// encodeMongoKey: Mongo reads a dot in a field name as a path.
 func encodeMongoKey(key string) string {
 	return strings.ReplaceAll(key, ".", "_")
 }

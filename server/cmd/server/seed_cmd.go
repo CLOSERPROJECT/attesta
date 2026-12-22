@@ -12,8 +12,7 @@ import (
 
 var seedUsage = fmt.Sprintf(`Usage: ./attesta seed [flags]
 
-Demo fixture seed (identity + taxonomy + catalog + org + stream names by
-default).
+Demo fixture seed (identity + taxonomy + org + stream names by default).
 
 Flags:
   --replace              Rewrite even when the empty-only marker org exists;
@@ -21,15 +20,15 @@ Flags:
                          the names of the public streams are written again.
   --feragame-config      Active Config for the fixture stream + wipe that
                          stream's Domain (+ passports) to empty.
-                         No Appwrite. Skips Formata. Always runs.
+                         No Appwrite. Always runs.
   --feragame-domain      Active Config + wipe and stage demo Domain on
                          the fixture stream (see --days). No Appwrite.
-                         Skips Formata. Always runs.
+                         Always runs.
   --feragame-identity    Feragame Appwrite hard reset + Active Config + wipe
                          Domain to empty. Demo users land on /my. Skips
-                         Formata / orgs 1–3. Always runs.
+                         orgs 1–3. Always runs.
   --feragame-full        Feragame Appwrite hard reset + Active Config + wipe
-                         and stage demo Domain. Skips Formata / orgs 1–3.
+                         and stage demo Domain. Skips orgs 1–3.
                          Always runs.
   --keep-domain          With --feragame-config or --feragame-identity only:
                          put Active Config for the stream and leave that

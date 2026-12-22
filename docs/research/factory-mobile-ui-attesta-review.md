@@ -1,5 +1,7 @@
 # Factory mobile UI: ten findings, compared with Attesta
 
+> 2026-12-22: this note describes the app before the Formata runtime was removed.
+
 > **Review notes, not product law.** This doc compares the shop-floor HCI evidence in [`factory-mobile-ui-literature.md`](factory-mobile-ui-literature.md) (“the note”; § numbers refer to it) with what the `/app` Org SPA does today. Recommendations are candidates for issues or ADRs, not decisions. Product nouns follow [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) and [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md).
 
 **Evidence base for the Attesta side.**
@@ -54,7 +56,7 @@ It never lands as a Feragame-named branch in an executor. Each finding below say
 ## Information architecture at a glance
 
 ```
-/login ─▶ /my ─▶ /my/streams/org-pv-recovery/ ─▶ /app/pv-recovery/i/<instance>
+/login ─▶ /my ─▶ /my/streams/pv-recovery/ ─▶ /app/pv-recovery/i/<instance>
  (Go)     (Go)        (Go, instance cards)          (SPA board)
                                                        └─ Job (step) ─▶ lot row ─▶ Task ─▶ inline form (?task=)
 ```

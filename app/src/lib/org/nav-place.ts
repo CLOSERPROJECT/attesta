@@ -18,11 +18,6 @@ export function orgPathSegments(pathname: string): string[] {
 	return path.replace(/^\//, '').split('/').filter(Boolean);
 }
 
-/** `/my` dashboard for an Org stream (`org-{stream}` catalog key). */
-export function orgMyDashboardPath(stream: string): string {
-	return `/my/streams/org-${stream}/`;
-}
-
 /** SPA instance home (timeline). Legacy /my Org instance URLs redirect here. */
 export function orgMyInstancePath(stream: string, instance: string): string {
 	return `/${stream}/i/${instance}`;

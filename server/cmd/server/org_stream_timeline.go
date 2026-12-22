@@ -1,8 +1,6 @@
 package main
 
 import (
-	"strings"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
@@ -12,35 +10,6 @@ type TimelineRowGroup struct {
 	Label    string
 	Expanded bool
 	Substeps []TimelineSubstep
-}
-
-func appOrgInstancePath(streamKey, instanceID string) string {
-	return org.AppOrgInstancePath(streamKey, instanceID)
-}
-
-func appOrgTaskPath(streamKey, streamInstanceID, jobID, jobInstanceID, taskID string) string {
-	return org.AppOrgTaskPath(streamKey, streamInstanceID, jobID, jobInstanceID, taskID)
-}
-
-func appOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue string) string {
-	return org.AppOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue)
-}
-
-func buildOrgTimelineSteps(cfg org.OrgConfig, domain org.Domain, timeline org.StreamTimeline, streamKey, streamInstanceID string) []TimelineStep {
-	focus := org.TimelineBoot()
-	if id := strings.TrimSpace(streamInstanceID); id != "" {
-		var err error
-		focus, err = org.TimelineInstance(id)
-		if err != nil {
-			focus = org.TimelineBoot()
-		}
-	}
-	hrefs := org.TimelineHrefPolicyFromFocus(streamKey, focus)
-	return timelineStepsFromDTO(org.BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil), false)
-}
-
-func orgTimelineSubmissions(domain org.Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionView {
-	return timelineSubmissionsFromDTO(org.OrgTimelineSubmissions(domain, jobID, jobInstanceID, taskID))
 }
 
 // timelineStepsFromDTO adapts the DTO to the server-rendered admin timeline.
@@ -53,7 +22,6 @@ func timelineStepsFromDTO(steps []org.TimelineStepDTO, openAll bool) []TimelineS
 			Summary: StepSummaryView{
 				StepID:       step.StepID,
 				Title:        step.Title,
-				HideOrgMark:  true,
 				SubstepCount: step.SubstepCount,
 			},
 			Expanded: openAll || step.Expanded,
@@ -91,11 +59,7 @@ func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO) []TimelineSubstep {
 			SubstepID:     sub.SubstepID,
 			Title:         sub.Title,
 			Status:        sub.Status,
-			OrgTask:       true,
 			BlockedReason: sub.BlockedReason,
-			OrgActionable: sub.OrgActionable,
-			SubmitMany:    sub.SubmitMany,
-			Href:          sub.Href,
 			Submissions:   timelineSubmissionsFromDTO(sub.Submissions),
 		})
 	}

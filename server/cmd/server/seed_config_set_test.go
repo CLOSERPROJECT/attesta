@@ -83,7 +83,6 @@ func TestSeedCreatesIdentityAndConfigsForEverySetOrg(t *testing.T) {
 		Identity:   identity,
 		Store:      NewMemoryStore(),
 		ConfigDir:  writeSeedTestConfigDir(t),
-		RNG:        &fixedCatalogRNG{n: 1},
 		OrgConfigs: configs,
 		OrgDomains: org.NewMemoryDomainStore(),
 		OrgDPPs:    org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),

@@ -13,22 +13,24 @@
 
 <br>
 
-Attesta turns regulated, multi-party streams into verifiable digital records.
-Each organization sees the actions it is allowed to complete, submits structured
-data or file evidence, and follows a live timeline from intake to final
-notarization.
+Attesta turns regulated, multi-party streams into digital records.
+Each organization describes its own stage of a stream in a configuration file.
+Its people see the tasks they are allowed to complete, submit structured data or
+files, and follow a live timeline until a Digital Product Passport is issued.
+The next organization takes that passport as an input, and Attesta works out the
+whole stream from these connections.
 
 It is built for traceability demos where accountability matters: policy checks
-enforce roles and step order, MongoDB stores process state and attachments,
-Appwrite manages organizations and users, and completed streams can publish a
-GS1 Digital Link / Digital Product Passport for external verification.
+enforce roles and task order, MongoDB stores the records and files, Appwrite
+manages organizations and users, and every issued passport has a public GS1
+Digital Link page.
 
 - 🔐 Appwrite-backed sessions, organizations, roles, invites, and user labels.
-- 🧾 YAML or Formata Builder streams.
-- 🛡️ Cerbos authorization for role and sequence-gated actions.
-- 📎 MongoDB and GridFS storage for evidence and attachments.
-- ⚡ HTMX pages with SSE updates for live process views.
-- 🪪 Optional DPP landing pages and JSON exports under `/01/...`.
+- 🧾 Stages written in YAML, one Org Config each.
+- 🛡️ Cerbos authorization for role and sequence-gated tasks.
+- 📎 MongoDB and GridFS storage for records and files.
+- ⚡ HTMX pages and a SvelteKit operator app, both with SSE live updates.
+- 🪪 Passport pages and JSON under `/01/...`.
 - 📡 OpenAPI documentation served at `/docs`.
 
 <br>
@@ -59,6 +61,7 @@ GS1 Digital Link / Digital Product Passport for external verification.
 - Appwrite for accounts, sessions, teams, memberships, labels, and org assets
 - Cerbos PDP for authorization
 - Vite, JavaScript, CSS, HTMX, SSE
+- SvelteKit for the operator app at `/app`
 - Docker Compose for local infrastructure
 
 **[🔝 back to top](#toc)**
@@ -140,7 +143,7 @@ Common environment variables (see `.env.example` for local defaults):
   checkout-scoped `.env.appwrite`
 - `PUBLIC_BASE_URL` - public origin for invite/reset/verify links (no trailing slash)
 - `APPWRITE_ORG_ASSETS_BUCKET` - default `org-assets`
-- `ATTACHMENT_MAX_BYTES` - largest attachment, and largest file in an Org Task form; default 25 MiB
+- `ATTACHMENT_MAX_BYTES` - largest file in a Task form; default 25 MiB
 - `ANYONE_CAN_CREATE_ACCOUNT` - default `true`; set `false` as an emergency kill switch
 - `SESSION_TTL_DAYS`, `COOKIE_SECURE`
 
@@ -150,13 +153,14 @@ Common environment variables (see `.env.example` for local defaults):
 
 ## 🪪 Digital Product Passport
 
-When DPP is enabled on a stream and a process first reaches `done`, Attesta
-stores stable identifiers and exposes a public Digital Link page at
+When an operator completes the task that issues a passport, Attesta freezes the
+facts it is about and publishes them at a public Digital Link page,
 `/01/{GTIN}/10/{LOT}/21/{SERIAL}` (JSON via `Accept: application/json` or
 `?format=json`).
 
-Stream YAML shape, serial strategies, and UNTP mapping live in
-[docs/untp.md](docs/untp.md).
+How a configuration declares its passport:
+[docs/agents/org-config-authoring.md](docs/agents/org-config-authoring.md).
+Endpoints and UNTP mapping: [docs/untp.md](docs/untp.md).
 
 **[🔝 back to top](#toc)**
 
@@ -165,11 +169,13 @@ Stream YAML shape, serial strategies, and UNTP mapping live in
 ## 🗂️ Project Layout
 
 ```text
-server/       Go server, templates, generated API docs, stream config
+server/       Go server, templates, generated API docs, demo configurations
+app/          SvelteKit operator app served at /app
 web/          Vite frontend bundle source and build output
+services/     Sidecar services (org-http)
 cerbos/       Cerbos config and policies
 deployment/   Dockerfiles and Docker Compose files
-mise.toml  Common local development commands
+mise.toml     Common local development commands
 ```
 
 **[🔝 back to top](#toc)**
@@ -180,12 +186,12 @@ mise.toml  Common local development commands
 
 Before deploying:
 
-1. Set Appwrite project, API key, invite URL, reset URL, and org assets bucket.
+1. Set the Appwrite project, API key and org assets bucket, and `PUBLIC_BASE_URL` for invite, reset and verify links.
 2. Set `COOKIE_SECURE=true` behind HTTPS.
 3. Open registration is the product default (`ANYONE_CAN_CREATE_ACCOUNT` defaults to `true`); set it to `false` only as an emergency kill switch.
 4. Verify MongoDB and Cerbos connectivity.
 5. Bootstrap initial organizations and org-admin users in Appwrite.
-6. Confirm stream YAML organization and role slugs match Appwrite state.
+6. Know that there is no way yet to load your own Org Configs. Today only `attesta seed` writes them, and only the demo set built into the binary; [DOCKER.md](DOCKER.md) says to leave `ATTESTA_SEED` off in production.
 7. Decide whether public DPP Digital Link routes should be exposed.
 
 Docker and Coolify details live in [DOCKER.md](DOCKER.md).
@@ -243,10 +249,10 @@ European Union nor the granting authority can be held responsible for them.
 ## 📖 More Documentation
 
 - [AGENTS.md](AGENTS.md) - agent behavior, title conventions, and guidance pointers.
-- [GLOSSARY-MAP.md](GLOSSARY-MAP.md) - which glossary applies (shared membership, Org `/app`, Stream `/my`, Feragame).
+- [GLOSSARY-MAP.md](GLOSSARY-MAP.md) - which glossary applies (shared membership, Org, Feragame).
 - [QUICKSTART.md](QUICKSTART.md) - prepare-first local setup, seed, and worktrees.
 - [DOCKER.md](DOCKER.md) - Compose services, Coolify, stop/reset/purge, and containerized app.
-- [docs/architecture.md](docs/architecture.md) - how Stream, Org, and shared seams connect.
+- [docs/architecture.md](docs/architecture.md) - how the surfaces, the Org runtime and shared seams connect.
 - [docs/untp.md](docs/untp.md) - Digital Product Passport and UNTP implementation.
 - [mise.toml](mise.toml) - available local commands.
 - GitHub issues - active and deferred work (see [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)).

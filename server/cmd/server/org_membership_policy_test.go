@@ -71,11 +71,11 @@ func TestCanDeleteMember(t *testing.T) {
 func TestCanChangeOrgAdmin(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name                       string
-		targetIsAdmin, wantAdmin   bool
-		otherAdminCount            int
-		wantAllowed                bool
-		wantReason                 string
+		name                     string
+		targetIsAdmin, wantAdmin bool
+		otherAdminCount          int
+		wantAllowed              bool
+		wantReason               string
 	}{
 		{name: "promote member", targetIsAdmin: false, wantAdmin: true, otherAdminCount: 0, wantAllowed: true},
 		{name: "keep admin", targetIsAdmin: true, wantAdmin: true, otherAdminCount: 0, wantAllowed: true},

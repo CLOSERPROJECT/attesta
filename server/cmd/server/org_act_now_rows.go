@@ -82,12 +82,10 @@ func (s *Server) hasOrgActNow(ctx context.Context, user *AccountUser, kind org.A
 }
 
 type orgActNowRow struct {
-	instanceID  string
-	workflowKey string
-	stageTitle  string
-	name        string
-	tasks       string
-	href        string
+	stageTitle string
+	name       string
+	tasks      string
+	href       string
 }
 
 func (s *Server) orgActNowRows(ctx context.Context, user *AccountUser, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
@@ -107,12 +105,10 @@ func (s *Server) orgActNowRows(ctx context.Context, user *AccountUser, kind org.
 					titles = append(titles, task.Title)
 				}
 				rows = append(rows, orgActNowRow{
-					instanceID:  card.InstanceID,
-					workflowKey: orgCatalogKey(stage.streamKey),
-					stageTitle:  stage.title,
-					name:        strings.TrimSpace(upperFirst(card.Noun) + " " + card.InstanceID),
-					tasks:       strings.Join(titles, ", "),
-					href:        org.AppOrgInstancePath(stage.streamKey, card.InstanceID),
+					stageTitle: stage.title,
+					name:       strings.TrimSpace(upperFirst(card.Noun) + " " + card.InstanceID),
+					tasks:      strings.Join(titles, ", "),
+					href:       org.AppOrgInstancePath(stage.streamKey, card.InstanceID),
 				})
 			}
 		}

@@ -2,9 +2,8 @@ import { navigate, p } from './index.js';
 import { TIMELINE_TASK_SEARCH_KEY, encodeTimelineTaskParam } from '../org/timeline/timeline-url.js';
 import type { PostCommitTarget } from '../org/worklist-nav.js';
 
-/** Org catalog key for /my stream dashboard (matches server orgCatalogKey). */
 export function orgMyStreamDashboardPath(stream: string): string {
-	return `/my/streams/org-${stream}/`;
+	return `/my/streams/${stream}/`;
 }
 
 /** SPA instance home (timeline). Prefer this over legacy /my Org instance URLs. */

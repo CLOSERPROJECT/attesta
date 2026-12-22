@@ -5,7 +5,6 @@ import * as m from '#lib/paraglide/messages.js';
 import {
 	navPlaceKindFromRoute,
 	orgHomePath,
-	orgMyDashboardPath,
 	orgMyInstancePath,
 	orgPathSegments,
 	orgPlayPath,
@@ -64,7 +63,6 @@ describe('§6 Routes table (pathname after /app base strip)', () => {
 			jobInstanceId: '',
 			taskId: ''
 		});
-		expect(orgMyDashboardPath('pv-recovery')).toBe('/my/streams/org-pv-recovery/');
 	});
 
 	test('/app/{stream}/new → play (anchor start Task)', () => {

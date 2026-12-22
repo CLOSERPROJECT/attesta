@@ -266,33 +266,6 @@ func TestPaginationTemplateInlineModifier(t *testing.T) {
 	}
 }
 
-func TestBuildHomeProcessGroupCarriesPaginationView(t *testing.T) {
-	items := make([]StreamInstanceCard, homeProcessesPerPage+1)
-	for i := range items {
-		items[i] = StreamInstanceCard{ID: "p", Status: "active"}
-	}
-	group := buildHomeProcessGroupForStatus("/my/streams/wf", items, homeProcessesByStatus(items), "active", "status", 1)
-	p := group.Pagination
-	if p.AriaLabelKey != "home_process_pagination_aria_active" {
-		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
-	}
-	if !p.Inline {
-		t.Fatal("expected stream dashboard pagination Inline=true")
-	}
-	if p.HxTarget != "#stream-dashboard-results" || p.HxSelect != "#stream-dashboard-results" {
-		t.Fatalf("unexpected HTMX targets: %#v", p)
-	}
-	if !p.PushURL {
-		t.Fatal("expected PushURL=true for stream dashboard")
-	}
-	if !p.HasNextPage || p.HasPreviousPage {
-		t.Fatalf("page 1 of 2: HasPrevious=%v HasNext=%v", p.HasPreviousPage, p.HasNextPage)
-	}
-	if len(p.Links) != 2 || !p.Links[0].IsCurrent || p.Links[1].IsCurrent {
-		t.Fatalf("unexpected Links: %#v", p.Links)
-	}
-}
-
 func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")

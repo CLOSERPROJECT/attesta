@@ -7,13 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
@@ -54,20 +53,12 @@ func newCategoriesAdminServer(t *testing.T, store Store) *Server {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	tempDir := t.TempDir()
-	path := filepath.Join(tempDir, "workflow.yaml")
-	if err := os.WriteFile(path, []byte(minimalCategorizedWorkflowYAML("")), 0o644); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-	installPackIntoFormata(t, store, tempDir)
-
 	now := time.Now().UTC()
 	return &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
 		identity:    &fakeIdentityStore{},
 		tmpl:        parseTestTemplates(t),
-		configDir:   tempDir,
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -92,30 +83,6 @@ func postAdminSubcategories(t *testing.T, server *Server, parentSlug string, for
 	rec := httptest.NewRecorder()
 	server.handleAdminCategoriesPath(rec, req)
 	return rec
-}
-
-func newCategoriesAdminServerWithCatalog(t *testing.T, store Store, categoryLines string) *Server {
-	t.Helper()
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	tempDir := t.TempDir()
-	path := filepath.Join(tempDir, "workflow.yaml")
-	if err := os.WriteFile(path, []byte(minimalCategorizedWorkflowYAML(categoryLines)), 0o644); err != nil {
-		t.Fatalf("write config: %v", err)
-	}
-	installPackIntoFormata(t, store, tempDir)
-
-	now := time.Now().UTC()
-	return &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    &fakeIdentityStore{},
-		tmpl:        parseTestTemplates(t),
-		configDir:   tempDir,
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-	}
 }
 
 func TestHandleAdminSubcategoriesCreate(t *testing.T) {
@@ -285,9 +252,8 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newCategoriesAdminServerWithCatalog(t, store,
-		"  categorySlug: supply-chain\n  subCategorySlug: procurement\n",
-	)
+	server := newCategoriesAdminServer(t, store)
+	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})

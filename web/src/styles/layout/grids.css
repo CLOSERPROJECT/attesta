@@ -61,21 +61,3 @@
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-4);
 }
-
-.process-resources-grid {
-  display: grid;
-  gap: var(--space-12);
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: start;
-  align-items: start;
-}
-
-@media (--md-up) {
-  .process-resources-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .process-resources-grid .layout-stack-separator {
-    gap: var(--space-8);
-  }
-}

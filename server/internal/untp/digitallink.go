@@ -39,51 +39,15 @@ func ParsePath(path string) (gtin, lot, serial string, err error) {
 	return parseParts(parts)
 }
 
-// ParseAttachmentPath matches /01/{gtin}/10/{lot}/21/{serial}/attachment/{id}/file.
-// ok is true when the path carries the attachment suffix.
-func ParseAttachmentPath(path string) (gtin, lot, serial, attachmentID string, ok bool, err error) {
-	trimmed := strings.Trim(strings.TrimSpace(path), "/")
-	parts := strings.Split(trimmed, "/")
-	if len(parts) != 9 || parts[6] != "attachment" || parts[8] != "file" {
-		return "", "", "", "", false, nil
-	}
-	gtin, lot, serial, err = parseParts(parts[:6])
-	if err != nil {
-		return "", "", "", "", true, err
-	}
-	attachmentID, err = url.PathUnescape(parts[7])
-	if err != nil {
-		return "", "", "", "", true, err
-	}
-	attachmentID = strings.TrimSpace(attachmentID)
-	if attachmentID == "" {
-		return "", "", "", "", true, errors.New("missing attachment id")
-	}
-	return gtin, lot, serial, attachmentID, true, nil
-}
-
-// ParseEventsPath matches /01/{gtin}/10/{lot}/21/{serial}/events.
-// ok is true when the path carries the /events suffix.
-func ParseEventsPath(path string) (gtin, lot, serial string, ok bool, err error) {
-	return parseSuffixPath(path, "events")
-}
-
 // ParseChainPath matches /01/{gtin}/10/{lot}/21/{serial}/chain.
+// ok is true when the path carries the /chain suffix, even if the rest is wrong.
 func ParseChainPath(path string) (gtin, lot, serial string, ok bool, err error) {
-	return parseSuffixPath(path, "chain")
-}
-
-func parseSuffixPath(path, suffix string) (gtin, lot, serial string, ok bool, err error) {
-	trimmed := strings.Trim(strings.TrimSpace(path), "/")
-	parts := strings.Split(trimmed, "/")
-	if len(parts) != 7 || parts[6] != suffix {
+	parts := strings.Split(strings.Trim(strings.TrimSpace(path), "/"), "/")
+	if len(parts) != 7 || parts[6] != "chain" {
 		return "", "", "", false, nil
 	}
 	gtin, lot, serial, err = parseParts(parts[:6])
-	if err != nil {
-		return "", "", "", true, err
-	}
-	return gtin, lot, serial, true, nil
+	return gtin, lot, serial, true, err
 }
 
 func parseParts(parts []string) (string, string, string, error) {

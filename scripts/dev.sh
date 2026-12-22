@@ -107,7 +107,6 @@ cmd_stop() {
 
 cmd_server() {
   cd "${ROOT_DIR}"
-  bash scripts/checkout.sh submodules
   (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" run_quiet go generate ./design)
   (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" run_quiet go mod tidy)
   cmd_stop --server

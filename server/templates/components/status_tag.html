@@ -1,4 +1,0 @@
-{{/* Status pill. Pipeline value is the status string (e.g. all, available). */}}
-{{ define "status_tag" }}
-  <span class="status-tag status-tag-compact" data-stream-status="{{ . }}">{{ streamFilterStatus . }}</span>
-{{ end }}

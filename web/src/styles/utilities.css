@@ -31,22 +31,12 @@
   margin-bottom: var(--space-5);
 }
 
-/* Replaces inline margin-left on compact CTA labels. */
-.u-ml-1 {
-  margin-left: var(--space-1);
-}
-
 .u-pre-line {
   white-space: pre-line;
 }
 
 .u-text-xs {
   font-size: var(--text-xs);
-}
-
-.u-text-sm {
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
 }
 
 .u-text-base {
@@ -82,18 +72,10 @@
   gap: var(--space-4);
 }
 
-.u-gap-12 {
-  gap: var(--space-12);
-}
-
 .u-divider {
   margin: var(--space-6) 0;
   border: none;
   border-top: 1px solid var(--border);
-}
-
-.u-divider-flush {
-  margin: 0;
 }
 
 /* Replaces 20px-margin hr dividers in platform-admin invite dialogs. */

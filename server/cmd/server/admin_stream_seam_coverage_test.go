@@ -203,27 +203,3 @@ func TestHandleAdminOrgStreamListEmptyOrgStreamKey(t *testing.T) {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
-
-func TestBuildAdminOrgInstancePageViewDefaults(t *testing.T) {
-	server := newAdminOrgStreamServer(t)
-	scope := org.FeragameScope()
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
-	if err != nil {
-		t.Fatalf("loadOrgActiveConfig: %v", err)
-	}
-	domain := org.EmptyDomain()
-	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
-	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
-
-	view := server.buildAdminOrgInstancePageView(httptest.NewRequest(http.MethodGet, "/", nil), admin, scope.Org, scope.Stream, "   ", orgCfg, domain, cfg)
-	if view.Status != processStatusActive {
-		t.Fatalf("status = %q, want %q", view.Status, processStatusActive)
-	}
-	if view.LiveUpdates {
-		t.Fatal("admin Org instance LiveUpdates must stay false")
-	}
-	wantPath := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
-	if view.Detail.WorkflowPath != wantPath {
-		t.Fatalf("WorkflowPath = %q, want %q", view.Detail.WorkflowPath, wantPath)
-	}
-}

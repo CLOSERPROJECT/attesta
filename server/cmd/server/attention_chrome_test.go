@@ -7,11 +7,11 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
@@ -96,7 +96,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
-	}, "onboarding_body", "", "")
+	}, "onboarding_body", "")
 	if !base.HasAttention {
 		t.Fatal("expected HasAttention for open Invitation")
 	}
@@ -131,7 +131,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
-	}, "onboarding_body", "", "")
+	}, "onboarding_body", "")
 	if base.HasAttention {
 		t.Fatal("Waiting must not set HasAttention")
 	}
@@ -225,7 +225,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
-	}, "home_picker_body", "", "")
+	}, "home_picker_body", "")
 	if !adminBase.HasAttention || !adminBase.HasJoinRequestAttention {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
@@ -236,7 +236,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-	}, "home_picker_body", "", "")
+	}, "home_picker_body", "")
 	if memberBase.HasAttention || memberBase.HasJoinRequestAttention {
 		t.Fatalf("Member must not see Join-request Attention: %+v", memberBase)
 	}
@@ -276,7 +276,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, pa, "home_picker_body", "")
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -291,7 +291,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "", "")
+	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -313,9 +313,6 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
 
 	identity := &fakeIdentityStore{
 		getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
@@ -361,7 +358,6 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
 
@@ -443,59 +439,25 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-	store := NewMemoryStore()
-	key := mustPackCatalogKey(t, store, tempDir, "Main workflow")
-	store.SeedProcess(Process{
-		WorkflowKey: key,
-		Name:        "Batch needing action",
-		Status:      processStatusActive,
-		CreatedAt:   now,
-		Progress: map[string]ProcessStep{
-			"1.1": {State: "pending"},
-		},
-	})
-
 	server := &Server{
-		identity:    &fakeIdentityStore{},
-		store:       store,
-		tmpl:        parseTestTemplates(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		configDir:   tempDir,
-		now:         func() time.Time { return now },
+		identity:   &fakeIdentityStore{},
+		store:      NewMemoryStore(),
+		tmpl:       parseTestTemplates(t),
+		authorizer: fakeAuthorizer{},
 	}
+	stage := org.Scope{Org: "acme", Stream: "weighing"}
+	putStage(t, server, stage, testStage{Title: "Weighing"})
+	putItems(t, server, stage, "I-1")
 
-	memberBase := server.pageBaseForUser(nil, &AccountUser{
-		IdentityUserID: "member-1",
-		Email:          "member@org1.example",
-		OrgSlug:        "org1",
-		RoleSlugs:      []string{"dep1"},
-		Status:         "active",
-	}, "home_picker_body", "", "")
-	if !memberBase.HasAttention {
-		t.Fatal("affiliated Member with your-turn Stream must light HasAttention")
+	for role, want := range map[string]bool{"operator": true, "reviewer": false} {
+		base := server.pageBaseForUser(nil, &AccountUser{
+			IdentityUserID: role, OrgSlug: "acme", RoleSlugs: []string{role}, Status: "active",
+		}, "home_picker_body", "")
+		if base.HasAttention != want {
+			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
+		}
 	}
-
-	otherBase := server.pageBaseForUser(nil, &AccountUser{
-		IdentityUserID: "other-1",
-		Email:          "other@org1.example",
-		OrgSlug:        "org1",
-		RoleSlugs:      []string{"viewer"},
-		Status:         "active",
-	}, "home_picker_body", "", "")
-	if otherBase.HasAttention {
-		t.Fatal("Upcoming (no actionable Substep) must not light HasAttention")
-	}
-
-	pa := platformAdminAccountUser()
-	if pa == nil {
-		t.Fatal("expected platformAdminAccountUser")
-	}
-	paBase := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
-	if paBase.HasAttention {
+	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body", "").HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
 }
@@ -503,22 +465,8 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-your-turn"
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
 
 	store := NewMemoryStore()
-	key := mustPackCatalogKey(t, store, tempDir, "Main workflow")
-	processID := store.SeedProcess(Process{
-		WorkflowKey: key,
-		Name:        "Batch needing action",
-		Status:      processStatusActive,
-		CreatedAt:   now,
-		Progress: map[string]ProcessStep{
-			"1.1": {State: "pending"},
-		},
-	})
-	instanceHref := streamInstanceSubstepPath(key, processID.Hex(), "1.1")
-
 	if _, err := store.InsertJoinRequest(context.Background(), JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
@@ -535,7 +483,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		IdentityUserID: "admin-1",
 		Email:          "admin@org1.example",
 		OrgSlug:        "org1",
-		RoleSlugs:      []string{"org-admin", "dep1"},
+		RoleSlugs:      []string{"org-admin", "operator"},
 		Status:         "active",
 	}
 	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
@@ -552,9 +500,13 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
+
+	stage := org.Scope{Org: "org1", Stream: "weighing"}
+	putStage(t, server, stage, testStage{Title: "Weighing"})
+	putItems(t, server, stage, "I-needing-action")
+	instanceHref := org.AppOrgInstancePath("weighing", "I-needing-action")
 
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -574,7 +526,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		attentionAria,
 		joinHeading,
 		yourTurnHeading,
-		"Batch needing action",
+		"I-needing-action",
 		instanceHref,
 		`attention-dot`,
 		dashboardAttention,
@@ -590,17 +542,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("expected join above your-turn above choose; join=%d yourTurn=%d choose=%d", joinIdx, yourTurnIdx, chooseIdx)
 	}
 
-	doneAt := now
-	if err := store.UpdateProcessProgress(context.Background(), processID, "workflow", "1.1", ProcessStep{
-		State:  "done",
-		DoneAt: &doneAt,
-		Data:   map[string]interface{}{"status": "ok"},
-	}); err != nil {
-		t.Fatalf("UpdateProcessProgress: %v", err)
-	}
-	if err := store.UpdateProcessStatus(context.Background(), processID, "workflow", processStatusDone); err != nil {
-		t.Fatalf("UpdateProcessStatus: %v", err)
-	}
+	putItems(t, server, stage)
 
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -610,7 +552,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
 	afterBody := afterRec.Body.String()
-	if strings.Contains(afterBody, yourTurnHeading) || strings.Contains(afterBody, "Batch needing action") {
+	if strings.Contains(afterBody, yourTurnHeading) || strings.Contains(afterBody, "I-needing-action") {
 		t.Fatalf("expected your-turn band cleared after resolve, got:\n%s", afterBody)
 	}
 	if !strings.Contains(afterBody, joinHeading) || !strings.Contains(afterBody, `attention-dot`) {
@@ -618,79 +560,27 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	}
 }
 
-func TestOperatorHomeYourTurnStreamAttentionEmptyOmitted(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-no-your-turn"
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-	user := AccountUser{
-		IdentityUserID: "member-1",
-		Email:          "member@org1.example",
-		OrgSlug:        "org1",
-		RoleSlugs:      []string{"dep1"},
-		Status:         "active",
-	}
-	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		configDir:   tempDir,
-		now:         func() time.Time { return now },
-	}
-	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
-	}
-	body := rec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
-	if strings.Contains(body, homeChrome.T("my_home_your_turn_heading")) || strings.Contains(body, attentionAria) || strings.Contains(body, `attention-dot`) {
-		t.Fatalf("empty your-turn Attention band must be omitted, got:\n%s", body)
+func TestOperatorHomeOmitsEmptyStreamBands(t *testing.T) {
+	server := newMyOrgServer(t)
+	body := getMy(t, server, myOrgAdminSession, "/my")
+	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, `attention-dot`} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("a plant with no instances must not render %q, got:\n%s", gone, body)
+		}
 	}
 }
 
-func TestPlatformAdminHomeOmitsStreamAttention(t *testing.T) {
+func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-	store := NewMemoryStore()
-	key := mustPackCatalogKey(t, store, tempDir, "Main workflow")
-	store.SeedProcess(Process{
-		WorkflowKey: key,
-		Name:        "Should not appear for PA",
-		Status:      processStatusActive,
-		CreatedAt:   now,
-		Progress:    map[string]ProcessStep{"1.1": {State: "pending"}},
-	})
-
-	server := &Server{
-		identity:    &fakeIdentityStore{},
-		store:       store,
-		tmpl:        parseTestTemplates(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		configDir:   tempDir,
-		now:         func() time.Time { return now },
-	}
-	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
-	}
-	body := rec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	if strings.Contains(body, homeChrome.T("my_home_your_turn_heading")) || strings.Contains(body, "Should not appear for PA") {
-		t.Fatalf("platform-admin /my must not show stream Attention, got:\n%s", body)
+	server := newMyOrgServer(t)
+	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
+	body := getMy(t, server, platformAdminSessionValue(), "/my")
+	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, "Camion " + truck} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("platform-admin /my must not render %q, got:\n%s", gone, body)
+		}
 	}
 }
 
@@ -708,8 +598,6 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
 	server := &Server{
 		store: store,
 		tmpl:  parseTestTemplates(t),
@@ -729,7 +617,6 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 		},
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -765,9 +652,6 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
 
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "string")
-
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
@@ -796,7 +680,6 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		},
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
-		configDir:   tempDir,
 		now:         func() time.Time { return now },
 	}
 

@@ -4,7 +4,7 @@ How to add or change Attesta glossary entries. Layer routing lives only in [`GLO
 
 ## Steps
 
-1. **Pick the layer** — open [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) and choose exactly one vocabulary file (root membership, Org, Stream, or plant). Done when the term’s home file is named and it matches the map.
+1. **Pick the layer** — open [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) and choose exactly one vocabulary file (root membership, Org, or plant). Done when the term’s home file is named and it matches the map.
 2. **Write or shrink the entry** — apply **Entry shape** and **What belongs** below. Prefer tightening an existing term over adding a near-synonym. Done when the definition states what the term _is_ in ≤2 sentences and rival names sit under `_Avoid_`.
 3. **Place rejected names** — retired product or code nouns go under `## Historical / rejected` at the end of that file (not inline in Language). Done when living Language has no historical/rejected markers.
 4. **Point at Decision or authoring** — if meaning depends on a Decision, link the ADR; if the detail is authoring/fixture procedure, link [`org-config-authoring.md`](org-config-authoring.md) or [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md). Done when the living entry is vocabulary-only and every mechanism sits behind those links.

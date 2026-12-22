@@ -18,7 +18,6 @@
   --text-5xl: 3rem;
 
   /* Category (marketing / stream taxonomy) */
-  --category-passport: light-dark(#1a7ab8, #48baf9);
 
   /* Line heights */
   --leading-none: 1;
@@ -35,7 +34,6 @@
   --opacity-disabled: 0.55;
 
   /* Spacing — 4px grid; --space-N ≈ N × 0.25rem */
-  --space-px: 1px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -100,10 +98,8 @@
 
   /* Shadows & overlays */
   --shadow: rgb(16 26 20 / 8%);
-  --shadow-elevated: rgb(16 26 20 / 16%);
   --shadow-dropdown: rgb(0 0 0 / 12%);
   --backdrop-modal: rgb(16 26 20 / 48%);
-  --backdrop-fullscreen: rgb(0 0 0 / 42%);
   --inset-highlight: rgb(255 255 255 / 4%);
   --nav-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 6%));
 
@@ -187,19 +183,12 @@
   --substep-done-muted: #f7f7f7;
   --substep-available: #d4dbd9;
   --substep-available-muted: #e9f1ef;
-  --substep-terminated: #dd8379;
-  --substep-skipped-muted: #f2f0ed;
 
   /* Stream */
   --stream-all: var(--muted-foreground);
   --stream-available: var(--primary);
   --stream-active: light-dark(#5385d1, #7aa3e8);
   --stream-done: light-dark(#b3b3b3, #6e6e6e);
-  --stream-terminated: light-dark(#dd8379, #c4786f);
-
-  /* Formata */
-  --formata-muted-foreground: var(--muted-foreground);
-  --formata-primary: var(--primary);
 }
 
 [data-theme="dark"] {
@@ -254,5 +243,4 @@
   --substep-done-muted: rgb(255 255 255 / 6%);
   --substep-available: rgb(28 193 149 / 22%);
   --substep-available-muted: rgb(28 193 149 / 12%);
-  --substep-skipped-muted: rgb(255 255 255 / 4%);
 }

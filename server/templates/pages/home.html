@@ -193,40 +193,17 @@
             {{ template "icon-layout-grid" . }}
             <span>{{ t `my_home_manage_categories` }}</span>
           </a>
-          {{ if .ShowCreateStream }}
-            <a class="btn btn-lg btn-primary"
-               href="/my/organization/formata-builder?new=true">
-              {{ template "icon-plus" . }}
-              <span>{{ t `my_home_create_stream` }}</span>
-            </a>
-          {{ end }}
         </div>
       </section>
     {{ else }}
       <section class="my-home-streams" aria-label="{{ t `my_home_streams_aria` }}">
-        {{ if .ShowCreateStream }}
-          <div class="panel-head-actions my-home-catalog-heading">
-            <div class="panel-heading my-home-section-heading">
-              {{ template "icon-layers-2" . }}
-              <div class="my-home-section-heading-copy">
-                <h2>{{ t `my_home_choose_stream_heading` }}</h2>
-                <p>{{ t `my_home_choose_stream_lead` }}</p>
-              </div>
-            </div>
-            <div class="panel-actions">
-              <a class="btn btn-primary"
-                 href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
-            </div>
+        <div class="panel-heading my-home-section-heading my-home-catalog-heading">
+          {{ template "icon-layers-2" . }}
+          <div class="my-home-section-heading-copy">
+            <h2>{{ t `my_home_choose_stream_heading` }}</h2>
+            <p>{{ t `my_home_choose_stream_lead` }}</p>
           </div>
-        {{ else }}
-          <div class="panel-heading my-home-section-heading my-home-catalog-heading">
-            {{ template "icon-layers-2" . }}
-            <div class="my-home-section-heading-copy">
-              <h2>{{ t `my_home_choose_stream_heading` }}</h2>
-              <p>{{ t `my_home_choose_stream_lead` }}</p>
-            </div>
-          </div>
-        {{ end }}
+        </div>
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}
@@ -236,30 +213,11 @@
         {{ template "home_error_banner" . }}
         {{ if .DiscoveryCatalog }}
           {{ template "home_stream_discovery_catalog" .DiscoveryCatalog }}
-        {{ else if .DiscoveryStreams }}
-          <div class="my-home-discovery">
-            <div class="public-home-stream-grid">
-              {{ range .DiscoveryStreams }}
-                {{ template "managed_public_stream_card" . }}
-              {{ end }}
-            </div>
-          </div>
-        {{ else if .Groups }}
-          {{ template "my_home_catalog_body" . }}
         {{ else }}
           <div class="empty-state">
             {{ template "icon-layers-2" . }}
             <p class="empty-state-title">{{ t `my_home_empty_title` }}</p>
-            {{ if .Unaffiliated }}
-              <p class="empty-state-hint">{{ t `my_home_empty_unaffiliated_hint` }}</p>
-              <p class="empty-state-hint">
-                <a href="/my/onboarding/join">{{ t `onboarding_action_join` }}</a>
-                ·
-                <a href="/my/onboarding/request-organization">{{ t `onboarding_action_request_org` }}</a>
-              </p>
-            {{ else }}
-              <p class="empty-state-hint">{{ t `my_home_empty_affiliated_hint` }}</p>
-            {{ end }}
+            <p class="empty-state-hint">{{ t `my_home_empty_affiliated_hint` }}</p>
           </div>
         {{ end }}
       </section>

@@ -2,47 +2,20 @@ package main
 
 import (
 	"context"
+	"errors"
+	"log"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// StreamDiscoveryItem is a Stream blueprint the user's Organization can take
-// part in, for the affiliated Operator home discovery list.
 type StreamDiscoveryItem struct {
 	WorkflowKey     string
-	WorkflowName    string
-	Description     string
 	CategorySlug    string
 	SubCategorySlug string
 	Href            string
 	Startable       bool
 	StartAction     string
-}
-
-func streamIsStartable(user *AccountUser, cfg RuntimeConfig) bool {
-	if user == nil || user.IsPlatformAdmin {
-		return false
-	}
-	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" {
-		return false
-	}
-	steps := sortedSteps(cfg.Workflow)
-	if len(steps) == 0 {
-		return false
-	}
-	first := steps[0]
-	if strings.TrimSpace(first.OrganizationSlug) != orgSlug {
-		return false
-	}
-	if userIsOrgAdmin(user) {
-		return true
-	}
-	subs := sortedSubsteps(first)
-	if len(subs) == 0 {
-		return false
-	}
-	allowed := substepRoles(subs[0])
-	return len(intersectRoles(allowed, user.RoleSlugs)) > 0
 }
 
 func (s *Server) listDiscoveryStreams(ctx context.Context, user *AccountUser) ([]StreamDiscoveryItem, error) {
@@ -53,40 +26,39 @@ func (s *Server) listDiscoveryStreams(ctx context.Context, user *AccountUser) ([
 	if orgSlug == "" {
 		return nil, nil
 	}
-
+	s.ensureOrgStores()
+	if s.orgConfigs == nil {
+		return nil, nil
+	}
+	streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
+	if err != nil {
+		return nil, err
+	}
 	var startable, rest []StreamDiscoveryItem
-	catalog, err := s.workflowCatalog()
-	if err == nil {
-		for _, key := range sortedWorkflowKeys(catalog) {
-			cfg := catalog[key]
-			if !streamInvolvesOrg(cfg, orgSlug) {
+	for _, streamKey := range streams {
+		scope := org.Scope{Org: orgSlug, Stream: streamKey}
+		cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
+		if loadErr != nil {
+			if errors.Is(loadErr, org.ErrNotFound) {
 				continue
 			}
-			canStart := streamIsStartable(user, cfg)
-			item := StreamDiscoveryItem{
-				WorkflowKey:     key,
-				WorkflowName:    strings.TrimSpace(cfg.Workflow.Name),
-				Description:     normalizeOptionalText(cfg.Workflow.Description),
-				CategorySlug:    strings.TrimSpace(cfg.Workflow.CategorySlug),
-				SubCategorySlug: strings.TrimSpace(cfg.Workflow.SubCategorySlug),
-				Href:            streamPath(key) + "/",
-				Startable:       canStart,
-			}
-			if canStart {
-				item.StartAction = streamPath(key) + "/instance/start"
-				startable = append(startable, item)
-				continue
-			}
-			rest = append(rest, item)
+			// One broken stage must not blank /my.
+			log.Printf("discovery: load stage %s/%s: %v", orgSlug, streamKey, loadErr)
+			continue
 		}
-	}
-	// Home chrome still renders when the Formata catalog is unloadable; Org streams are independent.
-	orgItems, orgErr := s.listOrgDiscoveryStreams(ctx, user)
-	if orgErr != nil {
-		return nil, orgErr
-	}
-	for _, item := range orgItems {
-		if item.Startable {
+		if cfg.Stream == nil {
+			continue
+		}
+		canStart := orgStreamIsStartable(user, cfg)
+		item := StreamDiscoveryItem{
+			WorkflowKey:     streamKey,
+			CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
+			SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
+			Href:            streamPath(streamKey) + "/",
+			Startable:       canStart,
+		}
+		if canStart {
+			item.StartAction = streamPath(streamKey) + "/instance/start"
 			startable = append(startable, item)
 			continue
 		}

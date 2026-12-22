@@ -2,7 +2,7 @@
 
 ## Sessions
 
-**Interactive** (humans, Cursor, and other harnesses you drive): ask before a breaking change to routes, workflow configuration, or persistence. Preserve unrelated work in a dirty tree. Commit, push, and change external systems only when the person asked.
+**Interactive** (humans, Cursor, and other harnesses you drive): ask before a breaking change to routes, Org Config, or persistence. Preserve unrelated work in a dirty tree. Commit, push, and change external systems only when the person asked.
 
 **Superagent** (`@forkboteu` tickets): follow [`.superagent/protocol.md`](.superagent/protocol.md). That protocol overrides the interactive commit/push/merge gates for those tickets only. Open Superagent issues with the `write-superagent-issues` skill.
 
@@ -33,4 +33,4 @@
 ## Invariants
 
 - **Dumb executor:** Org Go (`server/internal/org`) and `/app` evaluate Org Config; plant law (entity shapes, transforms, `readyWhen`, open/close) lives in Config, not Feragame- or domain-named branches in executors. See [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md) and Org Config authoring.
-- **Progress keys:** `.` → `_` at Mongo write, normalize on read. Same rule for Stream Process and Org Domain persistence.
+- **Progress keys:** `.` → `_` at Mongo write, normalize on read. It applies to the top-level fact keys of Org Domain records (ADR-0019).

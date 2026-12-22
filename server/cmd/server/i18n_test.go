@@ -159,7 +159,7 @@ func TestRenderVariesByLocaleHeaders(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
 		req := httptest.NewRequest(http.MethodGet, "/account", nil)
 		rec := httptest.NewRecorder()
-		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "")); err != nil {
 			t.Fatalf("renderStatus(%d) error = %v", status, err)
 		}
 		if rec.Code != status {
@@ -200,7 +200,7 @@ func TestRenderPersistsDetectedLocale(t *testing.T) {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
 			rec := httptest.NewRecorder()
-			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "")); err != nil {
 				t.Fatalf("renderStatus() error = %v", err)
 			}
 			var got string
@@ -303,7 +303,6 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		store:        store,
-		configDir:    t.TempDir(),
 		tmplByLocale: byLocale,
 		catalogs:     cats,
 	}
@@ -359,84 +358,6 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 	}
 }
 
-func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
-	server := &Server{catalogs: loadTestCatalogs(t)}
-	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
-	got := server.flashMessage(req, server.flashCodeFromURL(req, toastErrorQueryKey))
-	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
-	if got != want {
-		t.Fatalf("flashMessage(toast) = %q, want %q", got, want)
-	}
-}
-
-func TestPageBaseSetsToastErrorFromFlash(t *testing.T) {
-	server := &Server{catalogs: loadTestCatalogs(t)}
-	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
-	got := server.pageBase(req, "", "", "").ToastError
-	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
-	if got != want {
-		t.Fatalf("pageBase.ToastError = %q, want %q", got, want)
-	}
-}
-
-func TestCatalogStreamFilterStatus(t *testing.T) {
-	cat := loadTestCatalogs(t)[defaultLocale]
-	if got := cat.StreamFilterStatus("locked"); got != cat.StreamTimelineStatus("locked") {
-		t.Fatalf("StreamFilterStatus(locked) = %q, want timeline label %q", got, cat.StreamTimelineStatus("locked"))
-	}
-	if got := cat.StreamFilterStatus("locked"); got == "" || got == "locked" {
-		t.Fatalf("StreamFilterStatus(locked) = %q, want catalog timeline label", got)
-	}
-	if got := cat.StreamFilterStatus("active"); got == "" || got == "active" {
-		t.Fatalf("StreamFilterStatus(active) = %q, want catalog label", got)
-	}
-}
-
-func TestEndedEarlyChrome(t *testing.T) {
-	for _, tc := range []struct {
-		name, status, reason, wantKey, wantDetailKey, wantDetailText string
-	}{
-		{
-			name:           "terminated with reason",
-			status:         processStatusTerminated,
-			reason:         "supplier cancelled",
-			wantKey:        "stream_chrome_ended_early_title",
-			wantDetailText: "supplier cancelled",
-		},
-		{
-			name:          "terminated empty reason",
-			status:        processStatusTerminated,
-			wantKey:       "stream_chrome_ended_early_title",
-			wantDetailKey: "stream_chrome_no_reason",
-		},
-		{
-			name:          "skipped",
-			status:        "skipped",
-			reason:        "ignored",
-			wantKey:       "stream_chrome_ended_early_title",
-			wantDetailKey: "stream_substep_skipped_detail",
-		},
-		{
-			name:   "non-match",
-			status: "done",
-			reason: "n/a",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			gotKey, gotDetail := endedEarlyChrome(tc.status, tc.reason)
-			if gotKey != tc.wantKey {
-				t.Fatalf("reasonKey = %q, want %q", gotKey, tc.wantKey)
-			}
-			if gotDetail.Key != tc.wantDetailKey {
-				t.Fatalf("detail.Key = %q, want %q", gotDetail.Key, tc.wantDetailKey)
-			}
-			if gotDetail.Text != tc.wantDetailText {
-				t.Fatalf("detail.Text = %q, want %q", gotDetail.Text, tc.wantDetailText)
-			}
-		})
-	}
-}
-
 func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 	byLocale, _ := parseTestLocaleTemplates(t)
 	server := &Server{tmplByLocale: byLocale}
@@ -444,7 +365,7 @@ func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/account", nil)
 	rec := httptest.NewRecorder()
-	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "")); err != nil {
 		t.Fatalf("render() error = %v", err)
 	}
 	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {

@@ -4,7 +4,7 @@ import . "goa.design/goa/v3/dsl"
 
 var _ = API("attesta", func() {
 	Title("Attesta")
-	Description("Design-first contract for Attesta workflow, admin, auth, catalog, Formata Builder, and DPP endpoints.")
+	Description("Contract for Attesta stage, admin, account and Digital Product Passport addresses.")
 	Server("attesta", func() {
 		Host("development", func() {
 			URI("http://localhost:3000")
@@ -12,8 +12,8 @@ var _ = API("attesta", func() {
 	})
 })
 
-var _ = Service("workflow", func() {
-	Description("Workflow-scoped process, workflow management, and event endpoints under /my/streams.")
+var _ = Service("stages", func() {
+	Description("Public homepage, signed-in home and the stages of an Organization.")
 
 	Method("home", func() {
 		Description("Public homepage (unauthenticated landing page).")
@@ -25,222 +25,58 @@ var _ = Service("workflow", func() {
 	})
 
 	Method("appHome", func() {
-		Description("Authenticated app home (stream picker).")
+		Description("Signed-in home.")
 		Result(Empty)
 		HTTP(func() {
 			GET("/my")
 			Response(StatusOK)
-		})
-	})
-
-	Method("workflowHome", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Required("workflow_key")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}")
-			Response(StatusOK)
-		})
-	})
-
-	Method("startProcess", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Required("workflow_key")
-		})
-		Result(Empty)
-		HTTP(func() {
-			POST("/my/streams/{workflow_key}/instance/start")
 			Response(StatusSeeOther)
-			Response(StatusBadRequest)
-			Response(StatusInternalServerError)
 		})
 	})
 
-	Method("deleteWorkflow", func() {
+	Method("stage", func() {
+		Description("Page of one stage of the viewer's Organization.")
 		Payload(func() {
-			Field(1, "workflow_key", String)
-			Required("workflow_key")
+			Field(1, "key", String)
+			Required("key")
 		})
 		Result(Empty)
 		HTTP(func() {
-			POST("/my/streams/{workflow_key}/delete")
+			GET("/my/streams/{key}")
+			Response(StatusOK)
+			Response(StatusSeeOther)
+			Response(StatusNotFound)
+		})
+	})
+
+	Method("startStreamInstance", func() {
+		Description("Redirects to the form in /app that starts a stream instance.")
+		Payload(func() {
+			Field(1, "key", String)
+			Required("key")
+		})
+		Result(Empty)
+		HTTP(func() {
+			POST("/my/streams/{key}/instance/start")
 			Response(StatusSeeOther)
 			Response(StatusForbidden)
 			Response(StatusNotFound)
-			Response(StatusInternalServerError)
 		})
 	})
 
-	Method("readProcess", func() {
+	Method("openStreamInstance", func() {
+		Description("Redirects to the stream instance in /app.")
 		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Required("workflow_key", "process_id")
+			Field(1, "key", String)
+			Field(2, "instance_id", String)
+			Required("key", "instance_id")
 		})
 		Result(Empty)
 		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}")
-			Response(StatusOK)
+			GET("/my/streams/{key}/instance/{instance_id}")
+			Response(StatusFound)
+			Response(StatusSeeOther)
 			Response(StatusNotFound)
-		})
-	})
-
-	Method("readProcessContent", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Field(3, "substep", String)
-			Required("workflow_key", "process_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/content")
-			Param("substep")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("readDownloads", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Required("workflow_key", "process_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/downloads")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("downloadAllFiles", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Required("workflow_key", "process_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/files.zip")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("notarizedJSON", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Required("workflow_key", "process_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/notarized.json")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("merkleJSON", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Required("workflow_key", "process_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/merkle.json")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("completeSubstep", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Field(3, "substep_id", String)
-			Required("workflow_key", "process_id", "substep_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			POST("/my/streams/{workflow_key}/instance/{process_id}/substep/{substep_id}/complete")
-			Response(StatusOK)
-			Response(StatusConflict)
-			Response(StatusForbidden)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("downloadAttachmentFile", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Field(2, "process_id", String)
-			Field(3, "attachment_id", String)
-			Field(4, "inline", String)
-			Required("workflow_key", "process_id", "attachment_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/instance/{process_id}/attachment/{attachment_id}/file")
-			Param("inline")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("events", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Required("workflow_key")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/streams/{workflow_key}/events")
-			Response(StatusOK)
-			Response(StatusBadRequest)
-		})
-	})
-})
-
-var CatalogResponse = Type("CatalogResponse", func() {
-	Field(1, "organizations", ArrayOf(CatalogOrganization))
-	Field(2, "roles", ArrayOf(CatalogRole))
-	Required("organizations", "roles")
-})
-
-var CatalogOrganization = Type("CatalogOrganization", func() {
-	Field(1, "name", String)
-	Field(2, "slug", String)
-	Required("name", "slug")
-})
-
-var CatalogRole = Type("CatalogRole", func() {
-	Field(1, "orgSlug", String)
-	Field(2, "name", String)
-	Field(3, "slug", String)
-	Field(4, "color", String)
-	Field(5, "border", String)
-	Required("orgSlug", "name", "slug", "color", "border")
-})
-
-var _ = Service("catalog", func() {
-	Description("Authenticated API endpoints used by the Formata Builder and other admin clients.")
-
-	Method("publicCatalog", func() {
-		Result(CatalogResponse)
-		HTTP(func() {
-			GET("/api/catalog")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusInternalServerError)
-			Response(StatusBadGateway)
 		})
 	})
 })
@@ -548,81 +384,6 @@ var _ = Service("admin", func() {
 	})
 })
 
-var _ = Service("formata_builder", func() {
-	Description("Embedded Formata Builder UI and stream persistence endpoints.")
-
-	Method("builderApp", func() {
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/organization/formata-builder")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("builderAsset", func() {
-		Payload(func() {
-			Field(1, "asset_path", String)
-			Required("asset_path")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/organization/formata-builder/{asset_path}")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("loadStream", func() {
-		Payload(func() {
-			Field(1, "stream_id", String)
-			Required("stream_id")
-		})
-		Result(Any)
-		HTTP(func() {
-			GET("/my/organization/formata-builder/stream/{stream_id}")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("saveStream", func() {
-		Payload(func() {
-			Field(1, "body", String)
-			Field(2, "new", Boolean)
-			Field(3, "stream", String)
-			Required("body")
-		})
-		Result(Empty)
-		HTTP(func() {
-			POST("/my/organization/formata-builder")
-			Param("stream")
-			Param("new")
-			Body("body")
-			Response(StatusNoContent)
-			Response(StatusBadRequest)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusConflict)
-			Response(StatusRequestEntityTooLarge)
-			Response(StatusBadGateway)
-			Response(StatusInternalServerError)
-		})
-	})
-})
-
 var _ = Service("dpp", func() {
 	Description("GS1 Digital Link endpoints for DPP.")
 
@@ -638,25 +399,6 @@ var _ = Service("dpp", func() {
 		HTTP(func() {
 			GET("/01/{gtin}/10/{lot}/21/{serial}")
 			Param("format")
-			Response(StatusOK)
-			Response(StatusNotFound)
-		})
-	})
-
-	Method("downloadAttachmentFile", func() {
-		Description("Public attachment download for a DPP Digital Link.")
-		Payload(func() {
-			Field(1, "gtin", String)
-			Field(2, "lot", String)
-			Field(3, "serial", String)
-			Field(4, "attachment_id", String)
-			Field(5, "inline", String)
-			Required("gtin", "lot", "serial", "attachment_id")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/01/{gtin}/10/{lot}/21/{serial}/attachment/{attachment_id}/file")
-			Param("inline")
 			Response(StatusOK)
 			Response(StatusNotFound)
 		})

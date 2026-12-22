@@ -206,12 +206,6 @@
         <h2>{{ t `platform_admin_stages_heading` }}</h2>
         <p>{{ t `platform_admin_stages_lead` }}</p>
       </div>
-      {{ if .ShowCreateStream }}
-        <div class="panel-actions">
-          <a class="btn btn-primary"
-             href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
-        </div>
-      {{ end }}
     </div>
     {{ template "platform_admin_stage_catalog" .StreamCatalog }}
   </div>

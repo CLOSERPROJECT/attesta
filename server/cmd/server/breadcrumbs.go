@@ -10,16 +10,6 @@ func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
 	}}
 }
 
-func buildProcessBreadcrumbs(workflowKey, workflowName, instanceName, processID string) BreadcrumbsView {
-	key := strings.TrimSpace(workflowKey)
-	id := strings.TrimSpace(processID)
-	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key)},
-		{Label: catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, id)), Href: streamInstancePath(key, id), Current: true},
-	}}
-}
-
 func buildOrgAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	section := strings.TrimSpace(activePanel)
 	return BreadcrumbsView{Items: []BreadcrumbItem{

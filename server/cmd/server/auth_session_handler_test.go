@@ -258,7 +258,6 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	}
 }
 
-
 func TestSessionCookieNameIsPortScoped(t *testing.T) {
 	reqA := httptest.NewRequest(http.MethodGet, "http://localhost:3000/", nil)
 	reqB := httptest.NewRequest(http.MethodGet, "http://localhost:15383/", nil)
@@ -441,19 +440,9 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	store := NewMemoryStore()
-	if _, err := store.SaveFormataBuilderStream(t.Context(), FormataBuilderStream{
-		Stream:          workflowStreamYAML("Admin nav test"),
-		CreatedByUserID: platformAdminStreamUserID(),
-		UpdatedByUserID: platformAdminStreamUserID(),
-		UpdatedAt:       time.Now().UTC(),
-	}); err != nil {
-		t.Fatalf("SaveFormataBuilderStream: %v", err)
-	}
-
 	tmpl := parseTestTemplates(t)
 	server := &Server{
-		store:       store,
+		store:       NewMemoryStore(),
 		tmpl:        tmpl,
 		catalogs:    loadTestCatalogs(t),
 		authorizer:  fakeAuthorizer{},

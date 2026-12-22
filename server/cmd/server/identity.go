@@ -122,5 +122,4 @@ type IdentityMembership struct {
 	IsOrgAdmin      bool
 	Confirmed       bool
 	InvitedAt       time.Time
-	JoinedAt        time.Time
 }

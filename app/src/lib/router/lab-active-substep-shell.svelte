@@ -44,11 +44,10 @@
 		'focus-visible:outline-primary'
 	]}
 	{...chrome}
-	data-org-actionable="true"
 	data-testid="lab-active-substep-shell"
 >
 	<div
-		class="substep-accordion js-process-substep-panel substep-embed-host group grid w-full min-w-0 gap-0"
+		class="substep-accordion substep-embed-host group grid w-full min-w-0 gap-0"
 		data-state="open"
 		data-testid="actionable-embed"
 	>

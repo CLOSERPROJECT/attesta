@@ -26,7 +26,7 @@ mise install
 mise run checkout:init
 ```
 
-`checkout:init` ensures `.env` (from the primary checkout when present, otherwise `.env.example`), writes `.env.checkout` ports/Compose identity if missing, inits submodules, and prints URLs. It is idempotent and never overwrites. An older `.env.worktree` is renamed to `.env.checkout` on first use. Appwrite runtime credentials after prepare live in `.env.appwrite`.
+`checkout:init` ensures `.env` (from the primary checkout when present, otherwise `.env.example`), writes `.env.checkout` ports/Compose identity if missing, and prints URLs. It is idempotent and never overwrites. An older `.env.worktree` is renamed to `.env.checkout` on first use. Appwrite runtime credentials after prepare live in `.env.appwrite`.
 
 Linked Cursor/git worktrees run the same init via `.cursor/worktrees.json`. `services:up`, `dev`, and `docker` all run `checkout:init` first, so any of them works on a fresh checkout.
 
@@ -42,7 +42,7 @@ Linked Cursor/git worktrees run the same init via `.cursor/worktrees.json`. `ser
 | `mise run dev` | Host hot reload (runs `services:up` first) |
 | `mise run docker` | Attesta itself in Docker too (no host hot reload) |
 | `mise run check` | Script tests, web lint, `/app` unit tests, Go tests |
-| `mise run seed` | Demo fixture seed: Feragame plus every Org Config under `server/internal/org/fixtures/chains/` (one demo admin `<org>@demo.attesta.test` per org) |
+| `mise run seed` | Demo fixture seed: categories, Organization 1 to 3, Feragame, plus every Org Config under `server/internal/org/fixtures/chains/` (one demo admin `<org>@demo.attesta.test` per org) |
 
 Task names are `<noun>:<verb>`. `mise tasks ls` shows the daily set; `mise tasks ls --hidden` adds the pieces: `services:wipe`, `services:rebuild`, `services:prune`, and per-surface `server:*`, `web:*`, `app:*`, `templates:*`, `scripts:test`.
 
@@ -109,24 +109,24 @@ Use the printed values (do not assume `:3000` / `:80` / `:8025` on every checkou
 | Mailpit              | `MAILPIT_UI_URL`                              |
 | Containerized app    | `DOCKER_APP_PORT` (after `mise run docker`)   |
 
-After login, the stream picker is `/my`. Stream routes live under `/my/streams/{workflowKey}/...` (legacy `/w/` and `/org-admin/` return 404). Platform admin (when enabled): `/admin`. API docs: `/docs`.
+After login, `/my` lists the stages of your organization. Each one is at `/my/streams/{stream}/`, and its instances open in `/app`. Platform admin (when enabled): `/admin`. API docs: `/docs`.
 
 ## Seed
 
 Demo data comes only from the Go seed (`attesta seed` / `ATTESTA_SEED`). Product boot does not auto-load Feragame or wipe Domain.
 
-- Empty-only (default): `mise run seed` / prepare seed skips identity/taxonomy/catalog rewrite while the marker org exists, but still applies org SeedDemo (prunes retired stream keys of the seeded orgs; refreshes every Org Config set Active Config; stages a short Feragame plan (3 plant days ending today, Europe/Rome) only when Domain is missing/empty; a populated Domain stays untouched).
+- Empty-only (default): `mise run seed` / prepare seed skips the identity and taxonomy rewrite while the marker org exists, but still applies org SeedDemo (prunes retired stream keys of the seeded orgs; refreshes every Org Config set Active Config; stages a short Feragame plan (3 plant days ending today, Europe/Rome) only when Domain is missing/empty; a populated Domain stays untouched).
 - Rewrite: `mise run seed -- --replace` (wipes and rebuilds org Domain + passports, and starts the stream names over). After Org Config-as-Stream, re-seed — there is no migration of old `org_*` rows.
 - Domain storage: the Domain lives in `org_domain_*` record collections (ADR-0019) and needs the replica-set Mongo. Stacks seeded before that change hold their Domain in `org_domains`, which is no longer read and can be dropped: re-seed with `mise run seed -- --replace` (or `mise run services:wipe`).
 - Entity numbering (ADR-0021): numbered kinds keep their counters beside the Domain in `org_domain_counters`. A Domain staged before numbering has numbered entities but no counters, so new mints would restart at 1 and can collide with old ids. Reseed the Config and the Domain together (`mise run seed -- --feragame-domain`, or `--replace`).
 - Open Domain closing stamps (ADR-0020): Domain records gain `instance` / `closedAt`. A Domain staged before closing has no stamps, so every truck stays “open” forever and `$domain` never drops history. Reseed Config + Domain together after that change (`mise run seed -- --feragame-domain`, or `--replace`); Config-only refresh is not enough when containers gained `openWhile`.
 - Org Config requires `timezone` (plant time zone). Stored Configs from before that field fail Commit validation and leave `$today` unbound on reads: re-seed with `mise run seed -- --feragame-config` (or `--replace`).
-- Identity: org `feragame`, all-roles `admin@feragame.com`, plus `administration@feragame.com`, `logistic@feragame.com`, `line@feragame.com` (password = email). Existing stacks need `--replace` once to pick up new users. Everyone lands on `/my` (stream dashboard), then opens a truck into `/app`.
-- Domain + Active Config: same seed sets feragame-config as Active on stream key `pv-recovery` (from the fixture), drops any other Active Config/Domain under org `feragame`, and, when Domain is missing/empty or `--replace` is used, rebuilds a staged Domain for that stream. No harness `/api/runs` snapshot PUT.
+- Identity: org `feragame`, all-roles `admin@feragame.com`, plus `administration@feragame.com`, `logistic@feragame.com`, `line@feragame.com` (password = email). Existing stacks need `--replace` once to pick up new users. Everyone lands on `/my`, opens the stage, then opens a truck into `/app`.
+- Domain + Active Config: same seed sets feragame-config as Active on stream key `pv-recovery` (from the fixture), drops the streams of org `feragame` that are no longer in the Org Config set, and, when Domain is missing/empty or `--replace` is used, rebuilds a staged Domain for that stream. No harness `/api/runs` snapshot PUT.
 - Plan flags (valid with `--feragame-domain`, `--feragame-full` or `--replace`): `--days N` (default 3; ends on `--to`; use `--days 30` for a full month), `--to YYYY-MM-DD` (last plant day, default today), `--rng N` (default fixed, so equal flags stage equal activity). With these flags, `--days 0` stages the small two-truck matrix below instead of the planned window (`--to`/`--rng` are then ignored), e.g. `mise run seed -- --feragame-domain --days 7` or `--days 0`. Plain `mise run seed`, prepare and `services:up` always stage the short default; they take no plan flags.
 - Staged Domain, `--days 0` (parallel-truck demo): two active trucks — truck A with one finished lot (DPP issued) and one open lot mid-weigh; truck B still in intake. Truck B's first pesa ("Pesa bancali") stays available while A's lot is open (per-truck exclusivity).
 - Public streams: the seed names and publishes the demo streams listed in [`server/config/streams.yaml`](server/config/streams.yaml), so the home (`/`) is not empty. It does so only while no stream has a name; `--replace` first removes every name given at `/admin/streams`. Feragame targets leave them alone. An entry that matches no calculated stream or sub-category stops the seed.
-- Feragame targets (skip Formata; always run; prune retired streams under org `feragame`, then write the fixture stream):
+- Feragame targets (leave the categories and Organization 1 to 3 alone; always run; prune retired streams under org `feragame`, then write the fixture stream):
   - `mise run seed -- --feragame-config` — Active Config + wipe Domain empty (no Appwrite)
   - `mise run seed -- --feragame-domain` — Config + staged Domain (3 plant days by default; `--days` / `--to` / `--rng`)
   - `mise run seed -- --feragame-identity` — Feragame Appwrite + Config + empty Domain

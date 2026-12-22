@@ -19,7 +19,6 @@ type StreamInstanceSummary struct {
 	Status    string // active | done
 }
 
-// StreamTimeline is the /my instance timeline projection.
 type StreamTimeline struct {
 	Steps []StreamTimelineStep
 }

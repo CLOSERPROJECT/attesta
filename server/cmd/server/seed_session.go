@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"log"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
@@ -111,7 +112,7 @@ func withSeedSession(
 // creds nil → ambient identity (standalone seed applies the runtime env file);
 // non-nil → prepare→seed by value (skip file apply; main is the Server restart adapter).
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
-// still opens for org stores; Formata writes are skipped inside Seed.
+// still opens for org stores.
 func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *appwriteRuntimeCredentials) error {
 	staging, err := seedStagingFromArgs(args, target, replace, time.Now())
 	if err != nil {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +48,6 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 		Identity:  identity,
 		Store:     store,
 		ConfigDir: dir,
-		RNG:       &fixedCatalogRNG{n: 1},
 	})
 	if err != nil {
 		t.Fatalf("Seed: %v", err)
@@ -196,7 +195,6 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 		Identity:   newSeedFakeIdentity(),
 		Store:      NewMemoryStore(),
 		ConfigDir:  dir,
-		RNG:        &fixedCatalogRNG{n: 1},
 		Replace:    true,
 		OrgDomains: domains,
 		OrgConfigs: configs,
@@ -242,17 +240,16 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	}
 }
 
-func TestSeedPopulatesTaxonomyCatalogAndInstances(t *testing.T) {
+func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
 	store := NewMemoryStore()
-	dir := writeSeedTestConfigDir(t)
+	identity := newSeedFakeIdentity()
 	if err := Seed(t.Context(), SeedDeps{
-		Identity:  newSeedFakeIdentity(),
+		Identity:  identity,
 		Store:     store,
-		ConfigDir: dir,
-		RNG:       &fixedCatalogRNG{n: 1},
+		ConfigDir: writeSeedTestConfigDir(t),
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -261,69 +258,34 @@ func TestSeedPopulatesTaxonomyCatalogAndInstances(t *testing.T) {
 	if err != nil || len(cats) == 0 {
 		t.Fatalf("categories=%v err=%v", cats, err)
 	}
-	streams, err := store.ListFormataBuilderStreams(t.Context())
-	if err != nil || len(streams) == 0 {
-		t.Fatalf("streams=%v err=%v", streams, err)
-	}
-	server := &Server{store: store, configDir: dir}
-	catalog, err := server.workflowCatalog()
-	if err != nil || len(catalog) == 0 {
-		t.Fatalf("catalog=%v err=%v", catalog, err)
-	}
-	var processCount int
-	for key := range catalog {
-		procs, listErr := store.ListRecentProcessesByWorkflow(t.Context(), key, 100)
-		if listErr != nil {
-			t.Fatalf("ListRecentProcessesByWorkflow %s: %v", key, listErr)
+	for n, wantRoles := range map[string][]string{
+		"1": {"chemist", "mechanic", "supervisor"},
+		"2": {"analyst"},
+		"3": {"qainspector"},
+	} {
+		slug, email := "organization-"+n, "admin@org"+n+".com"
+		org, err := identity.GetOrganizationBySlug(t.Context(), slug)
+		if err != nil {
+			t.Fatalf("%s: %v", slug, err)
 		}
-		processCount += len(procs)
-	}
-	if processCount == 0 {
-		t.Fatal("expected seeded process instances")
-	}
-}
-
-func TestSeedLeavesEveryFifthStreamEmpty(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
-	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
-
-	store := NewMemoryStore()
-	dir := writeSeedTestConfigDirWithLeaves(t, 5)
-	if err := Seed(t.Context(), SeedDeps{
-		Identity:  newSeedFakeIdentity(),
-		Store:     store,
-		ConfigDir: dir,
-		RNG:       &fixedCatalogRNG{n: 0}, // 1 stream per leaf → 5 sorted keys
-	}); err != nil {
-		t.Fatalf("Seed: %v", err)
-	}
-
-	server := &Server{store: store, configDir: dir}
-	catalog, err := server.workflowCatalog()
-	if err != nil {
-		t.Fatalf("workflowCatalog: %v", err)
-	}
-	if len(catalog) != 5 {
-		t.Fatalf("catalog size = %d, want 5", len(catalog))
-	}
-
-	var empty, seeded int
-	for key := range catalog {
-		procs, listErr := store.ListRecentProcessesByWorkflow(t.Context(), key, 0)
-		if listErr != nil {
-			t.Fatalf("ListRecentProcessesByWorkflow %s: %v", key, listErr)
+		for _, role := range wantRoles {
+			if !slices.ContainsFunc(org.Roles, func(r IdentityRole) bool { return r.Slug == role }) {
+				t.Errorf("%s roles = %v, missing %s", slug, org.Roles, role)
+			}
 		}
-		switch len(procs) {
-		case 0:
-			empty++
-		case 8:
-			seeded++
-		default:
-			t.Fatalf("%s instances = %d, want 0 or 8", key, len(procs))
+		memberships, err := identity.ListOrganizationMemberships(t.Context(), slug)
+		if err != nil {
+			t.Fatalf("%s memberships: %v", slug, err)
 		}
-	}
-	if empty != 1 || seeded != 4 {
-		t.Fatalf("empty=%d seeded=%d, want empty=1 seeded=4", empty, seeded)
+		i := slices.IndexFunc(memberships, func(m IdentityMembership) bool { return m.Email == email })
+		if i < 0 {
+			t.Fatalf("%s is not a member of %s", email, slug)
+		}
+		for _, role := range wantRoles {
+			if !slices.Contains(memberships[i].RoleSlugs, role) {
+				t.Errorf("%s roles = %v, missing %s", email, memberships[i].RoleSlugs, role)
+			}
+		}
 	}
 }
 
@@ -337,7 +299,6 @@ func TestSeedErrorsOnMissingTaxonomyFile(t *testing.T) {
 		Store:          NewMemoryStore(),
 		ConfigDir:      dir,
 		CategoriesPath: filepath.Join(t.TempDir(), "missing.yaml"),
-		RNG:            &fixedCatalogRNG{n: 1},
 	})
 	if err == nil {
 		t.Fatal("expected missing taxonomy file error")
@@ -560,7 +521,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 }
 
-func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
+func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 	store := NewMemoryStore()
 	identity := newSeedFakeIdentity()
 	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
@@ -599,7 +560,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -723,7 +684,7 @@ func TestSeedFeragameDomainDays0StagesMatrix(t *testing.T) {
 	}
 }
 
-func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testing.T) {
+func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
@@ -786,7 +747,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testin
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	version, err := configs.ActiveVersion(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -873,7 +834,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -997,31 +958,26 @@ func TestSeedMarkerLookupGenericError(t *testing.T) {
 	}
 }
 
-func TestSeedFixtureEmptyConfigDirNilRNGAndNow(t *testing.T) {
+func TestSeedEmptyConfigDirUsesExplicitCategoriesPath(t *testing.T) {
 	dir := writeSeedTestConfigDir(t)
-	fixed := time.Date(2026, 3, 1, 15, 30, 0, 0, time.UTC)
 	err := Seed(t.Context(), SeedDeps{
 		Identity:       newSeedFakeIdentity(),
 		Store:          NewMemoryStore(),
 		ConfigDir:      "",
 		CategoriesPath: filepath.Join(dir, "categories.yaml"),
 		Fixture:        &demoFixture{},
-		RNG:            nil,
-		Now:            func() time.Time { return fixed },
 	})
-	// Empty ConfigDir becomes "config"; taxonomy uses CategoriesPath, then catalog fails.
-	if err == nil || !strings.Contains(err.Error(), "catalog streams") {
-		t.Fatalf("err = %v, want catalog streams failure after empty ConfigDir", err)
+	if err != nil {
+		t.Fatalf("Seed: %v", err)
 	}
 }
 
-func TestSeedCustomFixtureNowAndNilRNGSucceeds(t *testing.T) {
+func TestSeedCustomFixtureSucceeds(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "")
 	t.Setenv("ADMIN_PASSWORD", "")
 
 	store := NewMemoryStore()
 	dir := writeSeedTestConfigDir(t)
-	fixed := time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC)
 	fixture := demoFixture{
 		Orgs: []demoFixtureOrg{{
 			Name:  "Organization 1",
@@ -1042,8 +998,6 @@ func TestSeedCustomFixtureNowAndNilRNGSucceeds(t *testing.T) {
 		Store:     store,
 		ConfigDir: dir,
 		Fixture:   &fixture,
-		RNG:       nil,
-		Now:       func() time.Time { return fixed },
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -1232,23 +1186,25 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 		Identity:  identity,
 		Store:     store,
 		ConfigDir: dir,
-		RNG:       &fixedCatalogRNG{n: 1},
 	}
 	if err := Seed(t.Context(), deps); err != nil {
 		t.Fatalf("first Seed: %v", err)
 	}
-	firstStreams, _ := store.ListFormataBuilderStreams(t.Context())
-	if len(firstStreams) == 0 {
-		t.Fatal("expected streams after first seed")
+	edited := []Category{{Slug: "edited", Names: english("Edited"), Icon: "weee", SortOrder: 1}}
+	if err := store.ReplaceTaxonomy(t.Context(), edited, nil); err != nil {
+		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
 
 	// Empty-only must no-op.
 	if err := Seed(t.Context(), deps); err != nil {
 		t.Fatalf("empty-only Seed: %v", err)
 	}
+	kept, err := store.ListCategories(t.Context())
+	if err != nil || len(kept) != 1 || kept[0].Slug != "edited" {
+		t.Fatalf("empty-only Seed rewrote the taxonomy: %v err=%v", kept, err)
+	}
 
 	deps.Replace = true
-	deps.RNG = &fixedCatalogRNG{n: 0}
 	if err := Seed(t.Context(), deps); err != nil {
 		t.Fatalf("replace Seed: %v", err)
 	}
@@ -1260,7 +1216,7 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 		t.Fatalf("org ID = %q after replace", org.ID)
 	}
 	cats, err := store.ListCategories(t.Context())
-	if err != nil || len(cats) == 0 {
+	if err != nil || len(cats) != 1 || cats[0].Slug != "supply-chain" {
 		t.Fatalf("categories after replace: %v err=%v", cats, err)
 	}
 }
@@ -1430,51 +1386,20 @@ func (s *seedFakeIdentity) putUser(user IdentityUser) {
 
 func writeSeedTestConfigDir(t *testing.T) string {
 	t.Helper()
-	return writeSeedTestConfigDirWithLeaves(t, 1)
-}
-
-func writeSeedTestConfigDirWithLeaves(t *testing.T, leafCount int) string {
-	t.Helper()
-	if leafCount < 1 {
-		t.Fatalf("leafCount = %d, want >= 1", leafCount)
-	}
 	dir := t.TempDir()
-	var taxonomy strings.Builder
-	taxonomy.WriteString("categories:\n  - slug: supply-chain\n    name: {en: Supply Chain}\n    icon: batch-traceability\n    sortOrder: 1\n    subCategories:\n")
-	for i := 0; i < leafCount; i++ {
-		slug := "leaf-" + string(rune('a'+i))
-		name := "Leaf " + string(rune('A'+i))
-		if leafCount == 1 {
-			slug = "procurement"
-			name = "Procurement"
-		}
-		taxonomy.WriteString("      - slug: " + slug + "\n")
-		taxonomy.WriteString("        name: {en: " + name + "}\n")
-		taxonomy.WriteString("        icon: procurement-workflow\n")
-		taxonomy.WriteString("        sortOrder: " + strconv.Itoa(i+1) + "\n")
-	}
-	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(taxonomy.String()), 0o644); err != nil {
+	taxonomy := `categories:
+  - slug: supply-chain
+    name: {en: Supply Chain}
+    icon: batch-traceability
+    sortOrder: 1
+    subCategories:
+      - slug: procurement
+        name: {en: Procurement}
+        icon: procurement-workflow
+        sortOrder: 1
+`
+	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(taxonomy), 0o644); err != nil {
 		t.Fatalf("write categories: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "demo.yaml"), []byte(minimalCategorizedWorkflowYAML(
-		"  categorySlug: supply-chain\n  subCategorySlug: procurement\n",
-	)), 0o644); err != nil {
-		t.Fatalf("write workflow: %v", err)
-	}
 	return dir
-}
-
-type fixedCatalogRNG struct{ n int }
-
-func (r *fixedCatalogRNG) Intn(n int) int {
-	if n <= 0 {
-		return 0
-	}
-	if r.n < 0 {
-		return 0
-	}
-	if r.n >= n {
-		return n - 1
-	}
-	return r.n
 }

@@ -113,15 +113,12 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, `href="/app/`) {
 		t.Fatalf("admin Act now must not deep-link Task paths under /app/, got:\n%s", body)
 	}
-	if strings.Contains(body, "/my/streams/org-") {
-		t.Fatalf("admin list must not link into /my/streams/org-…, got:\n%s", body)
+	if strings.Contains(body, "/my/streams/") {
+		t.Fatalf("admin list must not link into /my/streams/…, got:\n%s", body)
 	}
 	if strings.Contains(body, "New instance") || strings.Contains(body, "data-start-stream-name") ||
 		strings.Contains(body, "/instance/start") {
 		t.Fatalf("admin list must not expose Start, got:\n%s", body)
-	}
-	if strings.Contains(body, "delete-workflow") || strings.Contains(body, "/delete") {
-		t.Fatalf("admin list must not expose Formata delete, got:\n%s", body)
 	}
 	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
 		t.Fatalf("admin present board must not render progress-card markup, got:\n%s", body)
@@ -231,7 +228,7 @@ func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
 	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
 	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
-	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, "", orgWorkflowHomeOptions{
+	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
 		Scope:     scope,
 		PathBase:  pathBase,
 		Present:   adminOrgStreamPageMode(scope.Org, scope.Stream, pathBase),
@@ -284,8 +281,8 @@ func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
 	if strings.Contains(body, `href="/app/`) {
 		t.Fatalf("detail must not deep-link PA into /app, got:\n%s", body)
 	}
-	if strings.Contains(body, "/my/streams/org-") {
-		t.Fatalf("detail must not link into /my/streams/org-…, got:\n%s", body)
+	if strings.Contains(body, "/my/streams/") {
+		t.Fatalf("detail must not link into /my/streams/…, got:\n%s", body)
 	}
 	if strings.Contains(body, "End stream") || strings.Contains(body, "terminate-process-dialog") {
 		t.Fatalf("detail must not expose terminate, got:\n%s", body)
@@ -380,7 +377,7 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 		if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "process-page") {
 			t.Fatalf("instance must render process/timeline chrome, got:\n%s", body)
 		}
-		if strings.Contains(body, "/my/streams/org-") || strings.Contains(body, `href="/app/`) {
+		if strings.Contains(body, "/my/streams/") || strings.Contains(body, `href="/app/`) {
 			t.Fatalf("instance must stay under admin Org paths, got:\n%s", body)
 		}
 	})
@@ -405,11 +402,7 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	render := func(openAll bool) string {
 		var out strings.Builder
-		data := struct {
-			Timeline   []TimelineStep
-			HideStatus bool
-		}{Timeline: timelineStepsFromDTO(steps, openAll)}
-		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", timelineStepsFromDTO(steps, openAll)); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -467,17 +460,17 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 		}
 	}
 
+	if got, ok := org.ProjectStreamInstanceSummary(orgCfg, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
+		t.Fatalf("instance = %+v, %v; want it done", got, ok)
+	}
+
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
 	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
-	if view.Status != org.StreamInstanceDone || len(view.Detail.Timeline) == 0 {
-		t.Fatalf("status = %q with %d steps, want a done board with steps", view.Status, len(view.Detail.Timeline))
+	if len(view.Timeline) == 0 {
+		t.Fatal("want a done board with steps")
 	}
 	var out strings.Builder
-	data := struct {
-		Timeline   []TimelineStep
-		HideStatus bool
-	}{Timeline: view.Detail.Timeline}
-	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_timeline", view.Timeline); err != nil {
 		t.Fatal(err)
 	}
 	steps := strings.Split(out.String(), `<details class="stream-timeline-step"`)[1:]

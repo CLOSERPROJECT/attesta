@@ -5,7 +5,7 @@
  *   .icon-svg + text
  *
  * Layout wrappers stay local:
- *   .public-stream-card-metrics / -row (stage card)
+ *   .stage-card-metrics / -row (stage card)
  *   .published-stream-facts (public home card and stream page)
  */
 

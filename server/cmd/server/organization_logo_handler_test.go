@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -119,36 +118,6 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		server.handleOrganizationLogo(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-		}
-	})
-}
-
-func TestOrganizationLogoURLMap(t *testing.T) {
-	t.Run("maps only organizations with logos", func(t *testing.T) {
-		logos := organizationLogoURLMap(context.Background(), &fakeIdentityStore{
-			listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
-				return []IdentityOrg{
-					{Slug: "acme", LogoFileID: "logo-1"},
-					{Slug: "beta"},
-				}, nil
-			},
-		})
-		if len(logos) != 1 {
-			t.Fatalf("logo map len = %d, want 1", len(logos))
-		}
-		if logos["acme"] != "/organization/logo/acme" {
-			t.Fatalf("logo map acme = %q", logos["acme"])
-		}
-	})
-
-	t.Run("returns empty map on list error", func(t *testing.T) {
-		logos := organizationLogoURLMap(context.Background(), &fakeIdentityStore{
-			listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
-				return nil, errors.New("boom")
-			},
-		})
-		if len(logos) != 0 {
-			t.Fatalf("logo map len = %d, want 0", len(logos))
 		}
 	})
 }

@@ -14,7 +14,7 @@ func TestBreadcrumbsTemplateRendersLinksAndCurrent(t *testing.T) {
 	view := BreadcrumbsView{Items: []BreadcrumbItem{
 		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
 		{Label: catalogMessage("stream_breadcrumb_stream", "name", "Alpha"), Href: streamPath("alpha")},
-		{Label: literalMessage("Literal Crumb"), Href: streamInstancePath("alpha", "abc123"), Current: true},
+		{Label: literalMessage("Literal Crumb"), Href: "/my/streams/alpha/instance/abc123", Current: true},
 	}}
 	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", view); err != nil {
 		t.Fatalf("render breadcrumbs: %v", err)
@@ -57,16 +57,11 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 	view := ProcessPageView{
 		PageBase: PageBase{
 			Body:         "process_body",
-			WorkflowKey:  "wf-a",
 			WorkflowName: "Alpha Stream",
 		},
 		ProcessID:    "abc123",
 		InstanceName: "Batch 1",
-		Breadcrumbs:  buildProcessBreadcrumbs("wf-a", "Alpha Stream", "Batch 1", "abc123"),
-		Detail: StreamInstanceDetailView{
-			WorkflowKey: "wf-a",
-			ProcessID:   "abc123",
-		},
+		Breadcrumbs:  buildAdminChromeBreadcrumbs("/admin/streams/org/acme/alpha", "Alpha Stream", "alpha", "/admin/streams/org/acme/alpha/abc123", "Batch 1", "abc123"),
 	}
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "process_body", view); err != nil {
@@ -78,7 +73,7 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 		">" + testCatalogInHTML(t, "chrome_dashboard") + "<",
 		">" + html.EscapeString(testCatalogT(t, "stream_breadcrumb_stream", "name", "Alpha Stream")) + "<",
 		html.EscapeString(testCatalogT(t, "stream_breadcrumb_instance", "name", "Batch 1")),
-		`href="/my/streams/wf-a/instance/abc123"`,
+		`href="/admin/streams/org/acme/alpha/abc123"`,
 		`aria-current="page"`,
 	} {
 		if !strings.Contains(body, want) {

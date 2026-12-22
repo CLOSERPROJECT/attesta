@@ -11,8 +11,6 @@ import (
 )
 
 type Authorizer interface {
-	CanComplete(ctx context.Context, actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error)
-	CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error)
 	CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }
 
@@ -96,13 +94,13 @@ func principalForAccountUser(user *AccountUser) (string, []string, map[string]in
 		roles = append(roles, "org_admin")
 	}
 
-	principalID := formataStreamUserID(user)
-	if principalID == "" {
-		principalID = accountActorID(user)
+	principalID := strings.TrimSpace(user.IdentityUserID)
+	if principalID == "" && user.IsPlatformAdmin {
+		principalID = platformAdminUserID()
 	}
 
 	attr := map[string]interface{}{
-		"userId":          strings.TrimSpace(principalID),
+		"userId":          principalID,
 		"identityUserId":  strings.TrimSpace(user.IdentityUserID),
 		"orgSlug":         strings.TrimSpace(user.OrgSlug),
 		"roleSlugs":       append([]string(nil), user.RoleSlugs...),
@@ -111,66 +109,6 @@ func principalForAccountUser(user *AccountUser) (string, []string, map[string]in
 		"status":          strings.TrimSpace(user.Status),
 	}
 	return principalID, roles, attr
-}
-
-func (a *CerbosAuthorizer) CanComplete(ctx context.Context, actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error) {
-	rolesAllowed := append([]string(nil), sub.Roles...)
-	if len(rolesAllowed) == 0 && strings.TrimSpace(sub.Role) != "" {
-		rolesAllowed = []string{strings.TrimSpace(sub.Role)}
-	}
-	if len(actor.RoleSlugs) == 0 && strings.TrimSpace(actor.Role) != "" {
-		actor.RoleSlugs = []string{strings.TrimSpace(actor.Role)}
-	}
-	return a.checkResourceAction(ctx,
-		map[string]interface{}{
-			"id":    actor.ID,
-			"roles": []string{"authenticated"},
-			"attr": map[string]interface{}{
-				"orgSlug":     strings.TrimSpace(actor.OrgSlug),
-				"roleSlugs":   actor.RoleSlugs,
-				"activeRole":  strings.TrimSpace(actor.Role),
-				"workflowKey": strings.TrimSpace(actor.WorkflowKey),
-			},
-		},
-		"substep",
-		sub.SubstepID,
-		map[string]interface{}{
-			"orgSlug":      strings.TrimSpace(stepOrgSlug),
-			"rolesAllowed": rolesAllowed,
-			"stepOrder":    stepOrder,
-			"substepOrder": sub.Order,
-			"substepId":    sub.SubstepID,
-			"processId":    processID,
-			"workflowKey":  strings.TrimSpace(workflowKey),
-			"sequenceOk":   sequenceOK,
-		},
-		"complete",
-	)
-}
-
-func (a *CerbosAuthorizer) CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error) {
-	if user == nil {
-		return false, nil
-	}
-	principalID, roles, attr := principalForAccountUser(user)
-
-	return a.checkResourceAction(ctx,
-		map[string]interface{}{
-			"id":    principalID,
-			"roles": roles,
-			"attr": mergeStringMap(attr, map[string]interface{}{
-				"workflowKey": strings.TrimSpace(workflowKey),
-			}),
-		},
-		"stream",
-		strings.TrimSpace(workflowKey),
-		map[string]interface{}{
-			"workflowKey":     strings.TrimSpace(workflowKey),
-			"createdByUserId": strings.TrimSpace(createdByUserID),
-			"hasProcesses":    hasProcesses,
-		},
-		"delete",
-	)
 }
 
 func (a *CerbosAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
@@ -189,18 +127,4 @@ func (a *CerbosAuthorizer) CanAccess(ctx context.Context, user *AccountUser, res
 		resourceAttr,
 		strings.TrimSpace(action),
 	)
-}
-
-func mergeStringMap(base map[string]interface{}, extra map[string]interface{}) map[string]interface{} {
-	if len(base) == 0 && len(extra) == 0 {
-		return map[string]interface{}{}
-	}
-	merged := make(map[string]interface{}, len(base)+len(extra))
-	for key, value := range base {
-		merged[key] = value
-	}
-	for key, value := range extra {
-		merged[key] = value
-	}
-	return merged
 }

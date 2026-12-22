@@ -30,7 +30,6 @@
   line-height: var(--leading-tight);
 }
 
-.stream-step-summary-org,
 .stream-step-summary-meta-item {
   display: inline-flex;
   align-items: center;
@@ -50,27 +49,4 @@
   width: 14px;
   height: 14px;
   opacity: 0.6;
-}
-
-.stream-step-summary-org-mark {
-  width: 16px;
-  height: 16px;
-  border-radius: 2px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-img.stream-step-summary-org-mark {
-  object-fit: cover;
-  display: block;
-}
-
-.stream-step-summary-org-mark .icon-svg {
-  width: 10px;
-  height: 10px;
 }

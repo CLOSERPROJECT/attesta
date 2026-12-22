@@ -163,13 +163,11 @@
 <li
 	class="substep relative w-full min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
 	{...chrome}
-	data-org-actionable={orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >
 	{#if address}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel substep-embed-host group grid w-full min-w-0 gap-0"
-			data-substep-id={substep.substepId}
+			class="substep-accordion substep-embed-host group grid w-full min-w-0 gap-0"
 			data-testid="actionable-embed"
 			data-state={bodyOpen ? 'open' : 'closed'}
 			aria-labelledby={headingId}
@@ -236,8 +234,7 @@
 		</Collapsible.Root>
 	{:else}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel group grid w-full min-w-0 gap-0"
-			data-substep-id={substep.substepId}
+			class="substep-accordion group grid w-full min-w-0 gap-0"
 			data-testid={focused ? 'focused-substep' : undefined}
 			aria-labelledby={headingId}
 			bind:open={detailsOpen}

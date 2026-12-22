@@ -7,7 +7,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
-// PassportProductIdentity maps a frozen Passport record to UNTP product identity.
 func DPPProductIdentity(rec DPPRecord) untp.ProductIdentity {
 	name := strings.TrimSpace(rec.ProductName)
 	if name == "" {
@@ -30,7 +29,6 @@ func DPPProductIdentity(rec DPPRecord) untp.ProductIdentity {
 	}
 }
 
-// BuildPassportDPPCredential builds a UNTP DPP credential from a locked Passport snapshot.
 func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
 	link := strings.TrimSpace(rec.DigitalLink)
 	if link == "" {
@@ -53,8 +51,7 @@ func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
 	})
 }
 
-// dppInputRelatedDocuments links each upstream Passport. Org Passports have no
-// events endpoint, so no DTE link is emitted.
+// A Passport has no events endpoint, so no DTE link is emitted.
 func dppInputRelatedDocuments(baseURL string, inputs []PassportInput) []untp.Link {
 	if len(inputs) == 0 {
 		return nil

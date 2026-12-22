@@ -36,32 +36,31 @@ Done when: paths match the tier, and define name / CSS prefix follow **stem** ru
 |-------|----------------------------------|---------------|
 | Templates | `server/templates/components/{name}.html` (full only) | `server/templates/pages/{name}.html` |
 | CSS | `web/src/styles/components/{name}.css` | `web/src/styles/pages/{name}.css` |
-| Go | view DTO in `components.go`; builders with real logic in peeled files (`breadcrumbs.go`, `stream_instance_detail.go`, …) | page fields on the page view / handler |
+| Go | view DTO in `components.go`; builders with real logic in peeled files (`breadcrumbs.go`, `org_stream_act_now_view.go`, …) | page fields on the page view / handler |
 
-`layout.html` stays at `server/templates/layout.html`. Root leftovers (`error_banner.html`, `icons.html`, …) migrate only when the task needs them.
+`layout.html` stays at `server/templates/layout.html`. Root leftovers (`icons.html`, `role_palette_options.html`) migrate only when the task needs them.
 
 Reused styles → `components/`; page-only → `pages/`. One selector, one layer (`docs/css.md`).
 
 ### Stem naming
 
-- Template define name = file **stem**: `stream_card.html` → `{{ define "stream_card" }}`
+- Template define name = file **stem**: `stage_card.html` → `{{ define "stage_card" }}`
 - Page wrapper: `{page}.html`; body block: `{page}_body`
-- CSS class prefix: kebab-case matching the component (`stream-card-*`, `page-header-*`)
+- CSS class prefix: kebab-case matching the component (`stage-card-*`, `page-header-*`)
 
 ### Go DTOs (full tier)
 
 - Shared view DTOs live in `components.go`
 - Call sites use struct literals (not fluent `With*` chains)
-- Page-specific builders live beside the page (`breadcrumbs.go`, `*_builder.go`), not as presets in `components.go`
+- Page-specific builders live beside the page (`breadcrumbs.go`, `org_stream_history_view.go`), not as presets in `components.go`
 - Split a type out of `components.go` only when logic or tests grow large (~80–100+ lines)
 - CSS-only: title/description/meta on the **page** view; markup inlined in the page template
 
 ```go
-Card: StreamCardView{
-    Key:         cfg.Workflow.Key,
+view := StageCardView{
     Name:        cfg.Workflow.Name,
-    Description: strings.TrimSpace(cfg.Workflow.Description),
-},
+    Description: normalizeOptionalText(cfg.Workflow.Description),
+}
 ```
 
 ```go
@@ -76,16 +75,16 @@ Templates load via `parseTemplates()` / `parseTestTemplates(t)` in `templates.go
 
 Done when: the new or changed piece mirrors a same-tier neighbor (paths, define, prefix, DTO shape).
 
-**Full tracer — `stream_card`:**
+**Full tracer — `stage_card`:**
 
-- `server/templates/components/stream_card.html`
-- `web/src/styles/components/stream-card.css`
-- `StreamCardView` in `components.go`
-- Tests: `stream_card_test.go`
+- `server/templates/components/stage_card.html`
+- `web/src/styles/components/stage-card.css`
+- `StageCardView` in `components.go`
+- Tests: `stage_card_test.go`
 
-Other full neighbors (same layout pattern): `stream_instance_card`, `stream_termination_details`, `breadcrumbs` (`Current: true` on last crumb; every crumb still has `Href`), `role_pill_row` (`Size` `sm`|`lg`|`""`, optional `Label`), `substep_shell` / `substep_body`, `dpp_history_step`.
+Other full neighbors (same layout pattern): `stream_act_now_card`, `published_stream_card`, `breadcrumbs` (`Current: true` on last crumb; every crumb still has `Href`), `role_pill_row` (`Size` `sm`|`lg`|`""`), `substep_shell`.
 
-**CSS-only / micro-partial:** copy markup from an existing page or micro-partial (`status_tag`, `tip`, `local_datetime`); read the CSS file header for the contract — do not invent a shared view struct.
+**CSS-only / micro-partial:** copy markup from an existing page or micro-partial (`tip`, `local_datetime`); read the CSS file header for the contract — do not invent a shared view struct.
 
 ## 4. Done when
 
@@ -93,7 +92,7 @@ Every touched template/CSS path is accounted for, and:
 
 ```bash
 cd server && go test ./cmd/server/ -count=1
-cd server && go test ./cmd/server/ -run 'Breadcrumbs|StreamCard|StreamInstance|StreamTermination|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
+cd server && go test ./cmd/server/ -run 'Breadcrumbs|StageCard|ActNowCard|SubstepShell|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
 mise run web:lint
 ```
 

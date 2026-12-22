@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-21), delivered as the seven stacked pull requests in section 5. Checked against `master` at `9db1c84f` and the 46 issues and 5 pull requests open that day. Scope: `server/cmd/server`, `server/internal/org`, the public pages, Platform Admin, and the parts of `/app` a work package names.
 
+> **Progress:** pull requests 1 to 4 of section 5 are built, so Formata is gone ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)) and Org is the only stream runtime. The text below describes the code before that.
+
 ## 1. Why
 
 Attesta runs two stream runtimes. **Formata** (the legacy one) and **Org** (`server/internal/org` and `/app`) share routes, types and templates in `server/cmd/server`, which is why that package is hard to read. The Org runtime now covers streams across several Organizations through Passport inputs ([ADR-0025](../adr/0025-org-passport-chains.md)), and the 20 legacy stream definitions have been converted ([#537](https://github.com/CLOSERPROJECT/attesta/pull/537)). Formata can go.

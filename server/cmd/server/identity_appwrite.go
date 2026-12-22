@@ -1110,9 +1110,6 @@ func membershipFromAppwrite(membership *models.Membership, org *IdentityOrg) Ide
 	if invitedAt, err := parseAppwriteTime(membership.Invited); err == nil {
 		identity.InvitedAt = invitedAt
 	}
-	if joinedAt, err := parseAppwriteTime(membership.Joined); err == nil {
-		identity.JoinedAt = joinedAt
-	}
 	return identity
 }
 
