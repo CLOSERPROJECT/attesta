@@ -354,7 +354,7 @@
 	}
 	.passport-input__message {
 		margin: 0;
-		color: oklch(0.55 0.18 25);
+		color: var(--destructive);
 		font-size: 0.85rem;
 	}
 </style>

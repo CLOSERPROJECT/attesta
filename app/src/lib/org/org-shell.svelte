@@ -92,7 +92,7 @@
 	{#if !orgSession.result && orgSession.loading}
 		<p class="text-sm text-muted-foreground" data-testid="org-load-status">{m.loading()}</p>
 	{:else if !orgSession.result && orgSession.error}
-		<p class="text-sm text-red-700" data-testid="org-load-error" role="alert">
+		<p class="text-sm text-destructive" data-testid="org-load-error" role="alert">
 			{orgSession.error}
 		</p>
 	{:else if !orgSession.result}
@@ -101,7 +101,7 @@
 		</p>
 	{/if}
 	{#if orgSession.commitError}
-		<p class="text-sm text-red-700" data-testid="org-commit-error" role="alert">
+		<p class="text-sm text-destructive" data-testid="org-commit-error" role="alert">
 			{m.commit_denied()}: {orgSession.commitError}
 		</p>
 	{/if}

@@ -24,7 +24,7 @@
 
 	const toneClass = $derived(
 		variant === 'error'
-			? 'text-red-700'
+			? 'text-destructive'
 			: variant === 'empty' || muted
 				? 'text-muted-foreground'
 				: 'text-foreground'

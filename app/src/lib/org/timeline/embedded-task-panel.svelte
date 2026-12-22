@@ -218,7 +218,7 @@
 	{:else if status === 'error' && previewLocked}
 		<p class="m-0 text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
 	{:else if status === 'error'}
-		<p class="text-sm text-red-700" data-testid="embed-form-error" role="alert">
+		<p class="text-sm text-destructive" data-testid="embed-form-error" role="alert">
 			{error}
 		</p>
 	{:else if entry?.status === 'ready' && bundle}

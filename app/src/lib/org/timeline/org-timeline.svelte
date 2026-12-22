@@ -642,7 +642,7 @@
 	{#if orgSession.commitError}
 		<!-- It stands far above the button that was pressed, off a phone's screen. -->
 		<p
-			class="text-sm text-red-700"
+			class="text-sm text-destructive"
 			data-testid="org-commit-error"
 			role="alert"
 			{@attach (el) => scrollFormIntoView(el)}
@@ -656,7 +656,7 @@
 			{m.loading()}
 		</p>
 	{:else if error && !view}
-		<p class="text-sm text-red-700" data-testid="org-timeline-error" role="alert">
+		<p class="text-sm text-destructive" data-testid="org-timeline-error" role="alert">
 			{error}
 		</p>
 	{:else}

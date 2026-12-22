@@ -312,11 +312,6 @@
 		overflow-wrap: anywhere;
 	}
 	.file-upload__size,
-	.file-upload__waiting,
-	.file-upload__help {
-		color: color-mix(in srgb, var(--foreground) 70%, transparent);
-	}
-	.file-upload__size,
 	.file-upload__waiting {
 		font-size: 0.75rem;
 	}
@@ -326,6 +321,12 @@
 	.file-upload__waiting,
 	.file-upload__help {
 		margin: 0;
+	}
+	/* Said here, else an invalid field paints its help in red too. */
+	.file-upload__size,
+	.file-upload__waiting,
+	.file-upload__help {
+		color: var(--foreground);
 	}
 	.file-upload__failure {
 		margin: 0;

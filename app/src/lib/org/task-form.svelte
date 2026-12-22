@@ -405,7 +405,7 @@
 	{/if}
 
 	{#if submitErrors.length > 0}
-		<div class="text-sm text-red-700" data-testid="task-submit-error" role="alert">
+		<div class="text-sm text-destructive" data-testid="task-submit-error" role="alert">
 			<ul class="m-0 grid list-none gap-1 p-0">
 				{#each submitErrors as line (line)}
 					<li>{line}</li>

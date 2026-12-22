@@ -100,6 +100,15 @@
 		/* Stock --muted / --muted-foreground vanish on leaf elev; recap shell needs its own lift. */
 		--many-recap-muted-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
 
+		/*
+		 * Error text on a Task card. The page red falls to 2.5:1 on the act-now grey, the
+		 * lightest of these surfaces; this tint keeps 4.5:1 there.
+		 */
+		--org-task-error: color-mix(in srgb, var(--destructive) 22%, #fff);
+		[data-nest='substep'] {
+			--destructive: var(--org-task-error);
+		}
+
 		.many-recap-muted-shell {
 			/* Resolve elev here so the mix tracks the leaf, not the page. */
 			background-color: color-mix(in srgb, #fff 12%, var(--org-nest-elev, var(--background)));
