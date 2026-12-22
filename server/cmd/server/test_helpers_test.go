@@ -7,17 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
-	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func testTemplates() string {
@@ -145,7 +142,7 @@ func testMux(server *Server) http.Handler {
 // bring its own.
 func pageFor(server *Server, user *AccountUser) page.Base {
 	if server.site == nil {
-		server.site = siteOf("")
+		server.site = pagetest.SiteOf("")
 	}
 	testMux(server)
 	return server.site.BaseFor(httptest.NewRequest(http.MethodGet, "/", nil), user.person(), "any_body")

@@ -9,13 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHelperCoverageBranches(t *testing.T) {
@@ -43,7 +41,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		site:       siteOf(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`),
+		site:       pagetest.SiteOf(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`),
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 				return []identity.Org{
@@ -67,7 +65,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	}
 
 	broken := &Server{
-		authorizer: fakeAuthorizer{}, site: siteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
+		authorizer: fakeAuthorizer{}, site: pagetest.SiteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
 	errRec := httptest.NewRecorder()
 	broken.affiliation = testAffiliation(broken, affiliation.NewMemoryStore())
 	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})

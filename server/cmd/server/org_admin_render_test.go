@@ -9,11 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
@@ -79,7 +78,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 	t.Run("organization not found returns 404", func(t *testing.T) {
 		server := &Server{
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -99,7 +98,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 	t.Run("loaded state renders org admin page", func(t *testing.T) {
 		server := &Server{
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -139,7 +138,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		t.Setenv("ADMIN_PASSWORD", "secret-password")
 
 		server := &Server{
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -179,7 +178,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 	t.Run("template error returns 500", func(t *testing.T) {
 		server := &Server{
-			site: siteOf(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`),
+			site: pagetest.SiteOf(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil

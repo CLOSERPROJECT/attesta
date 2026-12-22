@@ -303,7 +303,7 @@
     </div>
     {{ range .StreamVanished.Texts }}
       <div class="panel-block admin-stream-dialog-text">
-        <h3 class="u-text-base">{{ t .LocaleKey }}</h3>
+        <h3 class="u-text-base">{{ t (printf `chrome_locale_%s` .Locale) }}</h3>
         {{ if .Name }}
           <p>{{ .Name }}</p>
         {{ end }}

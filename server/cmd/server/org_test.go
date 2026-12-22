@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -234,7 +234,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
@@ -505,7 +505,7 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
-		site:          siteOf(testTemplates()),
+		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
@@ -537,7 +537,7 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
-		site:          siteOf(testTemplates()),
+		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
@@ -570,7 +570,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
-		site:          siteOf(testTemplates()),
+		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
@@ -594,7 +594,7 @@ func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         time.Now,
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 	}
 	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)

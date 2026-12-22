@@ -106,8 +106,8 @@ func TestStageCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
 	var out bytes.Buffer
 	card := StageCardView{
 		Name: "PV Module Tracing",
-		Organizations: []StageCardOrgView{
-			{Name: "Acme Corp", Initials: "AC"},
+		Organizations: []page.OrganizationMark{
+			{Name: "Acme Corp"},
 		},
 		OrganizationCount: 1,
 	}
@@ -327,8 +327,8 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 		InstanceCount:     28,
 		AllCompleted:      true,
 		OrganizationCount: 5,
-		Organizations: []StageCardOrgView{
-			{Name: "Acme Corp", Initials: "AC"},
+		Organizations: []page.OrganizationMark{
+			{Name: "Acme Corp"},
 		},
 	}
 	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
@@ -352,14 +352,5 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	}
 	if strings.Contains(body, "Stream Instances") {
 		t.Fatalf("footer must not say Stream Instances, got: %s", body)
-	}
-}
-
-func TestOrganizationInitialsAreUppercase(t *testing.T) {
-	if got := page.Initials("Acme Corp"); got != "AC" {
-		t.Fatalf("organizationInitials(Acme Corp) = %q, want AC", got)
-	}
-	if got := page.Initials("b"); got != "B" {
-		t.Fatalf("organizationInitials(b) = %q, want B", got)
 	}
 }

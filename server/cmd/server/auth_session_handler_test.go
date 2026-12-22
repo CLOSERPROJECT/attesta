@@ -11,12 +11,9 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type loginStatusError struct {
@@ -34,7 +31,7 @@ func (e loginStatusError) GetStatusCode() int {
 func TestHandleHomeRedirectsToLoginWhenUnauthenticated(t *testing.T) {
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -63,7 +60,7 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 				return identitytest.Session("session-secret", "user-1", now.Add(24*time.Hour)), nil
 			},
 		},
-		site: siteOf(testTemplates()),
+		site: pagetest.SiteOf(testTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -112,7 +109,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		form := url.Values{}
@@ -144,7 +141,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		form := url.Values{}
@@ -176,7 +173,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		form := url.Values{}
@@ -209,7 +206,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		form := url.Values{}
@@ -237,7 +234,7 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	server := &Server{
-		site: siteOf(testTemplates()),
+		site: pagetest.SiteOf(testTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -291,7 +288,7 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	server := &Server{
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		now:         func() time.Time { return now },
 		enforceAuth: true,
 	}
@@ -346,7 +343,7 @@ func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	form := url.Values{}
 	form.Set("email", "admin@example.com")
 	form.Set("password", "wrong-password")
@@ -463,7 +460,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	adminLabel := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_admin")
+	adminLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_admin")
 	if !strings.Contains(body, `href="/admin"`) || !strings.Contains(body, adminLabel) {
 		t.Fatalf("expected Admin link to /admin, got:\n%s", body)
 	}
@@ -492,7 +489,7 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 	server := &Server{site: testSite(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login?notice=login_notice_password_reset_success", nil)
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -518,7 +515,7 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u-auth-login@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -551,7 +548,7 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 	form.Set("password", "bad-password")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -579,7 +576,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	form.Set("password", "short")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -593,7 +590,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 }
 
 func TestHandleLoginIdentityUnavailable(t *testing.T) {
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	form := url.Values{}
 	form.Set("email", "u1@example.com")
 	form.Set("password", "secure-password")
@@ -656,7 +653,7 @@ func TestHandleLoginFailureReturnsServerError(t *testing.T) {
 				return identity.Session{}, errors.New("boom")
 			},
 		},
-		site: siteOf(testTemplates()),
+		site: pagetest.SiteOf(testTemplates()),
 		now:  time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=u1%40example.com&password=secret"))
@@ -669,7 +666,7 @@ func TestHandleLoginFailureReturnsServerError(t *testing.T) {
 }
 
 func TestHandleLoginMethodNotAllowed(t *testing.T) {
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/login", nil)
 	rec := httptest.NewRecorder()
 
@@ -687,7 +684,7 @@ func TestHandleLoginWriteSessionCookieFailure(t *testing.T) {
 				return identity.Session{UserID: "user-1", ExpiresAt: time.Now().Add(time.Hour)}, nil
 			},
 		},
-		site: siteOf(testTemplates()),
+		site: pagetest.SiteOf(testTemplates()),
 		now:  time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=u1%40example.com&password=secret"))
@@ -703,7 +700,7 @@ func TestHandleLoginWriteSessionCookieFailure(t *testing.T) {
 
 func TestHandleSignupDisabledReturnsNotFound(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "false")
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	rec := httptest.NewRecorder()
 
@@ -716,7 +713,7 @@ func TestHandleSignupDisabledReturnsNotFound(t *testing.T) {
 
 func TestHandleSignupPageRendersWhenEnabled(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	rec := httptest.NewRecorder()
 
@@ -742,7 +739,7 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u1@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -762,7 +759,7 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 
 func TestHandleSignupRejectsMissingName(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -779,7 +776,7 @@ func TestHandleSignupRejectsMissingName(t *testing.T) {
 
 func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=short&confirm_password=short"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -796,7 +793,7 @@ func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 
 func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=other-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -813,7 +810,7 @@ func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 
 func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -830,7 +827,7 @@ func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 
 func TestHandleSignupIdentityUnavailable(t *testing.T) {
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &Server{site: siteOf(testTemplates()), now: time.Now}
+	server := &Server{site: pagetest.SiteOf(testTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -870,7 +867,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=New+User&email=New%40Example.com&password=secure-password&confirm_password=secure-password"))
@@ -911,7 +908,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 				},
 			},
 			store: taxonomy.NewMemoryStore(),
-			site:  siteOf(testTemplates()),
+			site:  pagetest.SiteOf(testTemplates()),
 			now:   func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=Member&email=member%40example.com&password=secure-password&confirm_password=secure-password"))
@@ -940,7 +937,7 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 					return identity.User{}, errors.New("boom")
 				},
 			},
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
@@ -967,7 +964,7 @@ func TestHandleSignupReturnsServerErrors(t *testing.T) {
 					return identity.User{}, errors.New("boom")
 				},
 			},
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
@@ -987,7 +984,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{site: siteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &Server{site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/signup", nil)
 		rec := httptest.NewRecorder()
 
@@ -999,7 +996,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -1021,7 +1018,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 					return identity.Session{}, errors.New("boom")
 				},
 			},
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
@@ -1045,7 +1042,7 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 					return identity.Session{UserID: "user-1", ExpiresAt: now.Add(24 * time.Hour)}, nil
 				},
 			},
-			site: siteOf(testTemplates()),
+			site: pagetest.SiteOf(testTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=this-is-strong-enough&confirm_password=this-is-strong-enough"))

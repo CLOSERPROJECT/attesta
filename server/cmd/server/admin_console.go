@@ -78,7 +78,7 @@ type PlatformAdminView struct {
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView
-	Breadcrumbs                page.Breadcrumbs
+	Breadcrumbs                []page.Breadcrumb
 	Console                    page.Console
 	SearchQuery                string
 	CurrentPage                int
@@ -117,20 +117,19 @@ type PlatformAdminErrors struct {
 	Page         int
 }
 
-func buildPlatformAdminBreadcrumbs(activePanel string) page.Breadcrumbs {
+func buildPlatformAdminBreadcrumbs(activePanel string) []page.Breadcrumb {
 	section := strings.TrimSpace(activePanel)
-	return page.Breadcrumbs{Items: []page.Breadcrumb{
+	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
 		{Label: page.Say(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
-	}}
+	}
 }
 
-func buildAdminStreamBreadcrumbs(ref, name string) page.Breadcrumbs {
+func buildAdminStreamBreadcrumbs(ref, name string) []page.Breadcrumb {
 	trail := buildPlatformAdminBreadcrumbs("streams")
-	trail.Items[len(trail.Items)-1].Current = false
-	trail.Items = append(trail.Items, page.Breadcrumb{Label: page.Literal(name), Href: adminStreamPath(ref), Current: true})
-	return trail
+	trail[len(trail)-1].Current = false
+	return append(trail, page.Breadcrumb{Label: page.Literal(name), Href: adminStreamPath(ref), Current: true})
 }
 
 func platformAdminSectionLabelKey(activePanel string) string {

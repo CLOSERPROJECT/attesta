@@ -13,15 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -31,7 +29,7 @@ type adminStreamsBench struct {
 	server   *Server
 	mux      http.Handler
 	store    taxonomy.Store
-	cats     map[string]siteMessages
+	cats     map[string]pagetest.Visitor
 	locale   string
 	versions int
 }
@@ -132,7 +130,7 @@ func (b *adminStreamsBench) do(method, target, session string, form url.Values) 
 	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: b.locale})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: b.locale})
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	}

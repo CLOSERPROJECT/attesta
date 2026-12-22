@@ -10,12 +10,10 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func resetTemplates() string {
@@ -47,7 +45,7 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 				return nil
 			},
 		},
-		site: siteOf(resetTemplates()),
+		site: pagetest.SiteOf(resetTemplates()),
 		now:  time.Now,
 	}
 
@@ -78,7 +76,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -109,7 +107,7 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 				return nil
 			},
 		},
-		site:        siteOf(invitePasswordTemplates()),
+		site:        pagetest.SiteOf(invitePasswordTemplates()),
 		now:         func() time.Time { return now },
 		enforceAuth: true,
 	}
@@ -136,7 +134,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	baseServer := func(identity *identitytest.Store) *Server {
 		return &Server{
 			identity:    identity,
-			site:        siteOf(invitePasswordTemplates()),
+			site:        pagetest.SiteOf(invitePasswordTemplates()),
 			now:         func() time.Time { return now },
 			enforceAuth: true,
 		}
@@ -228,7 +226,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{site: siteOf(invitePasswordTemplates()), now: func() time.Time { return now }, enforceAuth: true}
+		server := &Server{site: pagetest.SiteOf(invitePasswordTemplates()), now: func() time.Time { return now }, enforceAuth: true}
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
@@ -293,7 +291,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 				return nil
 			},
 		},
-		site: siteOf(resetTemplates()),
+		site: pagetest.SiteOf(resetTemplates()),
 		now:  time.Now,
 	}
 
@@ -318,7 +316,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 
 func TestHandleResetSetBranches(t *testing.T) {
 	t.Run("confirm get renders form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -331,7 +329,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("missing params", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1", nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -341,7 +339,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("short password", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=short&confirm_password=short"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -362,14 +360,14 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		want := cats[page.DefaultLocale].T("reset_set_error_password_mismatch")
+		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPut, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -385,7 +383,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 					return errors.New("boom")
 				},
 			},
-			site: siteOf(resetTemplates()),
+			site: pagetest.SiteOf(resetTemplates()),
 			now:  time.Now,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
@@ -407,7 +405,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 					return errors.New("establish boom")
 				},
 			},
-			site: siteOf(resetTemplates()),
+			site: pagetest.SiteOf(resetTemplates()),
 			now:  time.Now,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
@@ -423,7 +421,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("legacy reset path removed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/legacy-token", nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -453,7 +451,7 @@ func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
 }
 
 func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/reset", nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -464,7 +462,7 @@ func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
 }
 
 func TestHandleResetRequestInvalidForm(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+	server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("%zz"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -483,7 +481,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 					return identity.ErrNotFound
 				},
 			},
-			site: siteOf(resetTemplates()),
+			site: pagetest.SiteOf(resetTemplates()),
 			now:  time.Now,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("email=missing%40example.com"))
@@ -507,7 +505,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 					return errors.New("boom")
 				},
 			},
-			site: siteOf(resetTemplates()),
+			site: pagetest.SiteOf(resetTemplates()),
 			now:  time.Now,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("email=user%40example.com"))
@@ -527,7 +525,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 
 func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 
@@ -539,7 +537,7 @@ func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("invalid post form", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, site: siteOf(resetTemplates()), now: time.Now}
+		server := &Server{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("%zz"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()

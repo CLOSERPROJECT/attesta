@@ -2,6 +2,7 @@ package main
 
 import (
 	"html/template"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,10 +11,9 @@ import (
 
 func organizationTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"orgAdminConsole":                        orgAdminConsole,
-		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
-		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
-		"rolePillRowSelectedFromOrgAdminOptions": page.SelectedRolePills,
+		"orgAdminConsole":         orgAdminConsole,
+		"orgPendingRowFromInvite": orgPendingRowFromInvite,
+		"withoutOrgAdmin":         withoutOrgAdmin,
 	}
 }
 
@@ -54,7 +54,7 @@ func orgAdminConsole(view OrgAdminView) page.Console {
 
 type OrgAdminView struct {
 	page.Base
-	Breadcrumbs         page.Breadcrumbs
+	Breadcrumbs         []page.Breadcrumb
 	ActivePanel         string
 	Organization        Organization
 	OrganizationLogoURL string
@@ -141,38 +141,26 @@ func (v OrgAdminView) InviteDialogAutoOpen() bool {
 	return strings.TrimSpace(v.InviteError) != "" || strings.TrimSpace(v.InviteLink) != ""
 }
 
-func rolesPickerFromOrgAdminOptions(options []page.RoleOption, requireSelection bool) page.RolesPicker {
-	out := make([]page.RoleOption, 0, len(options))
-	for _, option := range options {
-		if isOrgAdminRoleSlug(option.Slug) {
-			continue
-		}
-		out = append(out, page.RoleOption{
-			Slug:     option.Slug,
-			Name:     option.Name,
-			Palette:  option.Palette,
-			Selected: option.Selected,
-		})
-	}
-	return page.RolesPicker{Options: out, RequireSelection: requireSelection}
+func withoutOrgAdmin(options []page.RoleOption) []page.RoleOption {
+	return slices.DeleteFunc(slices.Clone(options), func(option page.RoleOption) bool { return isOrgAdminRoleSlug(option.Slug) })
 }
 
 func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {
 	return page.PendingRow{
 		Email:        strings.TrimSpace(row.Email),
-		Roles:        page.RolePills(row.Roles, "sm"),
+		Roles:        row.Roles,
 		DateLabelKey: "org_admin_invited_on",
 		Date:         strings.TrimSpace(row.CreatedAtLabel),
 	}
 }
 
-func buildOrgAdminBreadcrumbs(activePanel string) page.Breadcrumbs {
+func buildOrgAdminBreadcrumbs(activePanel string) []page.Breadcrumb {
 	section := strings.TrimSpace(activePanel)
-	return page.Breadcrumbs{Items: []page.Breadcrumb{
+	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_org_admin"), Href: page.OrganizationPath("profile")},
 		{Label: page.Say(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
-	}}
+	}
 }
 
 func orgAdminSectionLabelKey(activePanel string) string {

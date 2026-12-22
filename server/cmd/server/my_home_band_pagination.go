@@ -116,32 +116,8 @@ func paginateMyHomeBand[T any](items []T, page int) (paged []T, currentPage, tot
 }
 
 func buildMyHomeBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) page.Pagination {
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	links := make([]page.PaginationLink, 0, totalPages)
-	for shownPage := 1; shownPage <= totalPages; shownPage++ {
-		links = append(links, page.PaginationLink{
-			Page:      shownPage,
-			URL:       myHomeBandHref(basePath, shownPage),
-			IsCurrent: shownPage == currentPage,
-		})
-	}
-	previousPage := max(currentPage-1, 1)
-	nextPage := min(currentPage+1, totalPages)
-	target := "#" + sectionID
-	return page.Pagination{
-		AriaLabelKey:    ariaLabelKey,
-		Inline:          true,
-		Links:           links,
-		HasPreviousPage: currentPage > 1,
-		HasNextPage:     currentPage < totalPages,
-		PreviousURL:     myHomeBandHref(basePath, previousPage),
-		NextURL:         myHomeBandHref(basePath, nextPage),
-		HxTarget:        target,
-		HxSelect:        target,
-		PushURL:         false,
-	}
+	return page.Pagination{AriaLabelKey: ariaLabelKey, Inline: true, HxTarget: "#" + sectionID}.
+		Numbered(currentPage, totalPages, func(number int) string { return myHomeBandHref(basePath, number) })
 }
 
 func buildMyHomeBandPage(meta myHomeBandMeta, currentPage, totalPages int) MyHomeBandPageView {

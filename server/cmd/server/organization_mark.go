@@ -26,7 +26,7 @@ func (s *Server) organizationDirectory(ctx context.Context) organizationDirector
 	for _, o := range orgs {
 		slug := strings.TrimSpace(o.Slug)
 		name := firstNonEmpty(strings.TrimSpace(o.Name), slug)
-		mark := page.OrganizationMark{Name: name, Initials: page.Initials(name)}
+		mark := page.OrganizationMark{Name: name}
 		if strings.TrimSpace(o.LogoFileID) != "" {
 			mark.LogoURL = "/organization/logo/" + url.PathEscape(slug)
 		}
@@ -39,5 +39,5 @@ func (d organizationDirectory) mark(slug string) page.OrganizationMark {
 	if mark, ok := d[slug]; ok {
 		return mark
 	}
-	return page.OrganizationMark{Name: slug, Initials: page.Initials(slug)}
+	return page.OrganizationMark{Name: slug}
 }

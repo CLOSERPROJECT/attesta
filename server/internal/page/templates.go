@@ -9,9 +9,11 @@ import (
 
 func sharedTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"orgPendingRowFromJoinRequest": orgPendingRowFromJoinRequest,
+		"orgPendingRowFromJoinRequest": pendingJoinRequest,
+		"rolePills":                    rolePills,
+		"selectedRolePills":            selectedRolePills,
 		"rolesPicker":                  rolesPicker,
-		"dataAutoOpen":                 DataAutoOpen,
+		"dataAutoOpen":                 dataAutoOpen,
 		"paginationLinkAttrs":          paginationLinkAttrs,
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
@@ -32,13 +34,6 @@ func sharedTemplateFuncs() template.FuncMap {
 		},
 		"upper": strings.ToUpper,
 	}
-}
-
-func DataAutoOpen(open bool) template.HTMLAttr {
-	if !open {
-		return ""
-	}
-	return "data-auto-open"
 }
 
 // renderTemplate backs the render func, which executes a named template by

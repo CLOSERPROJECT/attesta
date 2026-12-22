@@ -1,3 +1,6 @@
+// Package page draws the pages of the server in the language of the visitor, and holds
+// what they all share: the frame, links, breadcrumbs, page numbers and flash messages.
+// It knows no area; an area brings its own template functions to Load.
 package page
 
 import (
@@ -7,7 +10,7 @@ import (
 	"net/http"
 )
 
-// siteSettings is what all pages have in common, whoever asks for them.
+// Settings is what all pages have in common, whoever asks for them.
 type Settings struct {
 	Files            fs.FS  // the folder with templates/ and messages/
 	Assets           string // the folder with the built scripts and styles
@@ -20,23 +23,23 @@ type Settings struct {
 // Site draws every page of the server, in the language of the visitor.
 type Site struct {
 	settings  Settings
-	catalogs  Catalogs
+	catalogs  catalogs
 	templates map[string]*template.Template // by language
 	assets    http.Handler
 	members   Members
 	worklist  Worklist
 }
 
-// loadSite reads messages and templates. Each area brings the functions that only its own
+// Load reads messages and templates. Each area brings the functions that only its own
 // templates call.
 func Load(settings Settings, areas ...template.FuncMap) (*Site, error) {
-	catalogs, err := loadCatalogs(settings.Files, "messages")
+	messages, err := loadCatalogs(settings.Files, "messages")
 	if err != nil {
 		return nil, err
 	}
 	site := &Site{
 		settings:  settings,
-		catalogs:  catalogs,
+		catalogs:  messages,
 		templates: make(map[string]*template.Template, len(Languages)),
 		assets:    http.StripPrefix("/static/", http.FileServer(http.Dir(settings.Assets))),
 	}
@@ -45,7 +48,7 @@ func Load(settings Settings, areas ...template.FuncMap) (*Site, error) {
 		for _, funcs := range areas {
 			tmpl.Funcs(funcs)
 		}
-		bindLocale(tmpl, catalogs[locale], locale)
+		bindLanguage(tmpl, messages[locale], locale)
 		site.templates[locale], err = tmpl.ParseFS(settings.Files, "templates/*.html", "templates/pages/*.html", "templates/components/*.html")
 		if err != nil {
 			return nil, fmt.Errorf("parse templates: %w", err)
@@ -77,7 +80,7 @@ func (s *Site) Base(r *http.Request, body string) Base {
 		BuildVersion:     s.settings.BuildVersion,
 		ViteDevServer:    s.settings.ViteDevServer,
 		TurnstileSiteKey: s.settings.TurnstileSiteKey,
-		LocaleNext:       localeNextFromRequest(r),
+		LocaleNext:       localeNext(r),
 	}
 }
 
@@ -95,8 +98,8 @@ func (s *Site) RenderStatus(w http.ResponseWriter, r *http.Request, status int, 
 	w.Header().Add("Vary", "Accept-Language")
 	// Paraglide in /app writes the cookie with whatever it resolved, English
 	// fallback included; matching it keeps both surfaces on one language.
-	if r != nil && !hasLocaleCookie(r) {
-		writeLocaleCookie(w, r, Language(r))
+	if r != nil && !hasLanguageCookie(r) {
+		writeLanguageCookie(w, r, Language(r))
 	}
 	if status != http.StatusOK {
 		w.WriteHeader(status)
@@ -111,8 +114,8 @@ func (s *Site) Text(r *http.Request, key string, args ...any) string {
 
 func (s *Site) SetLanguage(w http.ResponseWriter, r *http.Request) {
 	next := NextPath(r, "/")
-	if lang, ok := KnownLanguage(r.URL.Query().Get("lang")); ok {
-		writeLocaleCookie(w, r, lang)
+	if lang, ok := knownLanguage(r.URL.Query().Get("lang")); ok {
+		writeLanguageCookie(w, r, lang)
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }

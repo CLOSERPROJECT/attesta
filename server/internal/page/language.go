@@ -2,71 +2,134 @@ package page
 
 import (
 	"net/http"
-	"net/url"
+	"sort"
+	"strconv"
 	"strings"
-	"unicode"
 )
 
-const LocaleCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
+const (
+	defaultLanguage      = "en"
+	languageCookie       = "PARAGLIDE_LOCALE"
+	languageCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
+)
 
-// Browsers read "\" as "/" and strip tabs and newlines from URLs, so "/\evil"
-// and "/\t/evil" would leave the site as "//evil" if only "//" were refused.
-func safeRelativePath(raw, fallback string) string {
-	path := strings.TrimSpace(raw)
-	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
-		return fallback
+var Languages = []string{"it", "en"}
+
+func knownLanguage(lang string) (string, bool) {
+	lang = strings.TrimSpace(lang)
+	for _, locale := range Languages {
+		if lang == locale {
+			return locale, true
+		}
 	}
-	if strings.ContainsFunc(path, func(r rune) bool { return r == '\\' || unicode.IsControl(r) }) {
-		return fallback
-	}
-	if u, err := url.Parse(path); err != nil || u.Scheme != "" || u.Host != "" {
-		return fallback
-	}
-	return path
+	return "", false
 }
 
-// The locale link must lead to a page the browser can GET again. After a failed
-// POST the request URI is the form action, and inside an HTMX swap it is the
-// fragment endpoint, so those take the page the browser is showing instead.
-func localeNextFromRequest(r *http.Request) string {
-	if r == nil || r.URL == nil {
-		return "/"
-	}
-	if r.Header.Get("HX-Request") == "true" {
-		return samePagePathFromHeader(r, "HX-Current-URL")
-	}
-	if r.Method != "" && r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return samePagePathFromHeader(r, "Referer")
-	}
-	return safeRelativePath(r.URL.RequestURI(), "/")
+// languageOption is one entry of a language menu. LabelKey is the message with its name.
+type languageOption struct {
+	Code     string
+	LabelKey string
+	Icon     string
+	Current  bool
 }
 
-func samePagePathFromHeader(r *http.Request, header string) string {
-	u, err := url.Parse(strings.TrimSpace(r.Header.Get(header)))
-	if err != nil || u.Host == "" || u.Host != r.Host {
-		return "/"
+func languageOptions(current string) []languageOption {
+	var options []languageOption
+	for _, code := range Languages {
+		options = append(options, languageOption{
+			Code: code, LabelKey: "chrome_locale_" + code, Icon: languageIcon(code), Current: code == current,
+		})
 	}
-	return safeRelativePath(u.RequestURI(), "/")
+	return options
 }
 
-func writeLocaleCookie(w http.ResponseWriter, r *http.Request, lang string) {
+func languageIcon(code string) string {
+	return "icon-flag-" + code
+}
+
+// Names are Paraglide's strategy entries so the sync test can compare this
+// order with /app's configuration.
+var languageSources = []string{"cookie", "preferredLanguage", "baseLocale"}
+
+func Language(r *http.Request) string {
+	if r == nil {
+		return defaultLanguage
+	}
+	for _, source := range languageSources {
+		switch source {
+		case "cookie":
+			if c, err := r.Cookie(languageCookie); err == nil {
+				if locale, ok := knownLanguage(c.Value); ok {
+					return locale
+				}
+			}
+		case "preferredLanguage":
+			if locale, ok := languageOfBrowser(r.Header.Get("Accept-Language")); ok {
+				return locale
+			}
+		case "baseLocale":
+			return defaultLanguage
+		}
+	}
+	return defaultLanguage
+}
+
+// Mirrors Paraglide's preferredLanguage strategy in /app so both surfaces pick
+// the same locale: the most preferred supported tag wins, trying the full tag
+// before its base language ("it-CH" matches "it").
+func languageOfBrowser(header string) (string, bool) {
+	type preference struct {
+		tag string
+		q   float64
+	}
+	var prefs []preference
+	for _, part := range strings.Split(header, ",") {
+		fields := strings.Split(strings.TrimSpace(part), ";")
+		tag := strings.ToLower(strings.TrimSpace(fields[0]))
+		if tag == "" || tag == "*" {
+			continue
+		}
+		q := 1.0
+		for _, param := range fields[1:] {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(param), "q="); ok {
+				if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+					q = parsed
+				}
+			}
+		}
+		if q > 0 {
+			prefs = append(prefs, preference{tag, q})
+		}
+	}
+	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].q > prefs[j].q })
+	for _, p := range prefs {
+		if locale, ok := knownLanguage(p.tag); ok {
+			return locale, true
+		}
+		base, _, _ := strings.Cut(p.tag, "-")
+		if locale, ok := knownLanguage(base); ok {
+			return locale, true
+		}
+	}
+	return "", false
+}
+
+func hasLanguageCookie(r *http.Request) bool {
+	c, err := r.Cookie(languageCookie)
+	if err != nil {
+		return false
+	}
+	_, ok := knownLanguage(c.Value)
+	return ok
+}
+
+func writeLanguageCookie(w http.ResponseWriter, r *http.Request, lang string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     LocaleCookie,
+		Name:     languageCookie,
 		Value:    lang,
 		Path:     "/",
-		MaxAge:   LocaleCookieMaxAge,
+		MaxAge:   languageCookieMaxAge,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   SecureCookie(r),
 	})
-}
-
-func NextPath(r *http.Request, fallback string) string {
-	next := strings.TrimSpace(r.URL.Query().Get("next"))
-	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
-		if formNext := strings.TrimSpace(r.FormValue("next")); formNext != "" {
-			next = formNext
-		}
-	}
-	return safeRelativePath(next, fallback)
 }

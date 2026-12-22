@@ -36,7 +36,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="my-home-discovery stream-taxonomy-catalog"`,
-		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[page.DefaultLocale].T("my_home_streams_aria")) + `"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable Stream",
 		"Watch Stream",
@@ -77,7 +77,7 @@ func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
 	}
 	body := out.String()
 
-	chrome := loadTestCatalogs(t)[page.DefaultLocale]
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	for _, want := range []string{
 		`my-home"`,
 		chrome.T("my_home_choose_stream_heading"),

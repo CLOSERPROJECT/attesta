@@ -7,7 +7,7 @@ const (
 	OnboardingPath = "/my/onboarding"
 )
 
-// organizationPath joins /my/organization with rest.
+// OrganizationPath joins /my/organization with rest.
 // rest may be "profile", "/roles", or "roles?x=1".
 func OrganizationPath(rest string) string {
 	rest = strings.TrimSpace(rest)
@@ -18,7 +18,7 @@ func OrganizationPath(rest string) string {
 	return "/my/organization/" + rest
 }
 
-// adminPath joins /admin with rest.
+// AdminPath joins /admin with rest.
 // rest may be "organizations", "/categories", or "organizations/logo/{id}".
 func AdminPath(rest string) string {
 	rest = strings.TrimSpace(rest)

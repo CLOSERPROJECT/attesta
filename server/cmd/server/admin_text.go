@@ -3,10 +3,10 @@ package main
 import (
 	"maps"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
@@ -16,7 +16,6 @@ type AdminTextView struct {
 	// ID starts the ids of the fields.
 	ID             string
 	Locale         string
-	Locales        []page.LanguageOption
 	HintKey        string
 	Name           string
 	NameRequired   bool
@@ -47,7 +46,6 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 	view := AdminTextView{
 		ID:             id,
 		Locale:         locale,
-		Locales:        page.LanguageOptions(locale),
 		Name:           text.names[locale],
 		NameRequired:   locale == localized.Primary,
 		Description:    text.descriptions[locale],
@@ -62,6 +60,15 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 		view.HintKey = "admin_text_hint_english"
 	}
 	return view
+}
+
+// chosenLanguage is raw, or nothing when the site does not speak it.
+func chosenLanguage(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if !slices.Contains(page.Languages, raw) {
+		return ""
+	}
+	return raw
 }
 
 func postedAdminText(values url.Values) adminText {

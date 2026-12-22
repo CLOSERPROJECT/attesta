@@ -6,6 +6,7 @@ import (
 	"strings"
 )
 
+// WithNotice makes a page greet with the message that notice names, see FlashCode.
 func WithNotice(path, notice string) string {
 	path = strings.TrimSpace(path)
 	notice = strings.TrimSpace(notice)
@@ -14,8 +15,6 @@ func WithNotice(path, notice string) string {
 	}
 	return path + "?notice=" + url.QueryEscape(notice)
 }
-
-const FlashDetailQueryKey = "flash_detail"
 
 // FlashCode is the message key that param carries. It arrives in the URL, so only
 // catalog keys count: anything else would let a crafted link put its own text in a toast.
@@ -31,15 +30,4 @@ func (s *Site) FlashCode(r *http.Request, param string) string {
 		return ""
 	}
 	return code
-}
-
-func (s *Site) FlashText(r *http.Request, code string) string {
-	code = strings.TrimSpace(code)
-	if code == "" {
-		return ""
-	}
-	if detail := s.FlashCode(r, FlashDetailQueryKey); detail != "" {
-		return s.Text(r, code, "detail", s.Text(r, detail))
-	}
-	return s.Text(r, code)
 }

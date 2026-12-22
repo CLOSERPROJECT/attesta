@@ -10,16 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -52,7 +48,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `d="M15 12H3"`) {
 		t.Fatalf("expected login icon in topbar on public home, got %q", body)
 	}
-	loginLabel := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_login_nav")
+	loginLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_login_nav")
 	if !strings.Contains(body, loginLabel) {
 		t.Fatalf("expected %q label on public home, got %q", loginLabel, body)
 	}
@@ -80,7 +76,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="site-footer-legal"`) {
 		t.Fatalf("expected legal prose slot in site footer, got %q", body)
 	}
-	footerChrome := loadTestCatalogs(t)[page.DefaultLocale]
+	footerChrome := loadTestCatalogs(t)[defaultLocale]
 	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected AGPL legal copy in site footer, got %q", body)
 	}
@@ -151,7 +147,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -214,7 +210,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		testCatalogT(t, "stream_taxonomy_all_categories"),
 		testCatalogT(t, "stream_taxonomy_all_subcategories"),
 		testCatalogT(t, "stream_taxonomy_uncategorized"),
-		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[page.DefaultLocale].T("my_home_streams_aria")) + `"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable stage",
 		"What alpha is for",
@@ -335,7 +331,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
 		paBody := paRec.Body.String()
-		chrome := loadTestCatalogs(t)[page.DefaultLocale]
+		chrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
 			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
@@ -384,7 +380,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}
 		emptyBody := emptyRec.Body.String()
-		emptyChrome := loadTestCatalogs(t)[page.DefaultLocale]
+		emptyChrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
 			`class="empty-state-title">` + html.EscapeString(emptyChrome.T("my_home_empty_title")) + `<`,
 			emptyChrome.T("my_home_empty_affiliated_hint"),
@@ -468,7 +464,7 @@ func TestOrgStreamIsStartable(t *testing.T) {
 
 func TestPagesAnswerServerErrorWhenTheirTemplateFails(t *testing.T) {
 	server, sessionID := newHomeCatalogServer(t)
-	server.site = siteOf(`{{define "other"}}x{{end}}`)
+	server.site = pagetest.SiteOf(`{{define "other"}}x{{end}}`)
 	for _, target := range []string{"/my", "/my/streams/alpha/"} {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

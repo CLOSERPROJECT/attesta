@@ -11,12 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -60,7 +58,7 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -348,7 +346,7 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 }
 
 func TestHandleAdminStagesTemplateErrors(t *testing.T) {
-	broken := siteOf(`{{define "other"}}x{{end}}`)
+	broken := pagetest.SiteOf(`{{define "other"}}x{{end}}`)
 
 	t.Run("full page", func(t *testing.T) {
 		store := taxonomy.NewMemoryStore()

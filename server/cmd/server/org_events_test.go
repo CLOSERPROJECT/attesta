@@ -5,13 +5,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgEventsRouteRequiresAuthentication(t *testing.T) {
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil)

@@ -1,20 +1,6 @@
 package main
 
-import (
-	"html/template"
-	"testing"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-)
-
-func TestDataAutoOpen(t *testing.T) {
-	if got := page.DataAutoOpen(false); got != "" {
-		t.Fatalf("dataAutoOpen(false) = %q, want empty", got)
-	}
-	if got := page.DataAutoOpen(true); got != template.HTMLAttr("data-auto-open") {
-		t.Fatalf("dataAutoOpen(true) = %q, want data-auto-open", got)
-	}
-}
+import "testing"
 
 func TestOrgAdminViewRoleDialogAutoOpen(t *testing.T) {
 	view := OrgAdminView{

@@ -1,83 +1,19 @@
-package page
+package page_test
 
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
-func TestCatalogLookup(t *testing.T) {
-	c := Catalog{"hello": "Ciao {name}, {name}!"}
-	if got := c.T("hello", "name", "Ada"); got != "Ciao Ada, Ada!" {
-		t.Fatalf("T = %q", got)
+func TestLanguage(t *testing.T) {
+	if got := page.Language(nil); got != "en" {
+		t.Errorf("no request: %q", got)
 	}
-	if got := c.T("nope"); got != "nope" {
-		t.Fatalf("missing key = %q, want the key", got)
-	}
-}
-
-func TestLocaleFromRequestNilRequest(t *testing.T) {
-	if got := Language(nil); got != DefaultLocale {
-		t.Fatalf("nil request locale = %q, want %q", got, DefaultLocale)
-	}
-}
-
-func TestLoadCatalogsErrors(t *testing.T) {
-	dir := t.TempDir()
-	_, err := loadCatalogs(os.DirFS(dir), ".")
-	if err == nil {
-		t.Fatal("expected error for missing catalog files")
-	}
-	if err := os.WriteFile(filepath.Join(dir, "it.json"), []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "en.json"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, err = loadCatalogs(os.DirFS(dir), ".")
-	if err == nil {
-		t.Fatal("expected parse error for invalid it.json")
-	}
-}
-
-func TestChromeLocaleKeysByConvention(t *testing.T) {
-	for _, code := range Languages {
-		for _, row := range LanguageOptions(code) {
-			if row.Code != code {
-				continue
-			}
-			if row.LabelKey != ChromeLocaleLabelKey(code) {
-				t.Fatalf("LabelKey = %q, want %q", row.LabelKey, ChromeLocaleLabelKey(code))
-			}
-			if row.Icon != chromeLocaleIcon(code) {
-				t.Fatalf("Icon = %q, want %q", row.Icon, chromeLocaleIcon(code))
-			}
-		}
-	}
-}
-
-func TestChromeLocalesMarksCurrent(t *testing.T) {
-	got := LanguageOptions("en")
-	var current int
-	for _, row := range got {
-		if row.Current {
-			current++
-		}
-		if row.Code == "en" && !row.Current {
-			t.Fatal("expected en to be current")
-		}
-		if row.Code == "it" && row.Current {
-			t.Fatal("expected it not to be current")
-		}
-	}
-	if current != 1 {
-		t.Fatalf("expected exactly one current locale, got %d", current)
-	}
-}
-
-func TestLocaleFromRequest(t *testing.T) {
 	for _, tc := range []struct {
 		name, cookie, acceptLanguage, want string
 	}{
@@ -97,34 +33,101 @@ func TestLocaleFromRequest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: LocaleCookie, Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: tc.cookie})
 			}
 			if tc.acceptLanguage != "" {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
-			if got := Language(req); got != tc.want {
+			if got := page.Language(req); got != tc.want {
 				t.Errorf("locale = %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
-func TestCatalogShortDay(t *testing.T) {
-	cats, err := loadCatalogs(os.DirFS(filepath.Join("..", "..")), "messages")
-	if err != nil {
+func TestSetLanguageSetsCookieAndRedirects(t *testing.T) {
+	site := pagetest.SiteOf("")
+	req := httptest.NewRequest(http.MethodGet, "/locale?lang=en&next=/login", nil)
+	rec := httptest.NewRecorder()
+
+	site.SetLanguage(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if loc := rec.Header().Get("Location"); loc != "/login" {
+		t.Fatalf("Location = %q, want /login", loc)
+	}
+	set := rec.Result().Cookies()
+	var locale *http.Cookie
+	for _, c := range set {
+		if c.Name == "PARAGLIDE_LOCALE" {
+			locale = c
+			break
+		}
+	}
+	if locale == nil {
+		t.Fatal("missing PARAGLIDE_LOCALE cookie")
+	}
+	if locale.Value != "en" {
+		t.Fatalf("cookie value = %q, want en", locale.Value)
+	}
+	if locale.Path != "/" {
+		t.Fatalf("cookie Path = %q, want /", locale.Path)
+	}
+	if locale.MaxAge != 34560000 {
+		t.Fatalf("cookie MaxAge = %d, want %d", locale.MaxAge, 34560000)
+	}
+	if locale.HttpOnly {
+		t.Fatal("locale cookie must not be HttpOnly")
+	}
+	if locale.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("SameSite = %v, want Lax", locale.SameSite)
+	}
+}
+
+func TestSetLanguageRejectsBadLang(t *testing.T) {
+	site := pagetest.SiteOf("")
+	req := httptest.NewRequest(http.MethodGet, "/locale?lang=fr&next=/login", nil)
+	rec := httptest.NewRecorder()
+
+	site.SetLanguage(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if loc := rec.Header().Get("Location"); loc != "/login" {
+		t.Fatalf("Location = %q, want /login", loc)
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "PARAGLIDE_LOCALE" {
+			t.Fatalf("unexpected locale cookie for bad lang: %+v", c)
+		}
+	}
+}
+
+func TestSetLanguageSanitizesNext(t *testing.T) {
+	site := pagetest.SiteOf("")
+	req := httptest.NewRequest(http.MethodGet, "/locale?lang=it&next=https://evil.example/phish", nil)
+	rec := httptest.NewRecorder()
+
+	site.SetLanguage(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if loc := rec.Header().Get("Location"); loc != "/" {
+		t.Fatalf("Location = %q, want /", loc)
+	}
+}
+
+func TestLanguageMenu(t *testing.T) {
+	site := pagetest.SiteOf(`{{ define "menu" }}{{ range locales . }}{{ .Code }} {{ .LabelKey }} {{ .Icon }} {{ .Current }};{{ end }}{{ end }}`)
+	var out strings.Builder
+	if err := (pagetest.Visitor{Site: site, Language: "it"}).ExecuteTemplate(&out, "menu", "en"); err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct{ locale, in, want string }{
-		{"it", "2026-12-16", "16 dic"},
-		{"en", "2026-12-16", "16 Dec"},
-		{"it", "2026-01-05", "5 gen"},
-		{"en", "2026-03-31", "31 Mar"},
-		{"it", "not a day", "not a day"},
-		{"it", "", ""},
-	}
-	for _, tc := range cases {
-		if got := cats[tc.locale].ShortDay(tc.in); got != tc.want {
-			t.Fatalf("%s ShortDay(%q) = %q, want %q", tc.locale, tc.in, got, tc.want)
-		}
+	if want := "it chrome_locale_it icon-flag-it false;en chrome_locale_en icon-flag-en true;"; out.String() != want {
+		t.Fatalf("menu = %q, want %q", out.String(), want)
 	}
 }

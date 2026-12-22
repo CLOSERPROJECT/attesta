@@ -143,7 +143,7 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 		Name:              cfg.Workflow.Name,
 		Description:       normalizeOptionalText(cfg.Workflow.Description),
 		OrganizationCount: len(cfg.Organizations),
-		Organizations:     stageCardOrgViews(cfg.Organizations),
+		Organizations:     stageCardOrganizations(cfg.Organizations),
 	}
 	owningOrg = strings.TrimSpace(owningOrg)
 	if owningOrg == "" || cfg.OrgStreamKey == "" || s.orgConfigs == nil {
@@ -191,8 +191,8 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 	return view, nil
 }
 
-func stageCardOrgViews(orgs []WorkflowOrganization) []StageCardOrgView {
-	out := make([]StageCardOrgView, 0, len(orgs))
+func stageCardOrganizations(orgs []WorkflowOrganization) []page.OrganizationMark {
+	out := make([]page.OrganizationMark, 0, len(orgs))
 	for _, o := range orgs {
 		name := strings.TrimSpace(o.Name)
 		if name == "" {
@@ -201,17 +201,9 @@ func stageCardOrgViews(orgs []WorkflowOrganization) []StageCardOrgView {
 		if name == "" {
 			continue
 		}
-		out = append(out, StageCardOrgView{
-			Name:     name,
-			Initials: page.Initials(name),
-		})
+		out = append(out, page.OrganizationMark{Name: name})
 	}
 	return out
-}
-
-type StageCardOrgView struct {
-	Name     string
-	Initials string
 }
 
 type StageCardView struct {
@@ -226,5 +218,5 @@ type StageCardView struct {
 	StepCount         int
 	RoleCount         int
 	OrganizationCount int
-	Organizations     []StageCardOrgView
+	Organizations     []page.OrganizationMark
 }

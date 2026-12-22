@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 func orgDPPTestRecord() org.DPPRecord {
@@ -45,7 +45,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 	}
 	server := &Server{
 		store:   taxonomy.NewMemoryStore(),
-		site:    siteOf(testTemplates()),
+		site:    pagetest.SiteOf(testTemplates()),
 		orgDPPs: store,
 	}
 	return server, store, rec
@@ -54,7 +54,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	server := &Server{
 		store:   taxonomy.NewMemoryStore(),
-		site:    siteOf(testTemplates()),
+		site:    pagetest.SiteOf(testTemplates()),
 		orgDPPs: org.NewMemoryDPPStore(),
 	}
 	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")

@@ -7,14 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 func mapScope(name string) org.Scope { return org.Scope{Org: name, Stream: "s"} }
@@ -82,7 +80,7 @@ func TestStreamMapRendersAnOrderedListOfStages(t *testing.T) {
 	view.Rows[1].Stages[0].Mark = StreamMapHidden
 	view.Rows[1].Stages[0].Organization.LogoURL = "/organization/logo/c"
 
-	byLocale, _ := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
 	for locale, want := range map[string][]string{
 		"en": {`<ol class="stream-map">`, `<a href="/stage/a">A</a>`, "Cuts &lt;b&gt;glass&lt;/b&gt;", "Org a",
 			"Takes from A (Org a), B (Org b)", `data-mark="hidden"`, "New organization, hidden", `src="/organization/logo/c"`},
@@ -117,7 +115,7 @@ func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 }
 
 func TestStreamMapMarksHaveWords(t *testing.T) {
-	for locale, messages := range messageFiles(t) {
+	for locale, messages := range pagetest.Messages(t) {
 		for _, mark := range []StreamMapMark{StreamMapHidden, StreamMapAdded, StreamMapUnconfirmed, StreamMapGone} {
 			if messages[mark.LabelKey()] == "" {
 				t.Errorf("%s has no message for mark %q", locale, mark)
@@ -135,9 +133,9 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 	server := &Server{identity: idp}
 	directory := server.organizationDirectory(t.Context())
 	for slug, want := range map[string]page.OrganizationMark{
-		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme", Initials: "AC"},
-		"bare":    {Name: "bare", Initials: "BA"},
-		"unknown": {Name: "unknown", Initials: "UN"},
+		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme"},
+		"bare":    {Name: "bare"},
+		"unknown": {Name: "unknown"},
 	} {
 		if got := directory.mark(slug); got != want {
 			t.Errorf("mark(%q) = %+v, want %+v", slug, got, want)

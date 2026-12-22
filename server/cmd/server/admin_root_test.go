@@ -8,10 +8,9 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
@@ -22,7 +21,7 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -47,7 +46,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return time.Now().UTC() },
 	}
@@ -69,7 +68,7 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -95,7 +94,7 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -121,7 +120,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -149,7 +148,7 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

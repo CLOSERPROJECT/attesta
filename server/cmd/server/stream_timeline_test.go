@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func testStreamTimeline() []TimelineStep {
@@ -24,7 +22,7 @@ func testStreamTimeline() []TimelineStep {
 
 func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[page.DefaultLocale]
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimeline()); err != nil {

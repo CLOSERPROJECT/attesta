@@ -1,6 +1,10 @@
-package page
+package page_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+)
 
 func TestOrganizationPath(t *testing.T) {
 	cases := []struct {
@@ -13,15 +17,15 @@ func TestOrganizationPath(t *testing.T) {
 		{"roles?x=1", "/my/organization/roles?x=1"},
 	}
 	for _, tc := range cases {
-		if got := OrganizationPath(tc.rest); got != tc.want {
+		if got := page.OrganizationPath(tc.rest); got != tc.want {
 			t.Fatalf("organizationPath(%q) = %q, want %q", tc.rest, got, tc.want)
 		}
 	}
 }
 
 func TestAppHomePath(t *testing.T) {
-	if HomePath != "/my" {
-		t.Fatalf("appHomePath = %q", HomePath)
+	if page.HomePath != "/my" {
+		t.Fatalf("appHomePath = %q", page.HomePath)
 	}
 }
 
@@ -37,7 +41,7 @@ func TestAdminPath(t *testing.T) {
 		{"  organizations  ", "/admin/organizations"},
 	}
 	for _, tc := range cases {
-		if got := AdminPath(tc.rest); got != tc.want {
+		if got := page.AdminPath(tc.rest); got != tc.want {
 			t.Fatalf("adminPath(%q) = %q, want %q", tc.rest, got, tc.want)
 		}
 	}

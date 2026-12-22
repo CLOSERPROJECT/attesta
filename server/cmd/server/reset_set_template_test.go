@@ -7,7 +7,8 @@ import (
 )
 
 func TestResetSetTemplateShowsConfirmPasswordAndToggles(t *testing.T) {
-	byLocale, cats := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
+	cats := byLocale
 	tmpl := byLocale["en"]
 
 	var out bytes.Buffer

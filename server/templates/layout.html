@@ -105,7 +105,7 @@
               </summary>
               <div class="account-dropdown">
                 <section class="account-menu-section">
-                  {{ range locales }}
+                  {{ range locales lang }}
                     {{ if .Current }}
                       <button type="button" class="account-menu-item" disabled aria-current="true">
                         {{ render .Icon . }}

@@ -11,14 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type failingListCategoriesStore struct {
@@ -232,7 +230,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -448,7 +446,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -499,29 +497,6 @@ func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
 	}
 }
 
-func TestWantsCategoriesPanelPartial(t *testing.T) {
-	t.Parallel()
-
-	full := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	if wantsCategoriesPanelPartial(full) {
-		t.Fatal("non-HTMX must be false")
-	}
-
-	console := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	console.Header.Set("HX-Request", "true")
-	console.Header.Set("HX-Target", "admin-console")
-	if wantsCategoriesPanelPartial(console) {
-		t.Fatal("admin-console HTMX must not request categories panel partial")
-	}
-
-	panel := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	panel.Header.Set("HX-Request", "true")
-	panel.Header.Set("HX-Target", "platform-admin-categories")
-	if !wantsCategoriesPanelPartial(panel) {
-		t.Fatal("categories panel HTMX must request panel partial")
-	}
-}
-
 func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
@@ -538,7 +513,7 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -566,7 +541,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 			err:   errors.New("list categories failed"),
 		},
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -597,7 +572,7 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	cat := loadTestCatalogs(t)[page.DefaultLocale]
+	cat := loadTestCatalogs(t)[defaultLocale]
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
 		testCatalogT(t, "platform_admin_categories_lead"),

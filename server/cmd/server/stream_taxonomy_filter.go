@@ -4,9 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const (

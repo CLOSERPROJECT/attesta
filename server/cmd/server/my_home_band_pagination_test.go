@@ -9,17 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -135,7 +130,7 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 	body := rec.Body.String()
 	yourTurnStart := strings.Index(body, `id="my-home-your-turn"`)
 	upcomingStart := strings.Index(body, `id="my-home-upcoming"`)
-	chooseStart := strings.Index(body, loadTestCatalogs(t)[page.DefaultLocale].T("my_home_choose_stream_heading"))
+	chooseStart := strings.Index(body, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading"))
 	if yourTurnStart < 0 || yourTurnStart >= upcomingStart || upcomingStart >= chooseStart {
 		t.Fatalf("expected your turn, upcoming, then the stages; got %d, %d, %d", yourTurnStart, upcomingStart, chooseStart)
 	}

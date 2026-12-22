@@ -1,42 +1,10 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
-
-func TestHTMXTargetIDNilRequest(t *testing.T) {
-	t.Parallel()
-	if got := page.HTMXTarget(nil); got != "" {
-		t.Fatalf("htmxTargetID(nil) = %q, want empty", got)
-	}
-}
-
-func TestWantsAdminConsolePartial(t *testing.T) {
-	t.Parallel()
-
-	full := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	if page.WantsConsole(full) {
-		t.Fatal("non-HTMX must be false")
-	}
-
-	results := httptest.NewRequest(http.MethodGet, "/admin/organizations?q=a", nil)
-	results.Header.Set("HX-Request", "true")
-	results.Header.Set("HX-Target", "platform-admin-results")
-	if page.WantsConsole(results) {
-		t.Fatal("orgs search HTMX must stay on results partial")
-	}
-
-	console := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	console.Header.Set("HX-Request", "true")
-	console.Header.Set("HX-Target", "admin-console")
-	if !page.WantsConsole(console) {
-		t.Fatal("sidebar soft-nav must request admin_console partial")
-	}
-}
 
 func TestPlatformAdminConsoleNav(t *testing.T) {
 	t.Parallel()

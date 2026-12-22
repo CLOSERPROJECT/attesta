@@ -9,10 +9,9 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
@@ -143,7 +142,7 @@ func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 			called = true
 			return identity.Session{}, nil
 		}},
-		site:      siteOf(testTemplates()),
+		site:      pagetest.SiteOf(testTemplates()),
 		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=user%40example.com&password=password"))
@@ -167,7 +166,7 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 			called = true
 			return identity.User{}, nil
 		}},
-		site:      siteOf(testTemplates()),
+		site:      pagetest.SiteOf(testTemplates()),
 		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")

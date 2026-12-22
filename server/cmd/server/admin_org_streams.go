@@ -105,7 +105,7 @@ func adminOrgStreamInstancePath(org, stream, instance string) string {
 	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
 }
 
-func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) page.Breadcrumbs {
+func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) []page.Breadcrumb {
 	streamHref = strings.TrimSuffix(streamHref, "/")
 	items := []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
@@ -115,14 +115,14 @@ func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref
 	}
 	if strings.TrimSpace(instanceHref) == "" {
 		items[len(items)-1].Current = true
-		return page.Breadcrumbs{Items: items}
+		return items
 	}
 	items = append(items, page.Breadcrumb{
 		Label:   page.Say("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)),
 		Href:    instanceHref,
 		Current: true,
 	})
-	return page.Breadcrumbs{Items: items}
+	return items
 }
 
 // adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).

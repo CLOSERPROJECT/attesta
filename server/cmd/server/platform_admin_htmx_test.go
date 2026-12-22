@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -57,7 +57,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
 		identity:    &identitytest.Store{},
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

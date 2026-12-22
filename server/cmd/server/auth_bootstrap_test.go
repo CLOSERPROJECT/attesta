@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -13,7 +14,7 @@ func TestServerMuxMountsPlatformAdminRoutes(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		site:        siteOf(testTemplates()),
+		site:        pagetest.SiteOf(testTemplates()),
 		enforceAuth: true,
 	}
 

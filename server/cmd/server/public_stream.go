@@ -23,7 +23,7 @@ const publicProductsPerPage = 12
 // PublicStreamPageView is the view model for templates/pages/public_stream.html.
 type PublicStreamPageView struct {
 	page.Base
-	Breadcrumbs   page.Breadcrumbs
+	Breadcrumbs   []page.Breadcrumb
 	Name          string
 	Description   string
 	Facts         PublishedStreamFactsView
@@ -90,7 +90,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) page.Breadcrumbs {
+func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) []page.Breadcrumb {
 	trail := []page.Breadcrumb{{Label: page.Say("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
 	for _, category := range tree {
 		for _, sub := range category.SubCategories {
@@ -100,7 +100,7 @@ func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNod
 		}
 	}
 	trail = append(trail, page.Breadcrumb{Label: page.Literal(p.Names.In(locale)), Href: publicStreamPath(p.Slug), Current: true})
-	return page.Breadcrumbs{Items: trail}
+	return trail
 }
 
 // productSources is where the Passports of finished products come from.

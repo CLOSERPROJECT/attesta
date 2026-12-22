@@ -14,13 +14,16 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
-	cats := messageFiles(t)
+	cats := pagetest.Messages(t)
 	keys := collectGoCatalogKeys(t)
-	if len(keys) == 0 {
-		t.Fatal("found no Go catalog keys; scanner may be broken")
+	for _, spelled := range []string{"dpp_chrome_subtitle", "home_notice_email_verified", "chrome_dashboard", "login_error_invalid_credentials"} {
+		if _, ok := keys[spelled]; !ok {
+			t.Errorf("did not find %q; the scanner may be broken", spelled)
+		}
 	}
 	for key := range keys {
 		for _, locale := range page.Languages {
@@ -31,8 +34,8 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	}
 }
 
-// collectGoCatalogKeys walks non-test Go sources for catalog key literals in Text(),
-// ErrorKey / Confirmation struct fields, and WithNotice(..., key).
+// collectGoCatalogKeys finds the keys spelled in non-test Go sources: arguments of the
+// functions in keyArguments, and the fields ErrorKey and Confirmation.
 func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 	t.Helper()
 	keys := make(map[string]struct{})
@@ -82,23 +85,16 @@ func goSources(t *testing.T) []string {
 	return paths
 }
 
+// The argument of each function of internal/page that takes a key.
+var keyArguments = map[string]int{"Text": 1, "WithNotice": 1, "Say": 0}
+
 func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
-	name := callName(call.Fun)
-	switch name {
-	case "Text":
-		if len(call.Args) < 2 {
-			return
-		}
-		if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			keys[unquoteGoString(lit.Value)] = struct{}{}
-		}
-	case "WithNotice":
-		if len(call.Args) < 2 {
-			return
-		}
-		if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			keys[unquoteGoString(lit.Value)] = struct{}{}
-		}
+	at, takesKey := keyArguments[callName(call.Fun)]
+	if !takesKey || len(call.Args) <= at {
+		return
+	}
+	if lit, ok := call.Args[at].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+		keys[unquoteGoString(lit.Value)] = struct{}{}
 	}
 }
 
@@ -161,7 +157,7 @@ func TestEveryCatalogKeyIsUsed(t *testing.T) {
 		quoted[m[1]] = true
 	}
 	plural := regexp.MustCompile(`_(one|other|two|many)$`)
-	for key := range messageFiles(t)[page.DefaultLocale] {
+	for key := range pagetest.Messages(t)[defaultLocale] {
 		runtime := slices.ContainsFunc(runtimeKeyPrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
 		if !runtime && !quoted[key] && !quoted[plural.ReplaceAllString(key, "")] {
 			t.Errorf("catalog key %q is used nowhere", key)

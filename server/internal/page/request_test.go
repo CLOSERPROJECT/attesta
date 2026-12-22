@@ -1,13 +1,17 @@
-package page
+package page_test
 
 import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
-func TestSafeRelativePath(t *testing.T) {
+func TestNextPathStaysOnTheSite(t *testing.T) {
 	fallback := "/home"
 	for _, tc := range []struct {
 		raw, want string
@@ -23,15 +27,37 @@ func TestSafeRelativePath(t *testing.T) {
 		{"/ok\r\nSet-Cookie: x=1", fallback},
 		{"/a/b\\c", fallback},
 	} {
-		if got := safeRelativePath(tc.raw, fallback); got != tc.want {
-			t.Fatalf("safeRelativePath(%q) = %q, want %q", tc.raw, got, tc.want)
+		if got := page.NextPath(httptest.NewRequest(http.MethodGet, "/locale?"+url.Values{"next": {tc.raw}}.Encode(), nil), fallback); got != tc.want {
+			t.Fatalf("NextPath(%q) = %q, want %q", tc.raw, got, tc.want)
 		}
 	}
 }
 
-func TestLocaleNextFromRequest(t *testing.T) {
+func TestNextPath(t *testing.T) {
+	fallback := "/home"
+	for _, tc := range []struct {
+		name, method, rawQuery, want string
+	}{
+		{"empty uses fallback", http.MethodGet, "", fallback},
+		{"relative path", http.MethodGet, "next=/login", "/login"},
+		{"rejects absolute URL", http.MethodGet, "next=https://evil.example/", fallback},
+		{"rejects protocol-relative", http.MethodGet, "next=//evil.example/", fallback},
+		{"rejects backslash host", http.MethodGet, "next=%2F%5Cevil.example", fallback},
+		{"trims whitespace", http.MethodGet, "next=%20%2Fmy%20", "/my"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, "/locale?"+tc.rawQuery, nil)
+			if got := page.NextPath(req, fallback); got != tc.want {
+				t.Fatalf("NextPath() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLanguageLinkLeadsToAPageToGet(t *testing.T) {
+	site := pagetest.SiteOf("")
 	for _, req := range []*http.Request{nil, {URL: nil}} {
-		if got := localeNextFromRequest(req); got != "/" {
+		if got := site.Base(req, "").LocaleNext; got != "/" {
 			t.Fatalf("nil/URL-less request = %q, want /", got)
 		}
 	}
@@ -64,29 +90,8 @@ func TestLocaleNextFromRequest(t *testing.T) {
 		{"HTMX uses the page URL, not the fragment", htmx, "/streams/demo?page=2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := localeNextFromRequest(tc.req); got != tc.want {
-				t.Fatalf("localeNextFromRequest() = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestSafeNextPath(t *testing.T) {
-	fallback := "/home"
-	for _, tc := range []struct {
-		name, method, rawQuery, want string
-	}{
-		{"empty uses fallback", http.MethodGet, "", fallback},
-		{"relative path", http.MethodGet, "next=/login", "/login"},
-		{"rejects absolute URL", http.MethodGet, "next=https://evil.example/", fallback},
-		{"rejects protocol-relative", http.MethodGet, "next=//evil.example/", fallback},
-		{"rejects backslash host", http.MethodGet, "next=%2F%5Cevil.example", fallback},
-		{"trims whitespace", http.MethodGet, "next=%20%2Fmy%20", "/my"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(tc.method, "/locale?"+tc.rawQuery, nil)
-			if got := NextPath(req, fallback); got != tc.want {
-				t.Fatalf("safeNextPath() = %q, want %q", got, tc.want)
+			if got := site.Base(tc.req, "").LocaleNext; got != tc.want {
+				t.Fatalf("LocaleNext = %q, want %q", got, tc.want)
 			}
 		})
 	}
@@ -95,18 +100,54 @@ func TestSafeNextPath(t *testing.T) {
 func TestIsHTMXRequest(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("HX-Request", "TrUe")
-	if !IsHTMX(req) {
+	if !page.IsHTMX(req) {
 		t.Fatal("expected HX-Request header to be case-insensitive true")
 	}
 
 	notHTMX := httptest.NewRequest(http.MethodGet, "/", nil)
 	notHTMX.Header.Set("HX-Request", "false")
-	if IsHTMX(notHTMX) {
+	if page.IsHTMX(notHTMX) {
 		t.Fatal("expected HX-Request false to return false")
 	}
 
 	missing := httptest.NewRequest(http.MethodGet, "/", nil)
-	if IsHTMX(missing) {
+	if page.IsHTMX(missing) {
 		t.Fatal("expected missing HX-Request header to return false")
+	}
+}
+
+func TestSwapsLooksAtTheTarget(t *testing.T) {
+	for _, tc := range []struct {
+		htmx, target        string
+		categories, console bool
+	}{
+		{"", "platform-admin-categories", false, false},
+		{"", "admin-console", false, false},
+		{"true", "admin-console", false, true},
+		{"true", "", false, true},
+		{"true", " platform-admin-categories ", true, false},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
+		r.Header.Set("HX-Request", tc.htmx)
+		r.Header.Set("HX-Target", tc.target)
+		if got := page.Swaps(r, "platform-admin-categories"); got != tc.categories {
+			t.Errorf("%+v: Swaps = %v", tc, got)
+		}
+		if got := page.SwapsConsole(r); got != tc.console {
+			t.Errorf("%+v: SwapsConsole = %v", tc, got)
+		}
+	}
+	if page.Swaps(nil, "") || page.SwapsConsole(nil) {
+		t.Error("no request swaps nothing")
+	}
+}
+
+func TestNextPathPrefersThePostedForm(t *testing.T) {
+	for form, want := range map[string]string{"next=/posted": "/posted", "next=": "/asked", "next=//evil": "/home"} {
+		r := httptest.NewRequest(http.MethodPost, "/login?next=/asked", strings.NewReader(form))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if got := page.NextPath(r, "/home"); got != want {
+			t.Errorf("form %q: NextPath = %q, want %q", form, got, want)
+		}
 	}
 }

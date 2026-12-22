@@ -10,9 +10,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -215,7 +214,7 @@ func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visito
 	user := visitor.User
 	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
 	shownPage := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	if page.IsHTMX(r) && page.HTMXTarget(r) == "join-org-dialog-body" {
+	if page.Swaps(r, "join-org-dialog-body") {
 		s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, shownPage)
 		return
 	}
@@ -265,7 +264,7 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 		return
 	}
 	templateName := "onboarding_join.html"
-	if page.IsHTMX(r) && page.HTMXTarget(r) == "onboarding-join-results" {
+	if page.Swaps(r, "onboarding-join-results") {
 		templateName = "onboarding_join_results"
 	}
 	if err := s.site.Render(w, r, templateName, view); err != nil {
@@ -367,35 +366,11 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		if orgPage.Total > 0 {
 			totalPages = (orgPage.Total + onboardingJoinSearchLimit - 1) / onboardingJoinSearchLimit
 		}
-		pageLinks := make([]page.PaginationLink, 0, totalPages)
-		for shownPage := 1; shownPage <= totalPages; shownPage++ {
-			pageLinks = append(pageLinks, page.PaginationLink{
-				Page:      shownPage,
-				URL:       onboardingJoinHref(view.SearchQuery, shownPage),
-				IsCurrent: shownPage == currentPage,
-			})
-		}
-
-		previousPage := max(currentPage-1, 1)
-		nextPage := min(currentPage+1, totalPages)
-		hasPreviousPage := currentPage > 1
-		hasNextPage := currentPage < totalPages
-		previousURL := onboardingJoinHref(view.SearchQuery, previousPage)
-		nextURL := onboardingJoinHref(view.SearchQuery, nextPage)
-
 		view.CurrentPage = currentPage
 		view.TotalPages = totalPages
 		view.Pagination = page.Pagination{
-			AriaLabelKey:    "onboarding_join_pagination_aria",
-			Links:           pageLinks,
-			HasPreviousPage: hasPreviousPage,
-			HasNextPage:     hasNextPage,
-			PreviousURL:     previousURL,
-			NextURL:         nextURL,
-			HxTarget:        "#onboarding-join-results",
-			HxSelect:        "#onboarding-join-results",
-			PushURL:         true,
-		}
+			AriaLabelKey: "onboarding_join_pagination_aria", HxTarget: "#onboarding-join-results", PushURL: true,
+		}.Numbered(currentPage, totalPages, func(number int) string { return onboardingJoinHref(view.SearchQuery, number) })
 		view.Results = make([]OnboardingJoinOrgResult, 0, len(orgPage.Organizations))
 		for _, org := range orgPage.Organizations {
 			slug := strings.TrimSpace(org.Slug)

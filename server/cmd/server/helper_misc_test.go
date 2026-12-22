@@ -4,26 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"log"
-	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
-
-func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
-	server := &Server{site: testSite(t)}
-	if got := server.site.FlashText(nil, server.site.FlashCode(nil, "home_confirmation")); got != "" {
-		t.Fatalf("FlashText(nil) = %q, want empty", got)
-	}
-
-	req := httptest.NewRequest("GET", "/?"+"home_confirmation"+"=pa_error_invite_failed", nil)
-	got := server.site.FlashText(req, server.site.FlashCode(req, "home_confirmation"))
-	want := loadTestCatalogs(t)[page.DefaultLocale].T("pa_error_invite_failed")
-	if got != want {
-		t.Fatalf("FlashText() = %q, want %q", got, want)
-	}
-}
 
 func TestLogCapabilityCheckError(t *testing.T) {
 	originalWriter := log.Writer()

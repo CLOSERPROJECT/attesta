@@ -8,15 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -90,7 +87,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath+"?notice=home_notice_email_verified", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -540,7 +537,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{}, store: store, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now },
+		authorizer: fakeAuthorizer{}, store: store, site: pagetest.SiteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now },
 		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
 	server.affiliation = testAffiliation(server, requests)

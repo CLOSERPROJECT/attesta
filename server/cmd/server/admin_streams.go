@@ -9,9 +9,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
@@ -29,7 +28,7 @@ func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor Plat
 }
 
 func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
-	locale, _ := page.KnownLanguage(r.URL.Query().Get("lang"))
+	locale := chosenLanguage(r.URL.Query().Get("lang"))
 	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
 }
 
@@ -77,7 +76,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 func (s *Server) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
 	view.Console = platformAdminConsole(view)
 	name, data := "platform_admin.html", any(view)
-	if page.WantsConsole(r) {
+	if page.SwapsConsole(r) {
 		name, data = "admin_console", view.Console
 	}
 	if err := s.site.RenderStatus(w, r, status, name, data); err != nil {
@@ -95,7 +94,7 @@ type adminStreamForm struct {
 
 func parseAdminStreamForm(values url.Values) adminStreamForm {
 	form := adminStreamForm{text: postedAdminText(values)}
-	form.locale, _ = page.KnownLanguage(values.Get("locale"))
+	form.locale = chosenLanguage(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	if values.Has("sub_category") {
 		category, sub, _ := strings.Cut(values.Get("sub_category"), "/")
@@ -138,7 +137,7 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 
 	switch intent {
 	case "switch":
-		form.locale, _ = page.KnownLanguage(switchTo)
+		form.locale = chosenLanguage(switchTo)
 		s.renderAdminStream(w, r, admin, ref, http.StatusOK, form, page.Message{})
 	case "save":
 		s.saveAdminStreamText(w, r, admin, pages, review, form)
@@ -206,7 +205,7 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *AccountUser, form adminStreamForm) {
 	view := AdminStreamVanishedView{}
 	for _, locale := range page.Languages {
-		text := AdminStreamVanishedText{LocaleKey: page.ChromeLocaleLabelKey(locale), Name: form.text.names[locale], Description: form.text.descriptions[locale]}
+		text := AdminStreamVanishedText{Locale: locale, Name: form.text.names[locale], Description: form.text.descriptions[locale]}
 		if text.Name != "" || text.Description != "" {
 			view.Texts = append(view.Texts, text)
 		}

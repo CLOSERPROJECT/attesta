@@ -1592,6 +1592,16 @@ func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, qu
 	http.Redirect(w, r, target+"?"+values.Encode(), http.StatusSeeOther)
 }
 
+// platformAdminConfirmation puts in the detail that redirectPlatformAdminWithMessage added.
+func (s *Server) platformAdminConfirmation(r *http.Request, key string) string {
+	key = strings.TrimSpace(key)
+	detail := s.site.FlashCode(r, "flash_detail")
+	if key == "" || detail == "" {
+		return key
+	}
+	return s.site.Text(r, key, "detail", s.site.Text(r, detail))
+}
+
 var errPlatformAdminInviteCrossOrg = errors.New("platform admin invite email belongs to another organization")
 
 func platformAdminOrganizationRows(ctx context.Context, organizations []identity.Org, idp identity.Store) []PlatformAdminOrganizationRow {
@@ -1747,25 +1757,8 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 	if orgPage.Total > 0 {
 		totalPages = (orgPage.Total + limit - 1) / limit
 	}
-	pageLinks := make([]page.PaginationLink, 0, totalPages)
-	for shownPage := 1; shownPage <= totalPages; shownPage++ {
-		pageLinks = append(pageLinks, page.PaginationLink{
-			Page:      shownPage,
-			URL:       platformAdminPath(errs.SearchQuery, shownPage),
-			IsCurrent: shownPage == currentPage,
-		})
-	}
-	hasPreviousPage := currentPage > 1
-	hasNextPage := currentPage < totalPages
-	previousPage := max(currentPage-1, 1)
-	nextPage := min(currentPage+1, totalPages)
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
-	confirmationKey := strings.TrimSpace(confirmation)
-	confirmationOut := confirmationKey
-	if confirmationKey != "" && s.site.FlashCode(r, page.FlashDetailQueryKey) != "" {
-		confirmationOut = s.site.FlashText(r, confirmationKey)
-	}
 	view := PlatformAdminView{
 		Base:        s.site.BaseFor(r, user.person(), "platform_admin_body"),
 		ActivePanel: "organizations",
@@ -1774,19 +1767,11 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		CurrentPage: currentPage,
 		TotalPages:  totalPages,
 		Pagination: page.Pagination{
-			AriaLabelKey:    "platform_admin_pagination_aria",
-			Links:           pageLinks,
-			HasPreviousPage: hasPreviousPage,
-			HasNextPage:     hasNextPage,
-			PreviousURL:     platformAdminPath(errs.SearchQuery, previousPage),
-			NextURL:         platformAdminPath(errs.SearchQuery, nextPage),
-			HxTarget:        "#platform-admin-results",
-			HxSelect:        "#platform-admin-results",
-			PushURL:         true,
-		},
+			AriaLabelKey: "platform_admin_pagination_aria", HxTarget: "#platform-admin-results", PushURL: true,
+		}.Numbered(currentPage, totalPages, func(number int) string { return platformAdminPath(errs.SearchQuery, number) }),
 		Organizations:              rows,
 		PendingOrgCreationRequests: pendingRows,
-		Confirmation:               confirmationOut,
+		Confirmation:               s.platformAdminConfirmation(r, confirmation),
 		OrganizationError:          errs.Organization,
 		OrganizationDialogAction:   errs.DialogAction,
 		OrganizationDialogSlug:     errs.OrgSlug,
@@ -1821,7 +1806,7 @@ func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []page.
 
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
 	view := s.platformAdminView(r, user, confirmation, errs)
-	if page.WantsConsole(r) {
+	if page.SwapsConsole(r) {
 		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
@@ -1847,7 +1832,7 @@ func (s adminPages) Organizations(w http.ResponseWriter, r *http.Request, visito
 	admin := visitor.User
 	searchQuery, shownPage := platformAdminListStateFromRequest(r)
 	confirmation := s.site.FlashCode(r, "confirmation")
-	if page.IsHTMX(r) && page.HTMXTarget(r) == "platform-admin-results" {
+	if page.Swaps(r, "platform-admin-results") {
 		s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: shownPage})
 		return
 	}
@@ -2469,7 +2454,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	if strings.TrimSpace(org.LogoAttachmentID) == "" {
 		view.OrganizationLogoURL = ""
 	}
-	if page.WantsConsole(r) {
+	if page.SwapsConsole(r) {
 		if err := s.site.Render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}

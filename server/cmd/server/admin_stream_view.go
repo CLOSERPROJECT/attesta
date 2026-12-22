@@ -61,7 +61,7 @@ type AdminStreamView struct {
 	Maps        []AdminStreamMapView
 	Missing     []page.Message
 	Form        AdminStreamFormView
-	Breadcrumbs page.Breadcrumbs
+	Breadcrumbs []page.Breadcrumb
 }
 
 type AdminStreamLinkView struct {
@@ -123,7 +123,7 @@ type AdminStreamVanishedView struct {
 }
 
 type AdminStreamVanishedText struct {
-	LocaleKey   string
+	Locale      string
 	Name        string
 	Description string
 }

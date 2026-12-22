@@ -2,7 +2,7 @@
   <div class="list-row-main list-row-main-stack">
     <p>{{ .Email }}</p>
     <div class="u-flex-center u-flex-wrap u-gap-2">
-      {{ template "role_pill_row" .Roles }}
+      {{ template "role_pill_row" (rolePills .Roles "sm") }}
       {{ if .Date }}
         <p class="muted u-text-xs">{{ t .DateLabelKey }}: {{ .Date }}</p>
       {{ end }}

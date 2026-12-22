@@ -62,8 +62,8 @@ func sortedLocaleKeys(set map[string]struct{}) []string {
 func TestLocalePolicyMatchesAppInlangSettings(t *testing.T) {
 	settings := loadInlangProjectSettings(t)
 
-	if settings.BaseLocale != DefaultLocale {
-		t.Errorf("inlang baseLocale = %q, Go defaultLocale = %q", settings.BaseLocale, DefaultLocale)
+	if settings.BaseLocale != defaultLanguage {
+		t.Errorf("inlang baseLocale = %q, Go defaultLocale = %q", settings.BaseLocale, defaultLanguage)
 	}
 
 	inlang := localeSet(settings.Locales)
@@ -111,8 +111,8 @@ func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
 	if m := regexp.MustCompile(`cookieName:\s*['"]([^'"]+)['"]`).FindSubmatch(raw); m != nil {
 		wantName = string(m[1])
 	}
-	if LocaleCookie != wantName {
-		t.Errorf("localeCookie = %q, /app Paraglide cookie = %q", LocaleCookie, wantName)
+	if languageCookie != wantName {
+		t.Errorf("localeCookie = %q, /app Paraglide cookie = %q", languageCookie, wantName)
 	}
 	wantMaxAge := paraglideDefaultCookieMaxAge
 	if m := regexp.MustCompile(`cookieMaxAge:\s*([0-9_]+)`).FindSubmatch(raw); m != nil {
@@ -122,8 +122,8 @@ func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
 		}
 		wantMaxAge = n
 	}
-	if LocaleCookieMaxAge != wantMaxAge {
-		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", LocaleCookieMaxAge, wantMaxAge)
+	if languageCookieMaxAge != wantMaxAge {
+		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", languageCookieMaxAge, wantMaxAge)
 	}
 }
 
@@ -148,8 +148,8 @@ func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
 			got = append(got, name)
 		}
 	}
-	if !slices.Equal(got, localeResolutionOrder) {
-		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, Go localeResolutionOrder = %v", got, localeResolutionOrder)
+	if !slices.Equal(got, languageSources) {
+		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, Go languageSources = %v", got, languageSources)
 	}
 }
 

@@ -91,8 +91,8 @@ Other full neighbors (same layout pattern): `stream_act_now_card`, `published_st
 Every touched template/CSS path is accounted for, and:
 
 ```bash
-cd server && go test ./cmd/server/ -count=1
-cd server && go test ./cmd/server/ -run 'Breadcrumbs|StageCard|ActNowCard|SubstepShell|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
+cd server && go test ./cmd/server/ ./internal/page/ -count=1
+cd server && go test ./cmd/server/ ./internal/page/ -run 'Breadcrumbs|StageCard|ActNowCard|SubstepShell|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
 mise run web:lint
 ```
 

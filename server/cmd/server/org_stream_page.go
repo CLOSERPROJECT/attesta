@@ -8,9 +8,8 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const (
@@ -210,25 +209,10 @@ func pastInstanceRowLabel(row org.PastInstance) string {
 // buildOrgPastInstancesPagination swaps only the Past instances panel, like the
 // /my home bands, but pushes the URL so live refresh keeps the page.
 func buildOrgPastInstancesPagination(href func(page int) string, currentPage, totalPages int) page.Pagination {
-	totalPages = max(totalPages, 1)
-	currentPage = min(max(currentPage, 1), totalPages)
-	links := make([]page.PaginationLink, 0, totalPages)
-	for shownPage := 1; shownPage <= totalPages; shownPage++ {
-		links = append(links, page.PaginationLink{Page: shownPage, URL: href(shownPage), IsCurrent: shownPage == currentPage})
-	}
-	target := "#" + orgPastInstancesSectionID
+	currentPage = min(max(currentPage, 1), max(totalPages, 1))
 	return page.Pagination{
-		AriaLabelKey:    "stream_past_instances_pagination",
-		Inline:          true,
-		Links:           links,
-		HasPreviousPage: currentPage > 1,
-		HasNextPage:     currentPage < totalPages,
-		PreviousURL:     href(max(currentPage-1, 1)),
-		NextURL:         href(min(currentPage+1, totalPages)),
-		HxTarget:        target,
-		HxSelect:        target,
-		PushURL:         true,
-	}
+		AriaLabelKey: "stream_past_instances_pagination", Inline: true, HxTarget: "#" + orgPastInstancesSectionID, PushURL: true,
+	}.Numbered(currentPage, totalPages, href)
 }
 
 // StartStreamInstanceView is the view model for templates/components/start_stream_instance.html.
@@ -270,7 +254,7 @@ type StreamPastInstanceRowView struct {
 
 type HomeView struct {
 	page.Base
-	Breadcrumbs         page.Breadcrumbs
+	Breadcrumbs         []page.Breadcrumb
 	WorkflowDescription string
 	Start               *StartStreamInstanceView
 	PreviewIframeSrc    string // empty hides the preview button
@@ -280,7 +264,7 @@ type HomeView struct {
 
 type ProcessPageView struct {
 	page.Base
-	Breadcrumbs  page.Breadcrumbs
+	Breadcrumbs  []page.Breadcrumb
 	ProcessID    string
 	InstanceName string
 	// Outcome is nil unless the instance was ended early.
@@ -292,19 +276,19 @@ type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // filter hx-get base (no trailing slash)
 	Present         orgStreamPageMode
-	Breadcrumbs     page.Breadcrumbs
+	Breadcrumbs     []page.Breadcrumb
 	OrgEventsStream string
 	AllowStart      bool
 	// OrgConfig, when non-nil, is used as Active Config (no second load).
 	OrgConfig *org.OrgConfig
 }
 
-func buildStreamBreadcrumbs(workflowKey, workflowName string) page.Breadcrumbs {
+func buildStreamBreadcrumbs(workflowKey, workflowName string) []page.Breadcrumb {
 	key := strings.TrimSpace(workflowKey)
-	return page.Breadcrumbs{Items: []page.Breadcrumb{
+	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
-	}}
+	}
 }
 
 func streamPath(key string) string {

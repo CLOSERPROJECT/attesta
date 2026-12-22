@@ -10,17 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -204,7 +200,7 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 		},
 	}
 	server := &Server{
-		site:        siteOf(""),
+		site:        pagetest.SiteOf(""),
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -238,7 +234,7 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 
 func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 	server := &Server{
-		site:        siteOf(""),
+		site:        pagetest.SiteOf(""),
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -325,7 +321,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 
 func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	chrome := loadTestCatalogs(t)[page.DefaultLocale]
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	var rendered bytes.Buffer
 	view := page.Base{AccountMenu: page.AccountMenu{
 		ShowLogout:          true,
@@ -395,7 +391,7 @@ func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	if !strings.Contains(body, `href="/my/organization/profile"`) {
 		t.Fatalf("expected My organization link to profile, got:\n%s", body)
 	}
-	if strings.Contains(body, loadTestCatalogs(t)[page.DefaultLocale].T("chrome_account_settings")) {
+	if strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("chrome_account_settings")) {
 		t.Fatalf("ShowMyOrgLink alone must not imply Account settings, got:\n%s", body)
 	}
 }

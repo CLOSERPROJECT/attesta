@@ -180,7 +180,7 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[page.DefaultLocale]
+	cat := loadTestCatalogs(t)[defaultLocale]
 	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
 	pendingJoin := cat.T("org_admin_pending_join_heading")
 	pendingInvites := cat.T("org_admin_pending_invites_heading")
@@ -281,7 +281,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 }
 
 func TestLoginPanelMarkup(t *testing.T) {
-	byLocale, _ := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
 	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
@@ -306,7 +306,8 @@ func TestLoginPanelMarkup(t *testing.T) {
 }
 
 func TestVerifyEmailPanelMarkup(t *testing.T) {
-	byLocale, cats := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
+	cats := byLocale
 	tmpl := byLocale["en"]
 	en := cats["en"]
 
@@ -347,7 +348,8 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 }
 
 func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
-	byLocale, cats := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
+	cats := byLocale
 	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
@@ -375,7 +377,8 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 }
 
 func TestLayoutRendersVerifyEmailBody(t *testing.T) {
-	byLocale, cats := parseTestLocaleTemplates(t)
+	byLocale := loadTestCatalogs(t)
+	cats := byLocale
 	tmpl := byLocale["en"]
 
 	var out bytes.Buffer

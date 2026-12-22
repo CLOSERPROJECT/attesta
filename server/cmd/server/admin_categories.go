@@ -5,16 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
-
-func wantsCategoriesPanelPartial(r *http.Request) bool {
-	if !page.IsHTMX(r) {
-		return false
-	}
-	return page.HTMXTarget(r) == "platform-admin-categories"
-}
 
 func (s adminPages) Categories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
 	s.renderCategoriesEditor(w, r, visitor.User, "", "", nil)
@@ -36,9 +28,9 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 	if form.Slug != "" {
 		form.Mode = "edit"
 	}
-	form.locale, _ = page.KnownLanguage(r.Form.Get("locale"))
+	form.locale = chosenLanguage(r.Form.Get("locale"))
 	if intent == "switch" {
-		form.locale, _ = page.KnownLanguage(switchTo)
+		form.locale = chosenLanguage(switchTo)
 	}
 	return intent, form
 }
@@ -156,13 +148,13 @@ func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, 
 	}
 	view.Console = platformAdminConsole(view)
 
-	if wantsCategoriesPanelPartial(r) {
+	if page.Swaps(r, "platform-admin-categories") {
 		if err := s.site.Render(w, r, "platform_admin_categories_panel", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if page.WantsConsole(r) {
+	if page.SwapsConsole(r) {
 		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
