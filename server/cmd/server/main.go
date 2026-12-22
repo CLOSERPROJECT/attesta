@@ -816,6 +816,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	go server.cleanUpOrgFiles(ctx)
 	log.Printf("server listening on %s", addr)
 	if err := http.Serve(listener, logRequests(mux)); err != nil {
 		log.Fatal(err)

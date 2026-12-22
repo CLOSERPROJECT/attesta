@@ -1,7 +1,11 @@
 package main
 
 import (
+	"context"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -16,4 +20,21 @@ func TestOrgAPITakesFilesUpToTheAttachmentLimit(t *testing.T) {
 	if _, ok := api.TaskCommitter.Files.(*org.MemoryFileStore); !ok || api.TaskCommitter.Files != server.orgFiles {
 		t.Fatalf("files = %T", api.TaskCommitter.Files)
 	}
+}
+
+func TestServerCleansUpUploadsThatNobodyTook(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server := &Server{store: NewMemoryStore(), now: time.Now}
+		server.ensureOrgStores()
+		if _, err := server.orgFiles.Save(t.Context(), org.Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().AddDate(0, 0, -5)}, strings.NewReader("x"), 10); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		go server.cleanUpOrgFiles(ctx)
+		synctest.Wait()
+		if left, err := server.orgFiles.ListUploadedBefore(t.Context(), time.Now(), org.UploadCursor{}, 10); err != nil || len(left) != 0 {
+			t.Fatalf("left = %v, %v", left, err)
+		}
+		cancel()
+	})
 }

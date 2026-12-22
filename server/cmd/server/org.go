@@ -83,6 +83,8 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 	return org.NewMemoryDPPStore()
 }
 
+const orgFileCleanupEvery = 6 * time.Hour
+
 func (s *Server) newOrgFileStore() org.FileStore {
 	if db := s.orgMongoDB(); db != nil {
 		store := org.NewMongoFileStore(db)
@@ -94,6 +96,13 @@ func (s *Server) newOrgFileStore() org.FileStore {
 		return store
 	}
 	return org.NewMemoryFileStore()
+}
+
+// cleanUpOrgFiles runs until ctx ends.
+func (s *Server) cleanUpOrgFiles(ctx context.Context) {
+	s.ensureOrgStores()
+	cleanup := org.FileCleanup{Files: s.orgFiles, Submissions: s.orgDomains, Now: s.now}
+	cleanup.Run(ctx, orgFileCleanupEvery)
 }
 
 func (s *Server) newStreamRecords() streams.Records {
