@@ -1,5 +1,7 @@
 # SvelteKit under Attesta (DIDimo / Credimi pattern)
 
+> **History.** Written before `/app` existed. The question is settled: `app/` is a SvelteKit static build that the Go server serves at `/app` (option A, without `go:embed`; see [`architecture.md`](../architecture.md)). `formata-arch` and the Formata Builder are gone ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)). What the note says about Attesta describes the tree of 2026-10-29.
+
 Research note: how Credimi (`DIDimo`) runs SvelteKit in dev and production, and what Attesta would need to mirror it. Primary sources are the DIDimo and Attesta trees on disk (2026-10-29).
 
 ## Verdict
@@ -158,6 +160,5 @@ Keep `PORT` as the **public** Go listen port.
 
 ## Sources
 
-- Explorers: [DIDimo SvelteKit](3ca34ec2-9eae-4676-986e-eafef52e2f95), [Attesta frontend](968bfc2e-5f86-471d-a2aa-189bac1f9d77), [proxy/routing](6c598617-15bd-4e10-a558-d70f4a5f9803)
 - DIDimo: `pkg/routes/routes.go`, `webapp/{svelte.config.js,vite.config.ts,hooks.server.ts}`, `Procfile*`, `Dockerfile`, `docker-compose.yaml`, `scripts/dev-ports.env`, `AGENTS.md`, developer-setup docs
 - Attesta: `mise.toml`, `scripts/{classic-ports.env,checkout.sh}`, `deployment/Dockerfile.{local,coolify}`, `server/cmd/server/{main.go,formata_builder.go,templates.go}`, `server/templates/layout.html`, `docs/{architecture,css}.md`

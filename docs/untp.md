@@ -1,42 +1,41 @@
 # UNTP (UN Transparency Protocol) implementation
 
-Attesta serves a UNTP pilot surface from the existing GS1 Digital Link identifiers. UNTP is a protocol, not a platform: each supply chain actor publishes verifiable product data behind identifiers it already controls. The GS1 Digital Link (`/01/{gtin}/10/{lot}/21/{serial}`) doubles as the UNTP Identity Resolver URL (ISO/IEC 18975 structured path, no query parameters).
+Attesta serves a UNTP pilot surface for the **Passports** that Org Tasks issue ([ADR-0007](adr/0007-org-dpp-production.md)). UNTP is a protocol, not a platform: each supply chain actor publishes verifiable product data behind identifiers it already controls. The GS1 Digital Link (`/01/{gtin}/10/{lot}/21/{serial}`) doubles as the UNTP Identity Resolver URL (ISO/IEC 18975 structured path, no query parameters).
 
 The implementation follows the protocol concepts and wire formats named below; its compatibility is defined by the code and tests, not by a claimed UNTP release version. Consult the [UNTP architecture specification](https://untp.unece.org/docs/specification/Architecture) before changing interoperable payloads.
 
 ## Endpoints
 
-All endpoints live under the public GS1 Digital Link path registered for a completed stream instance:
+All endpoints live under the Digital Link of an issued Passport:
 
 | Request | Response |
 | --- | --- |
-| `GET /01/{gtin}/10/{lot}/21/{serial}` | HTML DPP landing page (default link — works for any human scanner) |
+| `GET /01/{gtin}/10/{lot}/21/{serial}` | HTML Passport page (default link, works for any human scanner) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?format=json` or `Accept: application/json` | UNTP **Digital Product Passport** credential (W3C VC 2.0 envelope, `DigitalProductPassport` type) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=linkset` (or `all`, or `Accept: application/linkset+json`) | Full **Identity Resolver linkset** (RFC 9264, `application/linkset+json`) |
-| `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=dpp\|dte\|pip` | Linkset filtered to one relation (GS1 resolver convention, UNTP IDR-07) |
-| `GET /01/{gtin}/10/{lot}/21/{serial}/events` | UNTP **Digital Traceability Event** credential — one `ModifyEvent` per completed substep |
-| `GET /01/{gtin}/10/{lot}/21/{serial}/attachment/{id}/file` | Public attachment download (unchanged; referenced as event `relatedDocument` links) |
+| `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=dpp\|pip` | Linkset filtered to one relation (GS1 resolver convention, UNTP IDR-07) |
+| `GET /01/{gtin}/10/{lot}/21/{serial}/chain` | The Passports it was made from, or used in, as JSON. Attesta's own format, not UNTP: see [Passport trace](architecture.md#passport-trace) |
 
-Unknown `linkType` values return 404. Unknown GTIN/lot/serial return 404 at every layer (resolver workflow: no data for the identifier).
+An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 
 ## UNTP components → Attesta mapping
 
 | UNTP component | Attesta implementation |
-| --- | --- | --- |
-| **DPP** (Digital Product Passport) | Credential subject is a `Product` identified by the GS1 Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name/description/issuer come from `workflow.yaml` `dpp.productName` / `dpp.productDescription` / `dpp.ownerName` (falling back to workflow name/description). `relatedDocument` links the DTE events endpoint for Stream Passports; Org Passports instead carry one `relatedDocument` of type `dpp` per upstream input Passport and no events link. `characteristics` carries workflow key, process id, and the GS1 element string `(01)…(10)…(21)…`. |
-| **DTE** (Digital Traceability Events) | Every completed workflow substep becomes one `ModifyEvent` (checkpoint observation, product identity retained): `eventDate` = substep `DoneAt`, `activityType` = substep id/title under the workflow scheme, `relatedParty` = completing actor (role + party URI), `relatedDocument` = the substep's attachments via their public digital-link download URLs, `disposition` = `active`. Incomplete substeps are not events. |
-| **IDR** (Identity Resolver) | The GS1 Digital Link path resolves to an RFC 9264 linkset with `dpp` (credential JSON), `dte` (events JSON), and `pip` (HTML landing page) relations. Org Passports omit `dte`, since they have no events endpoint. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
-| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope (`@context`: W3C credentials/v2 + UNTP vocabulary, `type: [DigitalProductPassport | DigitalTraceabilityEvent, VerifiableCredential]`, `issuer`, `validFrom` = DPP generation time). **Issued unsigned** — see Limitations. |
-| **Rendering** ("any maturity") | The HTML DPP page is the human rendering; a "UNTP & machine links" section lists the linkset, credential, and events URLs. |
+| --- | --- |
+| **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)). `characteristics` carries the Organization, the subject id, the Config version, the frozen snapshot and the GS1 element string `(01)…(10)…(21)…`. |
+| **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (credential JSON) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
+| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP vocabulary, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is the address of the deployment with the Organization slug as name, and `validFrom` is the time of issue. **Issued unsigned**, see below. |
+| **Rendering** ("any maturity") | The HTML Passport page is the human rendering; a "UNTP & machine links" section lists the linkset and credential URLs. |
 
-## Deferred UNTP components (pilot scope)
+## UNTP components not implemented
 
-- **VC proofs** — credentials are not signed (no W3C VC `proof` block). Payload integrity is instead anchored by the existing per-substep SHA-256 notarizations and merkle root (HTML page "Integrity" section, notarized export). Signing (DIA + key management) is the main gap before production.
-- **DIA** (Digital Identity Anchor) — issuers are identified by deployment origin URL + `dpp.ownerName`, not by a DID linked to a register.
-- **DCC** (Conformity Credential) — no third-party assessment data exists in the demo; no `dcc` linkset relation is emitted.
-- **DFR** (Digital Facility Record) — no facility registry in the demo.
-- **DAC** (Decentralised Access Control) — all DPP/DTE data is public-by-link, matching the existing public attachment behavior. No encrypted targets.
-- **DPP claims / material provenance / dimensions / classification** — the demo workflow has no data for them; all are optional in the UNTP schema.
+- **VC proofs**: credentials are not signed (no W3C VC `proof` block), so Attesta offers no proof that a Passport was not changed. Signing is the main gap before production.
+- **DTE** (Digital Traceability Events): no events are published, and the linkset has no `dte` relation.
+- **DIA** (Digital Identity Anchor): issuers are identified by deployment origin URL and Organization slug, not by a DID linked to a register.
+- **DCC** (Conformity Credential): no `dcc` linkset relation is emitted.
+- **DFR** (Digital Facility Record): there is no facility registry.
+- **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file in its snapshot is only a reference; the file itself stays private to the Organization ([ADR-0027](adr/0027-org-task-form-files.md)).
+- **DPP claims, material provenance, dimensions, classification**: not emitted; all are optional in the UNTP schema.
 
 ## Absolute URLs
 
@@ -44,7 +43,8 @@ Credentials and linksets must carry absolute URIs. They are derived per request 
 
 ## Code
 
-- `server/cmd/server/untp.go` — credential/linkset builders + events handler.
-- `server/cmd/server/dpp.go` — `parseDigitalLinkEventsPath` (path parser).
-- `server/cmd/server/main.go` — `handleDigitalLinkDPP` dispatch: `linkType` param → linkset, `Accept: application/linkset+json` → linkset, `Accept: application/json` / `?format=json` → DPP credential, else HTML.
-- `server/templates/pages/dpp.html` + `web/src/styles/pages/dpp.css` — machine-links section.
+- `server/internal/untp/`: Digital Link paths, credential and linkset formats.
+- `server/internal/org/dpp_credential.go`: maps a Passport record to the credential.
+- `server/cmd/server/main.go`: `handleDigitalLinkDPP` finds the Passport.
+- `server/cmd/server/org_dpp.go`: picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML) and serves `/chain`.
+- `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.
