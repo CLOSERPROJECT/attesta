@@ -17,6 +17,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
@@ -373,13 +374,10 @@ hx GET | /my/organization%2Fprofile                 | login      | verify       
 rest   | /my/organization%2Fprofile                 | login      | verify       | 405     | 405                          | 405                          | 405       | 405            |
 GET    | /my/organization/logo/a%2Fb                | login      | verify       | 403     | 403                          | 404                          | 404       | 403            |
 rest   | /my/organization/logo/a%2Fb                | login      | verify       | 403     | 403                          | 405                          | 405       | 403            |
-GET    | /admin/organizations/logo%2Facme-logo      | login      | verify       | 403     | 403                          | 403                          | 403       | in             | image/png "acme-logo"
-rest   | /admin/organizations/logo%2Facme-logo      | login      | verify       | 403     | 403                          | 403                          | 403       | 405            |
+any    | /admin/organizations/logo%2Facme-logo      | login      | verify       | 403     | 403                          | 403                          | 403       | 404            |
 GET    | /admin/organizations/logo/a%2Fb            | login      | verify       | 403     | 403                          | 403                          | 403       | 404            |
 rest   | /admin/organizations/logo/a%2Fb            | login      | verify       | 403     | 403                          | 403                          | 403       | 405            |
-GET    | /admin/streams/org/acme%2Facme-stage       | login      | verify       | 403     | 403                          | 403                          | 403       | in             | page ">Acme stage<"
-hx GET | /admin/streams/org/acme%2Facme-stage       | login      | verify       | 403     | 403                          | 403                          | 403       | in             | part "stream-dashboard-results"
-rest   | /admin/streams/org/acme%2Facme-stage       | login      | verify       | 403     | 403                          | 403                          | 403       | 405            |
+any    | /admin/streams/org/acme%2Facme-stage       | login      | verify       | 403     | 403                          | 403                          | 403       | 404            |
 `},
 }
 
@@ -514,6 +512,7 @@ func rowFor(rows []routeRow, method string) (routeRow, error) {
 
 type routesApp struct {
 	http.Handler
+	rows     []router.Route
 	sessions map[string]string // by visitor
 	file     string            // the id of a file that item-1 shows
 }
@@ -786,7 +785,7 @@ func appUnderTest(t *testing.T) routesApp {
 		}
 	}
 	t.Chdir(filepath.Join(root, "server"))
-	return routesApp{Handler: server.newMux(), sessions: sessions, file: upload.ID}
+	return routesApp{Handler: server.newMux(), rows: server.routes(), sessions: sessions, file: upload.ID}
 }
 
 const routesStageYAML = `

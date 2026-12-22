@@ -50,11 +50,7 @@ type PublishedStreamFactsView struct {
 	IssuesPassports bool
 }
 
-func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
+func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 	view := struct {
 		PageBase
 		Streams PublicHomeStreamsView
@@ -69,11 +65,7 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handlePublicStreamsPartial(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	view, err := s.publicHomeStreams(r)
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")

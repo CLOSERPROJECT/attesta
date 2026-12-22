@@ -60,11 +60,7 @@ func writeLocaleCookie(w http.ResponseWriter, r *http.Request, lang string) {
 	})
 }
 
-func (s *Server) handleLocale(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+func (s sitePages) SetLanguage(w http.ResponseWriter, r *http.Request) {
 	next := safeNextPath(r, "/")
 	if lang, ok := supportedLocale(r.URL.Query().Get("lang")); ok {
 		writeLocaleCookie(w, r, lang)

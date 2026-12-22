@@ -25,14 +25,7 @@ func appBuildDir() string {
 	return filepath.Join("..", "app", "build")
 }
 
-func (s *Server) handleAppSPA(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if _, _, ok := s.requireVerifiedPage(w, r); !ok {
-		return
-	}
+func (s *Server) appSPA(w http.ResponseWriter, r *http.Request, _ Verified) {
 	if s.appDevServer != "" {
 		s.proxyAppDev(w, r)
 		return

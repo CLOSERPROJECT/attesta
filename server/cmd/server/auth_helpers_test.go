@@ -285,7 +285,7 @@ func TestRequireOrgAdmin(t *testing.T) {
 	})
 }
 
-func TestRequirePlatformAdmin(t *testing.T) {
+func TestPlatformAdminGuard(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
@@ -299,38 +299,45 @@ func TestRequirePlatformAdmin(t *testing.T) {
 	}
 
 	t.Run("unauthenticated redirects", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		rec := httptest.NewRecorder()
-		if _, ok := server.requirePlatformAdmin(rec, req); ok {
-			t.Fatal("expected requirePlatformAdmin to fail")
-		}
-		if rec.Code != http.StatusSeeOther {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+		server.newMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?next=%2Fadmin" {
+			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 
 	t.Run("platform admin allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		user, ok := server.requirePlatformAdmin(rec, req)
-		if !ok {
-			t.Fatal("expected requirePlatformAdmin to allow platform admin")
-		}
-		if user == nil || !user.IsPlatformAdmin {
-			t.Fatalf("user = %#v", user)
+		server.newMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/organizations" {
+			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 
 	t.Run("non platform admin forbidden", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 		rec := httptest.NewRecorder()
-		if _, ok := server.requirePlatformAdmin(rec, req); ok {
-			t.Fatal("expected requirePlatformAdmin to reject non-platform admin")
-		}
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("nobody while Cerbos does not answer", func(t *testing.T) {
+		down := *server
+		down.authorizer = fakeAuthorizer{accessDecide: func(*AccountUser, string, string, map[string]interface{}, string) (bool, error) {
+			return true, errors.New("down")
+		}}
+		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		down.newMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadGateway {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
 		}
 	})
 }

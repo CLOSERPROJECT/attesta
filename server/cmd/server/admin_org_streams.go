@@ -7,66 +7,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
-	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/streams"), "/")
-	if rest == "" {
-		http.NotFound(w, r)
-		return
-	}
-	parts := strings.Split(rest, "/")
-	switch strings.TrimSpace(parts[0]) {
-	case "org":
-		s.handleAdminOrgStreamRoutes(w, r, admin, parts[1:])
-	case "calculated":
-		s.handleAdminCalculatedStream(w, r, admin, parts[1:])
-	default:
-		http.NotFound(w, r)
-	}
-}
-
-func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, admin *AccountUser, parts []string) {
-	if len(parts) < 2 {
-		http.NotFound(w, r)
-		return
-	}
-	orgSlug := strings.TrimSpace(parts[0])
-	streamKey := strings.TrimSpace(parts[1])
-	if orgSlug == "" || streamKey == "" {
-		http.NotFound(w, r)
-		return
-	}
-	tail := parts[2:]
-	switch {
-	case len(tail) == 0 || (len(tail) == 1 && tail[0] == ""):
-		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		s.handleAdminOrgStreamList(w, r, admin, orgSlug, streamKey)
-		return
-	case len(tail) == 1 || (len(tail) == 2 && tail[1] == ""):
-		instanceID := strings.TrimSpace(tail[0])
-		if instanceID == "" {
-			http.NotFound(w, r)
-			return
-		}
-		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		s.handleAdminOrgStreamInstance(w, r, admin, orgSlug, streamKey, instanceID)
-		return
-	default:
-		// Platform Admin only reads.
-		http.NotFound(w, r)
-	}
-}
-
-func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request, admin *AccountUser, orgSlug, streamKey string) {
+func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
@@ -79,7 +21,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 		return
 	}
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
-	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, orgWorkflowHomeOptions{
+	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, visitor.User, streamKey, cfg, orgWorkflowHomeOptions{
 		Scope:           scope,
 		PathBase:        pathBase,
 		Present:         adminOrgStreamPageMode(orgSlug, streamKey, pathBase),
@@ -95,7 +37,9 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 	s.renderStreamDashboard(w, r, view)
 }
 
-func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Request, admin *AccountUser, orgSlug, streamKey, instanceID string) {
+func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
+	instanceID := strings.TrimSpace(r.PathValue("instance"))
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
@@ -112,7 +56,7 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 		return
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
-	view := s.buildAdminOrgInstancePageView(r, admin, orgSlug, streamKey, instanceID, orgCfg, domain, cfg)
+	view := s.buildAdminOrgInstancePageView(r, visitor.User, orgSlug, streamKey, instanceID, orgCfg, domain, cfg)
 	if err := s.render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}

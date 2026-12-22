@@ -1,0 +1,117 @@
+package main
+
+import (
+	"net/http"
+	"slices"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+)
+
+// routeTable is every address the server answers, and who gets in.
+//
+// Addresses are written as for http.ServeMux: one that ends in "/" also takes everything
+// below it, {$} takes that away again, and the most precise address wins. A row without a
+// method takes any. A wrong method is refused after the visitor is.
+func routeTable(is Guards, on pages) []router.Route {
+	return slices.Concat(
+		openToAll(is, on),
+		signingIn(is, on),
+		myOrganization(is, on),
+		platformAdmin(is, on),
+		orgApp(is, on),
+	)
+}
+
+func openToAll(is Guards, on pages) []router.Route {
+	return []router.Route{
+		is.Anyone("/{$}", on.public.Home),
+		is.Anyone("GET /streams/public", on.public.StreamList),
+		is.Anyone("GET /streams/{key}", on.public.Stream),
+		is.Anyone("GET /streams/{key}/{$}", on.public.Stream),
+		is.Anyone("GET /streams/", nothingHere),
+		is.Anyone("GET /organization/logo/{slug...}", on.organization.PublicLogo),
+
+		// The address on a product: /01/{gtin}/10/{lot}/21/{serial}. With /chain at the end,
+		// what it was made from or what it went into.
+		is.ChecksItself("anyone; what the product went into: only members of the Organization that issued the Passport, and the Platform Admin",
+			"/01/", on.public.Passport),
+
+		is.Anyone("GET /locale", on.site.SetLanguage),
+		is.Anyone("/docs", apiDocs),
+		is.Anyone("/docs/", apiDocs),
+		is.Anyone("/static/", assets),
+		is.Anyone("/", nothingHere),
+	}
+}
+
+func signingIn(is Guards, on pages) []router.Route {
+	return []router.Route{
+		is.Anyone("GET /login", on.account.LoginForm),
+		is.Anyone("POST /login", on.account.Login),
+		is.AnyoneWhileSignupIsOpen("GET /signup", on.account.SignupForm),
+		is.AnyoneWhileSignupIsOpen("POST /signup", on.account.Signup),
+		is.Anyone("POST /logout", on.account.Logout),
+
+		is.Unverified("GET /verify", on.account.WaitForEmail),
+		is.Unverified("POST /verify", on.account.SendEmailAgain),
+		is.ChecksItself("anyone with the link from the verification email", "GET /verify/confirm", on.account.ConfirmEmail),
+
+		is.Anyone("GET /reset", on.account.ResetForm),
+		is.Anyone("POST /reset", on.account.AskReset),
+		is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
+			"/reset/confirm", on.account.SetPassword),
+
+		is.ChecksItself("/invite/accept…: anyone with a valid invitation link; /invite/password…: anyone signed in",
+			"/invite/", on.account.Invite),
+	}
+}
+
+func myOrganization(is Guards, on pages) []router.Route {
+	return []router.Route{
+		is.Verified("/my", on.stages.Home),
+		router.Only("signed in, email verified; each address below it asks for more", is.Verified("/my/", on.stages.BelowMy)),
+	}
+}
+
+func platformAdmin(is Guards, on pages) []router.Route {
+	rows := router.WithSlash(
+		is.PlatformAdmin("GET /admin", on.admin.Landing),
+		is.PlatformAdmin("GET /admin/organizations", on.admin.Organizations),
+		is.PlatformAdmin("POST /admin/organizations", on.admin.ChangeOrganizations),
+		is.PlatformAdmin("GET /admin/streams/calculated/{stream}", on.admin.Stream),
+		is.PlatformAdmin("POST /admin/streams/calculated/{stream}", on.admin.ChangeStream),
+		is.PlatformAdmin("GET /admin/streams/org/{org}/{stage}", on.stages.ReadOnlyStage),
+		is.PlatformAdmin("GET /admin/streams/org/{org}/{stage}/{instance}", on.stages.ReadOnlyInstance),
+		is.PlatformAdmin("POST /admin/categories/{category}/subcategories", on.admin.ChangeSubcategories),
+	)
+	return append(rows,
+		is.PlatformAdmin("GET /admin/organizations/logo/{file...}", on.admin.Logo),
+		is.PlatformAdmin("GET /admin/stages", on.admin.Stages),
+		is.PlatformAdmin("GET /admin/streams", on.admin.Streams),
+		is.PlatformAdmin("GET /admin/categories", on.admin.Categories),
+		is.PlatformAdmin("POST /admin/categories", on.admin.ChangeCategories),
+
+		is.PlatformAdmin("/admin/organizations/", nothingToRun),
+		is.PlatformAdmin("/admin/organizations/logo", nothingToRun),
+		is.PlatformAdmin("/admin/streams/", nothingToRun),
+		is.PlatformAdmin("/admin/categories/", nothingToRun),
+	)
+}
+
+func orgApp(is Guards, on pages) []router.Route {
+	return []router.Route{
+		// One empty shell for every verified visitor. What it shows comes from /api/org.
+		router.MethodFirst(is.Verified("GET,HEAD /app", on.app)),
+		router.MethodFirst(is.Verified("GET,HEAD /app/", on.app)),
+
+		// The addresses below it are listed in internal/org/http.go.
+		is.ChecksItself("verified members, for their own Organization; the Platform Admin reads any; sending work also needs a role the Task asks for",
+			"/api/org/", on.orgAPI.ServeHTTP),
+	}
+}
+
+func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
+
+func nothingToRun(w http.ResponseWriter, r *http.Request, _ PlatformAdmin) { http.NotFound(w, r) }
+
+var assets = http.StripPrefix("/static/", http.FileServer(http.Dir("../web/dist"))).ServeHTTP

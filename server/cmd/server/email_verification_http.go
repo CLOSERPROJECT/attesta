@@ -8,49 +8,34 @@ import (
 	"time"
 )
 
-func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.Request) {
-	user, session, ok := s.requireAuthenticatedPage(w, r)
-	if !ok {
-		return
-	}
-	if s.emailVerificationService().AllowsAppAccess(*user) {
-		http.Redirect(w, r, s.verifiedLandingPath(user, ""), http.StatusSeeOther)
-		return
-	}
-
-	switch r.Method {
-	case http.MethodGet:
-		s.renderEmailVerificationWaiting(w, r, user, s.flashCodeFromURL(r, "notice"), "")
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
-			return
-		}
-		if session == nil || strings.TrimSpace(session.Secret) == "" {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		if s.emailVerificationResendTooSoon(r) {
-			s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
-			return
-		}
-		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
-			logRequestError(r, err, "failed to resend email verification for %s", user.Email)
-			s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
-			return
-		}
-		s.setEmailVerificationResendCookie(w, r)
-		http.Redirect(w, r, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), http.StatusSeeOther)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
+func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+	s.renderEmailVerificationWaiting(w, r, visitor.User, s.flashCodeFromURL(r, "notice"), "")
 }
 
-func (s *Server) handleEmailVerificationConfirm(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
+	user, session := visitor.User, visitor.Session
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
 		return
 	}
+	if session == nil || strings.TrimSpace(session.Secret) == "" {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if s.emailVerificationResendTooSoon(r) {
+		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
+		return
+	}
+	if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
+		logRequestError(r, err, "failed to resend email verification for %s", user.Email)
+		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
+		return
+	}
+	s.setEmailVerificationResendCookie(w, r)
+	http.Redirect(w, r, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), http.StatusSeeOther)
+}
+
+func (s accountPages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 	if s.identity == nil {
 		http.NotFound(w, r)
 		return

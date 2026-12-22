@@ -12,42 +12,23 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-func (s *Server) handleAdminStreams(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load platform admin streams")
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		PageBase:    s.pageBaseForUser(r, admin, "platform_admin_body", ""),
+		PageBase:    s.pageBaseForUser(r, visitor.User, "platform_admin_body", ""),
 		ActivePanel: "streams",
 		Streams:     pages.list(),
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("streams"),
 	})
 }
 
-func (s *Server) handleAdminCalculatedStream(w http.ResponseWriter, r *http.Request, admin *AccountUser, parts []string) {
-	if len(parts) != 1 || parts[0] == "" {
-		http.NotFound(w, r)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		locale, _ := supportedLocale(r.URL.Query().Get("lang"))
-		s.renderAdminStream(w, r, admin, parts[0], http.StatusOK, adminStreamForm{locale: locale}, Message{})
-	case http.MethodPost:
-		s.postAdminStream(w, r, admin, parts[0])
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
+func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	locale, _ := supportedLocale(r.URL.Query().Get("lang"))
+	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, Message{})
 }
 
 func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
@@ -130,7 +111,8 @@ func (f adminStreamForm) over(saved streams.Text) streams.Text {
 	return text
 }
 
-func (s *Server) postAdminStream(w http.ResponseWriter, r *http.Request, admin *AccountUser, ref string) {
+func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	admin, ref := visitor.User, r.PathValue("stream")
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return

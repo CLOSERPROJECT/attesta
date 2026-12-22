@@ -50,15 +50,11 @@ type PublicProductView struct {
 	IssuedAtISO  string
 }
 
-// handlePublicStream answers the same for a draft as for an address that never
-// existed, so that nobody can find out about it.
-func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+// Stream answers the same for a draft as for an address that never existed, so that
+// nobody can find out about it.
+func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	s.ensureOrgStores()
-	slug := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/streams/"), "/")
+	slug := r.PathValue("key")
 	stream, err := s.streams.PublishedBySlug(r.Context(), slug)
 	if errors.Is(err, streams.ErrNotFound) {
 		http.NotFound(w, r)

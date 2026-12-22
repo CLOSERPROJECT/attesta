@@ -45,6 +45,6 @@ Credentials and linksets must carry absolute URIs. They are derived per request 
 
 - `server/internal/untp/`: Digital Link paths, credential and linkset formats.
 - `server/internal/org/dpp_credential.go`: maps a Passport record to the credential.
-- `server/cmd/server/main.go`: `handleDigitalLinkDPP` finds the Passport.
+- `server/cmd/server/main.go`: `Passport` finds the Passport.
 - `server/cmd/server/org_dpp.go`: picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML) and serves `/chain`.
 - `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.

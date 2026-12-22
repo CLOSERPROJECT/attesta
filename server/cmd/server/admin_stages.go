@@ -10,16 +10,8 @@ const (
 	platformStagesResultsTargetID = "platform-admin-stage-results"
 )
 
-func (s *Server) handleAdminStages(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	s.renderStagesCatalog(w, r, admin)
+func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	s.renderStagesCatalog(w, r, visitor.User)
 }
 
 func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {

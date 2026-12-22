@@ -1168,16 +1168,8 @@ func organizationInitials(name string) string {
 	return strings.ToUpper(string(runes[:2]))
 }
 
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimSpace(r.URL.Path)
-	if path != appHomePath && path != appHomePath+"/" {
-		http.NotFound(w, r)
-		return
-	}
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
+func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
 	if s.enforceAuth && !user.IsPlatformAdmin {
 		if landing := s.verifiedLandingPath(user, ""); landing != appHomePath {
 			http.Redirect(w, r, pathWithNotice(landing, requestNotice(r)), http.StatusSeeOther)
@@ -1239,7 +1231,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	var pendingOrgCreation []PlatformAdminOrgCreationRequestRow
 	if user.IsPlatformAdmin {
-		pendingOrgCreation = platformAdminOrgCreationRequestRows(r.Context(), s)
+		pendingOrgCreation = platformAdminOrgCreationRequestRows(r.Context(), s.Server)
 	}
 	yourTurnBand := buildMyHomeYourTurnBand(pendingStreams, 1)
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
@@ -1268,14 +1260,11 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleMyRoutes(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := s.requireVerifiedPage(w, r); !ok {
-		return
-	}
+func (s stagePages) BelowMy(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/my"), "/")
 	switch {
 	case rest == "":
-		s.handleHome(w, cloneRequestWithPath(r, appHomePath))
+		s.Home(w, cloneRequestWithPath(r, appHomePath), visitor)
 		return
 	case rest == "streams" || strings.HasPrefix(rest, "streams/"):
 		s.handleStreamRoutes(w, cloneRequestWithPath(r, "/"+rest))
@@ -1352,7 +1341,7 @@ const swaggerUIPage = `<!doctype html>
 </body>
 </html>`
 
-func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
+func apiDocs(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/docs":
 		http.Redirect(w, r, "/docs/", http.StatusMovedPermanently)
@@ -1362,51 +1351,14 @@ func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, swaggerUIPage)
 		return
 	case "/docs/openapi3.json":
-		s.serveOpenAPIFile(w, r, "openapi3.json", "application/json; charset=utf-8")
+		serveOpenAPIFile(w, r, "openapi3.json", "application/json; charset=utf-8")
 		return
 	case "/docs/openapi3.yaml":
-		s.serveOpenAPIFile(w, r, "openapi3.yaml", "application/yaml; charset=utf-8")
+		serveOpenAPIFile(w, r, "openapi3.yaml", "application/yaml; charset=utf-8")
 		return
 	default:
 		http.NotFound(w, r)
 	}
-}
-
-func (s *Server) newMux() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../web/dist"))))
-	mux.HandleFunc("/docs", s.handleDocs)
-	mux.HandleFunc("/docs/", s.handleDocs)
-	// One prefix so new org.API.ServeHTTP leaves do not need a second mux.Handle (#445).
-	mux.Handle("/api/org/", s.orgAPI())
-	mux.HandleFunc("/01/", s.handleDigitalLinkDPP)
-	mux.HandleFunc("/locale", s.handleLocale)
-	mux.HandleFunc("/login", s.handleLogin)
-	mux.HandleFunc("/signup", s.handleSignup)
-	mux.HandleFunc("/logout", s.handleLogout)
-	mux.HandleFunc("/verify", s.handleEmailVerificationWaiting)
-	mux.HandleFunc("/verify/confirm", s.handleEmailVerificationConfirm)
-	mux.HandleFunc("/admin", s.handleAdminRoot)
-	mux.HandleFunc("/admin/{$}", s.handleAdminRoot)
-	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
-	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
-	mux.HandleFunc("/admin/stages", s.handleAdminStages)
-	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
-	mux.HandleFunc("/admin/streams/", s.handleAdminStreamRoutes)
-	mux.HandleFunc("/admin/categories", s.handleAdminCategories)
-	mux.HandleFunc("/admin/categories/", s.handleAdminCategoriesPath)
-	mux.HandleFunc("/invite/", s.handleInvite)
-	mux.HandleFunc("/reset", s.handleResetRequest)
-	mux.HandleFunc("/reset/", s.handleResetSet)
-	mux.HandleFunc("/app", s.handleAppSPA)
-	mux.HandleFunc("/app/", s.handleAppSPA)
-	mux.HandleFunc("/organization/logo/", s.handleOrganizationLogo)
-	mux.HandleFunc("/streams/public", s.handlePublicStreamsPartial)
-	mux.HandleFunc("/streams/", s.handlePublicStream)
-	mux.HandleFunc("/my", s.handleHome)
-	mux.HandleFunc("/my/", s.handleMyRoutes)
-	mux.HandleFunc("/", s.handlePublicHome)
-	return mux
 }
 
 func openAPIDocCandidates(filename string) []string {
@@ -1502,7 +1454,7 @@ func rewriteOpenAPIServers(data []byte, filename, origin string) ([]byte, error)
 	}
 }
 
-func (s *Server) serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentType string) {
+func serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentType string) {
 	var foundPath string
 	for _, candidate := range openAPIDocCandidates(filename) {
 		if _, err := os.Stat(candidate); err == nil {
@@ -1548,80 +1500,50 @@ func (s *Server) writeSessionCookie(w http.ResponseWriter, r *http.Request, sess
 	return nil
 }
 
-func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		if s.enforceAuth {
-			if user, _, err := s.currentUser(r); err == nil {
-				if s.redirectIfUnverifiedPage(w, r, *user) {
-					return
-				}
-				http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
+	if s.enforceAuth {
+		if user, _, err := s.currentUser(r); err == nil {
+			if s.redirectIfUnverifiedPage(w, r, *user) {
 				return
 			}
+			http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+			return
 		}
-		view := LoginView{
-			PageBase:     s.pageBase(r, "login_body", ""),
-			Next:         safeNextPath(r, appHomePath),
-			Confirmation: s.flashCodeFromURL(r, "notice"),
-			ShowSignup:   anyoneCanCreateAccount(),
-		}
-		if err := s.render(w, r, "login.html", view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
+	}
+	view := LoginView{
+		PageBase:     s.pageBase(r, "login_body", ""),
+		Next:         safeNextPath(r, appHomePath),
+		Confirmation: s.flashCodeFromURL(r, "notice"),
+		ShowSignup:   anyoneCanCreateAccount(),
+	}
+	if err := s.render(w, r, "login.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse login form")
 		return
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse login form")
-			return
+	}
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	password := strings.TrimSpace(r.FormValue("password"))
+	next := safeNextPath(r, appHomePath)
+	if err := s.verifyTurnstile(r); err != nil {
+		logRequestError(r, err, "failed to verify login turnstile response")
+		view := LoginView{
+			PageBase:   s.pageBase(r, "login_body", ""),
+			Email:      email,
+			Next:       next,
+			ErrorKey:   "login_error_verification_failed",
+			ShowSignup: anyoneCanCreateAccount(),
 		}
-		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-		password := strings.TrimSpace(r.FormValue("password"))
-		next := safeNextPath(r, appHomePath)
-		if err := s.verifyTurnstile(r); err != nil {
-			logRequestError(r, err, "failed to verify login turnstile response")
-			view := LoginView{
-				PageBase:   s.pageBase(r, "login_body", ""),
-				Email:      email,
-				Next:       next,
-				ErrorKey:   "login_error_verification_failed",
-				ShowSignup: anyoneCanCreateAccount(),
-			}
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "login.html", view)
-			return
-		}
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "login.html", view)
+		return
+	}
 
-		if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
-			if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
-				view := LoginView{
-					PageBase:   s.pageBase(r, "login_body", ""),
-					Email:      email,
-					Next:       next,
-					ErrorKey:   "login_error_invalid_credentials",
-					ShowSignup: anyoneCanCreateAccount(),
-				}
-				_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
-				return
-			}
-			session, _, ok := s.platformAdminSession()
-			if !ok {
-				http.Error(w, "login failed", http.StatusInternalServerError)
-				return
-			}
-			if err := s.writeSessionCookie(w, r, *session); err != nil {
-				logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to write platform admin session cookie")
-				return
-			}
-			http.Redirect(w, r, next, http.StatusSeeOther)
-			return
-		}
-
-		if s.identity == nil {
-			http.Error(w, "login unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
-		if isLoginCredentialError(err) {
+	if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
+		if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 			view := LoginView{
 				PageBase:   s.pageBase(r, "login_body", ""),
 				Email:      email,
@@ -1632,141 +1554,153 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 			return
 		}
-		if err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to create email/password session for %s", email)
+		session, _, ok := s.platformAdminSession()
+		if !ok {
+			http.Error(w, "login failed", http.StatusInternalServerError)
 			return
 		}
-		if err := s.writeSessionCookie(w, r, session); err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to write session cookie for %s", email)
+		if err := s.writeSessionCookie(w, r, *session); err != nil {
+			logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to write platform admin session cookie")
 			return
 		}
-		redirectTarget := next
-		if identityUser, userErr := s.identity.GetCurrentUser(r.Context(), session.Secret); userErr == nil {
-			redirectTarget = s.verifiedLandingPath(s.accountUserFromIdentity(r.Context(), identityUser), next)
-		}
-		http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
+		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+
+	if s.identity == nil {
+		http.Error(w, "login unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
+	if isLoginCredentialError(err) {
+		view := LoginView{
+			PageBase:   s.pageBase(r, "login_body", ""),
+			Email:      email,
+			Next:       next,
+			ErrorKey:   "login_error_invalid_credentials",
+			ShowSignup: anyoneCanCreateAccount(),
+		}
+		_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
+		return
+	}
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to create email/password session for %s", email)
+		return
+	}
+	if err := s.writeSessionCookie(w, r, session); err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "login failed", err, "failed to write session cookie for %s", email)
+		return
+	}
+	redirectTarget := next
+	if identityUser, userErr := s.identity.GetCurrentUser(r.Context(), session.Secret); userErr == nil {
+		redirectTarget = s.verifiedLandingPath(s.accountUserFromIdentity(r.Context(), identityUser), next)
+	}
+	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
 }
 
-func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
-	if !anyoneCanCreateAccount() {
-		http.NotFound(w, r)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		if s.enforceAuth {
-			if user, _, err := s.currentUser(r); err == nil {
-				if s.redirectIfUnverifiedPage(w, r, *user) {
-					return
-				}
-				http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
+	if s.enforceAuth {
+		if user, _, err := s.currentUser(r); err == nil {
+			if s.redirectIfUnverifiedPage(w, r, *user) {
 				return
 			}
-		}
-		view := SignupView{PageBase: s.pageBase(r, "signup_body", "")}
-		if err := s.render(w, r, "signup.html", view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse signup form")
+			http.Redirect(w, r, appHomePath, http.StatusSeeOther)
 			return
 		}
-		if s.identity == nil {
-			http.Error(w, "signup unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-		name := strings.TrimSpace(r.FormValue("name"))
-		password := strings.TrimSpace(r.FormValue("password"))
-		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
-		if name == "" {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", ""),
-				Email:    email,
-				Name:     name,
-				ErrorKey: "signup_error_name_required",
-			})
-			return
-		}
-		if len(name) > 128 {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", ""),
-				Email:    email,
-				Name:     name,
-				ErrorKey: "signup_error_name_too_long",
-			})
-			return
-		}
-		if password != confirmPassword {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", ""),
-				Email:    email,
-				Name:     name,
-				ErrorKey: "signup_error_password_mismatch",
-			})
-			return
-		}
-		if err := validatePassword(password); err != nil {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", ""),
-				Email:    email,
-				Name:     name,
-				ErrorKey: passwordPolicyErrorKey(err),
-			})
-			return
-		}
-		if err := s.verifyTurnstile(r); err != nil {
-			logRequestError(r, err, "failed to verify signup turnstile response")
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", ""),
-				Email:    email,
-				Name:     name,
-				ErrorKey: "signup_error_verification_failed",
-			})
-			return
-		}
-		if _, err := s.identity.CreateAccount(r.Context(), email, password, name); err != nil && !errors.Is(err, ErrIdentityUnauthorized) {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create account for %s", email)
-			return
-		}
-		session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
-		if err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create session after signup for %s", email)
-			return
-		}
-		if err := s.writeSessionCookie(w, r, session); err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to write signup session cookie for %s", email)
-			return
-		}
-		if _, err := s.identity.GetCurrentUser(r.Context(), session.Secret); err != nil {
-			logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to load signed up user %s", email)
-			return
-		}
-		redirectTarget := emailVerificationPath()
-		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
-			logRequestError(r, err, "failed to start email verification after signup for %s", email)
-			redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
-		} else {
-			s.setEmailVerificationResendCookie(w, r)
-		}
-		http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
-		return
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+	view := SignupView{PageBase: s.pageBase(r, "signup_body", "")}
+	if err := s.render(w, r, "signup.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse signup form")
 		return
 	}
+	if s.identity == nil {
+		http.Error(w, "signup unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	name := strings.TrimSpace(r.FormValue("name"))
+	password := strings.TrimSpace(r.FormValue("password"))
+	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
+	if name == "" {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.pageBase(r, "signup_body", ""),
+			Email:    email,
+			Name:     name,
+			ErrorKey: "signup_error_name_required",
+		})
+		return
+	}
+	if len(name) > 128 {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.pageBase(r, "signup_body", ""),
+			Email:    email,
+			Name:     name,
+			ErrorKey: "signup_error_name_too_long",
+		})
+		return
+	}
+	if password != confirmPassword {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.pageBase(r, "signup_body", ""),
+			Email:    email,
+			Name:     name,
+			ErrorKey: "signup_error_password_mismatch",
+		})
+		return
+	}
+	if err := validatePassword(password); err != nil {
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.pageBase(r, "signup_body", ""),
+			Email:    email,
+			Name:     name,
+			ErrorKey: passwordPolicyErrorKey(err),
+		})
+		return
+	}
+	if err := s.verifyTurnstile(r); err != nil {
+		logRequestError(r, err, "failed to verify signup turnstile response")
+		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.pageBase(r, "signup_body", ""),
+			Email:    email,
+			Name:     name,
+			ErrorKey: "signup_error_verification_failed",
+		})
+		return
+	}
+	if _, err := s.identity.CreateAccount(r.Context(), email, password, name); err != nil && !errors.Is(err, ErrIdentityUnauthorized) {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create account for %s", email)
+		return
+	}
+	session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create session after signup for %s", email)
+		return
+	}
+	if err := s.writeSessionCookie(w, r, session); err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to write signup session cookie for %s", email)
+		return
+	}
+	if _, err := s.identity.GetCurrentUser(r.Context(), session.Secret); err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "signup failed", err, "failed to load signed up user %s", email)
+		return
+	}
+	redirectTarget := emailVerificationPath()
+	if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
+		logRequestError(r, err, "failed to start email verification after signup for %s", email)
+		redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
+	} else {
+		s.setEmailVerificationResendCookie(w, r)
+	}
+	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
+}
+
+func (s accountPages) Logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(sessionCookieName(r)); err == nil && strings.TrimSpace(cookie.Value) != "" {
 		if s.identity != nil && !isPlatformAdminSessionValue(cookie.Value) {
 			if deleteErr := s.identity.DeleteSession(r.Context(), strings.TrimSpace(cookie.Value)); deleteErr != nil {
@@ -1796,9 +1730,9 @@ func passwordPolicyErrorKey(err error) string {
 	return "auth_error_generic"
 }
 
-func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
+func (s accountPages) Invite(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/invite/accept") {
-		s.handleInviteAccept(w, r)
+		s.AcceptInvite(w, r)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/invite/password") {
@@ -1816,7 +1750,7 @@ func inviteAcceptParams(r *http.Request) (string, string, string, string) {
 		strings.TrimSpace(query.Get("secret"))
 }
 
-func (s *Server) handleInviteAccept(w http.ResponseWriter, r *http.Request) {
+func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if s.identity == nil {
 		http.NotFound(w, r)
 		return
@@ -1960,55 +1894,42 @@ func resetConfirmParams(r *http.Request) (string, string) {
 	return strings.TrimSpace(query.Get("userId")), strings.TrimSpace(query.Get("secret"))
 }
 
-func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		view := ResetRequestView{
-			PageBase:     s.pageBase(r, "reset_request_body", ""),
-			Confirmation: s.flashCodeFromURL(r, "notice"),
-		}
-		if err := s.render(w, r, "reset_request.html", view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse reset request form")
-			return
-		}
-		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+func (s accountPages) ResetForm(w http.ResponseWriter, r *http.Request) {
+	view := ResetRequestView{
+		PageBase:     s.pageBase(r, "reset_request_body", ""),
+		Confirmation: s.flashCodeFromURL(r, "notice"),
+	}
+	if err := s.render(w, r, "reset_request.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
 
-		if s.identity != nil {
-			if err := s.identity.CreateRecovery(r.Context(), email, resetRedirectURL(r)); err != nil {
-				if errors.Is(err, ErrIdentityNotFound) {
-					http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
-					return
-				}
-				logRequestError(r, err, "failed to create password recovery for %s", email)
-				_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
-					PageBase: s.pageBase(r, "reset_request_body", ""),
-					Email:    email,
-					ErrorKey: "reset_request_error_send_failed",
-				})
+func (s accountPages) AskReset(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse reset request form")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+
+	if s.identity != nil {
+		if err := s.identity.CreateRecovery(r.Context(), email, resetRedirectURL(r)); err != nil {
+			if errors.Is(err, ErrIdentityNotFound) {
+				http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 				return
 			}
+			logRequestError(r, err, "failed to create password recovery for %s", email)
+			_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
+				PageBase: s.pageBase(r, "reset_request_body", ""),
+				Email:    email,
+				ErrorKey: "reset_request_error_send_failed",
+			})
+			return
 		}
-		http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
-		return
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+	http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 }
 
-func (s *Server) handleResetSet(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/reset/confirm" {
-		s.handleResetConfirm(w, r)
-		return
-	}
-	http.NotFound(w, r)
-}
-
-func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
+func (s accountPages) SetPassword(w http.ResponseWriter, r *http.Request) {
 	if s.identity == nil {
 		http.NotFound(w, r)
 		return
@@ -2207,23 +2128,6 @@ func (s *Server) requireOrgAdmin(w http.ResponseWriter, r *http.Request) (*Accou
 	}
 	if !userHasOrganizationContext(user) {
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-		return nil, false
-	}
-	return user, true
-}
-
-func (s *Server) requirePlatformAdmin(w http.ResponseWriter, r *http.Request) (*AccountUser, bool) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return nil, false
-	}
-	allowed, err := s.canAccessPlatformAdminConsole(r.Context(), user)
-	if err != nil {
-		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for platform admin console")
-		return nil, false
-	}
-	if !allowed {
-		http.Error(w, "forbidden", http.StatusForbidden)
 		return nil, false
 	}
 	return user, true
@@ -2632,293 +2536,282 @@ func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s adminPages) Organizations(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
 	if s.identity == nil {
 		http.Error(w, "identity unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	path := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/admin/organizations"))
-	if strings.HasPrefix(path, "/logo/") {
-		s.handlePlatformAdminLogo(w, r)
+	admin := visitor.User
+	searchQuery, page := platformAdminListStateFromRequest(r)
+	confirmation := s.flashCodeFromURL(r, "confirmation")
+	if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
+		s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 		return
 	}
-	if path != "" && path != "/" {
-		http.NotFound(w, r)
+	s.renderPlatformAdmin(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+}
+
+func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	if s.identity == nil {
+		http.Error(w, "identity unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	switch r.Method {
-	case http.MethodGet:
-		searchQuery, page := platformAdminListStateFromRequest(r)
-		confirmation := s.flashCodeFromURL(r, "confirmation")
-		if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
-			s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+	admin := visitor.User
+	contentType := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			if isRequestTooLarge(err) {
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
+				return
+			}
+			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
 			return
 		}
-		s.renderPlatformAdmin(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+		if r.MultipartForm != nil {
+			defer r.MultipartForm.RemoveAll()
+		}
+	} else if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin form")
 		return
-	case http.MethodPost:
-		contentType := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
-		if strings.HasPrefix(contentType, "multipart/form-data") {
-			r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
-			if err := r.ParseMultipartForm(1 << 20); err != nil {
-				if isRequestTooLarge(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
-					return
-				}
-				logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
-				return
-			}
-			if r.MultipartForm != nil {
-				defer r.MultipartForm.RemoveAll()
-			}
-		} else if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin form")
+	}
+	searchQuery, page := platformAdminListStateFromRequest(r)
+	intent := strings.TrimSpace(r.FormValue("intent"))
+	if intent == "" {
+		intent = "create_org"
+	}
+	if intent == "invite_org_admin" {
+		orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
+		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+		if email == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		searchQuery, page := platformAdminListStateFromRequest(r)
-		intent := strings.TrimSpace(r.FormValue("intent"))
-		if intent == "" {
-			intent = "create_org"
-		}
-		if intent == "invite_org_admin" {
-			orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
-			email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-			if email == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			if orgSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			redirectURL := inviteRedirectURL(r)
-			org, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug)
-			if err != nil || org == nil {
-				if err != nil {
-					logRequestError(r, err, "failed to load organization %s for platform admin invite", orgSlug)
-				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			platformSession, err := s.ensurePlatformAdminOwnsOrganization(r.Context(), org.Slug, redirectURL)
-			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
-				return
-			}
-			defer func() {
-				_ = s.identity.DeleteSession(r.Context(), platformSession.Secret)
-			}()
-			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, *org, email, redirectURL)
-			if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
-				return
-			}
-			s.renderPlatformAdmin(w, r, admin, message, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+		if orgSlug == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		switch intent {
-		case "approve_org_creation":
-			requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
-			requestID, err := primitive.ObjectIDFromHex(requestIDHex)
+		redirectURL := inviteRedirectURL(r)
+		org, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug)
+		if err != nil || org == nil {
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
-				return
+				logRequestError(r, err, "failed to load organization %s for platform admin invite", orgSlug)
 			}
-			_, _, err = s.affiliationService().ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
-			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
-				return
-			}
-			if next := orgAdminPostRedirect(r, ""); next != "" {
-				http.Redirect(w, r, next, http.StatusSeeOther)
-				return
-			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_approved")
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 			return
-		case "reject_org_creation":
-			requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
-			requestID, err := primitive.ObjectIDFromHex(requestIDHex)
-			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			reason := strings.TrimSpace(r.FormValue("reason"))
-			_, err = s.affiliationService().RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
-			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
-				return
-			}
-			if next := orgAdminPostRedirect(r, ""); next != "" {
-				http.Redirect(w, r, next, http.StatusSeeOther)
-				return
-			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_rejected")
+		}
+		platformSession, err := s.ensurePlatformAdminOwnsOrganization(r.Context(), org.Slug, redirectURL)
+		if err != nil {
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
 			return
-		case "create_org":
-			name := strings.TrimSpace(r.FormValue("name"))
-			inviteEmail := strings.ToLower(strings.TrimSpace(r.FormValue("invite_email")))
-			if name == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			orgSlug := canonifySlug(name)
-			if existing, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug); err == nil && existing != nil {
+		}
+		defer func() {
+			_ = s.identity.DeleteSession(r.Context(), platformSession.Secret)
+		}()
+		message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, *org, email, redirectURL)
+		if errors.Is(err, errPlatformAdminInviteCrossOrg) {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		if err != nil {
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
+			return
+		}
+		s.renderPlatformAdmin(w, r, admin, message, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+		return
+	}
+	switch intent {
+	case "approve_org_creation":
+		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
+		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
+		if err != nil {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		_, _, err = s.affiliationService().ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
+		if err != nil {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
+			return
+		}
+		if next := orgAdminPostRedirect(r, ""); next != "" {
+			http.Redirect(w, r, next, http.StatusSeeOther)
+			return
+		}
+		redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_approved")
+		return
+	case "reject_org_creation":
+		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
+		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
+		if err != nil {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		reason := strings.TrimSpace(r.FormValue("reason"))
+		_, err = s.affiliationService().RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
+		if err != nil {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
+			return
+		}
+		if next := orgAdminPostRedirect(r, ""); next != "" {
+			http.Redirect(w, r, next, http.StatusSeeOther)
+			return
+		}
+		redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_rejected")
+		return
+	case "create_org":
+		name := strings.TrimSpace(r.FormValue("name"))
+		inviteEmail := strings.ToLower(strings.TrimSpace(r.FormValue("invite_email")))
+		if name == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		orgSlug := canonifySlug(name)
+		if existing, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug); err == nil && existing != nil {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
+		if logoErrMsg != "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		platformSession, err := s.platformAdminIdentitySession(r.Context())
+		if err != nil {
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create platform admin session for organization creation")
+			return
+		}
+		defer func() {
+			_ = s.identity.DeleteSession(r.Context(), platformSession.Secret)
+		}()
+		createdOrg, err := s.identity.CreateOrganization(r.Context(), platformSession.Secret, name)
+		if err != nil {
+			if isDuplicateSlugError(err) {
 				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 				return
 			}
-			logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
-			if logoErrMsg != "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			platformSession, err := s.platformAdminIdentitySession(r.Context())
-			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create platform admin session for organization creation")
-				return
-			}
-			defer func() {
-				_ = s.identity.DeleteSession(r.Context(), platformSession.Secret)
-			}()
-			createdOrg, err := s.identity.CreateOrganization(r.Context(), platformSession.Secret, name)
-			if err != nil {
-				if isDuplicateSlugError(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
-					return
-				}
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create organization %s", name)
-				return
-			}
-			if logoUpload != nil {
-				logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), createdOrg.Slug, IdentityFile{
-					Filename:    logoUpload.Filename,
-					ContentType: logoUpload.ContentType,
-					Data:        logoUpload.Data,
-				})
-				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to upload logo for organization %s", createdOrg.Slug)
-					return
-				}
-				if _, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), createdOrg.Slug, createdOrg.Name, logoFile.ID, createdOrg.Roles); err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to attach logo to organization %s", createdOrg.Slug)
-					return
-				}
-			}
-			if inviteEmail != "" {
-				message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, inviteRedirectURL(r))
-				if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-					s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
-					return
-				}
-				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
-					return
-				}
-				redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreatedNamed, "detail", message)
-				return
-			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreated)
-			return
-		case "set_org":
-			currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
-			name := strings.TrimSpace(r.FormValue("name"))
-			if currentSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", SearchQuery: searchQuery, Page: page})
-				return
-			}
-			if name == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
-			if err != nil || org == nil {
-				if err != nil {
-					logRequestError(r, err, "failed to load organization %s for platform admin update", currentSlug)
-				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			targetOrgSlug := canonifySlug(name)
-			if targetOrgSlug != strings.TrimSpace(org.Slug) {
-				if existing, err := s.identity.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
-					return
-				}
-			}
-			logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
-			if logoErrMsg != "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			previousLogoFileID := strings.TrimSpace(org.LogoFileID)
-			logoFileID := previousLogoFileID
-			if logoUpload != nil {
-				logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), targetOrgSlug, IdentityFile{
-					Filename:    logoUpload.Filename,
-					ContentType: logoUpload.ContentType,
-					Data:        logoUpload.Data,
-				})
-				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
-					return
-				}
-				logoFileID = logoFile.ID
-			}
-			updatedOrg, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), currentSlug, name, logoFileID, append([]IdentityRole(nil), org.Roles...))
-			if err != nil {
-				if isDuplicateSlugError(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
-					return
-				}
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to update organization %s", currentSlug)
-				return
-			}
-			if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
-				if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
-					log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
-				}
-			}
-			s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
-			return
-		case "delete_org":
-			currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
-			if currentSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", SearchQuery: searchQuery, Page: page})
-				return
-			}
-			org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
-			if err != nil || org == nil {
-				if err != nil {
-					logRequestError(r, err, "failed to load organization %s for platform admin deletion", currentSlug)
-				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", OrgSlug: currentSlug, SearchQuery: searchQuery, Page: page})
-				return
-			}
-			previousLogoFileID := strings.TrimSpace(org.LogoFileID)
-			if err := s.affiliationService().DeleteOrganization(r.Context(), currentSlug); err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: page}, err, "failed to delete organization %s", currentSlug)
-				return
-			}
-			if previousLogoFileID != "" {
-				if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
-					log.Printf("failed to delete organization logo %q after deleting org %s: %v", previousLogoFileID, currentSlug, err)
-				}
-			}
-			s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationDeleted, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
-			return
-		default:
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorUnsupportedAction, SearchQuery: searchQuery, Page: page})
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create organization %s", name)
 			return
 		}
+		if logoUpload != nil {
+			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), createdOrg.Slug, IdentityFile{
+				Filename:    logoUpload.Filename,
+				ContentType: logoUpload.ContentType,
+				Data:        logoUpload.Data,
+			})
+			if err != nil {
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to upload logo for organization %s", createdOrg.Slug)
+				return
+			}
+			if _, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), createdOrg.Slug, createdOrg.Name, logoFile.ID, createdOrg.Roles); err != nil {
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to attach logo to organization %s", createdOrg.Slug)
+				return
+			}
+		}
+		if inviteEmail != "" {
+			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, inviteRedirectURL(r))
+			if errors.Is(err, errPlatformAdminInviteCrossOrg) {
+				s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+				return
+			}
+			if err != nil {
+				s.logAndRenderPlatformAdminError(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
+				return
+			}
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreatedNamed, "detail", message)
+			return
+		}
+		redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreated)
+		return
+	case "set_org":
+		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
+		name := strings.TrimSpace(r.FormValue("name"))
+		if currentSlug == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", SearchQuery: searchQuery, Page: page})
+			return
+		}
+		if name == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
+		if err != nil || org == nil {
+			if err != nil {
+				logRequestError(r, err, "failed to load organization %s for platform admin update", currentSlug)
+			}
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		targetOrgSlug := canonifySlug(name)
+		if targetOrgSlug != strings.TrimSpace(org.Slug) {
+			if existing, err := s.identity.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+				return
+			}
+		}
+		logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
+		if logoErrMsg != "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
+		logoFileID := previousLogoFileID
+		if logoUpload != nil {
+			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), targetOrgSlug, IdentityFile{
+				Filename:    logoUpload.Filename,
+				ContentType: logoUpload.ContentType,
+				Data:        logoUpload.Data,
+			})
+			if err != nil {
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+				return
+			}
+			logoFileID = logoFile.ID
+		}
+		updatedOrg, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), currentSlug, name, logoFileID, append([]IdentityRole(nil), org.Roles...))
+		if err != nil {
+			if isDuplicateSlugError(err) {
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+				return
+			}
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to update organization %s", currentSlug)
+			return
+		}
+		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
+			if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+				log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
+			}
+		}
+		s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+		return
+	case "delete_org":
+		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
+		if currentSlug == "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", SearchQuery: searchQuery, Page: page})
+			return
+		}
+		org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
+		if err != nil || org == nil {
+			if err != nil {
+				logRequestError(r, err, "failed to load organization %s for platform admin deletion", currentSlug)
+			}
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", OrgSlug: currentSlug, SearchQuery: searchQuery, Page: page})
+			return
+		}
+		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
+		if err := s.affiliationService().DeleteOrganization(r.Context(), currentSlug); err != nil {
+			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: page}, err, "failed to delete organization %s", currentSlug)
+			return
+		}
+		if previousLogoFileID != "" {
+			if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, ErrIdentityNotFound) {
+				log.Printf("failed to delete organization logo %q after deleting org %s: %v", previousLogoFileID, currentSlug, err)
+			}
+		}
+		s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationDeleted, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+		return
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorUnsupportedAction, SearchQuery: searchQuery, Page: page})
+		return
 	}
 }
 
@@ -3360,12 +3253,8 @@ func (s *Server) handleOrgAdminLogo(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(logo.Data)
 }
 
-func (s *Server) handleOrganizationLogo(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	orgSlug := strings.Trim(strings.TrimPrefix(r.URL.Path, "/organization/logo/"), "/")
+func (s organizationPages) PublicLogo(w http.ResponseWriter, r *http.Request) {
+	orgSlug := strings.Trim(r.PathValue("slug"), "/")
 	if orgSlug == "" || s.identity == nil {
 		http.NotFound(w, r)
 		return
@@ -3396,15 +3285,8 @@ func (s *Server) handleOrganizationLogo(w http.ResponseWriter, r *http.Request) 
 	_, _ = w.Write(logo.Data)
 }
 
-func (s *Server) handlePlatformAdminLogo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requirePlatformAdmin(w, r); !ok {
-		return
-	}
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	logoID := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/organizations/logo/"), "/")
+func (s adminPages) Logo(w http.ResponseWriter, r *http.Request, _ PlatformAdmin) {
+	logoID := strings.Trim(r.PathValue("file"), "/")
 	if logoID == "" || s.identity == nil {
 		http.NotFound(w, r)
 		return
@@ -4195,9 +4077,8 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, user 
 	http.Redirect(w, r, org.AppOrgInstancePath(cfg.OrgStreamKey, instanceID), http.StatusFound)
 }
 
-// handleDigitalLinkDPP serves a Passport at its GS1 Digital Link, and what it is made
-// of at /chain below it.
-func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
+// Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
+func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
 	serve := s.serveOrgDPPChain
 	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
 	if !isChain {

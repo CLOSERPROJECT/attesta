@@ -14,23 +14,8 @@ func wantsCategoriesPanelPartial(r *http.Request) bool {
 	return htmxTargetID(r) == "platform-admin-categories"
 }
 
-func (s *Server) handleAdminCategories(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		s.renderCategoriesEditor(w, r, admin, "", "", nil)
-	case http.MethodPost:
-		if r.URL.Path != "/admin/categories" {
-			http.NotFound(w, r)
-			return
-		}
-		s.handleAdminCategoriesPost(w, r, admin)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
+func (s adminPages) Categories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	s.renderCategoriesEditor(w, r, visitor.User, "", "", nil)
 }
 
 // categoriesEditorFormFromPost reads the create and edit form. Its buttons post
@@ -64,7 +49,8 @@ func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, ad
 	s.renderCategoriesEditor(w, r, admin, "", errKey, form)
 }
 
-func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
+func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	admin := visitor.User
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
@@ -115,29 +101,8 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func (s *Server) handleAdminCategoriesPath(w http.ResponseWriter, r *http.Request) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
-
-	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/categories/"), "/")
-	parts := strings.Split(rest, "/")
-	if len(parts) != 2 || parts[1] != "subcategories" || strings.TrimSpace(parts[0]) == "" {
-		http.NotFound(w, r)
-		return
-	}
-	parentSlug := strings.TrimSpace(parts[0])
-
-	switch r.Method {
-	case http.MethodPost:
-		s.handleAdminSubcategoriesPost(w, r, admin, parentSlug)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
-func (s *Server) handleAdminSubcategoriesPost(w http.ResponseWriter, r *http.Request, admin *AccountUser, parentSlug string) {
+func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
+	admin, parentSlug := visitor.User, strings.TrimSpace(r.PathValue("category"))
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return

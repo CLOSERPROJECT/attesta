@@ -58,10 +58,6 @@ func TestHandleAdminStreamRoutesEmptyRestNotFound(t *testing.T) {
 func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	adminCookie := &http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()}
-	_, admin, ok := server.platformAdminSession()
-	if !ok {
-		t.Fatal("expected platform admin session")
-	}
 
 	t.Run("requires platform admin", func(t *testing.T) {
 		now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
@@ -81,18 +77,18 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 	})
 
 	t.Run("short and empty segments", func(t *testing.T) {
-		for _, parts := range [][]string{
-			{"feragame"},
-			{"", "pv-recovery"},
-			{"feragame", ""},
-			{"feragame", "pv-recovery", "  "},
+		for _, address := range []string{
+			"/admin/streams/org/feragame",
+			"/admin/streams/org/%20/pv-recovery",
+			"/admin/streams/org/feragame/%20",
+			"/admin/streams/org/feragame/pv-recovery/%20%20",
 		} {
-			req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/", nil)
+			req := httptest.NewRequest(http.MethodGet, address, nil)
 			req.AddCookie(adminCookie)
 			rec := httptest.NewRecorder()
-			server.handleAdminOrgStreamRoutes(rec, req, admin, parts)
+			server.newMux().ServeHTTP(rec, req)
 			if rec.Code != http.StatusNotFound {
-				t.Fatalf("parts=%v status = %d, want 404", parts, rec.Code)
+				t.Fatalf("%s: status = %d, want 404", address, rec.Code)
 			}
 		}
 	})

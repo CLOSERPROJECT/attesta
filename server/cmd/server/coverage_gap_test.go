@@ -228,23 +228,18 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 }
 
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
-	admin := &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}
-	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t)}
-
-	req := httptest.NewRequest(http.MethodPost, "/admin/categories", errReadCloser{})
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-	server.handleAdminCategoriesPost(rec, req, admin)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("categories status=%d", rec.Code)
-	}
-
-	subReq := httptest.NewRequest(http.MethodPost, "/admin/categories/acme/subcategories", errReadCloser{})
-	subReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	subRec := httptest.NewRecorder()
-	server.handleAdminSubcategoriesPost(subRec, subReq, admin, "acme")
-	if subRec.Code != http.StatusBadRequest {
-		t.Fatalf("subcategories status=%d", subRec.Code)
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
+	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
+		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		server.newMux().ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: status=%d", address, rec.Code)
+		}
 	}
 }
 

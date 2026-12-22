@@ -213,13 +213,12 @@ func TestRewriteOpenAPIServersErrors(t *testing.T) {
 }
 
 func TestServeOpenAPIFileRewritesServerToRequestOrigin(t *testing.T) {
-	server := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "http://internal:3000/docs/openapi3.json", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")
 	req.Header.Set("X-Forwarded-Host", "attesta.example.com")
 	rec := httptest.NewRecorder()
 
-	server.serveOpenAPIFile(rec, req, "openapi3.json", "application/json; charset=utf-8")
+	serveOpenAPIFile(rec, req, "openapi3.json", "application/json; charset=utf-8")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -238,11 +237,10 @@ func TestServeOpenAPIFileRewritesServerToRequestOrigin(t *testing.T) {
 }
 
 func TestServeOpenAPIFileNotFound(t *testing.T) {
-	server := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/docs/missing", nil)
 	rec := httptest.NewRecorder()
 
-	server.serveOpenAPIFile(rec, req, "missing-openapi3-file.json", "application/json; charset=utf-8")
+	serveOpenAPIFile(rec, req, "missing-openapi3-file.json", "application/json; charset=utf-8")
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)

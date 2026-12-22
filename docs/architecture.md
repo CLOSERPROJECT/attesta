@@ -23,7 +23,7 @@ The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/stream
 browser
   ├─ /my/…          → cmd/server (Stages and their Org stream pages, via the org package;
   │                      an instance address redirects to /app)
-  ├─ /app/{stream}/… → cmd/server handleAppSPA → app/ build (or APP_DEV_SERVER)
+  ├─ /app/{stream}/… → cmd/server appSPA → app/ build (or APP_DEV_SERVER)
   │                      └─ fetch /api/org/… → org.API (Gate = verified session
   │                           → OperatorIdentity from Affiliation; stream + instance scope)
   │                           └─ Load / Commit / QR / artifacts
@@ -32,7 +32,7 @@ browser
   └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
 ```
 
-- **`cmd/server`** is the process shell: mux, Appwrite session, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), Appwrite session, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.
 - After Commit, the executor publishes the new **Domain revision** on an in-process, stream-scoped change feed; `/app` timelines subscribe per stream and refresh through the same Load path as after their own submit ([ADR-0015](adr/0015-org-domain-change-feed.md)).
