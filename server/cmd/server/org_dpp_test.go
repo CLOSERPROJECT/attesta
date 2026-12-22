@@ -144,3 +144,26 @@ func TestHandleLivingPassportLinkset(t *testing.T) {
 		t.Fatalf("anchor = %q", linkset.Linkset[0].Anchor)
 	}
 }
+
+func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	rec.Serial, rec.SubjectID = "W-10", "W-10"
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	rec.Snapshot = map[string]any{"photos": []any{
+		map[string]any{"fileId": "secret-id", "name": "front.png", "type": "image/png", "size": 2048.0, "sha256": "abc123"},
+	}}
+	if err := store.Create(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
+	req.Header.Set("Accept", "text/html")
+	rr := httptest.NewRecorder()
+	server.handleDigitalLinkDPP(rr, req)
+	body := rr.Body.String()
+	if rr.Code != http.StatusOK || !strings.Contains(body, "front.png (2 KB, SHA-256 abc123)") {
+		t.Fatalf("status = %d body = %s", rr.Code, body)
+	}
+	if strings.Contains(body, "secret-id") || strings.Contains(body, "/api/org/files") {
+		t.Errorf("the public page leads to the file: %s", body)
+	}
+}
