@@ -50,6 +50,34 @@ export function bundleMatches(
 	);
 }
 
+/** `$domain` kinds the client-evaluated expressions name; null when one reads `$domain` some other way. */
+function domainKindsRead(bundle: TaskFormBundle): string[] | null {
+	const exprs = [
+		...Object.values(bundle.derived ?? {}).map((d) => d.expr),
+		...(bundle.chrome ?? []).flatMap((c) => (c.kind === 'readonly' ? [c.expr] : []))
+	].join('\n');
+	const named = [...exprs.matchAll(/\$domain\s*\.\s*([A-Za-z_]\w*)/g)].map((match) => match[1]!);
+	const reads = exprs.match(/\$domain\b/g)?.length ?? 0;
+	return named.length === reads ? [...new Set(named)].sort() : null;
+}
+
+function formFacts(bundle: TaskFormBundle): string {
+	const { numbering: _numbering, bindings, ...form } = bundle;
+	const { domain, ...bound } = bindings;
+	const kinds = domainKindsRead(bundle);
+	const bag = (domain ?? {}) as Record<string, unknown>;
+	return JSON.stringify([form, bound, kinds ? kinds.map((kind) => bag[kind]) : bag]);
+}
+
+/**
+ * Whether both bundles give the operator the same form. The bundle carries the
+ * whole Open Domain, so any write in the plant changes it: only the kinds this
+ * form's own expressions read count. `numbering` is a preview, never a difference.
+ */
+export function sameTaskForm(a: TaskFormBundle, b: TaskFormBundle): boolean {
+	return a === b || formFacts(a) === formFacts(b);
+}
+
 /** Lookup one mount payload from the Load/Commit bundle set. */
 export function findTaskFormBundle(
 	bundles: readonly TaskFormBundle[] | null | undefined,

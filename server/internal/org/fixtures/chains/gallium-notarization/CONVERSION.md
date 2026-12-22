@@ -47,7 +47,7 @@ None across chains. The QA form and catalogs are duplicated in the org-1 and org
 | `Certification` (1.4, file, no type) | `certificationUrl`: `string`, `format: uri` |
 | `rangeWidget` on `confidenceLevel` / `purityScore` | dropped; default number input |
 | `ui:options.help` text on QA fields | dropped (no help texts mapped) |
-| `ui:options.order` | kept as `ui:options.order` |
+| `ui:options.order` | dropped; the form follows the order of `schema.properties` |
 | `batchId` (1.3) as free field | now the entity id; also stored as fact `batchId` |
 | `subCategorySlug: e-waste` | dropped, not in `server/config/categories.yaml` |
 | DPP `ownerName`, `lotDefault`, `serialInputKey`, `serialStrategy` | dropped (no Org equivalent) |
@@ -70,7 +70,6 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 - nit: plain numeric inputs for purity/confidence as documented; no slider.
 
 **Platform bugs (not fixed here).**
-- Platform: the `/my` card for an Org stream shows "nessuna esecuzione" and "0 ruoli" even with closed demo instances and roles in the Config.
 - Nit: Config text is English under the Italian app chrome ("Aggiungi elemento", "Da fare"); there is no per-Config locale.
 
 **Fixed.** Config-level items marked (fixed) above, as fixups of this family's convert commit.

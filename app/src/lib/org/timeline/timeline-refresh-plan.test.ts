@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { normalizeTaskAddress, type TaskAddress } from '../task-address.js';
+import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
 import {
 	planTimelineRefresh,
 	type TimelineRefreshFacts,
@@ -20,9 +20,9 @@ function taskAddr(taskId = 'register'): TaskAddress {
 function change(
 	follow: OwnDomainChange['follow'],
 	addr: TaskAddress,
-	submitMany = false
+	over: Partial<OwnDomainChange> = {}
 ): OwnDomainChange {
-	return { origin: 'own', revision: 7, addr, follow, submitMany };
+	return { origin: 'own', revision: 7, addr, follow, ...over };
 }
 
 const viewable: TimelineRefreshFacts = { routeKind: 'instance', hasView: true };
@@ -30,23 +30,13 @@ const noViewInstance: TimelineRefreshFacts = { routeKind: 'instance', hasView: f
 const noViewBoot: TimelineRefreshFacts = { routeKind: 'boot', hasView: false };
 
 describe('planTimelineRefresh', () => {
-	test('stay submitMany schedules timeline and recap refresh', () => {
-		// Form remount outcome is owned by TimelineSession tests; plan only decides schedule.
-		const addr = taskAddr();
-		const plan = planTimelineRefresh([change('stay', addr, true)], viewable);
-		expect(plan.timeline).toBe(true);
-		expect(plan.worklistOnly).toBe(false);
-		expect(plan.recapRefresh).toEqual([addr]);
-		expect(plan.revalidateRecaps).toBe(true);
-		expect(plan.background).toBe(false);
-	});
-
-	test('stay without submitMany schedules timeline and recap refresh', () => {
-		// Form-hold / no-remount outcome is owned by TimelineSession tests.
+	test('stay schedules timeline, form and recap refresh', () => {
+		// Form-hold and reopen outcomes are owned by TimelineSession tests.
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('stay', addr)], viewable);
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
+		expect(plan.forms).toBe(true);
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -57,7 +47,9 @@ describe('planTimelineRefresh', () => {
 		const plan = planTimelineRefresh([change('advance', addr)], viewable);
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
-		expect(plan.formMode).toBe('revalidate');
+		expect(plan.forms).toBe(true);
+		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
+		expect(plan.holdOpenForms).toBe(false);
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -71,7 +63,9 @@ describe('planTimelineRefresh', () => {
 		});
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
-		expect(plan.formMode).toBe('revalidate');
+		expect(plan.forms).toBe(true);
+		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
+		expect(plan.holdOpenForms).toBe(false);
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -144,6 +138,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.recapRefresh).toEqual([]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
+		expect(plan.holdOpenForms).toBe(true);
 	});
 
 	test('foreign on boot route only reloads the timeline', () => {
@@ -168,16 +163,15 @@ describe('planTimelineRefresh', () => {
 		expect(plan.recapRefresh).toEqual([addr]);
 	});
 
-	test('own stay submitMany plus foreign still batches timeline in background', () => {
-		// Remount-wins outcome is owned by TimelineSession same-tick remount test.
-		const addr = taskAddr();
+	test('a mint spends the seeded Start and refreshes the recap of the new instance', () => {
+		const start = normalizeTaskAddress({ ...taskAddr(), jobInstanceId: 'new' });
+		const landed = taskAddr();
 		const plan = planTimelineRefresh(
-			[change('stay', addr, true), { origin: 'foreign', revision: 2 }],
+			[change('stay', start, { seed: { lotId: 'L1' }, landed })],
 			viewable
 		);
-		expect(plan.timeline).toBe(true);
-		expect(plan.revalidateRecaps).toBe(true);
-		expect(plan.background).toBe(true);
-		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.ownKeys).toEqual([`${taskAddressKey(start)}|seed:lotId=L1`]);
+		expect(plan.landedKeys).toEqual([taskAddressKey(landed)]);
+		expect(plan.recapRefresh).toEqual([landed]);
 	});
 });

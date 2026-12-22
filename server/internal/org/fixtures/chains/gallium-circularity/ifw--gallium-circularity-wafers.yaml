@@ -158,7 +158,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [growthBatchId, secondaryGaLot, crystalGrowthMethod, waferGradeTarget, batchNotes]
                   growthBatchId:
                       ui:options:
                           shadcn4Text: {class: org-text-uppercase}
@@ -204,7 +203,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [waferCount, averageThicknessUm, averageTtvUm, dislocationDensityCm2, acceptDisposition, metrologyReportUrl]
                   acceptDisposition:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
@@ -259,18 +257,17 @@ steps:
                           pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$'
                           title: Wafer lot ID
                           description: Becomes the lot of the wafer lot passport.
+                      destinationOrg: {type: string, default: closing-the-loop, title: Destination organization}
                       releasedWaferCount:
                           type: integer
                           minimum: 1
                           maximum: {$data: '1/producedWaferCount'}
                           title: Released wafer count
-                      producedWaferCount: {type: number}
-                      destinationOrg: {type: string, default: closing-the-loop, title: Destination organization}
                       releasePackageUrl: {type: string, format: uri, title: Release package (link)}
+                      producedWaferCount: {type: number}
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [waferLotId, destinationOrg, producedWafers, releasedWaferCount, releasePackageUrl, producedWaferCount]
                   waferLotId:
                       ui:options:
                           shadcn4Text: {class: org-text-uppercase}

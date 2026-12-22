@@ -100,8 +100,6 @@ steps:
                           items: {title: 'Visual condition, photos of damage, breakage, delamination (links)', type: string, format: uri}
                           title: Visual condition, photos of damage, breakage, delamination (links)
               uiSchema:
-                  ui:options:
-                      order: [batchId, intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls]
                   serialNumbers: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -150,8 +148,6 @@ steps:
                                       title: Test report (links)
                                   thermographyUrl: {type: string, format: uri, title: Thermography images / photos (link)}
               uiSchema:
-                  ui:options:
-                      order: [testDate, testDescription, panels]
                   testDescription: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -211,9 +207,6 @@ steps:
                           type: array
                           items: {title: Photos before/after dismantling (links), type: string, format: uri}
                           title: Photos before/after dismantling (links)
-              uiSchema:
-                  ui:options:
-                      order: [glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls]
               onSubmit:
                   transform:
                       - op: patch

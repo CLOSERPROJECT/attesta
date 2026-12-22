@@ -1,6 +1,6 @@
 <script lang="ts">
 	import XIcon from '@lucide/svelte/icons/x';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { searchParams } from 'sv-router';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -15,6 +15,7 @@
 	import type { TimelineSubmission } from './types.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
+	import HeldFormNotice from './held-form-notice.svelte';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import { manyChrome, stayConfirmSurface } from './commit-stay-recap.js';
@@ -45,7 +46,7 @@
 		onOpenChange?: (open: boolean) => void;
 		onCommitted?: (outcome: CommitOutcome) => void;
 		onFocus?: () => void;
-		onAcceptStale?: () => void;
+		onAcceptStale?: () => Promise<void>;
 	};
 
 	let {
@@ -67,7 +68,9 @@
 		onAcceptStale
 	}: Props = $props();
 
-	const formDisabled = $derived(disabled || previewLocked);
+	/** The operator's form stays up, but the Task takes no Commit any more. */
+	const unsubmittable = $derived(entry?.unsubmittable === true);
+	const formDisabled = $derived(disabled || previewLocked || unsubmittable);
 
 	const status = $derived(entry?.status ?? 'idle');
 	const bundle = $derived(entry?.bundle ?? null);
@@ -115,7 +118,9 @@
 			jobInstanceId: address.jobInstanceId
 		})
 	);
-	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
+	const composerVisible = $derived(
+		unsubmittable || (submitMany ? chrome.composerVisible : orgActionable)
+	);
 	const doneBandVisible = $derived(chrome.doneBandVisible);
 
 	const draftAddr = $derived(orgSession.draftAddress(address, seed));
@@ -137,6 +142,7 @@
 		untrack(() => onOpenChange?.(true));
 	});
 
+	let panelEl = $state<HTMLElement | null>(null);
 	let formPaneEl = $state<HTMLElement | null>(null);
 	/**
 	 * One-shot scroll after: opening once, or opening many with composer visible.
@@ -175,6 +181,17 @@
 		});
 	}
 
+	/** The clicked button goes with the notice: keep the keyboard on the form, or on the Task when the form went too. */
+	async function acceptNewest() {
+		const taskHeader = panelEl
+			?.closest('[data-testid="actionable-embed"]')
+			?.querySelector<HTMLElement>('.substep-accordion-summary');
+		await onAcceptStale?.();
+		await tick();
+		if (document.activeElement && document.activeElement !== document.body) return;
+		(formPaneEl ?? taskHeader)?.focus();
+	}
+
 	function onFormCommitted(outcome: CommitOutcome) {
 		onCommitted?.(outcome);
 	}
@@ -198,29 +215,14 @@
 		<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 	{:else if status === 'loading' || status === 'idle'}
 		<p class="m-0 text-secondary-foreground" data-testid="embed-form-skeleton">{m.loading()}</p>
+	{:else if status === 'error' && previewLocked}
+		<p class="m-0 text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
 	{:else if status === 'error'}
 		<p class="text-sm text-red-700" data-testid="embed-form-error" role="alert">
 			{error}
 		</p>
-	{:else if status === 'ready' && bundle}
-		{#if entry?.stale}
-			<div
-				class="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-3 py-2 text-sm"
-				role="status"
-				data-testid="embed-stale-notice"
-			>
-				<span>{m.embed_stale_notice()}</span>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					data-testid="embed-stale-reload"
-					onclick={() => onAcceptStale?.()}
-				>
-					{m.embed_stale_reload()}
-				</Button>
-			</div>
-		{/if}
+	{:else if entry?.status === 'ready' && bundle}
+		<HeldFormNotice {entry} {draftDirty} onAccept={acceptNewest} />
 		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
 		{#key taskFormOpeningKey(draftAddr, scopeKey)}
 			<TaskForm
@@ -235,8 +237,8 @@
 				{scopeKey}
 				draftGeneration={entry?.draftGeneration ?? 0}
 				disabled={formDisabled}
-				omitSubmit={previewLocked}
-				submitStart={submitMany && draftDirty ? discardAction : undefined}
+				omitSubmit={previewLocked || unsubmittable}
+				submitStart={submitMany && draftDirty && !unsubmittable ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>
 		{/key}
@@ -247,6 +249,7 @@
 {/snippet}
 
 <div
+	bind:this={panelEl}
 	class="substep-embed"
 	data-testid="embedded-task-panel"
 	data-address-key={key}
@@ -285,6 +288,7 @@
 					<div data-testid="embed-composer-region">
 						<div
 							class="outline-none"
+							tabindex="-1"
 							data-testid="embed-form-pane"
 							bind:this={formPaneEl}
 							onfocusin={() => onFocus?.()}
@@ -293,14 +297,24 @@
 						</div>
 					</div>
 				{:else if previewLocked}
-					<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
+					<div
+						class="outline-none"
+						tabindex="-1"
+						data-testid="embed-form-pane"
+						bind:this={formPaneEl}
+					>
 						{@render formPane()}
 					</div>
 				{/if}
-			{:else if !orgActionable && !previewLocked}
+			{:else if !composerVisible && !previewLocked}
 				<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
-				<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
+				<div
+					class="outline-none"
+					tabindex="-1"
+					data-testid="embed-form-pane"
+					bind:this={formPaneEl}
+				>
 					{@render formPane()}
 				</div>
 			{/if}

@@ -159,7 +159,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [receivedShipment, samplePreparationDate, samplingMethod, sampleCount, nominalSampleMassG, remarks]
                   receivedShipment:
                       ui:options: {layoutSpan: true}
                   samplingMethod:
@@ -213,8 +212,6 @@ steps:
                           title: Sample photo set (links)
                           items: {title: Sample photo set (links), type: string, format: uri}
               uiSchema:
-                  ui:options:
-                      order: [matrixType, estimatedGaContentPct, majorCoElements, analysisReport, samplePhotoUrls]
                   matrixType:
                       ui:components: {selectWidget: radioWidget}
                   analysisReport:
@@ -281,7 +278,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [sampleId, massG, recipientOrg, custodySealId, dispatchDate, dispatchNote]
                   recipientOrg:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}

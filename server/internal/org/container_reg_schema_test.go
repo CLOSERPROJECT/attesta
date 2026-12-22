@@ -140,7 +140,7 @@ func TestContainerRegUiSchemaHidesContinuesContainerId(t *testing.T) {
 	}
 	opts, _ := ui["ui:options"].(map[string]any)
 	order, _ := opts["order"].([]any)
-	want := []any{"material", "weight", "incomplete", "continuesContainerId", "priorBinWeight"}
+	want := []any{"material", "weight", "incomplete", "continuesContainerId", "priorBinWeight", "*"}
 	if len(order) != len(want) {
 		t.Fatalf("order = %#v, want %#v", order, want)
 	}

@@ -151,10 +151,10 @@ steps:
                   required: [intakeDate, sourceFacility, sourceLine, scrapClass, grossMassKg]
                   properties:
                       intakeDate: {type: string, format: date, default: $today, title: Intake date}
+                      grossMassKg: {type: number, exclusiveMinimum: 0, title: Gross mass (kg)}
                       sourceFacility: {type: string, minLength: 1, title: Source facility or site}
                       sourceLine: {type: string, minLength: 1, title: Source process line}
                       scrapClass: {type: string, title: Scrap class}
-                      grossMassKg: {type: number, exclusiveMinimum: 0, title: Gross mass (kg)}
                       containerCount: {type: integer, minimum: 1, title: Number of containers}
                       suspectedContaminants:
                           type: array
@@ -168,7 +168,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [intakeDate, grossMassKg, sourceFacility, sourceLine, scrapClass, containerCount, suspectedContaminants, intakeNotes]
                   scrapClass:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
@@ -220,8 +219,6 @@ steps:
                           title: Sorting photos (links)
                           items: {title: Sorting photos (links), type: string, format: uri}
               uiSchema:
-                  ui:options:
-                      order: [sortingMethod, acceptedFractions, rejectedMassKg, rejectionReason, sortingPhotoUrls]
                   sortingMethod:
                       ui:components: {selectWidget: radioWidget}
                   rejectionReason:
@@ -271,15 +268,14 @@ steps:
                           pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$'
                           title: Shipment reference
                           description: Printed on the transport document; becomes the lot of the shipment passport.
-                      destinationOrg: {type: string, default: organization-2, title: Destination organization}
                       dispatchDate: {type: string, format: date, default: $today, title: Dispatch date}
+                      destinationOrg: {type: string, default: organization-2, title: Destination organization}
                       transportDocumentUrl: {type: string, format: uri, title: Transport document (link)}
                       batchSummary: {type: string, title: Batch summary}
                       chainOfCustody: {type: string, title: Chain of custody}
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [shipmentReference, dispatchDate, destinationOrg, transportDocumentUrl, batchSummary, chainOfCustody]
                   shipmentReference:
                       ui:options:
                           shadcn4Text: {class: org-text-uppercase}

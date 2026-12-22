@@ -63,7 +63,7 @@ func (s *Server) DeleteSubCategory(ctx context.Context, categorySlug, slug strin
 }
 
 func (s *Server) liveCatalogReferencesSubCategory(ctx context.Context, categorySlug, subCategorySlug string) (bool, error) {
-	catalog, err := s.workflowCatalog()
+	catalog, err := s.listableFormataStreams()
 	if err != nil {
 		return false, err
 	}

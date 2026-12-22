@@ -100,7 +100,6 @@ steps:
                       entitlementEvidenceUrl: {type: string, format: uri, title: Qualification or public-sector evidence (link)}
               uiSchema:
                   ui:options:
-                      order: [officialName, officialIdentifiers, memberState, contactEmail, providerTypes, serviceDescription, intendedUse, websiteUrl, entitlementEvidenceUrl]
                       layout: cols-2
                   serviceDescription:
                       ui:components: {textWidget: textareaWidget}

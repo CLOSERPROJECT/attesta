@@ -66,8 +66,6 @@ steps:
                               - "20.01.21* (R5 Neon/Lampade)"
                               - "20.01.36 (R4 tastiere/PC)"
               uiSchema:
-                  ui:options:
-                      order: [batchId, raeeComments, eerGroup]
                   raeeComments:
                       ui:components:
                           textWidget: textareaWidget
@@ -102,8 +100,6 @@ steps:
                           title: Thermography images / photos (links)
                           items: {title: Thermography images / photos (links), type: string, format: uri}
               uiSchema:
-                  ui:options:
-                      order: [testDate, degradationPct, testDescription, finalClassification, measuredWp, safetyResult, testReportUrl, thermographyUrls]
                   testDescription:
                       ui:components:
                           textWidget: textareaWidget
@@ -139,8 +135,6 @@ steps:
                           items: {title: Photos before/after dismantling (links), type: string, format: uri}
                       observations: {type: string, title: Observations (e.g., severe breakage, contamination)}
               uiSchema:
-                  ui:options:
-                      order: [weightGlassKg, weightAluminiumFrameKg, weightBacksheetKg, weightCellLaminateKg, weightJunctionBoxCablesKg, dismantlingPhotoUrls, observations]
                   observations:
                       ui:components:
                           textWidget: textareaWidget

@@ -5,7 +5,8 @@
  * so every deep change republishes to Draft.
  *
  * First observation must not dirty: schema-default merge / remount bag populate
- * goes through `seedDraft` (non-dirty). Later local changes use dirtying `setDraft`.
+ * goes through `seedDraft` (non-dirty). Later local changes use dirtying `setDraft`,
+ * except derived keys settling: that is prefill too, and a dirty Draft stays dirty.
  *
  * `$effect.root` — createConfigForm is called from LiveTaskForm.#mountForm
  * (not component init). JSON.stringify walks the proxy so Add / new keys
@@ -21,6 +22,7 @@ import { republishBoundValue } from './republish-form-value.js';
 export type DeepLocalDraftPublish<T extends Record<string, unknown>> = {
 	seedDraft: (next: T) => void;
 	setDraft: (next: T) => void;
+	isComputedValue?: (json: string) => boolean;
 };
 
 export type DeepLocalDraftSyncState = {
@@ -28,7 +30,7 @@ export type DeepLocalDraftSyncState = {
 	primed: boolean;
 };
 
-/** Shared tick: first json → seedDraft; later changes → setDraft. */
+/** Shared tick: first json and computed values → seedDraft; later changes → setDraft. */
 export function publishDeepLocalJson<T extends Record<string, unknown>>(
 	json: string,
 	state: DeepLocalDraftSyncState,
@@ -36,7 +38,8 @@ export function publishDeepLocalJson<T extends Record<string, unknown>>(
 ): void {
 	if (json === state.lastJson) return;
 	state.lastJson = json;
-	const publishDraft = state.primed ? publish.setDraft : publish.seedDraft;
+	const edited = state.primed && !publish.isComputedValue?.(json);
+	const publishDraft = edited ? publish.setDraft : publish.seedDraft;
 	state.primed = true;
 	untrack(() => {
 		republishBoundValue(

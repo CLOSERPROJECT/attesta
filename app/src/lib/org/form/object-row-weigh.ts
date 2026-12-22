@@ -3,6 +3,8 @@
  * Commit-prep twins (filterFilled / flatten) live in Go; this module only renders.
  */
 
+import { orderProperties, type SchemaDefinition } from '@sjsf/form/core';
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -15,10 +17,15 @@ export function isQuietEmptyCell(value: unknown): boolean {
 	return value === undefined || value === null;
 }
 
-/** Column headers from a row schema's `properties` (map-table; empty → no columns). */
-export function objectRowMapColumnKeys(rowProperties: unknown): string[] {
+/** Columns of a map-table, in the row uiSchema's `ui:options.order`. */
+export function objectRowMapColumnKeys(rowProperties: unknown, rowUiSchema: unknown): string[] {
 	if (!isPlainObject(rowProperties)) return [];
-	return Object.keys(rowProperties);
+	const options = isPlainObject(rowUiSchema) ? rowUiSchema['ui:options'] : undefined;
+	const order = isPlainObject(options) ? options.order : undefined;
+	return orderProperties(
+		rowProperties as Record<string, SchemaDefinition>,
+		Array.isArray(order) ? order : undefined
+	);
 }
 
 /**

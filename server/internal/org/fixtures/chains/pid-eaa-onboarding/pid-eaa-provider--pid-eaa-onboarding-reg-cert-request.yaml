@@ -108,8 +108,6 @@ steps:
                       statusEndpoint: {type: string, format: uri, title: Status endpoint}
                       requestPackageUrl: {type: string, format: uri, title: Registration certificate request package (link)}
               uiSchema:
-                  ui:options:
-                      order: [registration, accessCertificate, legalName, entitlements, providedAttestations, statusEndpoint, requestPackageUrl]
                   providedAttestations: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

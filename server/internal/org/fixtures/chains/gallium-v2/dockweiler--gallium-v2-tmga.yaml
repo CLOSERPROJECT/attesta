@@ -68,9 +68,6 @@ steps:
                       tmgaBatchId: {type: string, minLength: 1, title: TMGa batch ID}
                       recovery: {type: string, title: Recovered gallium used}
                       transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
-              uiSchema:
-                  ui:options:
-                      order: [tmgaBatchId, recovery, transfillingDocumentUrl]
               onSubmit:
                   transform:
                       - op: mint

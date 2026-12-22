@@ -337,3 +337,67 @@ func TestHandleQrResolveHTTPOneAndErrors(t *testing.T) {
 		t.Fatalf("err wire = %#v", errWire)
 	}
 }
+
+func TestResolveQRSynthStartHonoursJobStartGate(t *testing.T) {
+	job := func(id, taskID string) Job {
+		return Job{Tasks: []TaskConfig{{"id": taskID, "roles": []any{"ops"}}}}
+	}
+	gated := job("check", "open")
+	gated.StartsWhen = &StartsWhen{Task: StartsWhenRef{JobID: "intake", TaskID: "arrive"}}
+	cfg := OrgConfig{
+		Jobs: OrderedObject{
+			Keys:   []string{"intake", "check"},
+			Values: map[string]any{"intake": job("intake", "arrive"), "check": gated},
+		},
+		QR: &QrConfig{Rules: []QrRule{{
+			ID:       "check",
+			Match:    QrMatch{JobID: "check", TaskID: "open"},
+			Messages: QrMessages{OnIneligible: "Not yet"},
+		}}},
+	}
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+
+	refused := ResolveQR(cfg, Domain{}, op, "x")
+	if refused.Navigate != nil || refused.Error == nil || *refused.Error != (QrResolveError{Code: "ineligible", Message: "Not yet"}) {
+		t.Fatalf("unmet startsWhen = %#v %#v", refused.Navigate, refused.Error)
+	}
+
+	met := ResolveQR(cfg, Domain{
+		JobInstances: []JobInstance{{JobID: "intake", ID: "i1"}},
+		Submissions:  []Submission{{JobID: "intake", TaskID: "arrive", JobInstanceID: "i1"}},
+	}, op, "x")
+	if met.Error != nil || met.Navigate == nil || met.Navigate.JobID != "check" || met.Navigate.TaskID != "open" {
+		t.Fatalf("met startsWhen = %#v %#v", met.Navigate, met.Error)
+	}
+}
+
+func TestResolveQRSynthStartHonoursAnchorSuppression(t *testing.T) {
+	cfg := OrgConfig{
+		Stream: &StreamConfig{Key: "synth", Instance: StreamInstance{Job: "intake"}},
+		Jobs: OrderedObject{
+			Keys:   []string{"intake"},
+			Values: map[string]any{"intake": Job{Repeatable: true, Tasks: []TaskConfig{{"id": "arrive", "roles": []any{"ops"}}}}},
+		},
+		QR: &QrConfig{Rules: []QrRule{{
+			ID:       "arrive",
+			Match:    QrMatch{JobID: "intake", TaskID: "arrive"},
+			Messages: QrMessages{OnIneligible: "Use Play"},
+		}}},
+	}
+	domain := Domain{
+		JobInstances: []JobInstance{{JobID: "intake", ID: "i1"}},
+		Submissions:  []Submission{{JobID: "intake", TaskID: "arrive", JobInstanceID: "i1"}},
+	}
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+
+	cold := ResolveQR(cfg, domain, op, "x")
+	if cold.Error != nil || cold.Navigate == nil || cold.Navigate.StreamInstanceID != "" {
+		t.Fatalf("no stream value = %#v %#v", cold.Navigate, cold.Error)
+	}
+
+	cfg.QR.Rules[0].Stream = `"i1"`
+	inside := ResolveQR(cfg, domain, op, "x")
+	if inside.Navigate != nil || inside.Error == nil || *inside.Error != (QrResolveError{Code: "ineligible", Message: "Use Play"}) {
+		t.Fatalf("anchor start inside an instance = %#v %#v", inside.Navigate, inside.Error)
+	}
+}

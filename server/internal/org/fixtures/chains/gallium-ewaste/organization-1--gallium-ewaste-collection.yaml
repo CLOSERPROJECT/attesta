@@ -63,9 +63,6 @@ steps:
                       wasteCode: {type: string, minLength: 1, title: Waste code}
                       weightTons: {type: number, exclusiveMinimum: 0, title: Weight (tons)}
                       wasteInformationRecordUrl: {type: string, format: uri, title: Waste information record (link)}
-              uiSchema:
-                  ui:options:
-                      order: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
               onSubmit:
                   transform:
                       - op: mint

@@ -449,6 +449,8 @@ func TestPageRows(t *testing.T) {
 		{"partial last", 21, 21, 4, "v"},
 		{"past end clamps to last page", 40, 21, 4, "v"},
 		{"negative offset", -3, 0, 7, "a"},
+		{"off-page offset floors to its page", 3, 0, 7, "a"},
+		{"inside second page", 10, 7, 7, "h"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

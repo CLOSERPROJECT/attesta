@@ -119,8 +119,8 @@ func TestFeragameWeighScopesLineBusyOnStream(t *testing.T) {
 		t.Fatal("weigh missing")
 	}
 	rw, _ := weigh["readyWhen"].(string)
-	if !strings.Contains(rw, "truckId = $lot.truckId") {
-		t.Fatalf("weigh.readyWhen = %q, want truckId = $lot.truckId (seed-bound)", rw)
+	if !strings.Contains(rw, `$referencing("lot", "truckId", $lot.truckId)`) {
+		t.Fatalf("weigh.readyWhen = %q, want the lots of $lot.truckId (seed-bound)", rw)
 	}
 	br, _ := weigh["blockedReason"].(string)
 	if !strings.Contains(br, "Linea occupata") || !strings.Contains(br, "camion") {

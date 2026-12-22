@@ -126,8 +126,6 @@ steps:
                       notes: {type: string, title: QA notes}
                       evidenceUrl: {type: string, format: uri, title: Evidence file (link)}
               uiSchema:
-                  ui:options:
-                      order: [inspectorName, testMethod, result, riskBand, purityScore, confidenceLevel, notes, evidenceUrl]
                   notes:
                       ui:components:
                           textWidget: textareaWidget

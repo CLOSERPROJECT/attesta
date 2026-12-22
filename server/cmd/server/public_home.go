@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -113,11 +112,8 @@ func (s *Server) publicStreamCardsForPath(ctx context.Context, categorySlug, sub
 	if cat == "" || sub == "" {
 		return nil, nil
 	}
-	catalog, err := s.workflowCatalog()
+	catalog, err := s.listableFormataStreams()
 	if err != nil {
-		if errors.Is(err, errFormataWorkflowCatalogEmpty) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	keys := sortedWorkflowKeys(catalog)

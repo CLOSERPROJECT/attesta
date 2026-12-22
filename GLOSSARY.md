@@ -41,7 +41,7 @@ _Avoid_: Signup (account creation), registration wizard, folding Onboarding into
 **Waiting**: The user’s own pending Join request or Organization creation request while another party decides. Visible to the requester; not an Attention item.\
 _Avoid_: Notification, Attention item, pending (when meaning actionable work for the current user)
 
-**Attention item**: Something that requires the current user to act (e.g. pending Join request, open Invitation, or—on Legacy Stream—an actionable Substep waiting on them). Distinct from Waiting.\
+**Attention item**: Something that requires the current user to act (e.g. pending Join request, open Invitation, or a stream instance where they can act now, listed under **Your turn** on `/my`: an Org stream instance with a ready Task for them, or a Legacy Stream instance with an actionable Substep). Distinct from Waiting.\
 _Avoid_: Notification, alert, badge, task (vague), pending (when meaning “waiting on others”)
 
 **Org admin**: Privileged standing within an Affiliation: can manage organization profile, Role catalog, and members. Orthogonal to Organization roles. Never an entry in the Role catalog. A sole Org admin cannot lose that standing (including via Leave) until another Org admin exists.\

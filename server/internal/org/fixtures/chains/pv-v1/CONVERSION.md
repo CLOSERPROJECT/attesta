@@ -51,13 +51,10 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 
 **Issues.**
 - rough: field order alphabetical (fixed, 3 Tasks); URL array items untitled (fixed).
-- rough: nested `panels[]` rows still list fields alphabetically (no `order` on `items`).
 - nit: `safetyResult` `PASS`/`FAIL` shown as raw keys.
 
 **Platform bugs (not fixed here).**
-- Platform: property order is not preserved from the Config; every Task needs an explicit `ui:options.order` (this family now has it). A default of authored order would remove the footgun.
-- Platform: scalar array rows are labeled `<title>-<n>` (e.g. "URL-1"), and nested object rows in arrays still render in alphabetical order (no `order` on `items`).
-- Platform: the `/my` card for an Org stream shows "nessuna esecuzione" and "0 ruoli" even with closed demo instances and roles in the Config.
+- Platform: scalar array rows are labeled `<title>-<n>` (e.g. "URL-1").
 
 **Fixed.** Config-level items marked (fixed) above, as fixups of this family's convert commit.
 

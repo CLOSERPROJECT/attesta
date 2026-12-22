@@ -3,35 +3,51 @@ package main
 import (
 	"context"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// StreamUpcomingItem is an active Stream instance that involves the user's
-// Organization where the next actionable Substep is not theirs. Watchlist only —
+// StreamUpcomingItem is an active Stream instance the user cannot act on yet: an Org
+// instance in the Later group of Act now, or a Formata instance whose next Substep
+// is not theirs. Watchlist only —
 // not an Attention item (does not light Attention dots).
 type StreamUpcomingItem struct {
 	ProcessID    string
 	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
-	WaitingOn    Message
-	Href         string
+	// Who the instance waits on, or the viewer's own next Tasks (Org).
+	Detail Message
+	Href   string
 }
 
 func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
+	if !s.hasStreamRows(user) {
 		return nil, nil
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" || s.store == nil {
-		return nil, nil
+	rows, err := s.orgActNowRows(ctx, user, org.ActNowGroupLater)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]StreamUpcomingItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, StreamUpcomingItem{
+			ProcessID:    row.instanceID,
+			WorkflowKey:  row.workflowKey,
+			WorkflowName: row.stageTitle,
+			InstanceName: row.name,
+			// Act now knows the viewer's next Tasks, not who they wait on.
+			Detail: catalogMessage("my_home_upcoming_next", "tasks", row.tasks),
+			Href:   row.href,
+		})
 	}
 	catalog, err := s.workflowCatalog()
 	if err != nil {
 		// Home chrome should still render Join / your-turn when the catalog is unloadable.
-		return nil, nil
+		return items, nil
 	}
 	roleMeta := s.roleMetaIndex(ctx)
-	items := make([]StreamUpcomingItem, 0)
 	for _, key := range sortedWorkflowKeys(catalog) {
 		cfg := catalog[key]
 		if !streamInvolvesOrg(cfg, orgSlug) {
@@ -67,7 +83,7 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 				WorkflowKey:  key,
 				WorkflowName: strings.TrimSpace(cfg.Workflow.Name),
 				InstanceName: instanceName,
-				WaitingOn:    waitingOn,
+				Detail:       waitingOn,
 				Href:         streamInstanceSubstepPath(key, process.ID.Hex(), next.SubstepID),
 			})
 		}

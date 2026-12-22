@@ -468,7 +468,7 @@ func (c *measureCell) evalExpr(ev *exprDomain, root, rootID string) cellValue {
 			}
 		}
 	}
-	if err := c.expr.expr.RegisterVars(map[string]any{"id": rootID, "refs": refs}); err != nil {
+	if err := c.expr.rebind(ExprBindings{"id": rootID, "refs": refs}); err != nil {
 		return cellValue{}
 	}
 	value, err := c.expr.eval(ev.Entities[root][rootID])

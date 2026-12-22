@@ -31,7 +31,7 @@
 	import { createTimelineSession, type TimelineRoute } from './timeline-session.svelte.js';
 	import {
 		TimelineModel,
-		actionableSeededRefsFromTimeline,
+		formRefsFromTimeline,
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
@@ -120,9 +120,19 @@
 				{ keepOnError: args.background === true }
 			);
 		},
-		dropSeededDraft: (addr) => {
-			const d = orgSession.draftAddress(addr);
-			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
+		drafts: {
+			edited: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				return orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey);
+			},
+			dropPrefill: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
+			},
+			discard: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.clearDraft(d.taskPath, d.draftBagInstanceKey);
+			}
 		}
 	});
 
@@ -236,23 +246,19 @@
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
 
-	function onCommitted(addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) {
+	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
-		function notifyOwnMoved(
-			movedAddr: TaskAddress,
-			follow: 'stay' | 'leaving' | 'advance',
-			submitMany?: boolean
-		) {
-			void session.ownCommitMoved({ addr: movedAddr, follow, submitMany, revision });
+		function notifyOwnMoved(follow: 'stay' | 'leaving' | 'advance', landed?: TaskAddress) {
+			void session.ownCommitMoved({ addr, seed: opts?.seed, landed, follow, revision });
 		}
 		if (decision.kind === 'stay') {
 			const aftermath = stayAftermath(Boolean(opts?.submitMany));
 			if (aftermath.clearUnderFormLinks) {
 				orgSession.clearLinksStay();
 			}
-			notifyOwnMoved(addr, 'stay', Boolean(opts?.submitMany));
+			notifyOwnMoved('stay');
 			markConfirmRecap(addr);
 			return;
 		}
@@ -263,10 +269,10 @@
 		if (target.kind === 'task') {
 			const nextAddr = normalizeTaskAddress(target);
 			if (outcome.nextTaskFormBundle) {
-				timelineFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
+				session.putNextForm(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.route.kind === 'boot' && target.instance) {
-				notifyOwnMoved(addr, 'leaving');
+				notifyOwnMoved('leaving');
 				void session.adoptInstance(target.instance, {
 					focus: timelineTaskFromAddress(nextAddr),
 					bundleAddr: nextAddr,
@@ -282,7 +288,7 @@
 					orgSession.clearLinksStay();
 				}
 				setFocus(nextAddr);
-				notifyOwnMoved(nextAddr, 'stay', Boolean(opts?.submitMany));
+				notifyOwnMoved('stay', nextAddr);
 				markConfirmRecap(nextAddr);
 				return;
 			}
@@ -291,10 +297,10 @@
 				navigate: (t) => {
 					if (t.kind === 'task') {
 						setFocus(normalizeTaskAddress(t));
-						notifyOwnMoved(addr, 'advance');
+						notifyOwnMoved('advance');
 						return;
 					}
-					notifyOwnMoved(addr, 'leaving');
+					notifyOwnMoved('leaving');
 					navigateOrgTarget(t);
 				}
 			});
@@ -303,23 +309,23 @@
 
 		if (target.kind === 'home') {
 			if (session.route.kind === 'boot') {
-				notifyOwnMoved(addr, 'leaving');
+				notifyOwnMoved('leaving');
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
 				return;
 			}
 			clearFocus();
 			orgSession.clearLinksStay();
-			notifyOwnMoved(addr, 'advance');
+			notifyOwnMoved('advance');
 			return;
 		}
 
-		notifyOwnMoved(addr, 'leaving');
+		notifyOwnMoved('leaving');
 		applyCommitFollowThrough(decision, {
 			clearLinksStay: () => orgSession.clearLinksStay(),
 			navigate: navigateOrgTarget
 		});
-	}
+	};
 
 	const timelineApi: TimelineEmbedApi = {
 		getEntry,
@@ -341,7 +347,7 @@
 		},
 		confirmRecapFor,
 		onCommitted,
-		acceptStale: (addr) => session.acceptStale(addr),
+		acceptStale: (addr, seed) => session.acceptStale(addr, seed),
 		get presentation() {
 			return presentation;
 		}
@@ -374,6 +380,11 @@
 	$effect(() => {
 		session.setRoute(route);
 		void session.load();
+	});
+
+	$effect(() => {
+		void model.openBodies;
+		untrack(() => session.releaseClosedForms());
 	});
 
 	// One events subscription per stream; instance changes keep it (Domain is per stream).
@@ -420,15 +431,14 @@
 		}
 		const seededRefs =
 			view && !isBoot
-				? actionableSeededRefsFromTimeline(view)
+				? formRefsFromTimeline(view, {
+						isBodyOpen: (addr, seed) => model.isBodyOpen(addr, seed),
+						orphan: model.orphanFocus
+					})
 				: addrs.map((a) => ({ address: a, seed: {} }));
 		// untrack: enqueue reads $state entries; without it, #setEntry re-fires this effect.
 		untrack(() => {
-			if (seededRefs.length > 0) {
-				timelineFormCache.enqueueSeeded(seededRefs);
-			} else if (addrs.length > 0) {
-				timelineFormCache.enqueue(addrs);
-			}
+			timelineFormCache.enqueueSeeded(seededRefs);
 			// task-recap requires stream instance; boot Play has none.
 			if (view && !isBoot) {
 				timelineRecapCache.enqueue(recapAddressesFromTimeline(view));

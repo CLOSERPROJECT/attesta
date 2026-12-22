@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// Callers may treat this as an empty catalog rather than a hard failure.
+// Expected on a platform with no Formata streams: listableFormataStreams turns it
+// into an empty map, and the /my bands ignore any catalog error.
 var errFormataWorkflowCatalogEmpty = errors.New("formata workflow catalog is empty")
 
 type workflowCatalogLoad struct {
@@ -105,6 +106,16 @@ func (s *Server) workflowCatalog() (map[string]RuntimeConfig, error) {
 		s.catalogModTime = nil
 	}
 	return cloneWorkflowCatalog(loaded.catalog), nil
+}
+
+// listableFormataStreams is workflowCatalog for pages and checks that go over every
+// stream: having no Formata streams is an empty map there, not a failure.
+func (s *Server) listableFormataStreams() (map[string]RuntimeConfig, error) {
+	catalog, err := s.workflowCatalog()
+	if errors.Is(err, errFormataWorkflowCatalogEmpty) {
+		return map[string]RuntimeConfig{}, nil
+	}
+	return catalog, err
 }
 
 // Disk YAML is never a runtime fallback; empty Formata fails closed.

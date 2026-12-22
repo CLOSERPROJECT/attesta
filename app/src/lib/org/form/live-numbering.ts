@@ -41,6 +41,18 @@ function holdMap(
 }
 
 /**
+ * For a form that takes no Commit: the server refuses its peek, so bind what was
+ * last shown (or the baseline) instead of asking.
+ */
+export function holdLiveNumbering(
+	baseline: Record<string, number> | undefined,
+	previous: LiveNumberingState
+): LiveNumberingState {
+	if (baseline === undefined) return { kind: 'unbound' };
+	return { kind: 'seed', map: holdMap(previous, baseline) };
+}
+
+/**
  * Next state from bundle baseline + draft vs initial.
  * `baseline === undefined` (key absent) ⇒ unbound, never invent a seed.
  * Present baseline (including `{}`) seeds / peeks; dirty drafts go pending with a

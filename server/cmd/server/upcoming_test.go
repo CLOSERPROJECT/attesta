@@ -5,7 +5,6 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -63,8 +62,8 @@ func TestListUpcomingStreamInstancesOrgInvolvedWaitingOnOther(t *testing.T) {
 	if got.WorkflowName != "Two-org workflow" {
 		t.Fatalf("WorkflowName = %q", got.WorkflowName)
 	}
-	if !reflect.DeepEqual(got.WaitingOn, catalogMessage("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")) {
-		t.Fatalf("WaitingOn = %+v, want waiting on org2 role", got.WaitingOn)
+	if !reflect.DeepEqual(got.Detail, catalogMessage("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")) {
+		t.Fatalf("Detail = %+v, want waiting on org2 role", got.Detail)
 	}
 	wantHref := streamInstanceSubstepPath(key, processID.Hex(), "2.1")
 	if got.Href != wantHref {
@@ -175,8 +174,8 @@ func TestListUpcomingStreamInstancesSameOrgDifferentRole(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("org-admin without dep1 should see Upcoming, got %+v", items)
 	}
-	if !reflect.DeepEqual(items[0].WaitingOn, catalogMessage("my_home_waiting_on_role", "role", "Department 1")) {
-		t.Fatalf("WaitingOn = %+v, want same-org role copy", items[0].WaitingOn)
+	if !reflect.DeepEqual(items[0].Detail, catalogMessage("my_home_waiting_on_role", "role", "Department 1")) {
+		t.Fatalf("Detail = %+v, want same-org role copy", items[0].Detail)
 	}
 }
 
@@ -394,58 +393,5 @@ func TestPlatformAdminHomeOmitsUpcoming(t *testing.T) {
 	homeChrome := loadTestCatalogs(t)[defaultLocale]
 	if strings.Contains(body, homeChrome.T("my_home_upcoming_heading")) || strings.Contains(body, "Should not appear for PA") {
 		t.Fatalf("platform-admin /my must not show Upcoming, got:\n%s", body)
-	}
-}
-
-func writeTwoOrgWorkflowConfig(t *testing.T, path string) {
-	t.Helper()
-	content := `workflow:
-  name: "Two-org workflow"
-  steps:
-    - id: "1"
-      title: "Step 1"
-      order: 1
-      organization: "org1"
-      substeps:
-        - id: "1.1"
-          title: "Org 1 input"
-          order: 1
-          roles: ["dep1"]
-          inputKey: "value"
-          inputType: "formata"
-          schema:
-            type: object
-    - id: "2"
-      title: "Step 2"
-      order: 2
-      organization: "org2"
-      substeps:
-        - id: "2.1"
-          title: "Org 2 input"
-          order: 1
-          roles: ["dep2"]
-          inputKey: "value"
-          inputType: "formata"
-          schema:
-            type: object
-organizations:
-  - slug: "org1"
-    name: "Organization 1"
-  - slug: "org2"
-    name: "Organization 2"
-roles:
-  - orgSlug: "org1"
-    slug: "dep1"
-    name: "Department 1"
-  - orgSlug: "org2"
-    slug: "dep2"
-    name: "Department 2"
-users:
-  - id: "u1"
-    name: "User 1"
-    departmentId: "dep1"
-`
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write two-org config: %v", err)
 	}
 }

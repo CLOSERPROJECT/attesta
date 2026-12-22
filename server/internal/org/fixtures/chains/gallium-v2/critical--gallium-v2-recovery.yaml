@@ -71,8 +71,6 @@ steps:
                       recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
                       recoveryInformation: {type: string, title: Recovery information}
               uiSchema:
-                  ui:options:
-                      order: [recoveryId, samples, recoveryReportUrl, recoveryInformation]
                   recoveryInformation: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

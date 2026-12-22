@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"log"
 	"strings"
 )
 
@@ -161,7 +161,7 @@ func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, k
 }
 
 func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
-	catalog, err := s.workflowCatalog()
+	catalog, err := s.listableFormataStreams()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -243,10 +243,8 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 	if len(items) == 0 {
 		return nil, nil
 	}
-	catalog := map[string]RuntimeConfig{}
-	if loaded, err := s.workflowCatalog(); err == nil {
-		catalog = loaded
-	} else if !errors.Is(err, errFormataWorkflowCatalogEmpty) {
+	catalog, err := s.listableFormataStreams()
+	if err != nil {
 		return nil, err
 	}
 	logoURLs := organizationLogoURLMap(ctx, s.identity)
@@ -281,7 +279,9 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 			}
 			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, orgCfg)
 			if buildErr != nil {
-				return nil, buildErr
+				// One broken stage must not blank /my.
+				log.Printf("discovery: card for stage %s/%s: %v", user.OrgSlug, streamKey, buildErr)
+				continue
 			}
 			href := strings.TrimSpace(item.Href)
 			if href == "" {

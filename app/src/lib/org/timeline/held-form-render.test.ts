@@ -1,0 +1,52 @@
+import { render } from 'svelte/server';
+import { describe, expect, test } from 'vitest';
+
+import * as m from '#lib/paraglide/messages.js';
+
+import SubmitContextFixture from '../form/submit-context-fixture.svelte';
+import HeldFormNotice from './held-form-notice.svelte';
+
+function notice(entry: Record<string, boolean>, draftDirty = false): string {
+	return render(HeldFormNotice, { props: { entry, draftDirty, onAccept: () => {} } }).body;
+}
+
+/** Text of the live region, without markup or hydration comments. */
+function announced(html: string): string {
+	const region = html.match(/<span[^>]*role="status"[^>]*>([\s\S]*?)<\/span>/);
+	return (region?.[1] ?? 'no region')
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+describe('held form notice', () => {
+	test('keeps an empty live region mounted while nothing is held', () => {
+		const html = notice({});
+		expect(announced(html)).toBe('');
+		expect(html).not.toContain('<button');
+	});
+
+	test('says why the form is held and that loading discards what was typed', () => {
+		const cases = [
+			[{ stale: true }, m.embed_stale_notice()],
+			[{ stale: true, refreshFailed: true }, m.embed_refresh_failed_notice()],
+			[{ stale: true, unsubmittable: true }, m.embed_unsubmittable_notice()]
+		] as const;
+		for (const [entry, text] of cases) {
+			expect(announced(notice(entry))).toBe(text);
+			expect(announced(notice(entry, true))).toBe(`${text} ${m.embed_stale_discards()}`);
+			expect(notice(entry)).toContain(m.embed_stale_reload());
+		}
+	});
+});
+
+describe('Submit of a rendered form', () => {
+	const form = (omitSubmit: boolean) =>
+		render(SubmitContextFixture, { props: { omitSubmit } }).body;
+
+	test('is there normally and gone when the form can no longer be submitted', () => {
+		expect(form(false)).toContain('type="submit"');
+		expect(form(true)).toContain('<input');
+		expect(form(true)).not.toContain('type="submit"');
+	});
+});

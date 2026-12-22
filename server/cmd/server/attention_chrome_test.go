@@ -17,9 +17,9 @@ import (
 
 func TestPopulateAttentionNilSafe(t *testing.T) {
 	var server *Server
-	server.populateAttention(&PageBase{}, &AccountUser{Email: "a@example.com"})
-	(&Server{}).populateAttention(nil, &AccountUser{Email: "a@example.com"})
-	(&Server{}).populateAttention(&PageBase{}, nil)
+	server.populateAttention(context.Background(), &PageBase{}, &AccountUser{Email: "a@example.com"})
+	(&Server{}).populateAttention(context.Background(), nil, &AccountUser{Email: "a@example.com"})
+	(&Server{}).populateAttention(context.Background(), &PageBase{}, nil)
 }
 
 func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
@@ -40,7 +40,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 			t.Fatal("expected platformAdminAccountUser")
 		}
 		base := &PageBase{}
-		server.populateAttention(base, pa)
+		server.populateAttention(context.Background(), base, pa)
 		if base.HasAttention || base.HasOrgCreationAttention {
 			t.Fatalf("error path must leave Attention unset: %+v", base)
 		}
@@ -55,7 +55,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 			now:         time.Now,
 		}
 		base := &PageBase{}
-		server.populateAttention(base, &AccountUser{
+		server.populateAttention(context.Background(), base, &AccountUser{
 			IdentityUserID: "admin-1",
 			Email:          "admin@acme.example",
 			OrgSlug:        "acme",

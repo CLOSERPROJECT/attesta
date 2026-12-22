@@ -23,6 +23,7 @@
 	import { openTaskForm } from './form/task-form-opening.js';
 	import {
 		forChrome,
+		holdLiveNumbering,
 		settleLiveNumberingPeek,
 		transitionLiveNumbering,
 		unboundLiveNumbering,
@@ -266,6 +267,12 @@
 		const initial = bundle.initialData ?? {};
 		// untrack: settled peeked must not re-enter as pending and re-peek forever.
 		const previous = untrack(() => liveNumbering);
+		if (omitSubmit) {
+			// A peek already in flight must not overwrite the held number.
+			numberingPeekGen++;
+			liveNumbering = holdLiveNumbering(baseline, previous);
+			return;
+		}
 		const { state, shouldPeek } = transitionLiveNumbering(baseline, draft, initial, previous);
 		liveNumbering = state;
 		if (!shouldPeek) return;

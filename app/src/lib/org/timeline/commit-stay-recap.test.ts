@@ -68,18 +68,16 @@ describe('manyChrome (always-open submit-many)', () => {
 });
 
 describe('stayAftermath', () => {
-	test('submitMany stay refreshes form bundles and lands on many-recap', () => {
+	test('submitMany stay lands on many-recap', () => {
 		expect(stayAftermath(true)).toEqual({
 			confirmSurface: 'many-recap',
-			refreshForms: true,
 			clearUnderFormLinks: true
 		});
 	});
 
-	test('once stay keeps Form behind once-recap (timeline refresh is session.domainChanged)', () => {
+	test('once stay lands on once-recap', () => {
 		expect(stayAftermath(false)).toEqual({
 			confirmSurface: 'once-recap',
-			refreshForms: false,
 			clearUnderFormLinks: true
 		});
 	});
@@ -100,7 +98,7 @@ describe('org-timeline stay wires clearUnderFormLinks', () => {
 	test('onCommitted parks same-task mint adopt as stay (not advance)', () => {
 		const timeline = readFileSync(join(import.meta.dirname, 'org-timeline.svelte'), 'utf8');
 		expect(timeline).toContain('isSameTaskMintAdopt');
-		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*notifyOwnMoved\(nextAddr, 'stay'/);
+		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*notifyOwnMoved\('stay', nextAddr\)/);
 		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*markConfirmRecap\(nextAddr\)/);
 	});
 });
@@ -123,7 +121,7 @@ describe('embedded-task-panel many chrome', () => {
 		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
 		expect(panel).toContain('draftDirty');
 		expect(panel).toContain('resetComposerDraft');
-		expect(panel).toContain('submitMany && draftDirty ? discardAction');
+		expect(panel).toContain('submitMany && draftDirty && !unsubmittable ? discardAction');
 		expect(panel).not.toContain('manySurface');
 		expect(panel).not.toContain('ManyLandSurface');
 		expect(panel).not.toContain('reduceManyLand');

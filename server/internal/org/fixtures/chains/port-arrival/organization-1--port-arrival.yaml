@@ -59,9 +59,6 @@ steps:
                       arrivalWindowEnd: {type: string, format: date, title: Arrivo al}
                       qrCode: {type: string, title: Codice QR}
                       bollaUrl: {type: string, format: uri, title: Bolla (link)}
-              uiSchema:
-                  ui:options:
-                      order: [arrivalId, checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl]
               onSubmit:
                   transform:
                       - op: mint

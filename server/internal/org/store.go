@@ -88,8 +88,8 @@ type DomainEntityReader interface {
 type ClosedJobInstancePager interface {
 	// ListClosedJobInstances returns up to limit of jobID's closed Job instances,
 	// newest first (by the revision that created them), skipping offset; total
-	// counts closed instances only. Open instances are omitted. ErrNotFound when
-	// no Domain head exists for scope.
+	// counts closed instances only, and limit 0 counts them without loading any.
+	// Open instances are omitted. ErrNotFound when no Domain head exists for scope.
 	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 

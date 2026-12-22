@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -137,9 +135,9 @@ func newServerForCompleteTests(t *testing.T, store *MemoryStore, authorizer Auth
 	store.SeedProcess(process)
 
 	server := &Server{
-		store:   store,
-		process: &ProcessService{store: store, now: func() time.Time { return fixedNow }},
-		tmpl:    testTemplates(),
+		store:      store,
+		process:    &ProcessService{store: store, now: func() time.Time { return fixedNow }},
+		tmpl:       testTemplates(),
 		authorizer: authorizer,
 		sse:        newSSEHub(),
 		configProvider: func() (RuntimeConfig, error) {
@@ -148,62 +146,4 @@ func newServerForCompleteTests(t *testing.T, store *MemoryStore, authorizer Auth
 		now: func() time.Time { return fixedNow },
 	}
 	return server, process.ID.Hex(), fixedNow
-}
-
-type fakeAuthorizer struct {
-	decide       func(actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error)
-	deleteDecide func(user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error)
-	accessDecide func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
-}
-
-func (f fakeAuthorizer) CanComplete(ctx context.Context, actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error) {
-	if f.decide == nil {
-		return true, nil
-	}
-	return f.decide(actor, processID, workflowKey, sub, stepOrder, stepOrgSlug, sequenceOK)
-}
-
-func (f fakeAuthorizer) CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error) {
-	if f.deleteDecide == nil {
-		return true, nil
-	}
-	return f.deleteDecide(user, workflowKey, createdByUserID, hasProcesses)
-}
-
-func (f fakeAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
-	if f.accessDecide == nil {
-		return fakeCanAccessDecision(user, resourceKind, resourceAttr, action), nil
-	}
-	return f.accessDecide(user, resourceKind, resourceID, resourceAttr, action)
-}
-
-func fakeCanAccessDecision(user *AccountUser, resourceKind string, resourceAttr map[string]interface{}, action string) bool {
-	if user == nil {
-		return false
-	}
-	switch {
-	case resourceKind == cerbosResourcePlatformAdminConsole && action == cerbosActionAccess:
-		return user.IsPlatformAdmin
-	case resourceKind == cerbosResourceOrgAdminConsole && action == cerbosActionAccess:
-		return userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceCatalog && action == cerbosActionView:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceFormataBuilder && action == cerbosActionView:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceFormataBuilder && action == cerbosActionSave:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == "stream" && action == cerbosActionEdit:
-		if user.IsPlatformAdmin {
-			return true
-		}
-		if strings.TrimSpace(formataStreamUserID(user)) != strings.TrimSpace(fmt.Sprint(resourceAttr["createdByUserId"])) {
-			return false
-		}
-		hasProcesses, _ := resourceAttr["hasProcesses"].(bool)
-		return !hasProcesses
-	case resourceKind == "stream" && action == cerbosActionPurge:
-		return user.IsPlatformAdmin
-	default:
-		return false
-	}
 }

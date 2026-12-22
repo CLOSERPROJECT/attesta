@@ -132,7 +132,8 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			() => engine.value as Record<string, unknown>,
 			{
 				seedDraft: (next) => options.seedValue(next as T),
-				setDraft: (next) => setValue(next as T)
+				setDraft: (next) => setValue(next as T),
+				isComputedValue: engine.isComputedValue
 			}
 		);
 		const form = createForm<T>({

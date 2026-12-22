@@ -108,6 +108,11 @@ description = "Go unit tests."
 depends = ["server:generate"]
 run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test $(go list ./... | grep -v \"/gen\")'"
 
+[tasks."server:test:race"]
+hide = true
+description = "Race detector on the Org expressions and the projections that evaluate them in parallel (the whole package takes minutes)."
+run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test -race ./internal/org/ -run \"Expr|ActNow|Worklist|Projection|Timeline|Measure\"'"
+
 [tasks."server:test:integration"]
 hide = true
 description = "Go integration tests (requires services:up)."

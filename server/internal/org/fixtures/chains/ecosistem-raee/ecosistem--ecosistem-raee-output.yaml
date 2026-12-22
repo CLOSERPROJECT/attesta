@@ -186,9 +186,6 @@ steps:
                       materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
                       weightKg: {type: number, exclusiveMinimum: 0, title: Peso del lotto (kg)}
                       storageUnitId: {type: string, title: ID unità di stoccaggio}
-              uiSchema:
-                  ui:options:
-                      order: [campaign, outputBatchId, materialOrFraction, weightKg, storageUnitId]
               onSubmit:
                   transform:
                       - op: mint
@@ -233,8 +230,6 @@ steps:
                       reviewer: {type: string, title: Responsabile della decisione}
                       releaseNotes: {type: string, title: Note}
               uiSchema:
-                  ui:options:
-                      order: [releaseDate, confirmedLegalStatus, productQualificationBasis, classificationApproved, analysisReferences, endOfWasteDeclarationReference, releaseDecision, publicPassportRequired, reviewer, releaseNotes]
                   confirmedLegalStatus:
                       ui:components:
                           selectWidget: radioWidget
@@ -298,8 +293,6 @@ steps:
                           items: {title: Estratti autorizzativi applicabili (link), type: string, format: uri}
                       complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
-                  ui:options:
-                      order: [laboratoryReportUrls, classificationDocumentUrls, endOfWasteDeclarationUrls, authorizationExtractUrls, complianceEvidenceNotes]
                   complianceEvidenceNotes:
                       ui:components:
                           textWidget: textareaWidget
@@ -422,9 +415,6 @@ steps:
                           type: array
                           title: Altri documenti (link)
                           items: {title: Altri documenti (link), type: string, format: uri}
-              uiSchema:
-                  ui:options:
-                      order: [firDocumentUrls, deliveryNoteUrls, outboundWeighingTicketUrls, otherDocumentUrls]
               onSubmit:
                   transform:
                       - op: patch

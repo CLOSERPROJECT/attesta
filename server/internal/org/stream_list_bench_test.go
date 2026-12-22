@@ -313,6 +313,28 @@ func BenchmarkProjectActNow(b *testing.B) {
 	}
 }
 
+// One truck's page on a plant with 20 trucks open: its lots that have not started are each
+// offered through their first Task's readyWhen.
+func BenchmarkProjectStreamTimeline(b *testing.B) {
+	done, active, cfg := benchTemplates(b)
+	op := FixtureAllRolesOp()
+	const open = 20
+	d := openDomain(benchDomain(open, open, done, active))
+	focus, err := TimelineInstance(templateTruckID(active) + "-x0")
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	var rows int
+	for b.Loop() {
+		tl := ProjectStreamTimeline(cfg, d, op, focus)
+		rows = len(tl.Steps[1].Rows)
+	}
+	if rows != benchLotsPerTruck {
+		b.Fatalf("got %d lot rows, want %d", rows, benchLotsPerTruck)
+	}
+}
+
 func BenchmarkPresentHistory(b *testing.B) {
 	done, active, cfg := benchTemplates(b)
 	scope := FeragameScope()

@@ -52,6 +52,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 	#computed = $state(new SvelteMap<string, unknown>());
 	#generation = 0;
 	#applying = false;
+	#computedJson = '';
 	#pending: Promise<void> = Promise.resolve();
 	value = $state({} as T);
 
@@ -92,6 +93,9 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 	};
 
 	isOverridable = (path: string): boolean => this.#derived[path]?.overridable === true;
+
+	/** True when `json` is the value as derived keys last settled it, not as an operator left it. */
+	isComputedValue = (json: string): boolean => json === this.#computedJson;
 
 	/** Last successful expr result for path (undefined until first settle). */
 	computed = (path: string): unknown => this.#computed.get(path);
@@ -227,7 +231,9 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 
 		if (generation !== this.#generation) return;
 		this.#computed = computed;
-		if (JSON.stringify(next) === JSON.stringify(data)) return;
+		const nextJson = JSON.stringify(next);
+		if (nextJson === JSON.stringify(data)) return;
+		this.#computedJson = nextJson;
 		this.#applying = true;
 		this.value = next as T;
 		this.#applying = false;

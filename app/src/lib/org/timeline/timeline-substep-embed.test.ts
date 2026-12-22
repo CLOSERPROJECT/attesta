@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+	blockedPanelMounted,
 	embedForcePreviewLocked,
 	embedShowsTaskPanel,
 	timelineSubstepPreviewLocked,
@@ -76,6 +77,46 @@ describe('timelineSubstepShowsTaskPanel', () => {
 		expect(timelineSubstepShowsTaskPanel({ ...upcoming, confirmRecap: true })).toBe(true);
 		expect(timelineSubstepShowsTaskPanel({ ...upcoming, justCompleted: true })).toBe(true);
 		expect(timelineSubstepShowsTaskPanel({ ...upcoming, submissionCount: 1 })).toBe(true);
+	});
+});
+
+describe('held form of a Task that takes no Commit any more', () => {
+	const gate = {
+		forceLeafLocked: false,
+		hasAddress: true,
+		orgActionable: false,
+		confirmRecap: false,
+		justCompleted: false,
+		submissionCount: 0
+	};
+
+	test.each(['done', 'active', 'idle', 'upcoming'])('keeps its panel while %s', (streamStatus) => {
+		expect(embedShowsTaskPanel({ ...gate, streamStatus, formHeld: true })).toBe(true);
+		expect(embedForcePreviewLocked({ ...gate, streamStatus, formHeld: true })).toBe(false);
+	});
+});
+
+describe('blockedPanelMounted', () => {
+	const blocked = { previewLocked: true, blockedReason: 'Carico respinto' };
+
+	test.each([undefined, 'idle', 'loading', 'error'])(
+		'reason alone while form is %s',
+		(formStatus) => {
+			expect(blockedPanelMounted({ ...blocked, formStatus })).toBe(false);
+		}
+	);
+
+	test('the loaded form joins the reason', () => {
+		expect(blockedPanelMounted({ ...blocked, formStatus: 'ready' })).toBe(true);
+	});
+
+	test('a real load still shows without a reason, or on a Task to do', () => {
+		expect(
+			blockedPanelMounted({ ...blocked, blockedReason: undefined, formStatus: 'loading' })
+		).toBe(true);
+		expect(blockedPanelMounted({ ...blocked, previewLocked: false, formStatus: 'loading' })).toBe(
+			true
+		);
 	});
 });
 
@@ -174,7 +215,7 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).toContain('previewLocked');
 		expect(src).toContain('substep-form-preview');
 		expect(src).toContain('formDisabled');
-		expect(src).toContain('omitSubmit={previewLocked}');
-		expect(src).toMatch(/!orgActionable && !previewLocked/);
+		expect(src).toContain('omitSubmit={previewLocked || unsubmittable}');
+		expect(src).toMatch(/!composerVisible && !previewLocked/);
 	});
 });

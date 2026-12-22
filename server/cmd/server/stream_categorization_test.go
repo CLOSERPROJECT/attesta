@@ -9,34 +9,6 @@ import (
 	"testing"
 )
 
-func minimalCategorizedWorkflowYAML(categoryLines string) string {
-	return `
-workflow:
-  name: "Workflow"
-` + categoryLines + `  steps:
-    - id: "1"
-      title: "Step 1"
-      order: 1
-      organization: "org1"
-      substeps:
-        - id: "1.1"
-          title: "Input"
-          order: 1
-          roles: ["dep1"]
-          inputKey: "value"
-          inputType: "formata"
-          schema:
-            type: object
-organizations:
-  - slug: "org1"
-    name: "Organization 1"
-roles:
-  - orgSlug: "org1"
-    slug: "dep1"
-    name: "Department 1"
-`
-}
-
 func TestParseRuntimeConfigRejectsPartialCategoryPair(t *testing.T) {
 	t.Run("categorySlug only", func(t *testing.T) {
 		_, err := parseRuntimeConfigData("partial-cat.yaml", []byte(minimalCategorizedWorkflowYAML("  categorySlug: supply-chain\n")))

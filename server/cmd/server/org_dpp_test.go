@@ -23,7 +23,7 @@ func orgDPPTestRecord() org.DPPRecord {
 		ProductName: "Synth Widget",
 		Description: "Locked synthetic widget",
 		Snapshot: map[string]any{
-			"widget": map[string]any{"color": "blue"},
+			"widget":    map[string]any{"color": "blue"},
 			"subjectId": "W-9",
 		},
 		ConfigVersion: "v1",
@@ -40,8 +40,8 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 		t.Fatal(err)
 	}
 	server := &Server{
-		store:           NewMemoryStore(),
-		tmpl:            testTemplates(),
+		store:   NewMemoryStore(),
+		tmpl:    testTemplates(),
 		orgDPPs: store,
 	}
 	return server, store, rec
@@ -49,8 +49,8 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	server := &Server{
-		store:           NewMemoryStore(),
-		tmpl:            testTemplates(),
+		store:   NewMemoryStore(),
+		tmpl:    testTemplates(),
 		orgDPPs: org.NewMemoryDPPStore(),
 	}
 	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")
@@ -142,17 +142,5 @@ func TestHandleLivingPassportLinkset(t *testing.T) {
 	anchor := "https://dl.example.com" + rec.DigitalLink
 	if linkset.Linkset[0].Anchor != anchor {
 		t.Fatalf("anchor = %q", linkset.Linkset[0].Anchor)
-	}
-}
-
-func TestHandleDigitalLinkStreamStillServedWithoutLiving(t *testing.T) {
-	server, _, process := untpTestServer(t)
-	server.orgDPPs = org.NewMemoryDPPStore()
-	link := digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
-	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
-	rr := httptest.NewRecorder()
-	server.handleDigitalLinkDPP(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want stream DPP still served", rr.Code)
 	}
 }

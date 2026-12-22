@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
@@ -268,6 +269,18 @@ func untpTestServer(t *testing.T) (*Server, *MemoryStore, Process) {
 	return server, store, process
 }
 
+func TestHandleDigitalLinkStreamStillServedWithoutLiving(t *testing.T) {
+	server, _, process := untpTestServer(t)
+	server.orgDPPs = org.NewMemoryDPPStore()
+	link := digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
+	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
+	rr := httptest.NewRecorder()
+	server.handleDigitalLinkDPP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want stream DPP still served", rr.Code)
+	}
+}
+
 func TestHandleDigitalLinkLinksetParam(t *testing.T) {
 	server, _, process := untpTestServer(t)
 	link := digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
@@ -500,4 +513,30 @@ func TestBuildUNTPDPPCredentialGoldenBytes(t *testing.T) {
 	if string(got) != want {
 		t.Fatalf("formata credential changed:\n%s", got)
 	}
+}
+
+func seedDPPProcess(store *MemoryStore, workflowKey string) Process {
+	doneAt := time.Date(2026, 3, 5, 14, 30, 0, 0, time.UTC)
+	process := Process{
+		ID:          primitive.NewObjectID(),
+		WorkflowKey: workflowKey,
+		CreatedAt:   time.Now().UTC(),
+		Status:      "done",
+		Progress: map[string]ProcessStep{
+			"1_1": {
+				State:  "done",
+				DoneAt: &doneAt,
+				DoneBy: &Actor{ID: "u1", Role: "dep1"},
+				Data:   map[string]interface{}{"value": float64(1)},
+			},
+		},
+		DPP: &ProcessDPP{
+			GTIN:        "09506000134352",
+			Lot:         "LOT-001",
+			Serial:      "SERIAL-001",
+			GeneratedAt: time.Now().UTC(),
+		},
+	}
+	store.SeedProcess(process)
+	return process
 }

@@ -69,8 +69,6 @@ steps:
                       analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf, link)}
                       analysisNotes: {type: string, title: Additional analysis information}
               uiSchema:
-                  ui:options:
-                      order: [sampleId, sourceBatch, galliumContentPct, analysisReportUrl, analysisNotes]
                   analysisNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -338,12 +339,26 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 	spy := &spyOrgDomainStore{DomainStore: server.orgDomains}
 	server.orgDomains = spy
 
-	getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/")
+	// The presenter is asked directly: a full page also reads the Open Domain for
+	// the attention dot, whatever the tab.
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	present := func(query url.Values) {
+		t.Helper()
+		mode := appOrgStreamPageMode("pv-recovery", "/my/streams/org-pv-recovery")
+		if _, err := server.presentOrgStreamPage(t.Context(), orgCfg, org.FeragameScope(), []string{"administration"}, mode, query, "en"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	present(url.Values{})
 	if spy.opens == 0 || spy.lists != 0 {
 		t.Fatalf("Act now: GetOpen calls = %d, entity list calls = %d, want some and none", spy.opens, spy.lists)
 	}
 	*spy = spyOrgDomainStore{DomainStore: spy.DomainStore}
-	getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history")
+	present(url.Values{orgStreamTabQueryKey: {orgStreamTabHistory}})
 	if spy.opens != 0 || spy.lists == 0 {
 		t.Fatalf("History: GetOpen calls = %d, entity list calls = %d, want none and some", spy.opens, spy.lists)
 	}

@@ -68,8 +68,6 @@ steps:
                       tmgaBatch: {type: string, title: TMGa batch used}
                       synthesisConditions: {type: string, title: Synthesis conditions (solvents, temperatures, parameters, ligand information)}
               uiSchema:
-                  ui:options:
-                      order: [precursorId, tmgaBatch, synthesisConditions]
                   synthesisConditions: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

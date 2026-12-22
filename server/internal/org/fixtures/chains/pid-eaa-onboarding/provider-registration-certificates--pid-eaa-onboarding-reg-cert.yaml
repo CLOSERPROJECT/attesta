@@ -101,8 +101,6 @@ steps:
                       reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
                       reviewNotes: {type: string, title: Review notes}
               uiSchema:
-                  ui:options:
-                      order: [request, registryDataVerified, entitlementVerified, jwtPayloadVerified, reviewOutcome, reviewNotes]
                   registryDataVerified: {ui:components: {selectWidget: radioWidget}}
                   entitlementVerified: {ui:components: {selectWidget: radioWidget}}
                   jwtPayloadVerified: {ui:components: {selectWidget: radioWidget}}
@@ -137,9 +135,6 @@ steps:
                       issuedAt: {type: string, format: date, title: Issued at, default: $today}
                       statusEndpoint: {type: string, format: uri, title: Status endpoint}
                       certificateFileUrl: {type: string, format: uri, title: Issued registration certificate (link)}
-              uiSchema:
-                  ui:options:
-                      order: [certificateId, jwtType, issuedAt, statusEndpoint, certificateFileUrl]
               onSubmit:
                   transform:
                       - op: patch

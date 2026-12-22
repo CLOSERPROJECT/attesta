@@ -67,8 +67,6 @@ steps:
                       designFilesUrl: {type: string, format: uri, title: Device design files (link)}
                       designInfo: {type: string, title: Device design information}
               uiSchema:
-                  ui:options:
-                      order: [precursor, designFilesUrl, designInfo]
                   designInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

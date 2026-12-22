@@ -62,11 +62,15 @@ type OrgStreamPageView struct {
 	LiveRefresh   bool
 }
 
+func orgViewer(orgSlug string, roles []string, observer bool) org.OperatorIdentity {
+	return org.OperatorIdentity{Org: orgSlug, Roles: append([]string(nil), roles...), RoleBlind: observer}
+}
+
 // presentOrgStreamPage computes only the tab the request shows: Act now reads the
 // Open Domain, History and Past instances read closed records, never more than one.
 func (s *Server) presentOrgStreamPage(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, roles []string, mode orgStreamPageMode, qv url.Values, locale string) (OrgStreamPageView, error) {
 	paths := mode.Paths
-	op := org.OperatorIdentity{Org: scope.Org, Roles: append([]string(nil), roles...), RoleBlind: mode.Observer}
+	op := orgViewer(scope.Org, roles, mode.Observer)
 	now := time.Now()
 	if s.now != nil {
 		now = s.now()

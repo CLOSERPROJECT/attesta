@@ -102,9 +102,6 @@ steps:
                               enum: [PID Provider, QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider]
                       subjectAltNames: {type: string, title: Subject alternative names}
                       csrFileUrl: {type: string, format: uri, title: CSR or technical request package (link)}
-              uiSchema:
-                  ui:options:
-                      order: [registration, certificateSubject, csrReference, certificateProfile, requestedProviderTypes, subjectAltNames, csrFileUrl]
               onSubmit:
                   transform:
                       - op: mint

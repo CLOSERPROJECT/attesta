@@ -32,10 +32,11 @@ type TaskRecapPage struct {
 	Scope  string
 }
 
-// pageRows clamps offset so a shrunk table still paints its last page.
+// pageRows aligns offset to a page start so hand-written offsets cannot yield
+// overlapping pages, and clamps it so a shrunk table still paints its last page.
 func pageRows(rows []TaskRecapRow, offset, size int) ([]TaskRecapRow, int) {
 	total := len(rows)
-	offset = max(offset, 0)
+	offset = max(offset, 0) / size * size
 	if offset >= total && total > 0 {
 		offset = (total - 1) / size * size
 	}
@@ -252,6 +253,8 @@ func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submiss
 			keyOrder = append(keyOrder, k)
 		}
 	}
+
+	sortByFieldOrder(keyOrder, payload)
 
 	cols := make([]TaskRecapCol, 0, len(keyOrder))
 	for _, k := range keyOrder {

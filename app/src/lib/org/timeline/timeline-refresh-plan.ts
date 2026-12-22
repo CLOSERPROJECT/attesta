@@ -1,5 +1,5 @@
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
-import { stayAftermath } from './commit-stay-recap.js';
+import { embedBodyKey, type EmbedSeed } from './timeline-embed-open.svelte.js';
 
 /**
  * Own Commit (or other local write) as TimelineSession Domain-change ingress payload.
@@ -9,11 +9,13 @@ export type OwnDomainChange = {
 	origin: 'own';
 	/** Revision the Commit wrote; null when unknown. */
 	revision: number | null;
-	/** Committed Task. */
+	/** Submitted form: address and seed, as it was open. */
 	addr: TaskAddress;
+	seed?: EmbedSeed;
+	/** Address the Commit minted for the same Task, when the form was a Start. */
+	landed?: TaskAddress;
 	/** stay: parks on the form; advance: timeline keeps its route; leaving: route changes or off-timeline. */
 	follow: 'stay' | 'advance' | 'leaving';
-	submitMany: boolean;
 };
 
 /** Domain moved, as told to TimelineSession.domainChanged (ingress payload, not GUI). */
@@ -25,18 +27,19 @@ export type TimelineRefreshFacts = {
 	hasView: boolean;
 };
 
-/** One form-refresh decision per drain batch (remount wins over soft when both apply). */
-export type FormRefreshMode = 'none' | 'remount' | 'revalidate';
-
 export type TimelineRefreshPlan = {
 	/** Reload the timeline (also hydrates the Worklist on instance route). */
 	timeline: boolean;
 	/** Hydrate the Worklist without a timeline reload. */
 	worklistOnly: boolean;
-	/** Internal plan field for TimelineSession (not a GUI contract): remount vs soft-revalidate vs none. */
-	formMode: FormRefreshMode;
-	/** Own Commit keys in this batch (collected for the plan; TimelineSession soft-swaps all on revalidate). */
+	/** Refetch the cached forms. */
+	forms: boolean;
+	/** Forms submitted in this batch: spent, so never held. */
 	ownKeys: string[];
+	/** Forms the operator's own Commit just opened: held only for what they type in them. */
+	landedKeys: string[];
+	/** Someone else wrote: an open form is held even when nothing was typed in it (ADR-0015). */
+	holdOpenForms: boolean;
 	/** Recaps that must refresh after this Commit (soft if ready; hard if missing/error). */
 	recapRefresh: TaskAddress[];
 	/** Refetch ready recaps in place. */
@@ -51,53 +54,54 @@ export function planTimelineRefresh(
 ): TimelineRefreshPlan {
 	let timeline = false;
 	let worklistOnly = false;
-	let remountForms = false;
-	let revalidateForms = false;
+	let forms = false;
 	let revalidateRecaps = false;
 	let background = false;
+	let holdOpenForms = false;
 	const ownKeys: string[] = [];
+	const landedKeys: string[] = [];
 	const recaps = new Map<string, TaskAddress>();
 
 	for (const change of changes) {
 		if (change.origin === 'foreign') {
 			timeline = true;
 			if (facts.routeKind === 'instance') {
-				revalidateForms = true;
+				forms = true;
 				revalidateRecaps = true;
 				background = true;
+				holdOpenForms = true;
 			}
 			continue;
 		}
 
-		ownKeys.push(taskAddressKey(change.addr));
+		ownKeys.push(embedBodyKey(change.addr, change.seed));
+		if (change.landed) landedKeys.push(embedBodyKey(change.landed));
 
 		if (change.follow === 'stay') {
 			timeline = true;
-			remountForms = stayAftermath(change.submitMany).refreshForms || remountForms;
+			// Also after a once Commit: it can unblock a Task whose form so far was a preview.
+			forms = true;
 		} else if (change.follow === 'advance' && facts.hasView) {
 			timeline = true;
-			// Soft-swap ready forms so server chromeDisplay (e.g. weightCheck dataReport)
+			// Refresh the other forms so server chromeDisplay (e.g. weightCheck dataReport)
 			// picks up Domain writes from this Commit — same as foreign tips.
-			revalidateForms = true;
+			forms = true;
 		} else if (change.follow === 'advance' && facts.routeKind === 'instance') {
 			worklistOnly = true;
 		}
-		recaps.set(taskAddressKey(change.addr), change.addr);
+		const recapAddr = change.landed ?? change.addr;
+		recaps.set(taskAddressKey(recapAddr), recapAddr);
 		// Entity recaps on other Tasks may show Domain fields this Commit patched.
 		revalidateRecaps = true;
 	}
 
-	const formMode: FormRefreshMode = remountForms
-		? 'remount'
-		: revalidateForms
-			? 'revalidate'
-			: 'none';
-
 	return {
 		timeline,
 		worklistOnly: timeline ? false : worklistOnly,
-		formMode,
-		ownKeys: formMode === 'revalidate' ? ownKeys : [],
+		forms,
+		ownKeys,
+		landedKeys,
+		holdOpenForms,
 		recapRefresh: [...recaps.values()],
 		revalidateRecaps,
 		background

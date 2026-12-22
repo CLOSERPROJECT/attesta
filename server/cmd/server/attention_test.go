@@ -405,6 +405,11 @@ func (s *stubYourTurnStreams) ListYourTurn(_ context.Context, _ *AccountUser) ([
 	return append([]StreamAttentionItem(nil), s.items...), nil
 }
 
+func (s *stubYourTurnStreams) HasYourTurn(ctx context.Context, user *AccountUser) (bool, error) {
+	items, err := s.ListYourTurn(ctx, user)
+	return len(items) > 0, err
+}
+
 func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 	ctx := context.Background()
 	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)

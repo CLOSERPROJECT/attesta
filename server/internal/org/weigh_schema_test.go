@@ -159,7 +159,7 @@ func TestWeighUiSchemaKeepsCustomTareInOrder(t *testing.T) {
 	ui, _ := task["uiSchema"].(map[string]any)
 	opts, _ := ui["ui:options"].(map[string]any)
 	order, _ := opts["order"].([]any)
-	want := []any{"palletId", "weight", "averagePanelWeight", "tareKind", "customTareWeight", "idoneita", "panelCount", "resolvedTareWeight"}
+	want := []any{"palletId", "weight", "averagePanelWeight", "tareKind", "customTareWeight", "idoneita", "panelCount", "resolvedTareWeight", "*"}
 	if len(order) != len(want) {
 		t.Fatalf("order = %#v, want %#v", order, want)
 	}

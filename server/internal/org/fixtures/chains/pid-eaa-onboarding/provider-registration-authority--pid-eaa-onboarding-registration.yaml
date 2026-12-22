@@ -125,8 +125,6 @@ steps:
                           enum: [recommend_acceptance, request_clarification, recommend_rejection]
                       reviewNotes: {type: string, title: Review notes}
               uiSchema:
-                  ui:options:
-                      order: [application, completeness, identityCheck, entitlementCheck, reviewOutcome, reviewNotes]
                   completeness: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Complete, Clarification needed, Incomplete]}}
                   identityCheck: {ui:components: {selectWidget: radioWidget}}
                   entitlementCheck: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed, Not applicable]}}
@@ -161,8 +159,6 @@ steps:
                       rejectionReason: {type: string, title: Rejection or restriction reason}
                       decisionRecordUrl: {type: string, format: uri, title: Decision record (link)}
               uiSchema:
-                  ui:options:
-                      order: [decision, decisionDate, providerNotified, rejectionReason, decisionRecordUrl]
                   decision: {ui:components: {selectWidget: radioWidget}}
                   rejectionReason: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -197,8 +193,6 @@ steps:
                           title: Signed or sealed JSON status
                           enum: [signed, sealed, pending]
               uiSchema:
-                  ui:options:
-                      order: [registryEntryId, registryUrl, apiUrl, publishedAt, signatureStatus]
                   signatureStatus: {ui:components: {selectWidget: radioWidget}}
               onSubmit:
                   transform:

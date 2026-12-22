@@ -161,7 +161,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [batchIdentifier, feedIntermediate, feedMaterialType, purificationMethod, operatorComments]
                   batchIdentifier:
                       ui:options:
                           shadcn4Text: {class: org-text-uppercase}
@@ -205,7 +204,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [purityGrade, gaPurityPct, metallicImpuritiesSummary, certificateOfAnalysisUrl]
                   purityGrade:
                       ui:components: {selectWidget: radioWidget}
                   metallicImpuritiesSummary:
@@ -254,7 +252,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [lotNumber, netMassKg, packageType, destinationOrg, transferSpecSheetUrl]
                   lotNumber:
                       ui:options:
                           shadcn4Text: {class: org-text-uppercase}

@@ -822,6 +822,10 @@ func contractListClosedJobInstances(t *testing.T, s DomainStore, org string) {
 		t.Fatalf("offset past the end = %+v total=%d err=%v", past, total, err)
 	}
 
+	none, total, err := s.ListClosedJobInstances(t.Context(), scope, "intake", 0, 0)
+	if err != nil || len(none) != 0 || total != len(first)+len(second) {
+		t.Fatalf("limit 0 counts only: page=%v total=%d err=%v", none, total, err)
+	}
 	if _, _, err := s.ListClosedJobInstances(t.Context(), Scope{Org: org, Stream: "missing"}, "intake", 0, 2); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing scope = %v, want ErrNotFound", err)
 	}
