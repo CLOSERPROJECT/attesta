@@ -115,6 +115,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 			byRev, openOrdered, byInstance,
 			unique(scoped("jobId", "id")),
 			plain(scoped("jobId", "rev", "i")),
+			plain(scoped("outcome.key")),
 		},
 	} {
 		if _, err := coll.Indexes().CreateMany(ctx, models); err != nil {
@@ -382,7 +383,7 @@ var errDomainRetry = errors.New("org: domain update attempt lost a race")
 
 // Update does not use sess.WithTransaction: its automatic callback retry would
 // re-run fn (Commit's gates) without bound and never surface ErrDomainConflict.
-func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, fmt.Errorf("org mongo domain update: %w", err)
@@ -396,7 +397,7 @@ func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Doma
 	}
 	defer sess.EndSession(ctx)
 	for range maxDomainUpdateAttempts {
-		next, revision, err := s.updateOnce(ctx, sess, scope, fn)
+		next, revision, err := s.updateOnce(ctx, sess, scope, fn, alongside)
 		if errors.Is(err, errDomainRetry) {
 			// Without jitter, writers that lose together retry together and lose again.
 			time.Sleep(rand.N(10 * time.Millisecond))
@@ -407,7 +408,7 @@ func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Doma
 	return Domain{}, 0, ErrDomainConflict
 }
 
-func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside []StoreAlongside) (Domain, int64, error) {
 	if err := sess.StartTransaction(domainTxnOptions()); err != nil {
 		return Domain{}, 0, domainTxnError("update", err)
 	}
@@ -424,8 +425,11 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 		return Domain{}, 0, domainWriteError(err)
 	}
 	// deriveDomainWrite needs current untouched, so fn gets a copy.
-	next, err := fn(cloneDomain(current))
+	next, err := fn(sc, cloneDomain(current))
 	if err != nil {
+		if lostDomainRace(err) {
+			return Domain{}, 0, errDomainRetry
+		}
 		return Domain{}, 0, err
 	}
 	write, err := deriveDomainWrite(current, next)
@@ -450,6 +454,14 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 	}
 	if err := s.writeRecords(sc, scope, revision+1, write); err != nil {
 		return Domain{}, 0, domainWriteError(err)
+	}
+	for _, store := range alongside {
+		if err := store(sc); err != nil {
+			if lostDomainRace(err) {
+				return Domain{}, 0, errDomainRetry
+			}
+			return Domain{}, 0, err
+		}
 	}
 	if err := commitDomainTxn(ctx, sc, sess); err != nil {
 		return Domain{}, 0, domainWriteError(err)
@@ -537,11 +549,12 @@ func (s *MongoDomainStore) patchEntities(sc context.Context, scope Scope, write 
 
 // closingSet is the $set that stamps a record. A carried record has an owner and
 // no closing time.
-func closingSet(c Closing) bson.D {
+func closingSet(c Closing, more ...bson.E) bson.D {
 	set := bson.D{{Key: "instance", Value: c.Instance}}
 	if c.Closed() {
 		set = append(set, bson.E{Key: "closedAt", Value: c.At})
 	}
+	set = append(set, more...)
 	return bson.D{{Key: "$set", Value: set}}
 }
 
@@ -558,9 +571,13 @@ func (s *MongoDomainStore) closeEntities(sc context.Context, scope Scope, closes
 func (s *MongoDomainStore) closeJobInstances(sc context.Context, scope Scope, closes []jobInstanceClose) error {
 	models := make([]mongo.WriteModel, len(closes))
 	for i, c := range closes {
+		var outcome []bson.E
+		if doc := outcomeDocOf(c.Outcome); doc != nil {
+			outcome = append(outcome, bson.E{Key: "outcome", Value: doc})
+		}
 		models[i] = mongo.NewUpdateOneModel().
 			SetFilter(openRecordFilter(scope, bson.E{Key: "jobId", Value: c.JobID}, bson.E{Key: "id", Value: c.ID})).
-			SetUpdate(closingSet(c.Closing))
+			SetUpdate(closingSet(c.Closing, outcome...))
 	}
 	return bulkUpdateAll(sc, s.jobInstances(), models, "closed")
 }
@@ -645,14 +662,18 @@ func domainWriteError(err error) error {
 	if errors.Is(err, ErrClosedRecord) {
 		return err
 	}
-	if errors.Is(err, errDomainRetry) || mongo.IsDuplicateKeyError(err) {
-		return errDomainRetry
-	}
-	var se mongo.ServerError
-	if errors.As(err, &se) && (se.HasErrorLabel("TransientTransactionError") || se.HasErrorCode(codeWriteConflict)) {
+	if lostDomainRace(err) || mongo.IsDuplicateKeyError(err) {
 		return errDomainRetry
 	}
 	return domainTxnError("update", err)
+}
+
+func lostDomainRace(err error) bool {
+	if errors.Is(err, errDomainRetry) {
+		return true
+	}
+	var se mongo.ServerError
+	return errors.As(err, &se) && (se.HasErrorLabel("TransientTransactionError") || se.HasErrorCode(codeWriteConflict))
 }
 
 func (s *MongoDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {
@@ -783,6 +804,25 @@ func (s *MongoDomainStore) ListClosedJobInstances(ctx context.Context, scope Sco
 		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
 	return asm.domain.JobInstances, int(total), nil
+}
+
+func (s *MongoDomainStore) AnyOutcome(ctx context.Context, scope Scope) (bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return false, err
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return false, err
+	}
+	filter := append(scopeFilter(scope), bson.E{Key: "outcome.key", Value: bson.D{{Key: "$gt", Value: ""}}})
+	err = s.jobInstances().FindOne(ctx, filter, options.FindOne().SetProjection(bson.D{{Key: "_id", Value: 1}})).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("org mongo domain any outcome: %w", err)
+	}
+	return true, nil
 }
 
 func (s *MongoDomainStore) FilesInSubmissions(ctx context.Context, scope Scope, ids []string) (map[string]bool, error) {

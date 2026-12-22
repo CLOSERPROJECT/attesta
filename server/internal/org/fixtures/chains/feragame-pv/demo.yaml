@@ -49,7 +49,7 @@ steps:
       udcStatusAfter: full
       calculationVerified: true
   - {org: feragame, stream: pv-output, task: outputBatch/genealogy, of: o1, values: {allContributionsAccountedFor: true, reviewer: Chiara Neri, reviewedOn: "2026-12-19"}}
-  - {org: feragame, stream: pv-output, task: outputBatch/qualify, of: o1, values: {qualificationDate: "2026-12-19", legalStatus: product, releaseDecision: released, reviewer: Chiara Neri, productBatchId: GR-261219-1, productQualificationBasis: endOfWaste, intendedUse: Granella di vetro per l'industria del vetro}}
   - {org: feragame, stream: pv-output, task: outputBatch/evidence, of: o1, values: {laboratoryReports: [{file: "gr-261219-1.pdf"}], conformityDeclarations: [{file: "gr-261219-1.pdf"}]}}
+  - {org: feragame, stream: pv-output, task: outputBatch/qualify, of: o1, values: {qualificationDate: "2026-12-19", legalStatus: product, releaseDecision: released, reviewer: Chiara Neri, productBatchId: GR-261219-1, productQualificationBasis: endOfWaste, intendedUse: Granella di vetro per l'industria del vetro}}
   - {org: feragame, stream: pv-output, task: outputBatch/candidate, of: o1, values: {productName: Granella di vetro, netKg: 1500, publicSummary: Granella di vetro recuperata da pannelli fotovoltaici a fine vita.}}
   - {org: feragame, stream: pv-output, task: outputBatch/lock, of: o1}

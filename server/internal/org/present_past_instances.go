@@ -25,6 +25,8 @@ type PastInstance struct {
 	ID       string
 	Label    string
 	ClosedAt time.Time
+	// Outcome is nil unless the instance was ended early.
+	Outcome *TimelineOutcomeDTO
 }
 
 // PastInstancesQuery selects a page of Past instances. Page is 1-based; page
@@ -74,7 +76,7 @@ func PresentPastInstances(ctx context.Context, pager ClosedJobInstancePager, cfg
 	out.Page = page
 	out.Rows = make([]PastInstance, 0, len(insts))
 	for _, inst := range insts {
-		out.Rows = append(out.Rows, PastInstance{ID: inst.ID, Label: inst.Label, ClosedAt: inst.Closing.At})
+		out.Rows = append(out.Rows, PastInstance{ID: inst.ID, Label: inst.Label, ClosedAt: inst.Closing.At, Outcome: timelineOutcome(cfg, inst)})
 	}
 	return out, nil
 }

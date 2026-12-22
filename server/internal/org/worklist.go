@@ -20,17 +20,6 @@ const (
 	TaskStatusDone     TaskStatus = "done"
 )
 
-// taskReadiness is the pre-role fold (path Done, then readyWhen). Private so a
-// ready-but-unsplit Task never leaks as a public status: active means another
-// role's turn, not "ready, role not yet applied".
-type taskReadiness int
-
-const (
-	taskNotReady taskReadiness = iota
-	taskReady
-	taskFinished
-)
-
 // Worklist is the server-projected operator board for one org.
 type Worklist struct {
 	Jobs []WorklistJob `json:"jobs"`
@@ -57,7 +46,9 @@ type WorklistJob struct {
 	Tasks             []WorklistTask     `json:"tasks"`
 	Instances         []WorklistInstance `json:"instances"`
 	ProvisionalStarts []ProvisionalStart `json:"provisionalStarts,omitempty"`
-	// startGate is jobStartGate alone: CanStart also folds roles and rows, which the
+	// closed: the stream instance takes no more work, so nothing on the Job is offered or mounts.
+	closed bool
+	// startGate is EvaluateJobStart alone: CanStart also folds roles and rows, which the
 	// timeline reads per row.
 	startGate bool
 }
@@ -144,7 +135,7 @@ func attachUnfilteredProvisionalStarts(cfg OrgConfig, ev *exprDomain, op Operato
 			if !ok {
 				continue
 			}
-			if !jobStartGate(cfg, ev, jobID, job, members) {
+			if !EvaluateJobStart(cfg, ev, jobID, job, members) {
 				continue
 			}
 			starts := scanProvisionalRows(cfg, ev, jobID, job, members.stream, members).startsFor(op, members.id)
@@ -184,13 +175,14 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		firstRoles = chrome[0].Roles
 	}
 	var scan provisionalScan
-	startGate := jobStartGate(cfg, ev, jobID, job, members)
+	startGate := EvaluateJobStart(cfg, ev, jobID, job, members)
 	canStart := startGate
 	if canStart {
 		scan = scanProvisionalRows(cfg, ev, jobID, job, stream, members)
 		canStart = (op.RoleBlind || rolesIntersect(op.Roles, firstRoles)) && scan.anyReady()
 	}
 
+	closed := members != nil && members.closed()
 	instances := make([]WorklistInstance, 0)
 	for _, inst := range ev.jobInstancesFor(jobID) {
 		if members != nil && !members.has(jobID, inst.ID) {
@@ -201,18 +193,21 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		counts := ev.submissionCounts(jobID, inst.ID)
 		for i, taskID := range ordered {
 			tc, ok := TaskByID(job.Tasks, taskID)
-			readiness := projectTaskReadiness(cfg, ev, jobID, taskID, inst.ID)
-			if ok {
-				readiness = foldReadyWhen(ev, readiness, tc, inst.ID, stream)
-				if readiness == taskNotReady {
-					if reason := evaluateBlockedReason(ev, taskPayload(tc), inst.ID, stream); reason != "" {
-						blocked[taskID] = reason
-					}
+			if closed {
+				tasks[taskID] = closedTaskStatus(counts[taskID] > 0 || ok && taskDone(ev, jobID, tc, inst.ID))
+				continue
+			}
+			gates := EvaluateTaskEligibility(cfg, ev, TaskInstance{
+				Ref: TaskPathRef{JobID: jobID, TaskID: taskID}, JobInstanceID: inst.ID, Stream: stream,
+			})
+			if ok && !gates.Done && !gates.ReadyWhenOk {
+				if reason := evaluateBlockedReason(ev, taskPayload(tc), inst.ID, stream); reason != "" {
+					blocked[taskID] = reason
 				}
 			}
 			eligible := i < len(chrome) && rolesIntersect(op.Roles, chrome[i].Roles)
 			hasManyHistory := ok && taskSubmitMany(tc) && counts[taskID] > 0
-			tasks[taskID] = viewerScopedStatus(readiness, eligible, hasManyHistory)
+			tasks[taskID] = viewerScopedStatus(gates, eligible, hasManyHistory)
 		}
 		wlInst := WorklistInstance{
 			ID:               inst.ID,
@@ -242,19 +237,9 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		Tasks:             chrome,
 		Instances:         instances,
 		ProvisionalStarts: starts,
+		closed:            closed,
 		startGate:         startGate,
 	}
-}
-
-// jobStartGate folds startsWhen and instance-scoped anchor suppression: an
-// anchor canStart on an instance board would open a sibling stream, and Play owns
-// that affordance (ADR-0014 / #361).
-func jobStartGate(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
-	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	if !CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask) {
-		return false
-	}
-	return members == nil || members.id == "" || cfg.Stream == nil || jobID != members.anchorJob
 }
 
 func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
@@ -282,25 +267,6 @@ func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
 	return out
 }
 
-func pathReadiness(ev PathAvailability) taskReadiness {
-	if ev.Done {
-		return taskFinished
-	}
-	return taskReady
-}
-
-// foldReadyWhen applies Task readyWhen after path says not done.
-// Same semantics as Commit (readyWhenOkForCommit): omit/blank ⇒ true; fail ⇒ false.
-func foldReadyWhen(ev *exprDomain, readiness taskReadiness, task TaskConfig, jobInstanceID string, stream ...*streamBinding) taskReadiness {
-	if readiness != taskReady {
-		return readiness
-	}
-	if !readyWhenOkForCommit(ev, taskPayload(task), jobInstanceID, stream...) {
-		return taskNotReady
-	}
-	return readiness
-}
-
 func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID string, stream *streamBinding) string {
 	if task == nil {
 		return ""
@@ -326,14 +292,25 @@ func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID st
 	return s
 }
 
-// viewerScopedStatus projects readiness into a Task status. Only a ready Task
-// splits by role; a not-ready submit: many Task with Submissions is idle, not
-// upcoming, because work already happened there (ADR-0008).
-func viewerScopedStatus(readiness taskReadiness, eligible, hasManyHistory bool) TaskStatus {
-	switch readiness {
-	case taskFinished:
+// closedTaskStatus leaves readyWhen and roles out: nothing on a closed instance is still to do.
+// Callers count a submit: many Task with Submissions as done even if its doneWhen never held.
+func closedTaskStatus(done bool) TaskStatus {
+	if done {
 		return TaskStatusDone
-	case taskReady:
+	}
+	return TaskStatusUpcoming
+}
+
+// viewerScopedStatus projects the gates into a Task status. Only a ready Task
+// splits by role; a not-ready submit: many Task with Submissions is idle, not
+// upcoming, because work already happened there (ADR-0008). StartsWhenOk is not read: a
+// Job that has started keeps offering its Tasks when startsWhen stops holding, although
+// Commit refuses them.
+func viewerScopedStatus(gates TaskEligibility, eligible, hasManyHistory bool) TaskStatus {
+	switch {
+	case gates.Done:
+		return TaskStatusDone
+	case gates.ReadyWhenOk:
 		if eligible {
 			return TaskStatusTodo
 		}
@@ -343,10 +320,6 @@ func viewerScopedStatus(readiness taskReadiness, eligible, hasManyHistory bool) 
 		return TaskStatusIdle
 	}
 	return TaskStatusUpcoming
-}
-
-func projectTaskReadiness(cfg OrgConfig, ev *exprDomain, jobID, taskID, jobInstanceID string) taskReadiness {
-	return pathReadiness(evaluatePathAvailability(cfg, ev, TaskPathRef{JobID: jobID, TaskID: taskID}, jobInstanceID))
 }
 
 func countFlatLeafSubmissions(subs []Submission, jobID, jobInstanceID string) map[string]int {
@@ -594,20 +567,14 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 // BuildTaskFormBundle with empty bindings, no mint). Provisional start stays
 // CollectActionable-only.
 func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewerRoles []string) bool {
-	ref.JobInstanceID = NormalizeJobInstanceID(ref.JobInstanceID)
-	for _, got := range CollectActionableTaskRefs(cfg, wl) {
-		if got.JobID == ref.JobID && got.TaskID == ref.TaskID && got.JobInstanceID == ref.JobInstanceID {
-			return true
-		}
-	}
 	job, ok := worklistJobByID(wl, ref.JobID)
-	if !ok {
+	if !ok || job.closed {
 		return false
 	}
+	ref.JobInstanceID = NormalizeJobInstanceID(ref.JobInstanceID)
 	if ref.JobInstanceID == "" {
-		// Provisional seeded preview: start Task stays CollectActionable-only.
-		if len(job.TaskIDs) == 0 || job.TaskIDs[0] == ref.TaskID {
-			return false
+		if len(job.TaskIDs) > 0 && job.TaskIDs[0] == ref.TaskID {
+			return offersStart(cfg, job)
 		}
 		return containsString(job.TaskIDs, ref.TaskID)
 	}
@@ -616,11 +583,19 @@ func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewe
 		return false
 	}
 	switch inst.Tasks[ref.TaskID] {
-	case TaskStatusUpcoming, TaskStatusIdle, TaskStatusActive:
+	case TaskStatusTodo, TaskStatusUpcoming, TaskStatusIdle, TaskStatusActive:
 		return true
 	default:
 		return false
 	}
+}
+
+// offersStart is whether CollectActionableTaskRefs lists a start of the Job.
+func offersStart(cfg OrgConfig, job WorklistJob) bool {
+	if binding, ok := seedBindingFor(cfg, job.JobID); ok && binding.bound() {
+		return len(job.ProvisionalStarts) > 0
+	}
+	return job.CanStart
 }
 
 func containsString(ss []string, want string) bool {

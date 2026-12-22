@@ -23,7 +23,7 @@ func TestLoaderEmptyDomainAndActiveConfig(t *testing.T) {
 	if result.Org != "feragame" {
 		t.Fatalf("org = %q", result.Org)
 	}
-	if result.ActiveConfigVersion != DefaultFixtureVersion {
+	if result.ActiveConfigVersion != fixtureVersion(t) {
 		t.Fatalf("active = %q", result.ActiveConfigVersion)
 	}
 	if len(result.Domain.Kind("lot")) != 0 || len(result.Domain.Submissions) != 0 || len(result.Domain.JobInstances) != 0 {
@@ -90,7 +90,7 @@ func TestHandleLoadVerifiedEmptyDomain(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire["activeConfigVersion"] != "1" || wire["org"] != "feragame" {
+	if wire["activeConfigVersion"] != fixtureVersion(t) || wire["org"] != "feragame" {
 		t.Fatalf("got = %#v", wire)
 	}
 	if wire["configId"] != "feragame-config" {
@@ -145,7 +145,7 @@ func TestMemoryStoresRoundTrip(t *testing.T) {
 	}
 
 	configs := NewMemoryConfigStore()
-	cfg := OrgConfig{ID: "x", Jobs: newOrderedObject()}
+	cfg := submitCardinalityConfig()
 	if err := configs.Put(t.Context(), FeragameScope(), "2", cfg); err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,6 @@
 import { describe, expect, test, vi, type Mock } from 'vitest';
 
+import { CommitDomainError } from '../commit-port.js';
 import type { DomainEventsPort } from '../domain-events-port.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { OrgSession, type CommitObserver } from '../session.svelte.js';
@@ -19,7 +20,8 @@ import {
 	type NavigateToInstance,
 	type TimelineDrafts
 } from './timeline-session.svelte.js';
-import { TimelineModel } from './timeline-model.svelte.js';
+import { timelineCards } from './timeline-held-cards.js';
+import { formRefsFromTimeline, TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 
 type HydrateFn = (args: { stream: string; instance: string; background?: boolean }) => void;
@@ -43,6 +45,7 @@ function bootView(stream = 'pv-recovery'): TimelineView {
 						title: 'Truck arrive',
 						status: 'todo',
 						orgActionable: true,
+						formServed: true,
 						href: `/app/${stream}/new/intake/new/truckArrive`
 					}
 				]
@@ -75,6 +78,7 @@ function instanceView(
 						title: 'Register',
 						status: 'todo',
 						orgActionable: true,
+						formServed: true,
 						href: `/app/${stream}/i/${instance}/intake/${instance}/register`
 					}
 				]
@@ -212,7 +216,9 @@ function sessionDrafts(orgSession: OrgSession): TimelineDrafts {
 	return {
 		edited: (addr, seed) => orgSession.hasDirtyDraft(...bag(addr, seed)),
 		dropPrefill: (addr, seed) => orgSession.dropSeededDraft(...bag(addr, seed)),
-		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed))
+		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed)),
+		forgetRefusal: (addr, seed) => orgSession.clearCommitRefusal(...bag(addr, seed)),
+		showPage: orgSession.showPage
 	};
 }
 
@@ -253,6 +259,8 @@ function harness(
 		edited: () => false,
 		dropPrefill: () => {},
 		discard: () => {},
+		forgetRefusal: () => {},
+		showPage: () => {},
 		...extras.drafts
 	};
 	const session = createTimelineSession({
@@ -1010,6 +1018,154 @@ describe('TimelineSession', () => {
 		expect(orgSession.getDraft(draft.taskPath, draft.draftBagInstanceKey)).toBeNull();
 	});
 
+	test('a Commit refused as out of date reloads the timeline with no new revision', async () => {
+		const h = connectHarness([
+			instanceView('recycling', '261102-1'),
+			instanceView('recycling', '261102-1')
+		]);
+		await h.session.load();
+		h.session.connect();
+
+		h.observer!.started();
+		h.observer!.settled(null);
+		h.observer!.outOfDate!();
+
+		await vi.waitFor(() => expect(h.timeline.loads).toHaveLength(2));
+	});
+
+	test('a role refusal brings the roles to offer into the open, edited form', async () => {
+		const actingRoles = [
+			{ slug: 'logistic', name: 'Logistic' },
+			{ slug: 'supervisor', name: 'Supervisor' }
+		];
+		const view = instanceView('recycling', '261102-1');
+		const commits = fakeCommitsPort();
+		const h = harness(
+			{ kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			sequencedTimeline([view, view]),
+			{
+				formFetch: vi.fn(async () => formBundle({ actingRoles })),
+				drafts: { edited: () => true },
+				events: fakeDomainEventsPort().port,
+				commits: commits.port
+			}
+		);
+		await h.session.load();
+		h.session.connect();
+		const addr = registerAddr({ stream: 'recycling' });
+		h.formCache.putReady(addr, formBundle());
+		h.model.setBodyOpen(addr, true);
+
+		commits.observer!.outOfDate!();
+
+		const key = taskAddressKey(addr);
+		await vi.waitFor(() => expect(h.formCache.get(key)?.bundle?.actingRoles).toEqual(actingRoles));
+		expect(h.formCache.get(key)?.stale).toBeFalsy();
+		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
+	});
+
+	test('a role refusal on a Start page offers the roles in a form that changed meanwhile', async () => {
+		const actingRoles = [
+			{ slug: 'logistic', name: 'Logistic' },
+			{ slug: 'supervisor', name: 'Supervisor' }
+		];
+		const view = bootView('recycling');
+		const commits = fakeCommitsPort();
+		const h = harness({ kind: 'boot', stream: 'recycling' }, sequencedTimeline([view, view]), {
+			formFetch: vi.fn(async () => formBundle({ title: 'Fresh', actingRoles })),
+			drafts: { edited: () => true },
+			events: fakeDomainEventsPort().port,
+			commits: commits.port
+		});
+		await h.session.load();
+		h.session.connect();
+		const addr = timelineCards(h.session.view!)[0]!.ref!.address;
+		const mounted = formBundle();
+		h.formCache.putReady(addr, mounted);
+		h.model.setBodyOpen(addr, true);
+
+		commits.observer!.outOfDate!();
+
+		const key = taskAddressKey(addr);
+		await vi.waitFor(() => expect(h.formCache.get(key)?.stale).toBe(true));
+		expect(h.formCache.get(key)?.bundle).toEqual({ ...mounted, actingRoles });
+		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
+	});
+
+	test.each(['own', 'foreign'] as const)(
+		'after an %s Commit only the forms the server still serves are asked for',
+		async (origin) => {
+			const base = '/app/pv-recovery/i/261102-1';
+			const card = (
+				substepId: string,
+				status: TimelineSubstep['status'],
+				orgActionable: boolean,
+				href: string,
+				formServed = status !== 'done'
+			): TimelineSubstep => ({
+				substepId,
+				title: substepId,
+				status,
+				orgActionable,
+				formServed,
+				href
+			});
+			const view = (subs: TimelineSubstep[]): TimelineView => ({
+				...instanceView(),
+				steps: [{ ...instanceView().steps[0]!, substeps: subs }]
+			});
+			const done = `${base}/intake/261102-1/register`;
+			const open = `${base}/intake/261102-1/check`;
+			const upcoming = `${base}/intake/261102-1/seal`;
+			const rowStart = `${base}/lot/new/weigh?seed.lotId=L1`;
+			const lockedStart = `${base}/lot/new/weigh?seed.lotId=L2`;
+			// A later Task of a row not started yet: the server previews it.
+			const laterOfRow = `${base}/lot/new/tare?seed.lotId=L2`;
+			const before = view([
+				card('register', 'todo', true, done),
+				card('check', 'todo', true, open),
+				card('seal', 'upcoming', false, upcoming),
+				card('weigh', 'todo', true, rowStart),
+				card('weigh2', 'todo', true, lockedStart),
+				card('tare', 'upcoming', false, laterOfRow)
+			]);
+			const after = view([
+				card('register', 'done', false, done),
+				card('check', 'todo', true, open),
+				card('seal', 'upcoming', false, upcoming),
+				// The started row moved to its Job instance; the other row is locked now.
+				card('weigh', 'done', false, `${base}/lot/L1/weigh`),
+				card('weigh2', 'upcoming', false, lockedStart, false),
+				card('tare', 'upcoming', false, laterOfRow)
+			]);
+			const formFetch = vi.fn(async (req) => formBundle({ taskId: req.taskId }));
+			const { session, formCache } = harness(
+				{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+				sequencedTimeline([before, after]),
+				{ formFetch }
+			);
+			await session.load();
+			const refs = formRefsFromTimeline(before, { isBodyOpen: () => false, orphan: null });
+			for (const { address, seed } of refs) formCache.putReady(address, formBundle(), seed);
+			const seal = registerAddr({ taskId: 'seal' });
+			formCache.putReady(seal, formBundle());
+			const tare = timelineCards(before).find((c) => c.sub.substepId === 'tare')!.ref!;
+			formCache.putReady(tare.address, formBundle(), tare.seed);
+
+			await session.domainChanged(
+				origin === 'own'
+					? { origin, revision: 2, addr: registerAddr(), follow: 'stay' }
+					: { origin, revision: 2 }
+			);
+
+			expect(formFetch.mock.calls.map(([req]) => req.taskId).sort()).toEqual([
+				'check',
+				'seal',
+				'tare'
+			]);
+		}
+	);
+
 	describe('held forms', () => {
 		const route: TimelineRoute = {
 			kind: 'instance',
@@ -1044,6 +1200,7 @@ describe('TimelineSession', () => {
 					drafts: opts.drafts ?? {
 						edited: () => opts.edited ?? false,
 						discard,
+						forgetRefusal: () => {},
 						...(opts.dropPrefill ? { dropPrefill: opts.dropPrefill } : {})
 					}
 				}
@@ -1113,12 +1270,15 @@ describe('TimelineSession', () => {
 		});
 
 		test('Task completed by someone else: the form stays, marked, and the status is live', async () => {
-			const h = await openForm(withCard({ status: 'done', orgActionable: false }), {
-				edited: true,
-				formFetch: async () => {
-					throw new Error('forbidden');
+			const h = await openForm(
+				withCard({ status: 'done', orgActionable: false, formServed: false }),
+				{
+					edited: true,
+					formFetch: async () => {
+						throw new Error('forbidden');
+					}
 				}
-			});
+			);
 			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
 			expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
 			expect(h.formCache.get(key)?.unsubmittable).toBe(true);
@@ -1171,6 +1331,7 @@ describe('TimelineSession', () => {
 										title: 'Weigh',
 										status: 'todo',
 										orgActionable: true,
+										formServed: true,
 										href
 									}
 								]
@@ -1216,6 +1377,152 @@ describe('TimelineSession', () => {
 			expect(h.formCache.get(key)?.bundle).toBe(next);
 		});
 
+		describe('the message of a refused Commit', () => {
+			const other = registerAddr({ taskId: 'seal' });
+
+			async function refused(formFetch?: TaskFormPort['fetch']) {
+				const orgSession = new OrgSession({
+					hydrate: false,
+					flushOnHide: false,
+					storage: null,
+					commit: {
+						commit: async () => {
+							throw new CommitDomainError('refused', 409, 'data-changed', {});
+						}
+					}
+				});
+				const both = withCard({});
+				const step = both.steps[0]!;
+				step.substeps!.push({
+					...step.substeps![0]!,
+					substepId: 'intake.seal',
+					href: '/app/pv-recovery/i/261102-1/intake/261102-1/seal'
+				});
+				const h = await openForm(both, {
+					drafts: { ...sessionDrafts(orgSession), edited: () => true },
+					formFetch
+				});
+				h.formCache.putReady(other, formBundle({ taskId: 'seal' }));
+				h.model.setBodyOpen(other, true);
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				expect(isHeldForm(h.formCache.get(taskAddressKey(other)))).toBe(true);
+				const d = orgSession.draftAddress(addr, {});
+				await orgSession.commit({
+					stream: addr.stream,
+					taskPath: d.taskPath,
+					jobInstanceId: addr.jobInstanceId,
+					draftBagInstanceKey: d.draftBagInstanceKey,
+					value: {}
+				});
+				expect(orgSession.commitRefusal).not.toBeNull();
+				return { ...h, orgSession };
+			}
+
+			const failsOnce = () => {
+				let failing = false;
+				return {
+					fail: (on: boolean) => (failing = on),
+					fetch: async () => {
+						if (failing) throw new Error('offline');
+						return formBundle({ title: 'Fresh' });
+					}
+				};
+			};
+
+			test('survives the reload it causes, not another page', async () => {
+				const h = await refused();
+				await h.session.reload();
+				await h.session.load();
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.session.setRoute({ ...route, instance: '261102-2' });
+				await h.session.load();
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.orgSession.commitError).toBeNull();
+			});
+
+			test('leaves when another timeline opens on another stream', async () => {
+				const h = await refused();
+				const next = harness(
+					{ kind: 'boot', stream: 'recycling' },
+					sequencedTimeline([instanceView('recycling', '', 1)]),
+					{ drafts: sessionDrafts(h.orgSession) }
+				);
+				await next.session.load();
+				expect(h.orgSession.commitRefusal).toBeNull();
+			});
+
+			test('leaves when that form takes the newest data, not another one', async () => {
+				const h = await refused();
+				await h.session.acceptStale(other);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.orgSession.commitError).toBeNull();
+			});
+
+			test('stays when the newest data could not be loaded', async () => {
+				const form = failsOnce();
+				form.fail(true);
+				const h = await refused(form.fetch);
+				expect(h.formCache.get(key)?.refreshFailed).toBe(true);
+				expect(h.formCache.get(taskAddressKey(other))?.refreshFailed).toBe(true);
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				form.fail(false);
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+			});
+
+			test('leaves when that form is discarded, not another one', async () => {
+				const h = await refused();
+				h.session.formDiscarded(other);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.session.formDiscarded(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.formCache.get(key)?.stale).toBe(false);
+			});
+
+			test('leaves when that form is closed and takes the newest data', async () => {
+				const h = await refused();
+				h.model.setBodyOpen(other, false);
+				h.session.releaseClosedForms();
+				await vi.waitFor(() => expect(h.formCache.get(taskAddressKey(other))?.stale).toBe(false));
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.model.setBodyOpen(addr, false);
+				h.session.releaseClosedForms();
+				await vi.waitFor(() => expect(h.orgSession.commitRefusal).toBeNull());
+			});
+		});
+
+		describe('whose Commit ended the work', () => {
+			const own = { instance: '261102-1', revision: 2 };
+			const ended = (revision: number): TimelineView => ({
+				...instanceView('pv-recovery', '261102-1', revision),
+				outcome: { label: 'Closed', reason: '', by: '', at: '', atHuman: '' }
+			});
+
+			async function afterCommit(...views: TimelineView[]) {
+				const h = harness(
+					route,
+					sequencedTimeline([instanceView('pv-recovery', '261102-1', 1), ...views])
+				);
+				await h.session.load();
+				h.session.ownCommit(own);
+				for (let n = 0; n < views.length; n++) await h.session.reload();
+				return h;
+			}
+
+			test('mine: the reload after it shows the end', async () => {
+				const h = await afterCommit(ended(2));
+				expect(h.session.endedByOwnCommit).toBe(true);
+			});
+
+			test('a colleague: it shows my Commit and no end, and a later one ends it', async () => {
+				const h = await afterCommit(instanceView('pv-recovery', '261102-1', 2), ended(3));
+				expect(h.session.endedByOwnCommit).toBe(false);
+			});
+		});
+
 		describe('own Commit', () => {
 			const lots = (...hrefs: string[]) => ({
 				stepId: '2',
@@ -1232,6 +1539,7 @@ describe('TimelineSession', () => {
 							title: 'Weigh',
 							status: 'todo' as const,
 							orgActionable: true,
+							formServed: true,
 							href
 						}))
 					}

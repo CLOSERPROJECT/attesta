@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -17,16 +18,21 @@ import (
 )
 
 func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
+	// Only a missing Mongo that nobody named is a reason to skip.
+	unavailable := t.Skipf
+	if os.Getenv("MONGODB_URI") != "" {
+		unavailable = t.Fatalf
+	}
 	uri := mongoenv.URI()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
-		t.Skipf("skip: mongo unavailable: %v", err)
+		unavailable("mongo unavailable: %v", err)
 	}
 	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("skip: mongo ping failed: %v", err)
+		unavailable("mongo ping failed: %v", err)
 	}
 	db := client.Database("living_wiring_test")
 	t.Cleanup(func() { _ = db.Drop(context.Background()) })

@@ -1,8 +1,11 @@
 package org
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
-// ValidateOrgConfig runs whole-config validators used at Config load and Commit prep.
 func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTimezone(cfg); err != nil {
 		return err
@@ -14,6 +17,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 		return err
 	}
 	if err := ValidateStreamConfig(cfg); err != nil {
+		return err
+	}
+	if err := validateTaskRoles(cfg); err != nil {
 		return err
 	}
 	if err := validateTaskChrome(cfg); err != nil {
@@ -34,10 +40,72 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTaskFileFields(cfg); err != nil {
 		return err
 	}
+	if err := validateTaskSchemas(cfg); err != nil {
+		return err
+	}
+	if err := validateOnSubmitKeys(cfg); err != nil {
+		return err
+	}
+	if err := validateSubmitCloses(cfg); err != nil {
+		return err
+	}
 	if err := validateReferencing(cfg); err != nil {
 		return err
 	}
 	return validateNoSubmissionsBinding(cfg)
+}
+
+// Without a roles list the Tasks themselves define the roles, so there is
+// nothing to check them against.
+func validateTaskRoles(cfg OrgConfig) error {
+	if len(cfg.RoleDefs) == 0 {
+		return nil
+	}
+	known := make([]string, len(cfg.RoleDefs))
+	for i, def := range cfg.RoleDefs {
+		known[i] = def.Slug
+	}
+	for _, jobID := range cfg.Jobs.Keys {
+		job, ok := AsJob(cfg.Jobs.Values[jobID])
+		if !ok {
+			continue
+		}
+		for _, t := range job.Tasks {
+			// rolesFromTask drops what it cannot read, so a shorter result
+			// means a malformed value.
+			list, isList := t["roles"].([]any)
+			roles := rolesFromTask(t)
+			if t["roles"] != nil && !isList || len(roles) != len(list) {
+				return fmt.Errorf("jobs.%s Task %q: roles must be a list of non-empty strings", jobID, t.ID())
+			}
+			if len(roles) == 0 {
+				return fmt.Errorf("jobs.%s Task %q: roles is missing, so nobody could complete it", jobID, t.ID())
+			}
+			for _, role := range roles {
+				if !slices.Contains(known, role) {
+					return fmt.Errorf("jobs.%s Task %q: unknown role %q (known: %s)", jobID, t.ID(), role, strings.Join(known, ", "))
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validateOnSubmitKeys refuses a misspelled effect, which would never run.
+func validateOnSubmitKeys(cfg OrgConfig) error {
+	known := []string{"transform", "http", "passport", "close"}
+	for _, jobID := range cfg.Jobs.Keys {
+		job, _ := AsJob(cfg.Jobs.Values[jobID])
+		for i, t := range job.Tasks {
+			onSubmit, _ := t["onSubmit"].(map[string]any)
+			for _, key := range sortedKeys(onSubmit) {
+				if !slices.Contains(known, key) {
+					return fmt.Errorf("jobs.%s.tasks[%d] %q: onSubmit: unknown key %q (known: %s)", jobID, i, t.ID(), key, strings.Join(known, ", "))
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // Reserved recap column field: entity map key (TaskRecapRow.key), not a Domain field.

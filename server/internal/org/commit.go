@@ -1,9 +1,13 @@
 package org
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -27,6 +31,9 @@ type CommitRequest struct {
 	JobInstanceID string         `json:"jobInstanceId"`
 	Value         map[string]any `json:"value"`
 	Mint          *CommitMint    `json:"mint,omitempty"`
+	// Role is the one the person acts in. It may be left out when only one of theirs may complete
+	// the Task.
+	Role string `json:"role,omitempty"`
 	// StreamInstanceID is the Org stream instance scope from the HTTP API (not JSON).
 	StreamInstanceID string `json:"-"`
 	Locale           string `json:"-"`
@@ -75,20 +82,8 @@ type CommitResult struct {
 	// NextTaskFormBundle when Navigation or ContinueNavigation is task.
 	NextTaskFormBundle *TaskFormBundle `json:"nextTaskFormBundle,omitempty"`
 	Links              []HttpLinkItem  `json:"links,omitempty"`
-	HttpErrors         []string        `json:"httpErrors,omitempty"`
-}
-
-// CommitError maps to HTTP status in the handler.
-type CommitError struct {
-	Kind    string
-	Message string
-}
-
-func (e *CommitError) Error() string {
-	if e.Message == "" {
-		return "org: " + e.Kind
-	}
-	return "org: " + e.Kind + ": " + e.Message
+	// FailedEffects is what went wrong after the Commit was stored.
+	FailedEffects []FailedEffect `json:"failedEffects,omitempty"`
 }
 
 type TaskCommitter struct {
@@ -105,10 +100,10 @@ type TaskCommitter struct {
 	// PublicOrigin is the configured absolute origin (PUBLIC_BASE_URL). Empty omits
 	// $qrEndpoint. Wired by cmd/server; org does not getenv.
 	PublicOrigin string
-	// LinkStore persists Commit links[] after HttpPort. Nil skips persist; Put errors
-	// never fail Commit or roll back Domain (response still returns links for stay UI).
+	// LinkStore persists Commit links[] after HttpPort. Nil skips persist.
 	LinkStore LinkStore
-	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook.
+	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook, and
+	// in the same database as Domains: a Passport is stored with the Domain or not at all.
 	DPPs DPPStore
 	// Changes hears about Domain writes; nil disables notifications (seeds, tests).
 	Changes DomainChangeNotifier
@@ -127,220 +122,378 @@ func (c *TaskCommitter) clock() time.Time {
 	return c.Now().UTC()
 }
 
+// taskCommit is what one Commit asks, before any Domain is read.
+type taskCommit struct {
+	scope     Scope
+	op        OperatorIdentity
+	cfg       OrgConfig
+	job       Job
+	task      map[string]any
+	transform any
+	act       taskAct
+	mint      MintKind
+	locale    string
+	at        time.Time
+	// value is req.Value once takeFiles has checked it; files are the uploads it holds.
+	value map[string]any
+	files []string
+	// role is the one the Commit names until authorize has checked it, then the one to record.
+	role string
+}
+
+func (t taskCommit) today() string { return plantDay(t.cfg, t.at) }
+
+func (t taskCommit) submissionID() string { return t.at.Format(time.RFC3339Nano) }
+
+func (t taskCommit) userName() string {
+	return cmp.Or(strings.TrimSpace(t.op.DisplayName), strings.TrimSpace(t.op.UserID))
+}
+
+func (t taskCommit) on(domain Domain) *exprDomain {
+	return newExprDomain(domain, t.cfg.Catalogs, t.today())
+}
+
+// Commit refuses with nothing stored, or stores and succeeds; an effect that fails afterwards is
+// named in FailedEffects. The one doubt left is a write whose confirmation is lost: it is reported
+// as failed and may be stored.
+//
+//   - Before the write: the request, the files and, inside Domains.Update, every rule on the Domain
+//     it writes to. What those rules look up is read with the Domain, as one state. A lost race runs
+//     them again and nothing else, so they have no effects.
+//   - The write: Domain and Passport in one transaction (ADR-0019).
+//   - After it, once and in this order: next form, HTTP calls, links, change notification. None is
+//     tried again.
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "forbidden", Message: "organization and stream required"}
+		return CommitResult{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
 	}
-	org := scope.Org
-	if c.Domains == nil || c.Configs == nil || c.Authorizer == nil {
-		return CommitResult{}, fmt.Errorf("org: commit stores/authorizer required")
+	if c.Configs == nil {
+		return CommitResult{}, errCommitterIncomplete
+	}
+	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
+	if err != nil {
+		return CommitResult{}, err
+	}
+	return c.commitUnder(ctx, scope, cfg, op, req)
+}
+
+var errCommitterIncomplete = errors.New("org: commit stores/authorizer required")
+
+// commitUnder is Commit for a caller that has read the Active Config of a normalized scope.
+func (c *TaskCommitter) commitUnder(ctx context.Context, scope Scope, cfg OrgConfig, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
+	asked, err := c.resolve(scope, cfg, op, req)
+	if err != nil {
+		return CommitResult{}, err
+	}
+	asked.value, asked.files, err = c.takeFiles(ctx, asked, req.Value)
+	if err != nil {
+		return CommitResult{}, err
 	}
 
-	taskPath := strings.TrimSpace(req.TaskPath)
-	ref, err := ParseTaskPath(taskPath)
+	var applied appliedCommit
+	var passport *DPPRecord
+	effects := c.effects(asked.scope)
+	inputs := newInputResolver(c.DPPs)
+	_, revision, err := c.Domains.Update(ctx, asked.scope, func(ctx context.Context, domain Domain) (Domain, error) {
+		role, err := c.authorize(ctx, asked, domain)
+		if err != nil {
+			return Domain{}, err
+		}
+		if applied, err = asked.actingAs(role).applyTo(ctx, domain, inputs); err != nil {
+			return Domain{}, err
+		}
+		if applied, err = asked.close(domain, applied); err != nil {
+			return Domain{}, err
+		}
+		passport, err = effects.freezePassport(ctx, asked, applied, inputs)
+		return applied.Domain, err
+	}, func(ctx context.Context) error {
+		return effects.storePassport(ctx, passport)
+	})
 	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "unknown-target", Message: err.Error()}
+		return CommitResult{}, refuseStore(err)
 	}
-	mintKind := req.mintKind()
-	switch mintKind {
-	case MintKindNone, MintKindStartingNew:
-	default:
-		return CommitResult{}, &CommitError{Kind: "prep", Message: "mint.kind must be startingNew or none"}
+	if c.Changes != nil {
+		// Deferred so remote boards refetch once the links are saved.
+		defer c.Changes.DomainChanged(asked.scope, revision)
+	}
+
+	// Stored work is finished even when the person has left.
+	ctx = context.WithoutCancel(ctx)
+	result := c.destination(ctx, asked, applied)
+	result.Revision = revision
+	links, failed := effects.run(ctx, asked, applied, passport)
+	result.Links = links
+	result.FailedEffects = append(result.FailedEffects, failed...)
+	return result, nil
+}
+
+func (c *TaskCommitter) resolve(scope Scope, cfg OrgConfig, op OperatorIdentity, req CommitRequest) (taskCommit, error) {
+	if c.Domains == nil || c.Authorizer == nil {
+		return taskCommit{}, errCommitterIncomplete
+	}
+	act, err := req.act()
+	if err != nil {
+		return taskCommit{}, err
+	}
+	job, task, err := lookupLeafTask(cfg, act.Ref)
+	if err != nil {
+		return taskCommit{}, refuse(http.StatusBadRequest, CodeTaskNotFound, err.Error())
+	}
+	transform, ok := taskOnSubmitTransform(task)
+	if !ok {
+		return taskCommit{}, refuseExpr(fmt.Errorf("Task %q has no onSubmit.transform", act.Ref))
+	}
+	return taskCommit{
+		scope: scope, op: op, cfg: cfg, job: job, task: task, transform: transform,
+		act: act, mint: req.mintKind(), locale: req.Locale, at: c.clock(), role: strings.TrimSpace(req.Role),
+	}, nil
+}
+
+func (req CommitRequest) act() (taskAct, error) {
+	malformed := func(message string) (taskAct, error) {
+		return taskAct{}, refuse(http.StatusBadRequest, CodeBadRequest, message)
+	}
+	ref, err := ParseTaskPath(strings.TrimSpace(req.TaskPath))
+	if err != nil {
+		return malformed(err.Error())
+	}
+	mint := req.mintKind()
+	if mint != MintKindNone && mint != MintKindStartingNew {
+		return malformed("mint.kind must be startingNew or none")
 	}
 	jobInstanceID := strings.TrimSpace(req.JobInstanceID)
 	if jobInstanceID == "_new" {
-		return CommitResult{}, &CommitError{
-			Kind:    "prep",
-			Message: "jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId",
-		}
+		return malformed("jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId")
 	}
-	switch mintKind {
-	case MintKindStartingNew:
-		// Client id is ignored; authorize with empty instance (first Task only).
+	if mint == MintKindStartingNew {
+		// The Config names the new Job instance, so the client's id is ignored.
 		jobInstanceID = ""
-	case MintKindNone:
-		if jobInstanceID == "" {
-			return CommitResult{}, &CommitError{Kind: "prep", Message: "jobInstanceId required"}
-		}
+	} else if jobInstanceID == "" {
+		return malformed("jobInstanceId required")
 	}
 	if req.Value == nil {
-		return CommitResult{}, &CommitError{Kind: "prep", Message: "value required"}
+		return malformed("value required")
 	}
+	act := taskAct{Ref: ref, JobInstanceID: jobInstanceID, StreamInstanceID: strings.TrimSpace(req.StreamInstanceID)}
+	act.Unscoped = act.StreamInstanceID == ""
+	return act, nil
+}
 
-	version, err := c.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return CommitResult{}, err
+// authorize returns the role to record. It holds the Commit to its own Organization, then to the
+// instance rules, then to the Authorizer, then to "starts only once" and to having acted in one role, which no Authorizer may
+// lift. Which role comes last, so nobody is asked to choose one for work that cannot be done.
+func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Domain) (string, error) {
+	if strings.TrimSpace(t.op.Org) != t.scope.Org {
+		// Neither the roles nor the state of the work are for another Organization to know.
+		return "", refuse(http.StatusForbidden, CodeForbidden, denialMessages[CodeForbidden])
 	}
-	cfg, err := c.Configs.Get(ctx, scope, version)
-	if err != nil {
-		return CommitResult{}, err
+	ev := t.on(domain)
+	if err := commitInstanceError(checkTaskInstance(t.cfg, ev, t.job, t.act)); err != nil {
+		return "", err
 	}
-	if err := ValidateOrgConfig(cfg); err != nil {
-		return CommitResult{}, &CommitError{Kind: "prep", Message: err.Error()}
+	ref, at := t.act.Ref, t.instanceIn(ev)
+	gates := EvaluateTaskEligibility(t.cfg, ev, at)
+	roles := rolesAllowedForPath(t.cfg, ref)
+	matching := matchingRoles(t.op.Roles, roles)
+	role := t.role
+	if role == "" && len(matching) > 0 {
+		// With several, whether the work can be done is asked for one of them: the gates are the same.
+		role = matching[0]
 	}
-
-	job, task, err := lookupLeafTask(cfg, ref)
-	if err != nil {
-		return CommitResult{}, &CommitError{Kind: "unknown-target", Message: err.Error()}
-	}
-	transform, hasTransform := taskOnSubmitTransform(task)
-	if !hasTransform {
-		return CommitResult{}, &CommitError{
-			Kind:    "unknown-target",
-			Message: fmt.Sprintf("Task %q has no onSubmit.transform", taskPath),
-		}
-	}
-	if req.StreamInstanceID != "" && jobInstanceID != "" {
-		domainForMember, err := c.Domains.GetOpen(ctx, scope)
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				return CommitResult{}, err
-			}
-			domainForMember = EmptyDomain()
-		}
-		if !JobInstanceBelongsToStream(cfg, domainForMember, ref.JobID, jobInstanceID, req.StreamInstanceID) {
-			return CommitResult{}, &CommitError{
-				Kind:    "conflict",
-				Message: "job instance is not a member of the stream instance",
-			}
-		}
-	}
-
-	wantsPassport := taskOnSubmitDPP(task)
-
-	clock := c.clock()
-	value, files, err := c.takeFiles(ctx, scope, op, ref, jobInstanceID, task, req.Value, clock)
-	if err != nil {
-		return CommitResult{}, err
-	}
-	ts := clock.Format(time.RFC3339Nano)
-	today := plantDay(cfg, clock)
-
-	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
-	var applied appliedCommit
-	var passportInputs []passportInputView
-	inputs := newInputResolver(c.DPPs)
-	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
-		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
-		stream := streamBindingFrom(cfg, streamID)
-		ev := newExprDomain(domain, cfg.Catalogs, today)
-		// startingNew keeps wire JobInstanceID empty; bind the prospective instanceId
-		// as $instance.id for readyWhen.
-		readyInstanceID := jobInstanceID
-		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
-			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, value, stream)
-		}
-		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
-			Operator:      op,
-			Org:           org,
-			Stream:        scope.Stream,
-			TaskPath:      taskPath,
-			JobID:         ref.JobID,
-			TaskID:        ref.TaskID,
-			JobInstanceID: jobInstanceID,
-			RolesAllowed:  rolesAllowedForPath(cfg, ref),
-			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
-			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyInstanceID, stream),
-		})
-		if err != nil {
-			return Domain{}, err
-		}
-		if !allowed {
-			return Domain{}, &CommitError{Kind: "unauthorized"}
-		}
-		userName := strings.TrimSpace(op.DisplayName)
-		if userName == "" {
-			userName = strings.TrimSpace(op.UserID)
-		}
-		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, value, files, transform, clock, mintKind)
-		if err != nil {
-			return Domain{}, err
-		}
-		if err := checkInputWrites(ctx, cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
-			return Domain{}, err
-		}
-		if wantsPassport {
-			if c.DPPs == nil {
-				return Domain{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
-			}
-			// Fail closed before the Domain write so a second lock does not rewrite Domain then error.
-			if _, err := c.DPPs.Get(ctx, scope, applied.JobInstanceID); err == nil {
-				return Domain{}, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"}
-			} else if !errors.Is(err, ErrNotFound) {
-				return Domain{}, err
-			}
-			passportInputs, err = gatherPassportInputs(ctx, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, inputs, true)
-			if err != nil {
-				return Domain{}, err
-			}
-		}
-		return applied.Domain, nil
+	allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
+		Operator:      t.op,
+		Org:           t.scope.Org,
+		Stream:        t.scope.Stream,
+		TaskPath:      ref.String(),
+		JobID:         ref.JobID,
+		TaskID:        ref.TaskID,
+		JobInstanceID: t.act.JobInstanceID,
+		RolesAllowed:  roles,
+		Role:          role,
+		SequenceOk:    !gates.Done && gates.StartsWhenOk,
+		ReadyWhenOk:   gates.ReadyWhenOk,
 	})
-	if errors.Is(err, ErrDomainConflict) {
-		return CommitResult{}, &CommitError{Kind: "conflict", Message: "the data changed while saving; please retry"}
-	}
-	if errors.Is(err, ErrFileTaken) {
-		return CommitResult{}, &CommitError{Kind: "file-taken", Message: "a file in this form is already part of another submission. Remove it and upload it again."}
-	}
-	if errors.Is(err, ErrClosedRecord) {
-		return CommitResult{}, &CommitError{Kind: "mutate", Message: err.Error()}
-	}
 	if err != nil {
-		return CommitResult{}, err
+		return "", err
 	}
-	if c.Changes != nil {
-		// Deferred so remote boards refetch after DPP/link side records exist, and
-		// still hear about the write if a later step fails.
-		defer c.Changes.DomainChanged(scope, revision)
+	hasRole := slices.Contains(matching, role)
+	// An Authorizer that allows everything has checked no role, and there is none to record.
+	if !allowed || !hasRole {
+		return "", refuseDenied(ev, t, at, gates, hasRole, roles)
 	}
+	if t.mint == MintKindStartingNew && jobStartSpent(ev, ref.JobID, t.job) {
+		return "", refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
+	}
+	if t.role == "" && len(matching) > 1 {
+		refusal := refuse(http.StatusBadRequest, CodeRoleChoiceNeeded, "more than one of your roles can complete this Task: name the one you act in as role")
+		refusal.Roles = matching
+		return "", refusal
+	}
+	return role, nil
+}
 
-	streamInstanceID := strings.TrimSpace(req.StreamInstanceID)
-	if streamInstanceID == "" && mintKind == MintKindStartingNew && cfg.Stream != nil && ref.JobID == cfg.Stream.Instance.Job {
+func (t taskCommit) instanceIn(ev *exprDomain) TaskInstance {
+	ref := t.act.Ref
+	at := TaskInstance{
+		Ref:           ref,
+		JobInstanceID: t.act.JobInstanceID,
+		Stream:        streamBindingFrom(t.cfg, EffectiveStreamInstanceID(t.cfg, ev.Domain, ref.JobID, t.act.JobInstanceID, t.act.StreamInstanceID)),
+	}
+	if t.mint == MintKindStartingNew {
+		at.StartID = seedBindingOf(t.job).startingNewSeed(ev, t.value, at.Stream)
+	}
+	return at
+}
+
+func (t taskCommit) actingAs(role string) taskCommit {
+	t.role = role
+	return t
+}
+
+// matchingRoles are the roles a person may act in, in the order of the Task.
+func matchingRoles(held, allowed []string) []string {
+	var out []string
+	for _, role := range allowed {
+		if role != "" && slices.Contains(held, role) && !slices.Contains(out, role) {
+			out = append(out, role)
+		}
+	}
+	return out
+}
+
+// applyTo works out the Domain to write and refuses what may not be written.
+func (t taskCommit) applyTo(ctx context.Context, domain Domain, inputs *inputResolver) (appliedCommit, error) {
+	if err := t.checkValue(domain); err != nil {
+		return appliedCommit{}, err
+	}
+	applied, err := applyConfigCommit(domain, t)
+	if err != nil {
+		return appliedCommit{}, err
+	}
+	if err := commitInstanceError(checkStartedInstance(t.cfg, t.on(applied.Domain), t.act, applied.JobInstanceID)); err != nil {
+		return appliedCommit{}, err
+	}
+	if err := checkInputWrites(ctx, t.cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
+		return appliedCommit{}, err
+	}
+	return applied, nil
+}
+
+// maxSchemaErrors keeps the answer to a nonsense request small.
+const maxSchemaErrors = 50
+
+// checkValue holds the value to the form as it is now: rows and choices follow the Domain. The
+// File fields hold what takeFiles put there, which names its own problems better than a schema.
+func (t taskCommit) checkValue(domain Domain) error {
+	ev := t.on(domain)
+	at := t.instanceIn(ev)
+	seed := at.JobInstanceID
+	if seed == "" && seedBindingOf(t.job).bound() {
+		seed = at.StartID
+	}
+	form, _, err := projectTaskInput(ev, t.task, seed, jobInstanceLabel(domain, at.Ref.JobID, seed), at.Stream, 0)
+	if err != nil {
+		return refuseExpr(err)
+	}
+	broken, err := checkFormValue(form.Schema, withoutChrome(t.task, t.value))
+	if err != nil {
+		return refuseExpr(err)
+	}
+	if len(broken) == 0 {
+		return nil
+	}
+	first := make([]string, min(len(broken), 3))
+	for i := range first {
+		first[i] = broken[i].String()
+	}
+	message := "the data does not fit the form: " + strings.Join(first, "; ")
+	if more := len(broken) - len(first); len(broken) > maxSchemaErrors {
+		message += " and many more"
+	} else if more > 0 {
+		message += fmt.Sprintf(" and %d more", more)
+	}
+	refusal := refuse(http.StatusBadRequest, CodeSchema, message)
+	refusal.Fields = broken[:min(len(broken), maxSchemaErrors)]
+	return refusal
+}
+
+func refuseStore(err error) error {
+	switch {
+	case errors.Is(err, ErrDomainConflict):
+		return refuse(http.StatusConflict, CodeDataChanged, "the data changed while saving; please retry")
+	case errors.Is(err, ErrFileTaken):
+		return refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
+	case errors.Is(err, ErrClosedRecord):
+		// The Mongo store wraps its own error, which names the database and collection.
+		log.Printf("org: commit: %v", err)
+		return refuse(http.StatusConflict, CodeAlreadyExists, "this id belongs to closed work, use another one")
+	case errors.Is(err, ErrDPPExists):
+		return refusePassportExists()
+	default:
+		return err
+	}
+}
+
+// destination is the result of a stored Commit without its effects: where the person goes next, on
+// the Worklist they now see. Without a next form that is home. Work ended early still has open
+// Tasks, which nobody may do any more, so it leads home and offers none.
+func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied appliedCommit) CommitResult {
+	streamInstanceID := t.act.StreamInstanceID
+	if streamInstanceID == "" && t.mint == MintKindStartingNew && isAnchorJob(t.cfg, t.act.Ref.JobID) {
 		streamInstanceID = applied.JobInstanceID
+	}
+	if !applied.Outcome.isZero() {
+		wl := Worklist{Jobs: []WorklistJob{}}
+		if streamInstanceID == "" {
+			wl = projectWorklistUnfiltered(t.cfg, openDomain(applied.Domain), t.op)
+		}
+		return t.result(applied, wl)
 	}
 	var wl Worklist
 	if streamInstanceID == "" {
-		wl = projectWorklistUnfiltered(cfg, applied.Domain, op)
+		wl = projectWorklistUnfiltered(t.cfg, applied.Domain, t.op)
 	} else {
-		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
+		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
+	result := t.result(applied, wl)
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
+	result.Navigation, result.ContinueNavigation, result.NextTaskFormBundle = nav, continueNav, nextBundle
 	if err != nil {
-		return CommitResult{}, err
+		result.FailedEffects = append(result.FailedEffects, t.effectFailed(EffectNextFormFailed, err))
 	}
-	result := CommitResult{
-		Org:                org,
-		JobInstanceID:      applied.JobInstanceID,
-		SubmissionID:       ts,
-		Revision:           revision,
-		Domain:             applied.Domain,
-		Worklist:           wl,
-		Navigation:         nav,
-		ContinueNavigation: continueNav,
-		NextTaskFormBundle: nextBundle,
+	return result
+}
+
+// result sends the person home.
+func (t taskCommit) result(applied appliedCommit, wl Worklist) CommitResult {
+	return CommitResult{
+		Org:           t.scope.Org,
+		JobInstanceID: applied.JobInstanceID,
+		SubmissionID:  t.submissionID(),
+		Domain:        applied.Domain,
+		Worklist:      wl,
+		Navigation:    CommitNextHome,
 	}
-	if wantsPassport {
-		issued, err := issueDPP(ctx, c.DPPs, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, applied.Bindings, ts, passportInputs)
-		if err != nil {
-			return CommitResult{}, err
-		}
-		result.Links = append(result.Links, issued.Links...)
+}
+
+// commitInstanceError words an answer given over the Open Domain, where closed work and work that
+// never started look the same. instanceRequired is not among them: a Commit that names no
+// stream instance is Unscoped, and handleCommit asks for the name.
+func commitInstanceError(answer instanceAnswer) error {
+	switch answer {
+	case instanceOK:
+		return nil
+	case instanceNotFirstTask:
+		return refuse(http.StatusBadRequest, CodeBadRequest, "mint.startingNew requires the first Task in Job order")
+	case instanceUnknown:
+		return refuse(http.StatusConflict, CodeClosed, "stream instance is closed or not started")
+	case instanceWrong:
+		return refuse(http.StatusConflict, CodeWrongInstance, "job instance is not a member of the stream instance")
+	default:
+		return refuse(http.StatusConflict, CodeClosed, "job instance is closed or not started")
 	}
-	if c.HttpPort != nil {
-		if effects := taskOnSubmitHTTP(task); len(effects) > 0 {
-			httpBindings := mergeBindings(applied.Bindings, c.SubmitBindings)
-			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(c.PublicOrigin, scope.Stream))
-			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, org)
-			result.Links = append(result.Links, httpResult.Links...)
-			result.HttpErrors = httpResult.Errors
-		}
-	}
-	if c.LinkStore != nil && len(result.Links) > 0 {
-		// Side record only — never roll back Domain or fail Commit on store error.
-		_ = c.LinkStore.Put(ctx, scope, applied.submissionAddress(), ts, result.Links)
-	}
-	return result, nil
 }
 
 // resolveCommitDestination evaluates authored onCommit.navigation first, then
@@ -350,6 +503,8 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 // startingNew + stay lands on the minted same-Task address (navigation=task +
 // bundle) so the SPA follows Commit navigation only; stay parks form UX once
 // the client holds the real Job instance id (later none+stay Commits).
+//
+// An error says why the next form is missing; the destination returned with it holds.
 func resolveCommitDestination(
 	ctx context.Context,
 	cfg OrgConfig,
@@ -369,10 +524,6 @@ func resolveCommitDestination(
 			}
 		}
 	}
-	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
-	if err != nil {
-		return "", "", nil, err
-	}
 	switch authored {
 	case commitNavHome, commitNavOverview:
 		return CommitNextHome, "", nil, nil
@@ -383,15 +534,14 @@ func resolveCommitDestination(
 				TaskID:        ref.TaskID,
 				JobInstanceID: jobInstanceID,
 			}
-			b, err := BuildTaskFormBundleWith(ctx, cfg, domain, same, locale, deps)
-			if err != nil {
-				return "", "", nil, err
-			}
-			return CommitNextTask, "", b, nil
+			nav, bundle, err = formOrHome(ctx, cfg, domain, same, locale, deps)
+			return nav, "", bundle, err
 		}
-		return CommitNextStay, defaultNav, defaultBundle, nil
+		continueNav, bundle, err = resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
+		return CommitNextStay, continueNav, bundle, err
 	default:
-		return defaultNav, "", defaultBundle, nil
+		nav, bundle, err = resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
+		return nav, "", bundle, err
 	}
 }
 
@@ -407,15 +557,60 @@ func resolveDefaultCommitDestination(
 	jobInstanceID, locale string,
 	deps BundleDeps,
 ) (CommitNext, *TaskFormBundle, error) {
-	jobID := ref.JobID
-	if advance, ok := NextAdvanceTaskRef(cfg, wl, jobID, jobInstanceID); ok {
-		b, err := BuildTaskFormBundleWith(ctx, cfg, domain, advance, locale, deps)
-		if err != nil {
-			return "", nil, err
-		}
-		return CommitNextTask, b, nil
+	if advance, ok := NextAdvanceTaskRef(cfg, wl, ref.JobID, jobInstanceID); ok {
+		return formOrHome(ctx, cfg, domain, advance, locale, deps)
 	}
 	return CommitNextHome, nil, nil
+}
+
+func formOrHome(ctx context.Context, cfg OrgConfig, domain Domain, next ActionableTaskRef, locale string, deps BundleDeps) (CommitNext, *TaskFormBundle, error) {
+	bundle, err := BuildTaskFormBundleWith(ctx, cfg, domain, next, locale, deps)
+	if err != nil {
+		return CommitNextHome, nil, err
+	}
+	return CommitNextTask, bundle, nil
+}
+
+// explainDenial says why the Authorizer refused, from what is already known. It decides
+// nothing: with every gate open it can only say forbidden. A person without the role is told
+// nothing about the gates.
+func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
+	switch {
+	case !hasRole:
+		return CodeRoleNotAllowed
+	case gates.Done:
+		return CodeTaskDone
+	case !gates.StartsWhenOk:
+		return CodeJobNotStarted
+	case !gates.ReadyWhenOk:
+		return CodeNotReady
+	default:
+		return CodeForbidden
+	}
+}
+
+func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, hasRole bool, roles []string) *Refusal {
+	code := explainDenial(hasRole, gates)
+	refusal := refuse(http.StatusForbidden, code, denialMessages[code])
+	switch code {
+	case CodeRoleNotAllowed:
+		refusal.Roles = roles
+	case CodeNotReady:
+		refusal.Detail = evaluateBlockedReason(ev, t.task, cmp.Or(at.JobInstanceID, at.StartID), at.Stream)
+	}
+	return refusal
+}
+
+var denialMessages = map[RefusalCode]string{
+	CodeRoleNotAllowed: "Your role cannot complete this Task.",
+	CodeTaskDone:       "This Task is already done.",
+	CodeJobNotStarted:  "This Job cannot start yet.",
+	CodeNotReady:       "This Task is not ready yet.",
+	CodeForbidden:      "forbidden",
+}
+
+func refusePassportExists() *Refusal {
+	return refuse(http.StatusConflict, CodePassportExists, "passport already issued for subject")
 }
 
 func lookupLeafTask(cfg OrgConfig, ref TaskPathRef) (Job, map[string]any, error) {

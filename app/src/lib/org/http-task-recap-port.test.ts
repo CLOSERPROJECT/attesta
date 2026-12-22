@@ -39,7 +39,8 @@ describe('HttpTaskRecapPort', () => {
 							submissionId: '2026-10-29T15:00:00Z',
 							timestamp: '2026-10-29T15:00:00Z',
 							userId: 'ada',
-							userName: 'Ada'
+							userName: 'Ada',
+							roleName: 'Operator'
 						}
 					]
 				}),
@@ -57,6 +58,7 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.mode).toBe('submission');
 		expect(got.rows).toHaveLength(1);
 		expect(got.rows[0]?.links).toBeUndefined();
+		expect(got.rows[0]?.roleName).toBe('Operator');
 		expect(got.rows[0]?.cells.date).toBe('2026-10-19');
 		expect(got.columns[0]?.title).toBe('Date');
 		expect(got.total).toBe(1);

@@ -337,7 +337,7 @@ func TestWeighCommitPersistsCustomTareWeightOnPallet(t *testing.T) {
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line"}}
 	started, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
 		TaskPath:         "lot_processing/weigh",
-		Value:            weighValue((loadID)+".1", 11),
+		Value:            weighValue(loadID+".2", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -529,7 +529,7 @@ func TestValidateTaskChromeMeasuresBinding(t *testing.T) {
 			return cfg
 		}, "bound only in dataReport chrome"},
 		{"job without a path to the root", func(t *testing.T, cfg OrgConfig) OrgConfig {
-			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t"}}})
+			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t", "roles": []any{"administration"}}}})
 			return withTaskChrome(t, cfg, "offRoot", "t", "extra", map[string]any{
 				"kind": "dataReport", "expr": `{"value": $measures.netto}`,
 			})

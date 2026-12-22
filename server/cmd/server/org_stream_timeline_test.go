@@ -52,7 +52,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 		Title:     "Arrive",
 		Status:    "done",
 		Submissions: []TimelineSubmissionView{
-			{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "2026-11-19 10:00 UTC", UserID: "ops@test"},
+			{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "2026-11-19 10:00 UTC", UserID: "ops@test", RoleName: "Operator"},
 		},
 	}
 	var out strings.Builder
@@ -65,6 +65,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 		`class="substep-accordion"`,
 		`class="substep-org-submissions" open`,
 		testCatalogT(t, "stream_chrome_submissions_summary", "count", 1),
+		"ops@test, Operator",
 	} {
 		if !strings.Contains(compact, want) && !strings.Contains(body, want) {
 			t.Fatalf("expected %q in:\n%s", want, body)

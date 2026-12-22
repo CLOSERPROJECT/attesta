@@ -47,7 +47,12 @@
 	const embedBodyId = $derived(`substep-${domId}-embed`);
 	const status = $derived(substep.status);
 	const doneByMe = $derived(!!substep.doneByMe);
-	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
+	const statusChipLabel = $derived(
+		status ? streamStatusLabel(status, { doneByMe, ended: timelineModel.ended }) : ''
+	);
+	const nothingText = $derived(
+		timelineModel.ended && status !== 'done' ? m.substep_not_done() : m.substep_nothing_to_preview()
+	);
 	const showStatusChip = $derived(!!timelineModel.presentation.nestStatusChips && !!status);
 	const roleBadges = $derived(
 		timelineRoleBadgesVisible(timelineModel.presentation.projectAll, substep.roleBadges)
@@ -214,6 +219,8 @@
 							onCommitted={(outcome) =>
 								timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany, seed })}
 							onAcceptStale={() => timeline.acceptStale(address, seed)}
+							onDiscard={() => timeline.formDiscarded(address, seed)}
+							closed={timelineModel.ended}
 						/>
 					{/if}
 				{:else}
@@ -226,7 +233,7 @@
 								{substep.blockedReason}
 							</p>
 						{:else}
-							<p class="text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
+							<p class="text-secondary-foreground">{nothingText}</p>
 						{/if}
 					</div>
 				{/if}
@@ -258,7 +265,7 @@
 							{substep.blockedReason}
 						</p>
 					{:else}
-						<p class="text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
+						<p class="text-secondary-foreground">{nothingText}</p>
 					{/if}
 				</div>
 			</Collapsible.Content>

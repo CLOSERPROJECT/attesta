@@ -186,8 +186,8 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 		JobInstanceID: loadID,
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "passport-exists" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodePassportExists {
 		t.Fatalf("second lock err = %v (want passport-exists)", err)
 	}
 

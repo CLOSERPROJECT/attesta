@@ -1,7 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 
-import type { FileUploadError } from '../file-upload-port.js';
 import { formatFileSize } from '../file-value.js';
 
 /** `ui:options.fileUpload`, projected by Go from the Config. */
@@ -105,7 +104,7 @@ export function refuseBeforeSending(
 	return null;
 }
 
-function tooLarge(name: string, size: number, limit: number): string {
+export function tooLarge(name: string, size: number, limit: number): string {
 	return m.file_error_too_large({
 		name,
 		size: formatFileSize(size, { round: 'up' }),
@@ -118,46 +117,3 @@ export type UploadFailure = {
 	/** Sending the same file again can work. */
 	canRetry: boolean;
 };
-
-export function uploadFailure(
-	error: Pick<FileUploadError, 'code' | 'maxBytes'>,
-	options: FileUploadOptions,
-	file: Pick<File, 'name' | 'size'>
-): UploadFailure {
-	const { name } = file;
-	const final = (message: string) => ({ message, canRetry: false });
-	const again = (message: string) => ({ message, canRetry: true });
-	switch (error.code) {
-		case 'connection':
-		case 'interrupted':
-			return again(m.file_error_connection({ name }));
-		case 'signed-out':
-			return again(m.file_error_signed_out({ name }));
-		case 'too-large': {
-			const limit = error.maxBytes ?? options.maxBytes;
-			// A proxy with a lower limit of its own does not tell it.
-			return final(
-				limit && file.size > limit
-					? tooLarge(name, file.size, limit)
-					: m.file_error_too_large_unknown({ name })
-			);
-		}
-		case 'wrong-type':
-			return final(m.file_error_wrong_type({ name, types: acceptWords(options.accept) }));
-		case 'empty':
-			return final(m.file_error_empty({ name }));
-		case 'forbidden':
-			return final(m.file_error_forbidden({ name }));
-		case 'not-configured':
-			return final(m.file_error_not_configured({ name }));
-		case 'unknown-field':
-		case 'stream-not-found':
-		case 'task-not-found':
-		case 'instance-not-found':
-		case 'wrong-instance':
-		case 'closed':
-			return final(m.file_error_form_outdated({ name }));
-		default:
-			return again(m.file_error_failed({ name }));
-	}
-}

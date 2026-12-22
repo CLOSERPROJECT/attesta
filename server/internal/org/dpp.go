@@ -1,7 +1,7 @@
 package org
 
 import (
-	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -161,44 +161,23 @@ func taskOnSubmitDPP(task map[string]any) bool {
 	}
 }
 
-type passportIssue struct {
-	Record DPPRecord
-	Links  []HttpLinkItem
-}
-
-// issueDPP evaluates root passport identity + snapshot, create-once persists,
-// and returns Commit links (not HttpPort). inputs were gathered before the Domain
-// write, so issue never reads the upstream Passports again.
-func issueDPP(
-	ctx context.Context,
-	store DPPStore,
-	cfg OrgConfig,
-	ev *exprDomain,
-	subjectID string,
-	bindings ExprBindings,
-	issuedAt string,
-	inputs []passportInputView,
-) (passportIssue, error) {
-	if store == nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
-	}
+// freezeDPP evaluates the root passport block into the record to store. It reads and writes no
+// store, so a Commit can refuse a Passport that does not evaluate before anything is written.
+func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBindings, issuedAt string, inputs []passportInputView) (DPPRecord, error) {
 	if err := ValidateDPPConfig(cfg); err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return DPPRecord{}, refuseExpr(err)
 	}
 	if cfg.DPP == nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "onSubmit.passport requires root passport"}
+		return DPPRecord{}, refuseExpr(errors.New("onSubmit.passport requires root passport"))
 	}
 	subjectID = strings.TrimSpace(subjectID)
 	if subjectID == "" {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: "passport subject id required"}
+		return DPPRecord{}, refuseExpr(errors.New("passport subject id required"))
 	}
 
 	entity := strings.TrimSpace(cfg.DPP.Subject.Entity)
 	if _, ok := ev.Kind(entity)[subjectID]; !ok {
-		return passportIssue{}, &CommitError{
-			Kind:    "prep",
-			Message: fmt.Sprintf("passport subject %s/%s not found in Domain", entity, subjectID),
-		}
+		return DPPRecord{}, refuseExpr(fmt.Errorf("passport subject %s/%s not found in Domain", entity, subjectID))
 	}
 
 	evalBindings := mergeBindings(ev.bindings(subjectID, nil), bindings)
@@ -206,19 +185,18 @@ func issueDPP(
 
 	identity, err := evalDPPIdentity(cfg.DPP.Identity, evalBindings)
 	if err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return DPPRecord{}, refuseExpr(err)
 	}
 	snapshot, err := evalDPPSnapshot(cfg.DPP.Snapshot.Expr, evalBindings)
 	if err != nil {
-		return passportIssue{}, &CommitError{Kind: "prep", Message: err.Error()}
+		return DPPRecord{}, refuseExpr(err)
 	}
 
 	stream := ""
 	if cfg.Stream != nil {
 		stream = cfg.Stream.Key
 	}
-	link := untp.URL(identity.gtin, identity.lot, identity.serial)
-	record := DPPRecord{
+	return DPPRecord{
 		Org:           strings.TrimSpace(cfg.Org),
 		Stream:        strings.TrimSpace(stream),
 		SubjectID:     subjectID,
@@ -230,24 +208,14 @@ func issueDPP(
 		Snapshot:      snapshot,
 		ConfigVersion: strings.TrimSpace(cfg.Version),
 		IssuedAt:      issuedAt,
-		DigitalLink:   link,
+		DigitalLink:   untp.URL(identity.gtin, identity.lot, identity.serial),
 		Kind:          entity,
 		Inputs:        frozenInputs(inputs),
-	}
-	if err := store.Create(ctx, record); err != nil {
-		if err == ErrDPPExists {
-			return passportIssue{}, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"}
-		}
-		return passportIssue{}, err
-	}
-	return passportIssue{
-		Record: record,
-		Links: []HttpLinkItem{{
-			Label:  "Digital Product Passport",
-			URL:    link,
-			Action: HttpActionLink,
-		}},
 	}, nil
+}
+
+func (r DPPRecord) link() HttpLinkItem {
+	return HttpLinkItem{Label: "Digital Product Passport", URL: r.DigitalLink, Action: HttpActionLink}
 }
 
 type passportIdentityValues struct {

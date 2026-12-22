@@ -135,9 +135,7 @@ func main() {
 		},
 	})
 
-	ver, err := configs.ActiveVersion(ctx, org.FeragameScope())
-	must(err)
-	cfg, err := configs.Get(ctx, org.FeragameScope(), ver)
+	cfg, err := org.LoadActiveConfig(ctx, configs, org.FeragameScope())
 	must(err)
 	domain := res.Domain
 	wl := org.ProjectWorklistAll(cfg, domain, org.FixtureAllRolesOp())

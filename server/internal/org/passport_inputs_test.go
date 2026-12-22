@@ -161,17 +161,17 @@ func (s *countingDPPStore) GetByIdentity(ctx context.Context, gtin, lot, serial 
 // losing a write race.
 type retryingDomainStore struct{ *MemoryDomainStore }
 
-func (s retryingDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s retryingDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	open, err := s.GetOpen(ctx, scope)
 	if errors.Is(err, ErrNotFound) {
 		open = EmptyDomain()
 	} else if err != nil {
 		return Domain{}, 0, err
 	}
-	if _, err := fn(open); err != nil {
+	if _, err := fn(ctx, open); err != nil {
 		return Domain{}, 0, err
 	}
-	return s.MemoryDomainStore.Update(ctx, scope, fn)
+	return s.MemoryDomainStore.Update(ctx, scope, fn, alongside...)
 }
 
 type chainHarness struct {
@@ -256,6 +256,23 @@ func TestCommitBindsIssuedUpstreamPassport(t *testing.T) {
 	}
 }
 
+// The form's schema refuses these when a person sends them; a transform can still compute them.
+func TestInputLinksRejectsOtherShapes(t *testing.T) {
+	for _, tc := range []struct {
+		in    PassportInputSpec
+		value any
+		want  string
+	}{
+		{PassportInputSpec{}, 42.0, "must be one Digital Link path"},
+		{PassportInputSpec{Many: true}, chainLink("B1"), "must be a list of Digital Link paths"},
+		{PassportInputSpec{Many: true}, []any{chainLink("B1"), 7.0}, "must be a list of Digital Link paths"},
+	} {
+		if _, err := inputLinks(tc.in, tc.value); err == nil || err.Error() != tc.want {
+			t.Errorf("%v: err = %v, want %q", tc.value, err, tc.want)
+		}
+	}
+}
+
 func TestCommitRejectsBadPassportInputs(t *testing.T) {
 	h := newChainHarness(t)
 	for _, id := range []string{"B1", "B2", "B3"} {
@@ -276,18 +293,19 @@ func TestCommitRejectsBadPassportInputs(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		value map[string]any
+		code  RefusalCode
 		want  string
 	}{
-		{"single not a string", map[string]any{"sourceBatch": 42}, "sample.sourceBatch: must be one Digital Link path"},
-		{"many not a list", map[string]any{"references": chainLink("B1")}, "sample.references: must be a list of Digital Link paths"},
-		{"many with a non-string", map[string]any{"references": []any{chainLink("B1"), 7}}, "must be a list of Digital Link paths"},
-		{"short gtin", map[string]any{"sourceBatch": "/01/9506000999012/10/B1/21/B1"}, "not in canonical form " + chainLink("B1")},
-		{"absolute url", map[string]any{"sourceBatch": "https://example.test" + chainLink("B1")}, "not a Digital Link path"},
-		{"over max", map[string]any{"references": []any{chainLink("B1"), chainLink("B2"), chainLink("B3")}}, "holds 3 Passports, more than max 2"},
-		{"duplicate", map[string]any{"references": []any{chainLink("B1"), chainLink("B1")}}, "listed twice (" + chainLink("B1") + ")"},
-		{"not issued", map[string]any{"sourceBatch": chainLink("B9")}, "no issued Passport at this Digital Link (" + chainLink("B9") + ")"},
-		{"wrong source", map[string]any{"sourceBatch": chainLink("X1")}, "issued by lab-c/elsewhere/batch, not a declared source (lab-a/chain-collect/batch)"},
-		{"wrong kind", map[string]any{"sourceBatch": chainLink("C1")}, "issued by lab-a/chain-collect/crate, not a declared source"},
+		{"single not a string", map[string]any{"sourceBatch": 42}, CodeSchema, "/sourceBatch type type string"},
+		{"many not a list", map[string]any{"references": chainLink("B1")}, CodeSchema, "/references type type array"},
+		{"many with a non-string", map[string]any{"references": []any{chainLink("B1"), 7}}, CodeSchema, "/references/1 type type string"},
+		{"short gtin", map[string]any{"sourceBatch": "/01/9506000999012/10/B1/21/B1"}, CodeInputNotPassport, "not in canonical form " + chainLink("B1")},
+		{"absolute url", map[string]any{"sourceBatch": "https://example.test" + chainLink("B1")}, CodeInputNotPassport, "not a Digital Link path"},
+		{"over max", map[string]any{"references": []any{chainLink("B1"), chainLink("B2"), chainLink("B3")}}, CodeInputTooMany, "holds 3 Passports, more than max 2"},
+		{"duplicate", map[string]any{"references": []any{chainLink("B1"), chainLink("B1")}}, CodeInputDuplicate, "listed twice (" + chainLink("B1") + ")"},
+		{"not issued", map[string]any{"sourceBatch": chainLink("B9")}, CodeInputNotFound, "no issued Passport at this Digital Link (" + chainLink("B9") + ")"},
+		{"wrong source", map[string]any{"sourceBatch": chainLink("X1")}, CodeInputWrongSource, "issued by lab-c/elsewhere/batch, not a declared source (lab-a/chain-collect/batch)"},
+		{"wrong kind", map[string]any{"sourceBatch": chainLink("C1")}, CodeInputWrongSource, "issued by lab-a/chain-collect/crate, not a declared source"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before, err := h.domains.Revision(t.Context(), chainDownstream)
@@ -296,9 +314,9 @@ func TestCommitRejectsBadPassportInputs(t *testing.T) {
 			}
 			tc.value["sampleId"] = "S-" + strings.ReplaceAll(tc.name, " ", "-")
 			_, err = h.receive(tc.value)
-			var ce *CommitError
-			if !asCommitError(err, &ce) || ce.Kind != "input" || !strings.Contains(ce.Message, tc.want) {
-				t.Fatalf("err = %v, want input error containing %q", err, tc.want)
+			var ce *Refusal
+			if !asRefusal(err, &ce) || ce.Code != tc.code || !strings.Contains(ce.Message, tc.want) {
+				t.Fatalf("err = %v, want %s containing %q", err, tc.code, tc.want)
 			}
 			if after, _ := h.domains.Revision(t.Context(), chainDownstream); after != before {
 				t.Fatalf("revision %d → %d: a refused input wrote the Domain", before, after)
@@ -332,8 +350,8 @@ func TestCommitChecksOnlyChangedInputs(t *testing.T) {
 	if err := relink(map[string]any{"result": "again"}); err != nil {
 		t.Fatalf("value without the input: %v", err)
 	}
-	var ce *CommitError
-	if err := relink(map[string]any{"sourceBatch": chainLink("B2")}); !asCommitError(err, &ce) || ce.Kind != "input" {
+	var ce *Refusal
+	if err := relink(map[string]any{"sourceBatch": chainLink("B2")}); !asRefusal(err, &ce) || ce.Code != CodeInputNotFound {
 		t.Fatalf("changed input to a missing Passport: err = %v", err)
 	}
 }
@@ -355,7 +373,7 @@ func TestCommitInputResolutionIsCachedAcrossRetries(t *testing.T) {
 
 func TestWriteCommitErrorInputIsBadRequest(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeCommitError(rec, &CommitError{Kind: "input", Message: "sample.sourceBatch: listed twice"})
+	writeCommitError(rec, inputValueError{code: CodeInputDuplicate, reason: errors.New("listed twice")}.refusal("sample.sourceBatch", nil))
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "sample.sourceBatch") {
 		t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
 	}

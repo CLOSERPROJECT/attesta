@@ -1,6 +1,7 @@
 import type { Schema, UiSchemaRoot } from '@sjsf/form';
 import type { ChromeEntry, TaskFormPlan } from './task-form-plan.js';
 import type { DerivedKeyEntry } from './derived-keys.js';
+import type { ActingRole } from './acting-role.svelte.js';
 import { chromeForSeededFields, lockSeededUiSchema } from './lock-seeded-ui-schema.js';
 
 /** Wire Task form bundle from org Load/Commit. */
@@ -32,6 +33,8 @@ export type TaskFormBundle = {
 	 * Key absent ⇒ Task has no `$next` chrome; key present (even `{}`) ⇒ numbering chrome.
 	 */
 	numbering?: Record<string, number>;
+	/** Roles the person may submit in; sent only when there are several. */
+	actingRoles?: ActingRole[];
 	/** Tab selector: `field` holds the active option key (hidden); options in catalog order. */
 	scope?: { field: string; options: { key: string; label: string; palette?: string }[] };
 };
@@ -62,7 +65,8 @@ function domainKindsRead(bundle: TaskFormBundle): string[] | null {
 }
 
 function formFacts(bundle: TaskFormBundle): string {
-	const { numbering: _numbering, bindings, ...form } = bundle;
+	// The role choice sits beside the form and follows the newest bundle without reopening it.
+	const { numbering: _numbering, actingRoles: _actingRoles, bindings, ...form } = bundle;
 	const { domain, ...bound } = bindings;
 	const kinds = domainKindsRead(bundle);
 	const bag = (domain ?? {}) as Record<string, unknown>;

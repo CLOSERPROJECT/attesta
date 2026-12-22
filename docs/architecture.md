@@ -56,7 +56,7 @@ stream_records ─────────────────────�
 
 ```text
 Appwrite ──session / teams / membership──► both /my and /app+/api/org
-Cerbos   ──one PDP──────────────────────► Org:    task (commit)
+Cerbos   ──one PDP──────────────────────► Org:    task (commit, upload)
                                          Shell:  org_admin_console, platform_admin_console
 Mongo    ──one DB, split collections────► Org:    org_domain_heads, org_domain_entities,
                                                  org_domain_submissions,
@@ -64,7 +64,8 @@ Mongo    ──one DB, split collections────► Org:    org_domain_heads
                                                  org_domain_counters,
                                                  org_configs, org_active_config,
                                                  org_dpps, org_submission_links,
-                                                 org_uploads, GridFS org_files
+                                                 org_uploads, org_uploaders,
+                                                 GridFS org_files
                                                  (keys include stream; Active
                                                   Config and Domain are per
                                                   (org, stream))

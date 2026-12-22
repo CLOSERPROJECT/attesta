@@ -2,12 +2,14 @@
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 
 	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 
 	import type { CommitOutcome } from './commit-port.js';
 	import { orgSession } from './org-app.svelte.js';
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
 	import { taskPath } from './types.js';
 	import ConfigForm from './form/config-form.svelte';
+	import { ActingRoleChoice } from './form/acting-role.svelte.js';
 	import { emptySnapshot } from './form/domain-snapshot.js';
 	import {
 		catalogsFromBundleBindings,
@@ -19,6 +21,7 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import { serverErrors } from './form/server-errors.js';
 	import { openTaskForm } from './form/task-form-opening.js';
 	import {
 		forChrome,
@@ -100,13 +103,17 @@
 	/** Not `orgSession.committing`: another form of the page may be the one that was sent. */
 	let submitting = $state(false);
 
+	const acting = new ActingRoleChoice(() => bundle.actingRoles);
+	let section = $state<HTMLElement>();
+
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
 		},
 		get submitting() {
 			return submitting;
-		}
+		},
+		acting
 	});
 
 	setPassportInputContext({
@@ -200,6 +207,11 @@
 
 	async function submitSealed(value: Record<string, unknown>) {
 		if (orgSession.committing) return;
+		// The press already said so: only move to the question.
+		if (acting.unanswered) {
+			section?.querySelector<HTMLInputElement>('[data-acting-role]')?.focus();
+			return;
+		}
 		const mint = needsStartingNewMint({ provisionalJob, instance })
 			? ({ kind: 'startingNew' } as const)
 			: ({ kind: 'none' } as const);
@@ -211,12 +223,23 @@
 				taskPath: path,
 				jobInstanceId: normalizeJobInstanceId(jobInstanceId),
 				value,
+				role: acting.role,
 				mint,
 				draftBagInstanceKey: draftInstanceKey
 			})
 			.finally(() => (submitting = false));
-		if (outcome == null) return;
+		if (outcome == null) {
+			showRefused(value);
+			return;
+		}
 		onCommitted?.(outcome);
+	}
+
+	function showRefused(sent: Record<string, unknown>) {
+		const refused = orgSession.commitRefusal;
+		if (!refused) return;
+		const errors = serverErrors(refused.code, refused.details, sent, getLocale());
+		if (errors.length > 0) live?.showRefused(errors);
 	}
 
 	function ensureLive(compiled: ReturnType<typeof planFromTaskFormBundle>) {
@@ -344,6 +367,8 @@
 	function holdSubmitForUploads(event: SubmitEvent) {
 		submitPresses += 1;
 		submittedTooEarly = uploads.submitHold !== null;
+		// Said at once, so it shows beside whatever the fields themselves refuse.
+		acting.flagUnanswered();
 		if (!submittedTooEarly) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -362,6 +387,7 @@
 <svelte:window onbeforeunload={warnBeforeUnload} />
 
 <section
+	bind:this={section}
 	class="space-y-3"
 	onsubmitcapture={holdSubmitForUploads}
 	data-testid={`task-${taskId}`}

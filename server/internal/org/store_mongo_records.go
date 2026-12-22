@@ -50,6 +50,8 @@ type domainSubmissionDoc struct {
 	Timestamp       string         `bson:"timestamp"`
 	UserID          string         `bson:"userId"`
 	UserName        string         `bson:"userName,omitempty"`
+	Role            string         `bson:"role"`
+	ConfigVersion   string         `bson:"configVersion"`
 	Facts           map[string]any `bson:"facts"`
 	EntitiesTouched []EntityTouch  `bson:"entitiesTouched"`
 	Files           []string       `bson:"files,omitempty"`
@@ -78,6 +80,22 @@ type domainJobInstanceDoc struct {
 	// Instance and ClosedAt are the closing stamp, as on the other records.
 	Instance string    `bson:"instance,omitempty"`
 	ClosedAt time.Time `bson:"closedAt,omitempty"`
+	// Outcome is on the anchor's record of an instance ended early, and on no other.
+	Outcome *outcomeDoc `bson:"outcome,omitempty"`
+}
+
+type outcomeDoc struct {
+	Key      string `bson:"key"`
+	Reason   string `bson:"reason"`
+	UserName string `bson:"userName,omitempty"`
+}
+
+func outcomeDocOf(o Outcome) *outcomeDoc {
+	if o.isZero() {
+		return nil
+	}
+	doc := outcomeDoc(o)
+	return &doc
 }
 
 func entityDoc(scope Scope, e entityWrite) domainEntityDoc {
@@ -104,6 +122,8 @@ func submissionDocs(scope Scope, rev int64, subs []Submission, closings map[jobK
 			Timestamp:       s.Timestamp,
 			UserID:          s.UserID,
 			UserName:        s.UserName,
+			Role:            s.Role,
+			ConfigVersion:   s.ConfigVersion,
 			Facts:           encodeStringKeyedMap(s.Facts),
 			EntitiesTouched: append([]EntityTouch(nil), s.EntitiesTouched...),
 			Files:           s.Files,
@@ -120,7 +140,7 @@ func jobInstanceDocs(scope Scope, rev int64, insts []JobInstance) []domainJobIns
 		out[i] = domainJobInstanceDoc{
 			Org: scope.Org, Stream: scope.Stream, Rev: rev, I: i,
 			JobID: inst.JobID, ID: inst.ID, Label: inst.Label,
-			Instance: inst.Closing.Instance, ClosedAt: inst.Closing.At,
+			Instance: inst.Closing.Instance, ClosedAt: inst.Closing.At, Outcome: outcomeDocOf(inst.Outcome),
 		}
 	}
 	return out
@@ -213,6 +233,8 @@ func (a *domainAssembler) addSubmission(doc domainSubmissionDoc) {
 		Timestamp:       doc.Timestamp,
 		UserID:          doc.UserID,
 		UserName:        doc.UserName,
+		Role:            doc.Role,
+		ConfigVersion:   doc.ConfigVersion,
 		Facts:           decodeStringKeyedMap(doc.Facts),
 		EntitiesTouched: doc.EntitiesTouched,
 		Files:           nilIfEmpty(doc.Files),
@@ -224,10 +246,14 @@ func (a *domainAssembler) addCounter(doc domainCounterDoc) {
 }
 
 func (a *domainAssembler) addJobInstance(doc domainJobInstanceDoc) {
-	a.domain.JobInstances = append(a.domain.JobInstances, JobInstance{
+	inst := JobInstance{
 		JobID: doc.JobID, ID: doc.ID, Label: doc.Label,
 		Closing: Closing{Instance: doc.Instance, At: doc.ClosedAt.UTC()},
-	})
+	}
+	if doc.Outcome != nil {
+		inst.Outcome = Outcome(*doc.Outcome)
+	}
+	a.domain.JobInstances = append(a.domain.JobInstances, inst)
 }
 
 func encodeStringKeyedMap(m map[string]any) map[string]any {

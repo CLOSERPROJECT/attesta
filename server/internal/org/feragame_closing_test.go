@@ -13,7 +13,6 @@ import (
 func plantProcessThroughCloseLot(t *testing.T, c *TaskCommitter, loadID string, incomplete bool) {
 	t.Helper()
 	plantCommitFirstWeigh(t, c, loadID)
-	plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	commitMarkProgressAllDone(t, c, loadID, loadID)
 	commitContainerReg(t, c, loadID, containerRegValue("polvereDiVetro", 50, incomplete))
@@ -231,7 +230,6 @@ func TestFeragameCarriedContainerAndClosedTruckReads(t *testing.T) {
 func commitContainerRegAfterClosePath(t *testing.T, c *TaskCommitter, loadID string) CommitResult {
 	t.Helper()
 	plantCommitFirstWeigh(t, c, loadID)
-	plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	commitMarkProgressAllDone(t, c, loadID, loadID)
 	reg := commitContainerReg(t, c, loadID, containerRegValue("polvereDiVetro", 50, true))

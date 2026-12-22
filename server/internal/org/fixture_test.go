@@ -1,6 +1,7 @@
 package org
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -44,7 +45,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if cfg.Org != "feragame" {
 		t.Fatalf("org = %q", cfg.Org)
 	}
-	if cfg.Version != DefaultFixtureVersion {
+	if cfg.Version == "" {
 		t.Fatalf("version = %q", cfg.Version)
 	}
 	if cfg.Catalogs == nil {
@@ -492,7 +493,7 @@ func TestEngineSourcesOmitPlantTaskIDBranches(t *testing.T) {
 		t.Fatal("runtime.Caller failed")
 	}
 	dir := filepath.Dir(thisFile)
-	for _, name := range []string{"path_availability.go", "ready_when.go", "worklist.go", "tasks.go"} {
+	for _, name := range []string{"task_eligibility.go", "worklist.go", "tasks.go"} {
 		body, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -516,7 +517,7 @@ func TestSeedFixtureConfigStoreSetsActiveVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 	got, err := store.Get(t.Context(), mustScope(t, cfg), version)
@@ -581,5 +582,42 @@ func TestLintTaskKeys(t *testing.T) {
 	bad.Jobs.Set(bad.Jobs.Keys[0], job)
 	if err := LintTaskKeys(bad); err == nil || !strings.Contains(err.Error(), `unknown key "onSubmitt"`) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func fixtureVersion(t *testing.T) string {
+	t.Helper()
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.Version
+}
+
+func TestFixtureVersionFollowsContent(t *testing.T) {
+	parse := func(raw []byte) OrgConfig {
+		t.Helper()
+		cfg, err := ParseOrgConfigYAML(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	authored := parse(feragameConfigYAML)
+	edited := parse(bytes.Replace(feragameConfigYAML, []byte("Pesa camion in ingresso"), []byte("Pesa il camion"), 1))
+	if again := parse(feragameConfigYAML); again.Version != authored.Version {
+		t.Fatalf("same file, versions %q and %q", authored.Version, again.Version)
+	}
+	if edited.Version == authored.Version {
+		t.Fatalf("edited file kept version %q", authored.Version)
+	}
+
+	store := NewMemoryConfigStore()
+	scope := FeragameScope()
+	for _, cfg := range []OrgConfig{authored, authored, edited, authored} {
+		mustPutActiveVersion(t, store, scope, cfg.Version, cfg)
+	}
+	if _, err := store.Get(t.Context(), scope, edited.Version); err != nil {
+		t.Fatalf("an older version must stay stored: %v", err)
 	}
 }

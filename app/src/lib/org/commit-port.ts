@@ -10,6 +10,8 @@ export type CommitRequest = StreamScope & {
 	jobInstanceId: string;
 	value: Record<string, unknown>;
 	mint?: CommitMint;
+	/** The role the person picked; omitted when the server offered no choice. */
+	role?: string;
 	/**
 	 * Client draft-bag instance key (see draftBagInstanceKey). Not on the wire.
 	 * Omit → clear using jobInstanceId only.
@@ -55,11 +57,13 @@ export type CommitResult = {
 	nextTaskFormBundle?: TaskFormBundle | null;
 	/** Successful HttpPort side-effects; empty when Task has no onSubmit.http. */
 	links?: HttpLinkItem[];
-	/** HttpPort failures; Domain remains committed server-side. */
-	httpErrors?: string[];
 	/** Domain revision this Commit wrote. */
 	revision?: number;
+	/** What went wrong after the work was stored. */
+	failedEffects?: FailedEffect[];
 };
+
+export type FailedEffect = { code: string };
 
 export type CommitOutcome = {
 	jobInstanceId: string;
@@ -77,12 +81,46 @@ export type CommitDomainPort = {
 	commit(req: CommitRequest): Promise<CommitResult>;
 };
 
+/** One place where the value breaks the form's schema, in Ajv's words; see `SchemaError` in Go. */
+export type SchemaRefusalField = {
+	/** Property names and 0-based list positions. */
+	path: Array<string | number>;
+	keyword: string;
+	params: Record<string, unknown>;
+};
+
+/** What the server says besides the code of a refusal; see `Refusal` in Go. */
+export type RefusalDetails = {
+	/** Property path without list positions, which are in `row`. */
+	field?: string[];
+	label?: string;
+	/** 1-based position in each list on the way to the value, outermost first. */
+	row?: number[];
+	min?: number;
+	max?: number;
+	maxBytes?: number;
+	roles?: string[];
+	/** Written by the Config author: shown as it is. */
+	detail?: string;
+	/** Entity, row or Job instance concerned. */
+	id?: string;
+	/** Refused Digital Link. */
+	link?: string;
+	/** With code `schema`. */
+	fields?: SchemaRefusalField[];
+};
+
 export class CommitDomainError extends Error {
 	readonly status: number;
+	/** The server's, or `signed-out`, `forbidden`, `request-too-large`, `failed` for an answer without one. */
+	readonly code: string;
+	readonly details: RefusalDetails;
 
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, code: string, details: RefusalDetails = {}) {
 		super(message);
 		this.name = 'CommitDomainError';
 		this.status = status;
+		this.code = code;
+		this.details = details;
 	}
 }

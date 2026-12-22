@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"strings"
@@ -320,22 +321,15 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 	}
 
 	// ProjectTaskRecap failure after Domains.Get: Config has matching Job key but wrong type.
-	badJobs := NewMemoryConfigStore()
-	version := "v-bad"
-	badCfg := OrgConfig{
-		Version: version,
+	// No store would keep this Config, so the fake hands it out.
+	badJobs := fixedConfigStore{cfg: OrgConfig{
+		Version: "v-bad",
 		Stream:  streamForAnchor("main", "Main", "intake"),
 		Jobs: OrderedObject{
 			Keys:   []string{"intake"},
 			Values: map[string]any{"intake": "not-job"},
 		},
-	}
-	if err := badJobs.Put(t.Context(), FeragameScope(), version, badCfg); err != nil {
-		t.Fatal(err)
-	}
-	if err := badJobs.SetActiveVersion(t.Context(), FeragameScope(), version); err != nil {
-		t.Fatal(err)
-	}
+	}}
 	if _, err := (&DomainLoader{Domains: domains, Configs: badJobs}).LoadTaskRecap(
 		t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{},
 	); err == nil || !strings.Contains(err.Error(), "is not a Job") {
@@ -358,4 +352,17 @@ func TestParseTaskRecapPage(t *testing.T) {
 			t.Fatalf("offset %q accepted", bad)
 		}
 	}
+}
+
+type fixedConfigStore struct {
+	ConfigStore
+	cfg OrgConfig
+}
+
+func (s fixedConfigStore) ActiveVersion(context.Context, Scope) (string, error) {
+	return s.cfg.Version, nil
+}
+
+func (s fixedConfigStore) Get(context.Context, Scope, string) (OrgConfig, error) {
+	return s.cfg, nil
 }

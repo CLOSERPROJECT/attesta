@@ -131,7 +131,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire["org"] != "feragame" || wire["activeConfigVersion"] != org.DefaultFixtureVersion {
+	if wire["org"] != "feragame" || wire["activeConfigVersion"] != fixtureVersion(t) {
 		t.Fatalf("got = %#v", wire)
 	}
 	if wire["configId"] != "feragame-config" {
@@ -224,6 +224,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
 				OrgSlug:        "feragame",
+				RoleSlugs:      []string{"administration"},
 				Status:         "active",
 				EmailVerified:  true,
 			},
@@ -312,8 +313,8 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	if !strings.HasPrefix(committed.Links[0].URL, "data:application/pdf;base64,") {
 		t.Fatalf("labels url = %q", committed.Links[0].URL)
 	}
-	if len(committed.HttpErrors) != 0 {
-		t.Fatalf("httpErrors = %#v", committed.HttpErrors)
+	if len(committed.FailedEffects) != 0 {
+		t.Fatalf("failedEffects = %#v", committed.FailedEffects)
 	}
 	if len(committed.Worklist.Jobs) == 0 {
 		t.Fatal("Commit JSON missing worklist jobs")

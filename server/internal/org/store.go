@@ -40,6 +40,11 @@ func ScopeFromConfig(cfg OrgConfig) (Scope, error) {
 	return Scope{Org: cfg.Org, Stream: cfg.Stream.Key}.Normalize()
 }
 
+// StoreAlongside stores records together with a Domain write. ctx carries the write's
+// transaction, so what it writes with ctx to the same database is stored with the Domain
+// or not at all. It runs once per attempt.
+type StoreAlongside func(ctx context.Context) error
+
 type OpenDomainStore interface {
 	// GetOpen returns the Open Domain: the records with no closing time, plus
 	// every counter. ErrNotFound when no Domain is stored.
@@ -58,13 +63,17 @@ type OpenDomainStore interface {
 	// writes its result only if no other write landed in between. The result may
 	// append records and stamp closings (zero to {S,·}, {S,0} to {S,t}); anything
 	// else is an error. fn may run more than once and must not have side effects;
-	// its error is returned unchanged. A minted entity or appended Job instance
+	// what else it looks up with its ctx is read as of the same state as the Domain.
+	// Its error is returned unchanged, unless that ctx lost a race, which runs fn
+	// again. A minted entity or appended Job instance
 	// whose id a closed record holds fails with ErrClosedRecord, not a retry. An
 	// appended Submission that lists a file which another Submission lists, open or
 	// closed, fails with ErrFileTaken; of two concurrent writes only one can take it.
+	// alongside, at most one, runs last, when nothing but the write itself is left; its
+	// error is returned unchanged and leaves nothing written.
 	// Returns the written Domain and the revision of this write, or
 	// ErrDomainConflict when retries are exhausted.
-	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error)
+	Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error)
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
@@ -99,6 +108,12 @@ type ClosedJobInstancePager interface {
 	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
+type OutcomeReader interface {
+	// AnyOutcome is whether an instance of the stream was ever ended with an Outcome.
+	// A scope without a Domain has none.
+	AnyOutcome(ctx context.Context, scope Scope) (bool, error)
+}
+
 type SubmissionFileReader interface {
 	// FilesInSubmissions returns which of ids the Submissions of scope list, open and
 	// closed. A scope without a Domain lists none. It never answers on partial data: the
@@ -113,6 +128,7 @@ type DomainStore interface {
 	OpenDomainStore
 	DomainEntityReader
 	ClosedJobInstancePager
+	OutcomeReader
 	SubmissionFileReader
 }
 
@@ -166,9 +182,15 @@ func (c EntityCursor) after(createdAt time.Time, id string) bool {
 	return createdAt.Before(c.CreatedAt) || (createdAt.Equal(c.CreatedAt) && id < c.ID)
 }
 
+// ErrConfigVersionTaken means Put met a stored version that holds other content.
+var ErrConfigVersionTaken = errors.New("org: config version already holds other content; store the Config under a new version")
+
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
 type ConfigStore interface {
 	Get(ctx context.Context, scope Scope, version string) (OrgConfig, error)
+	// Put refuses a Config that fails ValidateOrgConfig. A stored version never
+	// changes: the same content again does nothing, other content is
+	// ErrConfigVersionTaken.
 	Put(ctx context.Context, scope Scope, version string, cfg OrgConfig) error
 	ActiveVersion(ctx context.Context, scope Scope) (string, error)
 	SetActiveVersion(ctx context.Context, scope Scope, version string) error
@@ -183,7 +205,9 @@ type ConfigStore interface {
 	DeleteStream(ctx context.Context, scope Scope) error
 }
 
-func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
+// LoadActiveConfig returns the Active Config of one stream. It returns ErrNotFound
+// when the stream has none; any other error is a store failure.
+func LoadActiveConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
 	version, err := configs.ActiveVersion(ctx, scope)
 	if err != nil {
 		return OrgConfig{}, err
@@ -192,7 +216,8 @@ func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgCon
 }
 
 // ActiveConfig says which Config is active without loading it. Two equal values
-// mean equal content: a seed rewrites a version in place, so Version alone does not.
+// mean equal content: DeleteStream frees a version for other content, so Version
+// alone does not.
 type ActiveConfig struct {
 	Scope   Scope
 	Version string
@@ -203,6 +228,37 @@ func sortActiveConfigs(active []ActiveConfig) {
 	slices.SortFunc(active, func(a, b ActiveConfig) int {
 		return cmp.Or(strings.Compare(a.Scope.Org, b.Scope.Org), strings.Compare(a.Scope.Stream, b.Scope.Stream))
 	})
+}
+
+// prepareConfig is the Config exactly as a store keeps it under scope and version.
+func prepareConfig(scope Scope, version string, cfg OrgConfig) (Scope, OrgConfig, []byte, string, error) {
+	fail := func(err error) (Scope, OrgConfig, []byte, string, error) {
+		return Scope{}, OrgConfig{}, nil, "", err
+	}
+	scope, err := scope.Normalize()
+	if err != nil {
+		return fail(err)
+	}
+	version = strings.TrimSpace(version)
+	if version == "" {
+		return fail(fmt.Errorf("org: version required"))
+	}
+	cfg.Org = scope.Org
+	cfg.Version = version
+	var stream StreamConfig
+	if cfg.Stream != nil {
+		stream = *cfg.Stream
+	}
+	stream.Key = scope.Stream
+	cfg.Stream = &stream
+	if err := ValidateOrgConfig(cfg); err != nil {
+		return fail(err)
+	}
+	payload, digest, err := encodeConfig(cfg)
+	if err != nil {
+		return fail(fmt.Errorf("org: config encode: %w", err))
+	}
+	return scope, cfg, payload, digest, nil
 }
 
 func encodeConfig(cfg OrgConfig) (payload []byte, digest string, err error) {
@@ -295,7 +351,7 @@ func (s *MemoryDomainStore) Put(_ context.Context, scope Scope, domain Domain) e
 	return nil
 }
 
-func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, err
@@ -308,7 +364,7 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 		full = EmptyDomain()
 	}
 	open := openDomain(full)
-	next, err := fn(cloneDomain(open))
+	next, err := fn(ctx, cloneDomain(open))
 	if err != nil {
 		return Domain{}, 0, err
 	}
@@ -321,11 +377,16 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	if err := derivedWriteMustMatch(open, next, write); err != nil {
 		return Domain{}, 0, err
 	}
+	if len(filesListed(full.Submissions, write.files())) > 0 {
+		return Domain{}, 0, ErrFileTaken
+	}
 	if write.reusesClosedID(full) {
 		return Domain{}, 0, ErrClosedRecord
 	}
-	if len(filesListed(full.Submissions, write.files())) > 0 {
-		return Domain{}, 0, ErrFileTaken
+	for _, store := range alongside {
+		if err := store(ctx); err != nil {
+			return Domain{}, 0, err
+		}
 	}
 	write.apply(&full)
 	s.byKey[key] = full
@@ -474,6 +535,16 @@ func (s *MemoryDomainStore) ListClosedJobInstances(_ context.Context, scope Scop
 	return newestFirst[start:end], total, nil
 }
 
+func (s *MemoryDomainStore) AnyOutcome(_ context.Context, scope Scope) (bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return false, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.ContainsFunc(s.byKey[scopeKey(scope)].JobInstances, func(inst JobInstance) bool { return !inst.Outcome.isZero() }), nil
+}
+
 func (s *MemoryDomainStore) FilesInSubmissions(_ context.Context, scope Scope, ids []string) (map[string]bool, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
@@ -578,28 +649,20 @@ func (s *MemoryConfigStore) Get(_ context.Context, scope Scope, version string) 
 }
 
 func (s *MemoryConfigStore) Put(_ context.Context, scope Scope, version string, cfg OrgConfig) error {
-	scope, err := scope.Normalize()
+	scope, cfg, _, digest, err := prepareConfig(scope, version, cfg)
 	if err != nil {
 		return err
 	}
-	version = strings.TrimSpace(version)
-	if version == "" {
-		return fmt.Errorf("org: version required")
-	}
+	key := configKey(scope, cfg.Version)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cfg.Org = scope.Org
-	cfg.Version = version
-	if cfg.Stream == nil {
-		cfg.Stream = &StreamConfig{Key: scope.Stream}
-	} else {
-		cfg.Stream.Key = scope.Stream
+	if stored, ok := s.byOrgVer[key]; ok {
+		if stored.digest != digest {
+			return fmt.Errorf("%s/%s version %s: %w", scope.Org, scope.Stream, cfg.Version, ErrConfigVersionTaken)
+		}
+		return nil
 	}
-	_, digest, err := encodeConfig(cfg)
-	if err != nil {
-		return fmt.Errorf("org: config encode: %w", err)
-	}
-	s.byOrgVer[configKey(scope, version)] = memoryConfig{cfg: cfg, digest: digest}
+	s.byOrgVer[key] = memoryConfig{cfg: cfg, digest: digest}
 	return nil
 }
 

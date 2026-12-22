@@ -7,6 +7,8 @@ import (
 const (
 	StreamInstanceActive = "active"
 	StreamInstanceDone   = "done"
+	// StreamInstanceEnded is an instance closed with an Outcome before its work was finished.
+	StreamInstanceEnded = "ended"
 )
 
 // StreamInstanceSummary is one Org stream instance for catalog counts and
@@ -16,11 +18,13 @@ type StreamInstanceSummary struct {
 	ID        string
 	Label     string
 	CreatedAt string
-	Status    string // active | done
+	Status    string // active | done | ended
 }
 
 type StreamTimeline struct {
 	Steps []StreamTimelineStep
+	// board is the Worklist the steps were read from.
+	board Worklist
 }
 
 // StreamTimelineStep is one stream.steps entry: once Tasks, or each Rows.
@@ -90,14 +94,8 @@ func ProjectStreamInstanceSummary(cfg OrgConfig, domain Domain, _ OperatorIdenti
 // (one ev): membership + jobInstanceFinished; Label from the anchor kind's One;
 // CreatedAt from the first submission.
 func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJob, id string) (StreamInstanceSummary, bool) {
-	found := false
-	for _, inst := range domain.JobInstances {
-		if inst.JobID == anchorJob && inst.ID == id {
-			found = true
-			break
-		}
-	}
-	if !found {
+	anchor, ok := jobInstanceByID(ev.jobInstancesFor(anchorJob), id)
+	if !ok {
 		return StreamInstanceSummary{}, false
 	}
 	members := resolveStreamMembers(cfg, ev, id)
@@ -105,7 +103,10 @@ func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJ
 	finished := func(jobID, jobInstanceID string) bool {
 		return jobInstanceFinished(cfg, ev, jobID, jobInstanceID)
 	}
-	if streamInstanceFinished(members, finished) {
+	switch {
+	case !anchor.Outcome.isZero():
+		status = StreamInstanceEnded
+	case streamInstanceFinished(members, finished):
 		status = StreamInstanceDone
 	}
 	return StreamInstanceSummary{
@@ -133,7 +134,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 	}
 	ev := configExprDomain(cfg, domain, time.Now())
 	standing := standInstance(cfg, ev, op, instanceID)
-	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(standing.steps))}
+	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(standing.steps)), board: standing.wl}
 	for _, st := range standing.steps {
 		tlStep := StreamTimelineStep{JobID: st.step.Job, Title: st.job.Title}
 		switch {
@@ -164,7 +165,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity, preview bool) StreamTimeline {
 	wl := ProjectWorklistAll(cfg, domain, op)
 	anchorJob := cfg.Stream.Instance.Job
-	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
+	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps)), board: wl}
 	for _, step := range cfg.Stream.Steps {
 		jobVal, ok := cfg.Jobs.Get(step.Job)
 		if !ok {
@@ -249,8 +250,8 @@ func worklistFinished(wl Worklist) func(jobID, jobInstanceID string) bool {
 	}
 }
 
-// jobInstanceFinished is the one Job-instance finished leaf: every Task's path
-// readiness is finished (once done / many doneWhen). Worklist Finished stamps
+// jobInstanceFinished is the one Job-instance finished leaf: every Task is
+// done (once Submission / many doneWhen). Worklist Finished stamps
 // and closing both call it so they cannot drift; streamInstanceFinished only
 // folds membership over this predicate.
 func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) bool {
@@ -265,16 +266,12 @@ func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID str
 	if !ok {
 		return false
 	}
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 {
-		return false
-	}
-	for _, taskID := range ordered {
-		if projectTaskReadiness(cfg, ev, jobID, taskID, jobInstanceID) != taskFinished {
+	for _, task := range job.Tasks {
+		if !taskDone(ev, jobID, task, jobInstanceID) {
 			return false
 		}
 	}
-	return true
+	return len(job.Tasks) > 0
 }
 
 func firstAnchorSubmissionTime(domain Domain, jobID, instanceID string) string {

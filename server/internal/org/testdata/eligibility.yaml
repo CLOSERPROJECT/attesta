@@ -1,0 +1,293 @@
+# Every gate a Task can have, one per Task: the rule table of task_eligibility_rules_test.go runs on it.
+id: acme--eligibility
+org: acme
+timezone: UTC
+roles:
+    - {slug: operator, name: Operator}
+    - {slug: inspector, name: Inspector}
+stream:
+    key: eligibility
+    title: Visits
+    instance: {job: visit, entity: visit}
+    steps:
+        - job: visit
+        - {job: lot, each: {kind: lot}}
+        - {job: some, each: {kind: lot}}
+        - {job: all, each: {kind: lot}}
+        - {job: single, each: {kind: lot}}
+        - {job: deliver, each: {kind: lot}}
+        - {job: pair, each: {kind: lot}}
+domain:
+    entities:
+        visit:
+            fields: [ready, sealed, touched]
+        lot:
+            refs: {visitId: visit}
+            fields: [ready, touched]
+steps:
+    visit:
+        repeatable: true
+        title: Visit
+        startLabel: Open visit
+        instanceId: $visit.id
+        label: $visit.id
+        substeps:
+            - id: open
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [code]
+                  properties:
+                      code: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: visit, as: visit, id: $.code, set: {touched: '"no"'}}
+            - id: once
+              roles: [operator]
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: ready
+              roles: [operator]
+              readyWhen: $lookup($domain.visit, $instance.id).ready = true
+              blockedReason: "'Not ready yet'"
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: broken
+              roles: [operator]
+              readyWhen: $number("not a number") = 1
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: many
+              roles: [operator]
+              submit: many
+              doneWhen: $lookup($domain.visit, $instance.id).sealed = true
+              readyWhen: $lookup($domain.visit, $instance.id).ready = true
+              blockedReason: "'Not ready yet'"
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: both
+              roles: [inspector, operator]
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: bothReady
+              roles: [inspector, operator]
+              readyWhen: $lookup($domain.visit, $instance.id).ready = true
+              blockedReason: "'Not ready yet'"
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+    lot:
+        repeatable: true
+        title: Lot
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: take
+              roles: [operator]
+              readyWhen: $lookup($domain.lot, $instance.id).ready = true
+              blockedReason: "'Lot not ready'"
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    some:
+        repeatable: true
+        title: After some lot
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        startsWhen: {substep: lot/take, quantifier: some}
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    all:
+        repeatable: true
+        title: After all lots
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        startsWhen: {substep: lot/take, quantifier: all}
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    single:
+        repeatable: false
+        title: One lot only
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    loose:
+        repeatable: true
+        title: On no step
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    deliver:
+        repeatable: true
+        title: Lot that its own start creates
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId, visitId]
+                  properties:
+                      lotId: {type: string}
+                      visitId: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: lot, as: lot, id: $.lotId, set: {visitId: $.visitId, touched: '"yes"'}}
+    pair:
+        repeatable: false
+        title: One lot only, for two roles
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [inspector, operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}

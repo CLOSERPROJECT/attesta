@@ -33,11 +33,11 @@ func TestPalletWeightRowIDsSkipsWeighted(t *testing.T) {
 
 func TestEnforceRequiredMapKeysPartial(t *testing.T) {
 	facts := map[string]any{"a": map[string]any{"weight": 1.0}}
-	msg := enforceRequiredMapKeys(facts, []string{"a", "b"})
-	if msg == "" || !strings.Contains(msg, "b") {
-		t.Fatalf("msg = %q", msg)
+	r := enforceRequiredMapKeys(facts, []string{"a", "b"})
+	if r == nil || r.ID != "b" {
+		t.Fatalf("refusal = %v", r)
 	}
-	if enforceRequiredMapKeys(facts, []string{"a"}) != "" {
+	if enforceRequiredMapKeys(facts, []string{"a"}) != nil {
 		t.Fatal("complete map must pass")
 	}
 }
@@ -120,14 +120,8 @@ func TestRowCoercionSchemaAndHelperEdges(t *testing.T) {
 	if stringEnumsFromSchema(map[string]any{"anyOf": []any{"x", map[string]any{"type": "null"}}}) != nil {
 		t.Fatal("anyOf without enums")
 	}
-	if numberViolatesBounds(1, map[string]any{"minimum": 2}) != true || numberViolatesBounds(3, map[string]any{"minimum": 2}) {
-		t.Fatal("minimum bounds")
-	}
 	if !isEmptyScalar(nil) {
 		t.Fatal("nil empty scalar")
-	}
-	if msg := validateObjectRowFacts(map[string]any{"ok": "skip"}, []string{"ok"}, map[string]any{"properties": map[string]any{}}); msg != "" {
-		t.Fatalf("non-map row = %q", msg)
 	}
 	if additionalPropertiesSchema(map[string]any{
 		"schema": map[string]any{"properties": map[string]any{}},
@@ -198,7 +192,7 @@ func TestFilterFilledCellsKeepsPartialDoneAndNullClear(t *testing.T) {
 	if filled["a"] != "done" || filled["b"] != "partial" || filled["d"] != nil {
 		t.Fatalf("filled = %#v", filled)
 	}
-	if validateCellFacts(filled, []string{"a", "b", "d"}) != "" {
+	if validateRowIDs(filled, []string{"a", "b", "d"}) != nil {
 		t.Fatal("valid batch must pass")
 	}
 	_, err = filterFilledCells(map[string]any{"a": false}, schema)

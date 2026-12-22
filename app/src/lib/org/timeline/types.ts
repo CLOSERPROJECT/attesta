@@ -21,6 +21,8 @@ export type TimelineSubstep = {
 	status: TaskStatus;
 	statusLabel?: string;
 	orgActionable?: boolean;
+	/** The server answers a fetch of this card's form, submittable or only readable. */
+	formServed?: boolean;
 	/** Substep matches at least one of the operator's roles (any status). Default timeline filter. */
 	forMyRole?: boolean;
 	/** Viewer has a submission on this done substep — modifies the Done chip label. */
@@ -52,6 +54,15 @@ export type TimelineStep = {
 	rows?: TimelineRow[];
 };
 
+/** How somebody ended the instance before its work was finished; label and reason as written. */
+export type TimelineOutcome = {
+	label: string;
+	reason: string;
+	by: string;
+	at: string;
+	atHuman: string;
+};
+
 export type TimelineMode = 'boot' | 'instance';
 
 export type TimelineView = {
@@ -63,4 +74,5 @@ export type TimelineView = {
 	steps: TimelineStep[];
 	/** Domain revision this view reflects (lower bound). */
 	revision?: number;
+	outcome?: TimelineOutcome;
 };

@@ -28,6 +28,8 @@ stream:
         entity: outputBatch
     steps:
         - job: batch
+    outcomes:
+        rejected: {label: Respinto}
     measures:
         netto: {label: Peso lotto, sum: outputBatch.weightKg, by: confirmedLegalStatus, unit: kg}
         spedito: {label: Spedito, sum: shipment.dispatchedWeightKg, unit: kg}
@@ -197,12 +199,50 @@ steps:
                             materialOrFraction: $.materialOrFraction
                             weightKg: $.weightKg
                             storageUnitId: $.storageUnitId
-            # submit: many so an ON_HOLD decision can be taken again; RELEASED or REJECTED seals it.
+            - id: compliance
+              roles: [responsabileambientale]
+              title: Caricare analisi e documenti di conformità
+              schema:
+                  type: object
+                  properties:
+                      laboratoryReports:
+                          type: array
+                          title: Rapporti di laboratorio
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      classificationDocuments:
+                          type: array
+                          title: Documenti di classificazione dei rifiuti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      endOfWasteDeclarations:
+                          type: array
+                          title: Dichiarazioni End of Waste o conformità prodotto
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      authorizationExtracts:
+                          type: array
+                          title: Estratti autorizzativi applicabili
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  complianceEvidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            laboratoryReports: $.laboratoryReports
+                            classificationDocuments: $.classificationDocuments
+                            endOfWasteDeclarations: $.endOfWasteDeclarations
+                            authorizationExtracts: $.authorizationExtracts
+                            complianceEvidenceNotes: $.complianceEvidenceNotes
+            # submit: many so an ON_HOLD decision can be taken again.
             - id: release
               roles: [responsabileambientale]
               title: Confermare lo stato giuridico e rilasciare il lotto
               submit: many
-              doneWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision in ["RELEASED", "REJECTED"]
+              doneWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision = "RELEASED"
               schema:
                   type: object
                   required: [releaseDate, confirmedLegalStatus, classificationApproved, releaseDecision, publicPassportRequired]
@@ -228,7 +268,7 @@ steps:
                           enum: [RELEASED, ON_HOLD, REJECTED]
                       publicPassportRequired: {type: boolean, default: true, title: Passaporto pubblico richiesto}
                       reviewer: {type: string, title: Responsabile della decisione}
-                      releaseNotes: {type: string, title: Note}
+                      releaseNotes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza passaporto: carica prima analisi e documenti."}
               uiSchema:
                   confirmedLegalStatus:
                       ui:components:
@@ -269,52 +309,14 @@ steps:
                             publicPassportRequired: $.publicPassportRequired
                             reviewer: $.reviewer
                             releaseNotes: $.releaseNotes
-            - id: compliance
-              roles: [responsabileambientale]
-              title: Caricare analisi e documenti di conformità
-              schema:
-                  type: object
-                  properties:
-                      laboratoryReports:
-                          type: array
-                          title: Rapporti di laboratorio
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      classificationDocuments:
-                          type: array
-                          title: Documenti di classificazione dei rifiuti
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      endOfWasteDeclarations:
-                          type: array
-                          title: Dichiarazioni End of Waste o conformità prodotto
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      authorizationExtracts:
-                          type: array
-                          title: Estratti autorizzativi applicabili
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
-              uiSchema:
-                  complianceEvidenceNotes:
-                      ui:components:
-                          textWidget: textareaWidget
-              onSubmit:
-                  transform:
-                      - op: patch
-                        entity: outputBatch
-                        id: $instance.id
-                        set:
-                            laboratoryReports: $.laboratoryReports
-                            classificationDocuments: $.classificationDocuments
-                            endOfWasteDeclarations: $.endOfWasteDeclarations
-                            authorizationExtracts: $.authorizationExtracts
-                            complianceEvidenceNotes: $.complianceEvidenceNotes
+                  close:
+                      outcome: rejected
+                      when: '$.releaseDecision = "REJECTED"'
+                      reason: releaseNotes
             - id: shipments
               roles: [operatorelogistica]
               title: Registrare le spedizioni in uscita
               readyWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision = "RELEASED"
-              blockedReason: >-
-                $lookup($domain.outputBatch, $instance.id).releaseDecision = "REJECTED"
-                  ? 'Lotto respinto: non può uscire come output rilasciato'
-                  : ''
               recap:
                   entity: shipment
                   columns:

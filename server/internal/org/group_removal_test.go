@@ -45,8 +45,8 @@ func TestCommitRejectsSpawningNewMint(t *testing.T) {
 		Value:         map[string]any{},
 		Mint:          &CommitMint{Kind: "spawningNew"},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("spawningNew = %v", err)
 	}
 	if ce.Message != "mint.kind must be startingNew or none" {
@@ -61,8 +61,8 @@ func TestCommitRejectsNestedTaskPath(t *testing.T) {
 		JobInstanceID: "T1",
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unknown-target" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("nested path = %v", err)
 	}
 }

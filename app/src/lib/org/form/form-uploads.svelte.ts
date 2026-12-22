@@ -10,10 +10,10 @@ import {
 import type { FileValue } from '../file-value.js';
 import {
 	refuseBeforeSending,
-	uploadFailure,
 	type FileUploadOptions,
 	type UploadFailure
 } from './file-upload-model.js';
+import { uploadFailure } from '../refusal-text.js';
 
 /** The server too stores only a few files at once: more would keep other people waiting. */
 const MAX_SENDING = 3;

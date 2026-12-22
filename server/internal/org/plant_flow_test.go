@@ -308,8 +308,8 @@ func TestRegisterCommitDeniedAfterWeightCheck(t *testing.T) {
 		JobInstanceID: truckID,
 		Value:         registerLotValue(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeTaskDone {
 		t.Fatalf("register Commit after fullyUnloaded must deny: %v", err)
 	}
 }

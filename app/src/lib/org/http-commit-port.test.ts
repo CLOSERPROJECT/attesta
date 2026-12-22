@@ -54,8 +54,7 @@ const sampleResult = {
 		sealFieldIds: ['codiceFir'],
 		bindings: { domain: {} }
 	},
-	links: [{ label: 'Stampa etichette', url: 'blob:labels', action: 'link' as const }],
-	httpErrors: [] as string[]
+	links: [{ label: 'Stampa etichette', url: 'blob:labels', action: 'link' as const }]
 };
 
 describe('parseSubmissionCounts', () => {
@@ -150,14 +149,29 @@ describe('HttpCommitDomainPort', () => {
 		expect(got.worklist).toEqual(sampleResult.worklist);
 		expect(got.nextTaskFormBundle).toEqual(sampleResult.nextTaskFormBundle);
 		expect(got.links).toEqual(sampleResult.links);
-		expect(got.httpErrors).toEqual([]);
 		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
-	test('normalizes missing links/httpErrors/worklist/navigation/bundle', async () => {
+	test('sends the picked role in the Commit body', async () => {
+		let body: Record<string, unknown> = {};
+		const fetchFn = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+			body = JSON.parse(String(init?.body));
+			return new Response(JSON.stringify(sampleResult), { status: 200 });
+		});
+		const port = createHttpCommitDomainPort({ fetch: fetchFn, baseUrl: '' });
+		await port.commit({
+			stream: 'pv-recovery',
+			taskPath: 'intake/register',
+			jobInstanceId: '',
+			value: {},
+			role: 'op'
+		});
+		expect(body.role).toBe('op');
+	});
+
+	test('normalizes missing links/worklist/navigation/bundle', async () => {
 		const {
 			links: _l,
-			httpErrors: _e,
 			worklist: _w,
 			navigation: _nav,
 			nextTaskFormBundle: _n,
@@ -180,7 +194,6 @@ describe('HttpCommitDomainPort', () => {
 			mint: { kind: 'none' }
 		});
 		expect(got.links).toEqual([]);
-		expect(got.httpErrors).toEqual([]);
 		expect(got.worklist).toEqual(emptyWorklist());
 		expect(got.navigation).toBe('home');
 		expect(got.continueNavigation).toBeNull();
@@ -277,7 +290,11 @@ describe('HttpCommitDomainPort', () => {
 				jobInstanceId: 'x',
 				value: {}
 			})
-		).rejects.toMatchObject({ status: 403, message: 'forbidden' });
+		).rejects.toMatchObject({
+			status: 403,
+			code: 'forbidden',
+			message: m.refusal_forbidden()
+		});
 	});
 
 	test('a body over the limit is said in the language of the person, whoever refused it', async () => {
@@ -290,5 +307,82 @@ describe('HttpCommitDomainPort', () => {
 				message: m.commit_too_large()
 			});
 		}
+	});
+
+	test('no answer at all is a refusal too', async () => {
+		const fetchFn = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		await expect(port.commit(req)).rejects.toMatchObject({
+			status: 0,
+			code: 'connection',
+			message: m.refusal_connection()
+		});
+	});
+
+	test('a success answer cut off mid-body is a lost connection, not a JSON error', async () => {
+		const cut = new ReadableStream({
+			start: (c) => {
+				c.enqueue(new TextEncoder().encode('{"org":"fer'));
+				c.error(new TypeError('network error'));
+			}
+		});
+		const port = createHttpCommitDomainPort({ fetch: async () => new Response(cut) });
+		await expect(
+			port.commit({ stream: 's', taskPath: 'a.b', jobInstanceId: 'x', value: {} })
+		).rejects.toMatchObject({
+			status: 200,
+			code: 'connection',
+			message: m.refusal_connection()
+		});
+	});
+
+	test.each([
+		[
+			'{"code":"not-ready","message":"This Task is not ready yet.","detail":"Seal the visit"}',
+			{ code: 'not-ready', message: 'Seal the visit', details: { detail: 'Seal the visit' } }
+		],
+		[
+			'{"code":"file-too-many","message":"Reports: too many files","label":"Reports","row":[1],"max":2}',
+			{
+				code: 'file-too-many',
+				message: `Reports (row 1): ${m.refusal_file_too_many({ max: 2 })}`,
+				details: { label: 'Reports', row: [1], max: 2 }
+			}
+		]
+	])('a refusal keeps its code and details: %s', async (body, refused) => {
+		const fetchFn = vi.fn(async () => new Response(body, { status: 403 }));
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		await expect(port.commit(req)).rejects.toMatchObject({ status: 403, ...refused });
+	});
+
+	test('keeps the places of a schema refusal, and only those it can read', async () => {
+		const body = JSON.stringify({
+			code: 'schema',
+			message: 'the data does not fit the form',
+			fields: [
+				{ path: ['rows', 0, 'weight'], keyword: 'minimum', params: { limit: 0 } },
+				{ path: 'weight', keyword: 'minimum' },
+				{ path: ['weight'], keyword: 7 },
+				{ path: [-1], keyword: 'type' },
+				null,
+				{ path: [], keyword: 'required', params: 'x' }
+			],
+			row: 'first',
+			field: [1]
+		});
+		const fetchFn = vi.fn(async () => new Response(body, { status: 400 }));
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		const refused = await port.commit(req).catch((err: unknown) => err);
+		expect((refused as CommitDomainError).details).toEqual({
+			fields: [
+				{ path: ['rows', 0, 'weight'], keyword: 'minimum', params: { limit: 0 } },
+				{ path: [], keyword: 'required', params: {} }
+			]
+		});
 	});
 });

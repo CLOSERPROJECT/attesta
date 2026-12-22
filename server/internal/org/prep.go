@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"net/http"
 )
 
 type prepResult struct {
@@ -19,17 +20,26 @@ func prepTaskSubmission(task map[string]any, value map[string]any, rowIDs []stri
 }
 
 func stripNonFactFields(task map[string]any, value map[string]any) map[string]any {
-	rules := readChromeRules(task)
+	value = withoutChrome(task, value)
 	nonSubmit := nonSubmitFieldIDs(task)
-	if len(rules) == 0 && len(nonSubmit) == 0 && !taskOnSubmitDPP(task) {
+	if len(nonSubmit) == 0 {
+		return value
+	}
+	out := cloneFacts(value)
+	for id := range nonSubmit {
+		delete(out, id)
+	}
+	return out
+}
+
+func withoutChrome(task map[string]any, value map[string]any) map[string]any {
+	rules := readChromeRules(task)
+	if len(rules) == 0 && !taskOnSubmitDPP(task) {
 		return value
 	}
 	out := cloneFacts(value)
 	for _, rule := range rules {
 		delete(out, rule.ID)
-	}
-	for id := range nonSubmit {
-		delete(out, id)
 	}
 	// Injected on Load when onSubmit.passport — not present in authored chrome map.
 	if taskOnSubmitDPP(task) {
@@ -93,8 +103,8 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if msg := validateCellFacts(filled, rowIDs); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := validateRowIDs(filled, rowIDs); r != nil {
+			return prepResult{}, r
 		}
 		facts = filled
 	} else {
@@ -102,15 +112,15 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if msg := validateObjectRowFacts(filled, rowIDs, addSchema); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := validateRowIDs(filled, rowIDs); r != nil {
+			return prepResult{}, r
 		}
 		facts = filled
 	}
 
 	if fullMap {
-		if msg := enforceRequiredMapKeys(facts, rowIDs); msg != "" {
-			return prepResult{}, fmt.Errorf("%s", msg)
+		if r := enforceRequiredMapKeys(facts, rowIDs); r != nil {
+			return prepResult{}, r
 		}
 	}
 	return prepResult{Facts: facts}, nil
@@ -178,9 +188,9 @@ func schemaTypeIncludesString(raw any) bool {
 	return false
 }
 
-func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) string {
+func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) *Refusal {
 	if len(rowIDs) == 0 {
-		return ""
+		return nil
 	}
 	var missing []string
 	for _, id := range rowIDs {
@@ -189,9 +199,11 @@ func enforceRequiredMapKeys(facts map[string]any, rowIDs []string) string {
 		}
 	}
 	if len(missing) == 0 {
-		return ""
+		return nil
 	}
-	return "required map keys missing — " + joinComma(missing)
+	r := refuse(http.StatusBadRequest, CodeRowsMissing, "required map keys missing — "+joinComma(missing))
+	r.ID = joinComma(missing)
+	return r
 }
 
 func joinComma(ids []string) string {
@@ -212,20 +224,4 @@ func taskOnSubmitTransform(task map[string]any) (any, bool) {
 	}
 	transform, ok := onSubmit["transform"]
 	return transform, ok
-}
-
-func lookupTask(cfg OrgConfig, jobID, taskID string) (Job, map[string]any, error) {
-	jobVal, ok := cfg.Jobs.Get(jobID)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("unknown Job %q", jobID)
-	}
-	job, ok := AsJob(jobVal)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("invalid Job %q", jobID)
-	}
-	task, ok := TaskByID(job.Tasks, taskID)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("unknown Task %q", jobID+"/"+taskID)
-	}
-	return job, map[string]any(task), nil
 }

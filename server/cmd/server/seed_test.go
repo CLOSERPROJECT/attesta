@@ -235,7 +235,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != org.DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 }
@@ -506,7 +506,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != org.DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
@@ -753,7 +753,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != org.DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
@@ -862,7 +862,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != org.DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 }
@@ -1402,4 +1402,13 @@ func writeSeedTestConfigDir(t *testing.T) string {
 		t.Fatalf("write categories: %v", err)
 	}
 	return dir
+}
+
+func fixtureVersion(t *testing.T) string {
+	t.Helper()
+	cfg, err := org.LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.Version
 }

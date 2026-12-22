@@ -71,6 +71,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"scopes are independent", contractIndependentScopes},
 		{"closing splits the open read from the instance read", contractClosingSplitsOpenFromInstance},
 		{"closing stamps are never unset or reassigned", contractClosingRefusesRestamp},
+		{"an outcome is stored with the closing and only then", contractOutcome},
 		{"closed records are out of reach of a write", contractClosedRecordsAreOutOfReach},
 		{"put keeps closing stamps", contractPutKeepsStamps},
 		{"update may mutate its argument in place", contractUpdateMayMutateItsArgument},
@@ -94,8 +95,8 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 	}
 }
 
-func appendSubmission(id string) func(Domain) (Domain, error) {
-	return func(d Domain) (Domain, error) {
+func appendSubmission(id string) func(context.Context, Domain) (Domain, error) {
+	return func(_ context.Context, d Domain) (Domain, error) {
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", JobInstanceID: id})
 		return d, nil
 	}
@@ -121,7 +122,7 @@ func contractInvalidScope(t *testing.T, s DomainStore, _ string) {
 	if err := s.Put(t.Context(), Scope{}, EmptyDomain()); err == nil {
 		t.Fatal("Put must refuse an empty scope")
 	}
-	if _, _, err := s.Update(t.Context(), Scope{}, func(d Domain) (Domain, error) { return d, nil }); err == nil {
+	if _, _, err := s.Update(t.Context(), Scope{}, func(_ context.Context, d Domain) (Domain, error) { return d, nil }); err == nil {
 		t.Fatal("Update must refuse an empty scope")
 	}
 	if err := s.DeleteExceptStream(t.Context(), "", "main"); err == nil {
@@ -144,7 +145,7 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	}
 	// Descending timestamps: order is insertion order, not a sort of any field.
 	domain.Submissions = []Submission{
-		{JobID: "intake", TaskID: "register", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:03Z", UserID: "ada", UserName: "Ada", Facts: map[string]any{"f.g": "h"}, EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "NIR-1"}}},
+		{JobID: "intake", TaskID: "register", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:03Z", UserID: "ada", UserName: "Ada", Role: "logistic", ConfigVersion: "v.1", Facts: map[string]any{"f.g": "h"}, EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "NIR-1"}}},
 		{JobID: "intake", TaskID: "weightCheck", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:02Z", UserID: "ada", Facts: map[string]any{}, EntitiesTouched: nil},
 		{JobID: "intake", TaskID: "lock", JobInstanceID: "a.b", Timestamp: "2026-10-29T15:00:01Z", UserID: "bob", Facts: map[string]any{"p.q": 2.0}, EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "lot", ID: "a.b"}}},
 	}
@@ -159,6 +160,9 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if first := got.Submissions[0]; first.Role != "logistic" || first.ConfigVersion != "v.1" {
+		t.Fatalf("role %q, Config version %q", first.Role, first.ConfigVersion)
 	}
 	if !domainsEquivalent(got, domain) {
 		t.Fatalf("round trip\n got %#v\nwant %#v", got, domain)
@@ -201,7 +205,7 @@ func contractRevision(t *testing.T, s DomainStore, org string) {
 	}
 	want("Update", 2)
 
-	_, revision, err = s.Update(t.Context(), scope, func(d Domain) (Domain, error) { return d, nil })
+	_, revision, err = s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) { return d, nil })
 	if err != nil || revision != 3 {
 		t.Fatalf("no-op Update = revision %d err=%v, want 3", revision, err)
 	}
@@ -216,14 +220,14 @@ func contractRevision(t *testing.T, s DomainStore, org string) {
 func contractUpdateError(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
 	boom := errors.New("boom")
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
-		return appendSubmission("a")(d)
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
+		return appendSubmission("a")(t.Context(), d)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
-		d, _ = appendSubmission("b")(d)
+	_, _, err = s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
+		d, _ = appendSubmission("b")(t.Context(), d)
 		return d, boom
 	})
 	if err != boom {
@@ -238,7 +242,7 @@ func contractUpdateError(t *testing.T, s DomainStore, org string) {
 	}
 
 	missing := Scope{Org: org, Stream: "missing"}
-	if _, _, err := s.Update(t.Context(), missing, func(Domain) (Domain, error) { return Domain{}, boom }); err != boom {
+	if _, _, err := s.Update(t.Context(), missing, func(context.Context, Domain) (Domain, error) { return Domain{}, boom }); err != boom {
 		t.Fatalf("err = %v, want the fn error unchanged", err)
 	}
 	if _, err := s.GetOpen(t.Context(), missing); !errors.Is(err, ErrNotFound) {
@@ -249,9 +253,9 @@ func contractUpdateError(t *testing.T, s DomainStore, org string) {
 func contractUpdateMissing(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
 	var seen Domain
-	got, revision, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	got, revision, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		seen = d
-		return appendSubmission("a")(d)
+		return appendSubmission("a")(t.Context(), d)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -279,7 +283,7 @@ func contractUpdateRejectsUndeclaredFactEdit(t *testing.T, s DomainStore, org st
 		t.Fatal(err)
 	}
 
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Entities["lot"]["L1"]["client"] = "SU"
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
 		return d, nil
@@ -299,7 +303,7 @@ func contractUpdateRejectsUndeclaredFactEdit(t *testing.T, s DomainStore, org st
 
 func contractMintThenPatch(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		return Mutate(d, MutateRequest{
 			JobID: "intake", TaskID: "register", JobInstanceID: "L1", UserID: "ada",
 			Timestamp:      "2026-10-29T15:00:00Z",
@@ -312,7 +316,7 @@ func contractMintThenPatch(t *testing.T, s DomainStore, org string) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, revision, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, revision, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		return Mutate(d, MutateRequest{
 			JobID: "intake", TaskID: "weightCheck", JobInstanceID: "L1", UserID: "ada",
 			Timestamp: "2026-10-29T15:00:01Z",
@@ -346,7 +350,7 @@ func contractCreatedAt(t *testing.T, s DomainStore, org string) {
 	// Whole seconds: Mongo dates keep milliseconds.
 	minted := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
 	patched := minted.Add(time.Hour)
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		return Mutate(d, MutateRequest{
 			JobID: "intake", TaskID: "register", UserID: "ada", CreatedAt: minted,
 			Ops: []MutateOp{
@@ -357,7 +361,7 @@ func contractCreatedAt(t *testing.T, s DomainStore, org string) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		return Mutate(d, MutateRequest{
 			JobID: "intake", TaskID: "weightCheck", UserID: "ada", CreatedAt: patched,
 			Ops: []MutateOp{PatchOp{Entity: "lot", ID: "L1", Set: map[string]any{"client": "SU"}}},
@@ -436,8 +440,8 @@ func contractIndependentScopes(t *testing.T, s DomainStore, org string) {
 }
 
 // mintCounting mints one lot and takes its bucket's next number, the way a numbered Commit does.
-func mintCounting(id, bucket string) func(Domain) (Domain, error) {
-	return func(d Domain) (Domain, error) {
+func mintCounting(id, bucket string) func(context.Context, Domain) (Domain, error) {
+	return func(_ context.Context, d Domain) (Domain, error) {
 		next, err := Mutate(d, MutateRequest{
 			JobID: "intake", TaskID: "register", UserID: "ada",
 			Ops: []MutateOp{MintOp{Entity: "lot", ID: id}},
@@ -524,8 +528,8 @@ func contractCountersUpdateError(t *testing.T, s DomainStore, org string) {
 	if _, _, err := s.Update(t.Context(), scope, mintCounting("L1", "b")); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
-		next, err := mintCounting("L2", "b")(d)
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
+		next, err := mintCounting("L2", "b")(t.Context(), d)
 		if err != nil {
 			return Domain{}, err
 		}
@@ -535,7 +539,7 @@ func contractCountersUpdateError(t *testing.T, s DomainStore, org string) {
 		t.Fatalf("err = %v, want the fn error unchanged", err)
 	}
 	// A write that changes a counter without the mint that accounts for it is refused whole.
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d = cloneDomain(d)
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
 		setCounter(&d, "lot", "b", 5)
@@ -842,8 +846,8 @@ func contractListEntitiesByRef(t *testing.T, s DomainStore, org string) {
 	entities := map[string]EntityKindSpec{
 		"container": {Refs: map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"}},
 	}
-	mint := func(id string, facts map[string]any) func(Domain) (Domain, error) {
-		return func(d Domain) (Domain, error) {
+	mint := func(id string, facts map[string]any) func(context.Context, Domain) (Domain, error) {
+		return func(_ context.Context, d Domain) (Domain, error) {
 			return Mutate(d, MutateRequest{
 				JobID: "j", TaskID: "t", UserID: "ada", CreatedAt: created, Entities: entities,
 				Ops: []MutateOp{MintOp{Entity: "container", ID: id, Set: facts}},
@@ -862,7 +866,7 @@ func contractListEntitiesByRef(t *testing.T, s DomainStore, org string) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		setEntityClosing(&d, "container", "C-closed", Closing{Instance: "T1", At: closedAt})
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "close", UserID: "ada"})
 		return d, nil
@@ -893,7 +897,7 @@ func contractListEntitiesByRef(t *testing.T, s DomainStore, org string) {
 		t.Fatalf("sourceLotId L1,L2 = %#v err=%v, want 4 (not the non-string ref)", got, err)
 	}
 
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		return Mutate(d, MutateRequest{
 			JobID: "j", TaskID: "t", UserID: "ada", Entities: entities,
 			Ops: []MutateOp{PatchOp{Entity: "container", ID: "C-moving", Set: map[string]any{"sourceLotId": "L4"}}},
@@ -932,8 +936,8 @@ func contractListEntitiesByRefIgnoresRecordsWithoutRefs(t *testing.T, s DomainSt
 	}
 }
 
-func takeFilesInJob(jobInstanceID string, files ...string) func(Domain) (Domain, error) {
-	return func(d Domain) (Domain, error) {
+func takeFilesInJob(jobInstanceID string, files ...string) func(context.Context, Domain) (Domain, error) {
+	return func(_ context.Context, d Domain) (Domain, error) {
 		d.Submissions = append(d.Submissions, Submission{JobID: "job", TaskID: "t", JobInstanceID: jobInstanceID, Files: files})
 		return d, nil
 	}
@@ -989,6 +993,14 @@ func contractFileTakenOnce(t *testing.T, s DomainStore, org string) {
 	}
 	if _, _, err := s.Update(t.Context(), scope, takeFilesInJob("J2", "f2", "f1")); !errors.Is(err, ErrFileTaken) {
 		t.Fatalf("taking a file of a closed Submission = %v", err)
+	}
+	// Both are wrong here: the stores must name the same one.
+	_, _, err := s.Update(t.Context(), scope, func(ctx context.Context, d Domain) (Domain, error) {
+		d.JobInstances = append(d.JobInstances, JobInstance{JobID: "job", ID: "J1"})
+		return takeFilesInJob("J2", "f1")(ctx, d)
+	})
+	if !errors.Is(err, ErrFileTaken) {
+		t.Fatalf("a taken file and the id of a closed record = %v", err)
 	}
 	var wg sync.WaitGroup
 	errs := make([]error, 4)

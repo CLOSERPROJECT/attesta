@@ -35,9 +35,16 @@ type TaskFormBundle struct {
 	Bindings         map[string]any         `json:"bindings"`
 	// Scope names the form field the app fills from the active scope tab and hides.
 	Scope *TaskFormScope `json:"scope,omitempty"`
+	// ActingRoles are the roles the reader may complete this Task in, only when there are several.
+	ActingRoles []ActingRole `json:"actingRoles,omitempty"`
 	// Numbering is kind → peeked next N for `$next.<kind>` over the seeded draft (ADR-0021: does not reserve).
 	// Wire: omit only when chrome has no `$next`; empty map when peeks resolve nothing (omitzero, not omitempty).
 	Numbering map[string]int64 `json:"numbering,omitzero"`
+}
+
+type ActingRole struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
 }
 
 // FormColumns labels for row / map-table Id header.
@@ -59,6 +66,8 @@ type BundleDeps struct {
 	Passports DPPStore
 	// MaxFileBytes is the largest upload; 0 when the reader cannot upload anyway.
 	MaxFileBytes int64
+	// ReaderRoles are the roles of the person the form is for; nil offers no role choice.
+	ReaderRoles []string
 }
 
 func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
@@ -91,10 +100,11 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	// Projection seed ≠ Commit JobInstanceID: provisional opens keep wire
 	// JobInstanceID empty (startingNew) while projection seed binds $instance.id for reads.
 	projectionSeedID := ref.ProjectionSeedID(job)
-	projected, err := projectTaskForm(ev, payload, projectionSeedID, jobInstanceLabel(domain, ref.JobID, projectionSeedID), stream)
+	projected, files, err := projectTaskInput(ev, payload, projectionSeedID, jobInstanceLabel(domain, ref.JobID, projectionSeedID), stream, deps.MaxFileBytes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
 	}
+	withoutNoChoices(projected.Schema)
 	if err := injectPassportPickers(cfg.Domain.Entities, payload, projected.UiSchema); err != nil {
 		return nil, err
 	}
@@ -118,12 +128,6 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	for i, c := range chrome {
 		chromeFieldIDs[i] = c.ID
 	}
-	uiSchema = withDefaultPlaceholders(uiSchema, schema, chromeFieldIDs)
-	files, err := taskFileShape(payload)
-	if err != nil {
-		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
-	}
-	compileFileShape(files, schema, uiSchema, deps.MaxFileBytes)
 	paintHideRootFormTitle(uiSchema)
 	expandFormLayout(uiSchema)
 
@@ -141,6 +145,9 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 		return nil, err
 	}
 	initial = withoutFiles(files, initial).(map[string]any)
+	if err := withoutCloseReason(payload, initial); err != nil {
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
+	}
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
@@ -173,6 +180,11 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 		ProjectionKey:    projectionKey,
 		Bindings:         bindings,
 		Numbering:        tc.peekNumbering(domain, initial, day),
+	}
+	if matching := matchingRoles(deps.ReaderRoles, rolesAllowedForPath(cfg, TaskPathRef{JobID: ref.JobID, TaskID: ref.TaskID})); len(matching) > 1 {
+		for _, slug := range matching {
+			bundle.ActingRoles = append(bundle.ActingRoles, ActingRole{Slug: slug, Name: roleName(cfg, slug)})
+		}
 	}
 	scope, err := parseTaskScope(task)
 	if err != nil {

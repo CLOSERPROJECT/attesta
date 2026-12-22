@@ -15,7 +15,9 @@ type TimelineRowGroup struct {
 // timelineStepsFromDTO adapts the DTO to the server-rendered admin timeline.
 // openAll is that page's own open-state policy (done boards show every nest);
 // the DTO's Expanded only carries the act-now hint.
-func timelineStepsFromDTO(steps []org.TimelineStepDTO, openAll bool) []TimelineStep {
+func timelineStepsFromDTO(steps []org.TimelineStepDTO, instanceStatus string) []TimelineStep {
+	openAll := instanceStatus != org.StreamInstanceActive
+	ended := instanceStatus == org.StreamInstanceEnded
 	out := make([]TimelineStep, 0, len(steps))
 	for _, step := range steps {
 		tl := TimelineStep{
@@ -25,15 +27,15 @@ func timelineStepsFromDTO(steps []org.TimelineStepDTO, openAll bool) []TimelineS
 				SubstepCount: step.SubstepCount,
 			},
 			Expanded: openAll || step.Expanded,
-			Substeps: timelineSubstepsFromDTO(step.Substeps),
-			Rows:     timelineRowsFromDTO(step.Rows, openAll),
+			Substeps: timelineSubstepsFromDTO(step.Substeps, ended),
+			Rows:     timelineRowsFromDTO(step.Rows, openAll, ended),
 		}
 		out = append(out, tl)
 	}
 	return out
 }
 
-func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll bool) []TimelineRowGroup {
+func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll, ended bool) []TimelineRowGroup {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -43,13 +45,13 @@ func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll bool) []TimelineRowG
 			ID:       row.ID,
 			Label:    row.Label,
 			Expanded: openAll || row.Expanded,
-			Substeps: timelineSubstepsFromDTO(row.Substeps),
+			Substeps: timelineSubstepsFromDTO(row.Substeps, ended),
 		})
 	}
 	return out
 }
 
-func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO) []TimelineSubstep {
+func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO, ended bool) []TimelineSubstep {
 	if len(subs) == 0 {
 		return nil
 	}
@@ -61,6 +63,7 @@ func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO) []TimelineSubstep {
 			Status:        sub.Status,
 			BlockedReason: sub.BlockedReason,
 			Submissions:   timelineSubmissionsFromDTO(sub.Submissions),
+			NotDone:       ended && sub.Status != string(org.TaskStatusDone),
 		})
 	}
 	return out
@@ -76,6 +79,7 @@ func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []TimelineSubm
 			Timestamp:      s.Timestamp,
 			TimestampHuman: s.TimestampHuman,
 			UserID:         s.UserID,
+			RoleName:       s.RoleName,
 		})
 	}
 	return out

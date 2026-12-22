@@ -35,9 +35,9 @@ func TestLookupTaskAfterJSONRoundTrip(t *testing.T) {
 		t.Fatalf("firstTaskId after JSON = %v, want truckArrive first", ids)
 	}
 
-	_, task, err := lookupTask(decoded, "intake", "truckArrive")
+	_, task, err := lookupLeafTask(decoded, TaskPathRef{JobID: "intake", TaskID: "truckArrive"})
 	if err != nil {
-		t.Fatalf("lookupTask after JSON round-trip: %v", err)
+		t.Fatalf("lookupLeafTask after JSON round-trip: %v", err)
 	}
 	if task == nil {
 		t.Fatal("truckArrive task nil")
@@ -51,9 +51,9 @@ func TestLookupTaskAfterJSONRoundTrip(t *testing.T) {
 	if _, typed := intakeVal.(Job); !typed {
 		t.Fatalf("normalizeOrgConfigJobs should keep Job, got %T", intakeVal)
 	}
-	_, _, err = lookupTask(decoded, "intake", "truckArrive")
+	_, _, err = lookupLeafTask(decoded, TaskPathRef{JobID: "intake", TaskID: "truckArrive"})
 	if err != nil {
-		t.Fatalf("lookupTask after normalize: %v", err)
+		t.Fatalf("lookupLeafTask after normalize: %v", err)
 	}
 
 	if decoded.Stream == nil || decoded.Stream.Key != "pv-recovery" {

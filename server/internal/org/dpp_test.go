@@ -2,6 +2,7 @@ package org
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -186,8 +187,8 @@ func TestCommitPassportProducerIssuesOnce(t *testing.T) {
 		Value:         map[string]any{"ack": true},
 	})
 	// The lock finished W-9's instance, so it closed with the passport in the same write.
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "conflict" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeClosed {
 		t.Fatalf("second lock err = %v, want conflict on the closed Job instance", err)
 	}
 	if got, err := passports.Get(t.Context(), Scope{Org: "synth", Stream: "synth"}, "W-9"); err != nil || got.Serial != "W-9" {
@@ -195,33 +196,12 @@ func TestCommitPassportProducerIssuesOnce(t *testing.T) {
 	}
 }
 
-func TestCommitPassportRequiresRootBlock(t *testing.T) {
-	domains := NewMemoryDomainStore()
-	configs := NewMemoryConfigStore()
+func TestPutRefusesPassportWithoutRootBlock(t *testing.T) {
 	cfg := syntheticDPPConfig()
 	cfg.DPP = nil
-	if err := configs.Put(t.Context(), Scope{Org: "synth", Stream: "synth"}, "v1", cfg); err != nil {
-		t.Fatal(err)
-	}
-	if err := configs.SetActiveVersion(t.Context(), Scope{Org: "synth", Stream: "synth"}, "v1"); err != nil {
-		t.Fatal(err)
-	}
-	domain := EmptyDomain()
-	putKind(&domain, "widget", EntityMap{"W-1": {"lot": "L"}})
-	domain.JobInstances = []JobInstance{{JobID: "issue", ID: "W-1", Label: "W-1"}}
-	_ = domains.Put(t.Context(), Scope{Org: "synth", Stream: "synth"}, domain)
-
-	c := &TaskCommitter{
-		Domains: domains, Configs: configs, DPPs: NewMemoryDPPStore(),
-		Authorizer: AllowAllAuthorizer{},
-		Now:        func() time.Time { return time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC) },
-	}
-	_, err := c.Commit(t.Context(), Scope{Org: "synth", Stream: "synth"}, OperatorIdentity{UserID: "ada", Org: "synth", Roles: []string{"operator"}}, CommitRequest{
-		TaskPath: "issue/lock", JobInstanceID: "W-1", Value: map[string]any{"ack": true},
-	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-		t.Fatalf("err = %v", err)
+	err := NewMemoryConfigStore().Put(t.Context(), Scope{Org: "synth", Stream: "synth"}, "v1", cfg)
+	if err == nil || !strings.Contains(err.Error(), "onSubmit.passport requires root passport") {
+		t.Fatalf("Put = %v", err)
 	}
 }
 

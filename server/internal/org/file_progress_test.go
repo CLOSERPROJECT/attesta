@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -26,8 +25,8 @@ type slowFileStore struct {
 	after time.Duration
 }
 
-func (s slowFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64) (Upload, error) {
-	upload, err := s.FileStore.Save(ctx, upload, content, maxBytes)
+func (s slowFileStore) Save(ctx context.Context, upload Upload, content io.Reader, maxBytes int64, admit AdmitUpload) (Upload, error) {
+	upload, err := s.FileStore.Save(ctx, upload, content, maxBytes, admit)
 	select {
 	case <-ctx.Done():
 		err = ctx.Err()
@@ -152,9 +151,7 @@ func TestUploadFailsWithoutATemporaryFile(t *testing.T) {
 	h := newFileHarness(t)
 	path := uploadPath("approve", h.open("J1"), "photo")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
-	var logged bytes.Buffer
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logged := captureLog(t)
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "failed")
 	if !strings.Contains(logged.String(), "no such file or directory") {
 		t.Fatalf("log = %q", logged.String())

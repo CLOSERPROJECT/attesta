@@ -1,6 +1,12 @@
 package org
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +98,7 @@ func closingPlantConfig(ticketOpenWhile string) OrgConfig {
 }
 
 func closingTask(id string, transform []any) TaskConfig {
-	return TaskConfig{"id": id, "onSubmit": map[string]any{"transform": transform}}
+	return TaskConfig{"id": id, "roles": []any{"op"}, "onSubmit": map[string]any{"transform": transform}}
 }
 
 func closingCommitter(t *testing.T, cfg OrgConfig) (*TaskCommitter, *MemoryDomainStore) {
@@ -124,11 +130,11 @@ func commitClosing(t *testing.T, c *TaskCommitter, req CommitRequest) CommitResu
 	return result
 }
 
-func wantCommitErr(t *testing.T, err error, kind, msg string) {
+func wantCommitErr(t *testing.T, err error, code RefusalCode, msg string) {
 	t.Helper()
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != kind || !strings.Contains(ce.Message, msg) {
-		t.Fatalf("err = %v, want kind %q containing %q", err, kind, msg)
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != code || !strings.Contains(ce.Message, msg) {
+		t.Fatalf("err = %v, want %q containing %q", err, code, msg)
 	}
 }
 
@@ -259,10 +265,11 @@ func TestClosingWithNoStream(t *testing.T) {
 		JobID: "shift", TaskID: "seal", JobInstanceID: "S1", UserID: "ada",
 		EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "shift", ID: "S1"}},
 	}}
-	got, err := closeAfterCommit(cfg, before, EmptyDomain(), "shift", "S1", closingAt)
+	closed, err := taskCommit{cfg: cfg, at: closingAt}.close(EmptyDomain(), appliedCommit{Domain: before, JobID: "shift", JobInstanceID: "S1"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := closed.Domain
 	if stamp, _ := jobClosing(got, "shift", "S1"); stamp != (Closing{}) {
 		t.Fatalf("job closing = %+v, want none", stamp)
 	}
@@ -340,7 +347,7 @@ func TestOpenWhileRuntimeErrorFailsCommit(t *testing.T) {
 	_, err = c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"},
 	})
-	wantCommitErr(t, err, "prep", "openWhile")
+	wantCommitErr(t, err, CodeConfigError, "Config")
 	after, err := domains.GetOpen(t.Context(), closingScope())
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +369,7 @@ func TestCommitOnClosedJobInstanceConflicts(t *testing.T) {
 	_, err := c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "again"},
 	})
-	wantCommitErr(t, err, "conflict", "job instance is closed")
+	wantCommitErr(t, err, CodeClosed, "job instance is closed")
 }
 
 func TestPatchClosedEntityMutates(t *testing.T) {
@@ -379,7 +386,7 @@ func TestPatchClosedEntityMutates(t *testing.T) {
 		TaskPath: "yard/note", JobInstanceID: "B1",
 		Value: map[string]any{"ticketId": "T-S1", "note": "nope"},
 	})
-	wantCommitErr(t, err, "mutate", "missing-id")
+	wantCommitErr(t, err, CodeRecordMissing, "missing-id")
 	if rev, revErr := domains.Revision(t.Context(), closingScope()); revErr != nil || rev != before {
 		t.Fatalf("revision %d → %d, want the refused patch to leave it", before, rev)
 	}
@@ -394,8 +401,7 @@ func TestMintClosedID(t *testing.T) {
 	_, err := c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "yard/remint", JobInstanceID: "B1", Value: map[string]any{"ticketId": "T-S1"},
 	})
-	// Commit maps the store sentinel to kind mutate; the message stays ErrClosedRecord.
-	wantCommitErr(t, err, "mutate", ErrClosedRecord.Error())
+	wantCommitErr(t, err, CodeAlreadyExists, "belongs to closed work")
 	open, getErr := domains.GetOpen(t.Context(), closingScope())
 	if getErr != nil {
 		t.Fatal(getErr)
@@ -406,5 +412,109 @@ func TestMintClosedID(t *testing.T) {
 	owned, getErr := domains.GetInstance(t.Context(), closingScope(), "S1")
 	if getErr != nil || owned.Kind("ticket")["T-S1"] == nil {
 		t.Fatalf("closed ticket = %#v err=%v", owned.Kind("ticket"), getErr)
+	}
+}
+
+// racingDomainStore loses the first try of an Update to whatever race writes in between.
+type racingDomainStore struct {
+	*MemoryDomainStore
+	race func()
+}
+
+func (s racingDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+	open, err := s.GetOpen(ctx, scope)
+	if err != nil {
+		return Domain{}, 0, err
+	}
+	if _, err := fn(ctx, open); err != nil {
+		return Domain{}, 0, err
+	}
+	s.race()
+	return s.MemoryDomainStore.Update(ctx, scope, fn, alongside...)
+}
+
+func TestClosingAfterALostRaceStampsWhatTheWinnerAdded(t *testing.T) {
+	c, domains := closingCommitter(t, closingPlantConfig(""))
+	plantOutsideThenShift(t, c)
+	loser := *c
+	loser.Domains = racingDomainStore{domains, func() {
+		commitClosing(t, c, CommitRequest{
+			TaskPath: "row/start", Mint: startingNewMint(),
+			Value: map[string]any{"rowId": "R-late", "shiftId": "S1"},
+		})
+	}}
+	sealed := commitClosing(t, &loser, CommitRequest{
+		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"},
+	})
+	owned, err := domains.GetInstance(t.Context(), closingScope(), "S1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Closing{Instance: "S1", At: closingAt}
+	for name, d := range map[string]Domain{"result": sealed.Domain, "stored": owned} {
+		for _, key := range []jobKey{{"shift", "S1"}, {"row", "R-in"}, {"row", "R-late"}} {
+			if stamp, ok := jobClosing(d, key.jobID, key.id); !ok || stamp != want {
+				t.Errorf("%s %s/%s closing = %+v ok=%v, want %+v", name, key.jobID, key.id, stamp, ok, want)
+			}
+		}
+		if got := d.EntityMeta["row"]["R-late"].Closing; got != want {
+			t.Errorf("%s row entity closing = %+v, want %+v", name, got, want)
+		}
+	}
+	if got := countSubs(owned, "shift", "S1"); got != 2 {
+		t.Errorf("shift submissions = %d, want the seal stored once", got)
+	}
+}
+
+// Closing comes after every rule on what the Commit writes.
+func TestClosingIsRefusedAfterTheWrite(t *testing.T) {
+	failsOnBad := `note = "bad" ? $error("no answer") : open`
+	seal := CommitRequest{TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"}}
+
+	t.Run("record missing", func(t *testing.T) {
+		c, _ := closingCommitter(t, closingPlantConfig("$substring($.open, 0, 1)"))
+		commitClosing(t, c, CommitRequest{TaskPath: "shift/open", Mint: startingNewMint(), Value: map[string]any{"code": "S1"}})
+		_, err := c.Commit(t.Context(), closingScope(), closingOp(), seal)
+		wantCommitErr(t, err, CodeRecordMissing, "B1")
+	})
+	t.Run("start in another stream instance", func(t *testing.T) {
+		cfg := closingPlantConfig(failsOnBad)
+		row := cfg.Jobs.Values["row"].(Job)
+		row.Tasks = []TaskConfig{closingTask("start", []any{
+			map[string]any{"op": "mint", "entity": "row", "id": "$.rowId", "set": map[string]any{"shiftId": "$.shiftId"}},
+			map[string]any{"op": "patch", "entity": "ticket", "id": `"T-S1"`, "set": map[string]any{"note": "$.note"}},
+		})}
+		cfg.Jobs.Values["row"] = row
+		c, _ := closingCommitter(t, cfg)
+		commitClosing(t, c, CommitRequest{TaskPath: "yard/drop", Mint: startingNewMint(), Value: map[string]any{"binId": "B1"}})
+		for _, code := range []string{"S1", "S2"} {
+			commitClosing(t, c, CommitRequest{TaskPath: "shift/open", Mint: startingNewMint(), Value: map[string]any{"code": code}})
+		}
+		commitClosing(t, c, seal)
+		start := CommitRequest{
+			TaskPath: "row/start", Mint: startingNewMint(), StreamInstanceID: "S2",
+			Value: map[string]any{"rowId": "R1", "shiftId": "other", "note": "bad"},
+		}
+		_, err := c.Commit(t.Context(), closingScope(), closingOp(), start)
+		wantCommitErr(t, err, CodeWrongInstance, "")
+		start.Value["shiftId"] = "S2"
+		_, err = c.Commit(t.Context(), closingScope(), closingOp(), start)
+		wantCommitErr(t, err, CodeConfigRule, "no answer")
+	})
+}
+
+func TestRefuseStoreKeepsTheStoreErrorOutOfTheAnswer(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	err := refuseStore(fmt.Errorf("%w: E11000 duplicate key error collection: attesta.org_entities", ErrClosedRecord))
+
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || refusal.Code != CodeAlreadyExists || strings.Contains(refusal.Message, "E11000") {
+		t.Fatalf("err = %v, want %q without the store error", err, CodeAlreadyExists)
+	}
+	if !strings.Contains(logged.String(), "E11000") {
+		t.Fatalf("log = %q, want the store error", logged.String())
 	}
 }

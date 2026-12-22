@@ -11,7 +11,7 @@ import (
 
 type conflictDomainStore struct{ DomainStore }
 
-func (conflictDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error)) (Domain, int64, error) {
+func (conflictDomainStore) Update(context.Context, Scope, func(context.Context, Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
 	return Domain{}, 0, ErrDomainConflict
 }
 
@@ -23,7 +23,7 @@ func TestMemoryDomainStoreUpdateConcurrentAppendsAllLand(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, err := s.Update(context.Background(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
+			_, _, err := s.Update(context.Background(), Scope{Org: "acme", Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 				d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", JobInstanceID: string(rune('a' + i))})
 				return d, nil
 			})
@@ -89,9 +89,9 @@ func TestCommitMapsDomainConflict(t *testing.T) {
 	req := CommitRequest{TaskPath: "intake/truckArrive", Value: truckArriveValue(), Mint: startingNewMint()}
 
 	_, err := c.Commit(t.Context(), FeragameScope(), op, req)
-	var ce *CommitError
-	if !asCommitError(err, &ce) || ce.Kind != "conflict" {
-		t.Fatalf("err = %v, want CommitError conflict", err)
+	var ce *Refusal
+	if !asRefusal(err, &ce) || ce.Code != CodeDataChanged {
+		t.Fatalf("err = %v, want data-changed", err)
 	}
 
 	h := &API{

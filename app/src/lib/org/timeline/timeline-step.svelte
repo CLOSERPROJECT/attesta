@@ -29,7 +29,9 @@
 	const stepMark = $derived(projected.mark);
 	const title = $derived(displayStepTitle(step.title));
 	const status = $derived(step.status);
-	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
+	const statusChipLabel = $derived(
+		status ? streamStatusLabel(status, { ended: timelineModel.ended }) : ''
+	);
 	const showStatusChip = $derived(!!timelineModel.presentation.nestStatusChips && !!status);
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);

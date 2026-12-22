@@ -5,16 +5,30 @@ import (
 	"time"
 )
 
-// closeAfterCommit applies what a Commit's write closes (ADR-0020): carried
-// entities it patched whose openWhile ended, then the Org stream instance it
-// finished. before is the Domain the Commit started from.
-func closeAfterCommit(cfg OrgConfig, next, before Domain, jobID, jobInstanceID string, now time.Time) (Domain, error) {
-	next, err := closeCarriedEntities(cfg, next, touchedSince(next, before), now)
+// close is the step of a Commit between its write and its Passport (ADR-0020): it closes the
+// carried entities the write patched whose openWhile ended, then the Org stream instance the write
+// finished, or that the Task declares ended. before is the Domain the Commit started from.
+// Membership is evaluated once, here.
+func (t taskCommit) close(before Domain, applied appliedCommit) (appliedCommit, error) {
+	next, err := closeCarriedEntities(t.cfg, applied.Domain, touchedSince(applied.Domain, before), t.at)
 	if err != nil {
-		return Domain{}, err
+		return appliedCommit{}, err
 	}
-	ev := newExprDomain(next, cfg.Catalogs, plantDay(cfg, now))
-	return closeFinishedInstance(cfg, ev, next, jobID, jobInstanceID, now)
+	if applied.Outcome, err = t.declaredOutcome(applied); err != nil {
+		return appliedCommit{}, err
+	}
+	ev := t.on(next)
+	if streamID := resolveStreamInstanceIDWith(t.cfg, ev, applied.JobID, applied.JobInstanceID); streamID != "" {
+		members := resolveStreamMembers(t.cfg, ev, streamID)
+		finished := func(jobID, id string) bool { return jobInstanceFinished(t.cfg, ev, jobID, id) }
+		if !applied.Outcome.isZero() || streamInstanceFinished(members, finished) {
+			if next, err = closeInstance(t.cfg, next, members, t.at, applied.Outcome); err != nil {
+				return appliedCommit{}, err
+			}
+		}
+	}
+	applied.Domain = next
+	return applied, nil
 }
 
 // touchedSince lists the entities the Submissions next appended to before touched.
@@ -26,25 +40,14 @@ func touchedSince(next, before Domain) []EntityTouch {
 	return touched
 }
 
-// closeFinishedInstance closes the Org stream instance that owns the Commit's
-// Job instance when this Commit finished it (ADR-0020). It stamps the instance's
-// Job instances and the entities its Submissions minted at {S, at}; the stores
-// stamp the Submissions with their Job instance. An entity whose openWhile still
-// holds is carried: owned by S, with no closing time. Membership is evaluated
-// once, here, over next. ev is built over next.
-func closeFinishedInstance(cfg OrgConfig, ev *exprDomain, next Domain, jobID, jobInstanceID string, at time.Time) (Domain, error) {
-	streamID := resolveStreamInstanceIDWith(cfg, ev, jobID, jobInstanceID)
-	if streamID == "" {
-		return next, nil
-	}
-	members := resolveStreamMembers(cfg, ev, streamID)
-	finished := func(jobID, id string) bool { return jobInstanceFinished(cfg, ev, jobID, id) }
-	if !streamInstanceFinished(members, finished) {
-		return next, nil
-	}
-
-	closing := Closing{Instance: streamID, At: at}
-	owned := map[jobKey]struct{}{{members.anchorJob, streamID}: {}}
+// closeInstance stamps the instance's Job instances and the entities its Submissions minted at
+// {S, at}; the stores stamp the Submissions with their Job instance. An entity whose openWhile
+// still holds is carried: owned by S, with no closing time. The outcome goes on the anchor alone.
+// It does not ask whether the instance is finished.
+func closeInstance(cfg OrgConfig, next Domain, members *streamMembers, at time.Time, outcome Outcome) (Domain, error) {
+	closing := Closing{Instance: members.id, At: at}
+	anchor := jobKey{members.anchorJob, members.id}
+	owned := map[jobKey]struct{}{anchor: {}}
 	for _, step := range members.steps {
 		if step.Each == nil {
 			continue
@@ -56,6 +59,9 @@ func closeFinishedInstance(cfg OrgConfig, ev *exprDomain, next Domain, jobID, jo
 	for i, inst := range next.JobInstances {
 		if _, ok := owned[inst.key()]; ok {
 			next.JobInstances[i].Closing = closing
+		}
+		if inst.key() == anchor {
+			next.JobInstances[i].Outcome = outcome
 		}
 	}
 	for _, sub := range next.Submissions {
@@ -117,7 +123,7 @@ func entityHoldsOpenWhile(cfg OrgConfig, d Domain, kind, id string) (bool, error
 	}
 	value, err := evaluateExpr(expr, d.Entities[kind][id], nil)
 	if err != nil {
-		return false, &CommitError{Kind: "prep", Message: fmt.Sprintf("openWhile of %s/%s: %v", kind, id, err)}
+		return false, refuseExpr(fmt.Errorf("openWhile of %s/%s: %w", kind, id, err))
 	}
 	return truthy(value), nil
 }

@@ -1,5 +1,6 @@
 # Replay: two inbound loads are issued, one treatment campaign takes both, one output batch
-# takes the campaign Passport.
+# takes the campaign Passport. A third load is rejected at acceptance and closes
+# without a Passport.
 steps:
     # Load A: partially accepted, two sorted batches.
     - id: loadA
@@ -20,6 +21,13 @@ steps:
           transportDocumentReferences: [FIR-2026-004412]
     - org: ecosistem
       stream: ecosistem-raee-intake
+      task: load/evidence
+      of: loadA
+      values:
+          weighingTickets: [{file: "PES-2026-1187.pdf"}]
+          transportDocuments: [{file: "FIR-2026-004412.pdf"}]
+    - org: ecosistem
+      stream: ecosistem-raee-intake
       task: load/accept
       of: loadA
       values:
@@ -28,13 +36,6 @@ steps:
           incomingBatches:
               - {incomingBatchId: IB-0412-1, physicalUnitId: SCARR-21, raeeGroup: R2, declaredEerCode: '20 01 23*', hazardous: true, acceptedWeightKg: 1800, visibleContents: Frigoriferi e congelatori}
               - {incomingBatchId: IB-0412-2, physicalUnitId: CESTA-08, raeeGroup: R4, declaredEerCode: '20 01 36', hazardous: false, acceptedWeightKg: 1400, visibleContents: Piccoli elettrodomestici e apparecchi IT}
-    - org: ecosistem
-      stream: ecosistem-raee-intake
-      task: load/evidence
-      of: loadA
-      values:
-          weighingTickets: [{file: "PES-2026-1187.pdf"}]
-          transportDocuments: [{file: "FIR-2026-004412.pdf"}]
     - org: ecosistem
       stream: ecosistem-raee-intake
       task: load/sorting
@@ -104,6 +105,39 @@ steps:
       stream: ecosistem-raee-intake
       task: load/lock
       of: loadB
+
+    # Load C: rejected. Intake evidence goes in first, because rejecting closes the load.
+    - id: loadC
+      org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/arrival
+      start: true
+      values:
+          inboundLoadId: CAR-2026-0419
+          arrivalDate: '2026-11-13'
+          arrivalTime: '10:05'
+          collectionCentreName: Centro di raccolta comunale di Via Pontina
+          collectionCentreMunicipality: Pomezia
+          carrierName: Trasporti Laziali Srl
+          vehicleReference: MZ-07
+          weighingTicketReference: PES-2026-1219
+          totalDeclaredWeightKg: 900
+          transportDocumentReferences: [FIR-2026-004471]
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/evidence
+      of: loadC
+      values:
+          evidenceNotes: Carico misto a rifiuti non RAEE.
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/accept
+      of: loadC
+      values:
+          acceptanceOutcome: REJECTED
+          incomingBatches: []
+          rejectedWeightKg: 900
+          acceptanceNotes: Carico contaminato da rifiuti non RAEE, restituito al centro di raccolta.
 
     # Campaign: 3200 kg from load A and 2200 kg from load B (5400 kg in).
     # Out: 3000 kg product + 1900 kg waste + 450 kg losses; variance 50 kg = 0.93 % <= 2 %.
@@ -183,6 +217,13 @@ steps:
           storageUnitId: STK-P1
     - org: ecosistem
       stream: ecosistem-raee-output
+      task: batch/compliance
+      of: out1
+      values:
+          laboratoryReports: [{file: "RDP-2026-0771.pdf"}]
+          endOfWasteDeclarations: [{file: "DC-2026-018.pdf"}]
+    - org: ecosistem
+      stream: ecosistem-raee-output
       task: batch/release
       of: out1
       values:
@@ -195,13 +236,6 @@ steps:
           releaseDecision: RELEASED
           publicPassportRequired: true
           reviewer: Responsabile ambientale
-    - org: ecosistem
-      stream: ecosistem-raee-output
-      task: batch/compliance
-      of: out1
-      values:
-          laboratoryReports: [{file: "RDP-2026-0771.pdf"}]
-          endOfWasteDeclarations: [{file: "DC-2026-018.pdf"}]
     - org: ecosistem
       stream: ecosistem-raee-output
       task: batch/shipments

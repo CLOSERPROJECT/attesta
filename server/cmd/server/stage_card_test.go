@@ -149,7 +149,7 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 			t.Fatalf("expected %q in empty metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("empty metrics must not show all-completed chip, got: %s", body)
 	}
 	activeOne := testCatalogT(t, "public_marketing_metric_active_one")
@@ -159,6 +159,19 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 	}
 	if strings.Contains(body, `d="m9 12 2 2 4-4"`) {
 		t.Fatalf("empty metrics must not render check-circle icon, got: %s", body)
+	}
+}
+
+func TestStageCardTemplateSaysAllClosedWhenOneEndedEarly(t *testing.T) {
+	var out bytes.Buffer
+	card := StageCardView{Name: "Settled Stream", InstanceCount: 2, AllCompleted: true, AnyEndedEarly: true}
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
+	}
+	body := out.String()
+	if !strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) ||
+		strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+		t.Fatalf("one ended early must read as all closed, got: %s", body)
 	}
 }
 
@@ -256,7 +269,7 @@ func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in active-now metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
 	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_runs_other", "count", 1)) {
@@ -292,7 +305,7 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in plural active-now metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
 	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_active_one")) {

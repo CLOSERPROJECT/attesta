@@ -31,7 +31,7 @@ func demoUpload(ctx context.Context, files FileStore, target Upload, name string
 	target.Type = detectFileType(content[:min(len(content), fileSniffBytes)], target.Name)
 	// The real time, not the demo clock: the clean-up of uploads compares with it.
 	target.UploadedAt = time.Now()
-	saved, err := files.Save(ctx, target, bytes.NewReader(content), int64(len(content)))
+	saved, err := files.Save(ctx, target, bytes.NewReader(content), int64(len(content)), nil)
 	if err != nil {
 		return nil, fmt.Errorf("file %q: %w", name, err)
 	}

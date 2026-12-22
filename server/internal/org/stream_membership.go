@@ -6,13 +6,6 @@ import (
 	"time"
 )
 
-// JobInstanceBelongsToStream reports whether a Job instance is in the filtered
-// view for Org stream instance S (§3 membership): the anchor instance with id S,
-// or an each-step Job whose id is that of an entity referencing S (ADR-0022).
-func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
-	return resolveStreamMembers(cfg, configExprDomain(cfg, domain, time.Now()), streamInstanceID).has(jobID, jobInstanceID)
-}
-
 // Membership rests on one id rule, authored in Config: the anchor kind's entity ids
 // are the anchor Job instance ids (`intake.instanceId: $truck.id`), and an each
 // Job's instanceId is the id of the member entity it runs on.
@@ -65,7 +58,27 @@ func memberSteps(cfg OrgConfig) map[string]memberStep {
 	return out
 }
 
-// has: the anchor matches only its own id; an each-step Job's instance is a member
+func jobInstanceByID(instances []JobInstance, id string) (JobInstance, bool) {
+	for _, inst := range instances {
+		if inst.ID == id {
+			return inst, true
+		}
+	}
+	return JobInstance{}, false
+}
+
+// closed: a closed stream instance takes no more work, however much of it was done (ADR-0020).
+// An Open Domain read after the close has no anchor record at all, which counts the same.
+func (m *streamMembers) closed() bool {
+	if m.id == "" || m.anchorJob == "" {
+		return false
+	}
+	anchor, ok := jobInstanceByID(m.ev.jobInstancesFor(m.anchorJob), m.id)
+	return !ok || anchor.Closing.Closed()
+}
+
+// has reports whether a Job instance is in the filtered view of this stream instance (§3
+// membership, ADR-0022): the anchor matches only its own id; an each-step Job's instance is a member
 // when its entity's JoinVia ref fact equals this instance (refID on facts — point
 // check, not the inverted index, not Meta.Refs). The first each step for the Job decides.
 func (m *streamMembers) has(jobID, jobInstanceID string) bool {

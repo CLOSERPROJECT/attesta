@@ -24,6 +24,7 @@ export type TimelineEmbedApi = {
 		opts?: { submitMany?: boolean; seed?: EmbedSeed }
 	) => void;
 	acceptStale: (addr: TaskAddress, seed?: EmbedSeed) => Promise<void>;
+	formDiscarded: (addr: TaskAddress, seed?: EmbedSeed) => void;
 	/** BootPreview nest/leaf/body/lock policy (Play boot/instance = inactive). */
 	presentation: BootPreviewPresentation;
 };

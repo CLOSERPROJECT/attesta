@@ -32,6 +32,11 @@ describe('submission-table helpers', () => {
 		expect(formatSubmissionUser({ userId: '', userName: '' })).toBe('—');
 	});
 
+	test('formatSubmissionUser says the role next to the person, when there is one', () => {
+		expect(formatSubmissionUser({ userName: 'Ada', roleName: 'Inspector' })).toBe('Ada, Inspector');
+		expect(formatSubmissionUser({ userName: 'Ada', roleName: '' })).toBe('Ada');
+	});
+
 	test('recapRowMatchesSubmissionId matches submissionId', () => {
 		const id = '2026-11-13T12:00:01Z';
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, id)).toBe(true);

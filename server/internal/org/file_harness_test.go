@@ -24,12 +24,19 @@ var (
 
 const fileTestLimit = 64 << 10
 
-// roleAuthorizer is the Cerbos task policy: same Organization, a matching role, both gates.
+// roleAuthorizer is the Cerbos task policy: same Organization, a matching role, a stream, and for a
+// Commit both gates.
 type roleAuthorizer struct{}
 
-func (roleAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, error) {
+func (a roleAuthorizer) AllowCommit(ctx context.Context, q AuthorizeCommit) (bool, error) {
+	mayUpload, err := a.AllowUpload(ctx, AuthorizeUpload{Operator: q.Operator, Org: q.Org, Stream: q.Stream, RolesAllowed: q.RolesAllowed})
+	actsInOwnRole := slices.Contains(q.Operator.Roles, q.Role) && slices.Contains(q.RolesAllowed, q.Role)
+	return mayUpload && actsInOwnRole && q.SequenceOk && q.ReadyWhenOk, err
+}
+
+func (roleAuthorizer) AllowUpload(_ context.Context, q AuthorizeUpload) (bool, error) {
 	hasRole := slices.ContainsFunc(q.Operator.Roles, func(role string) bool { return slices.Contains(q.RolesAllowed, role) })
-	return q.Operator.Org == q.Org && hasRole && q.SequenceOk && q.ReadyWhenOk, nil
+	return q.Operator.Org == q.Org && hasRole && q.Stream != "", nil
 }
 
 type fileHarness struct {
@@ -182,7 +189,7 @@ func (h *fileHarness) upload(op OperatorIdentity, task, instance, field, name, c
 
 func (h *fileHarness) wantStored(n int) {
 	h.t.Helper()
-	all, err := h.files.ListUploadedBefore(h.t.Context(), h.now.AddDate(1, 0, 0), UploadCursor{}, 100)
+	all, err := h.files.ListUploadedBefore(h.t.Context(), h.now.AddDate(1, 0, 0), UploadCursor{}, 1000)
 	if err != nil || len(all) != n {
 		h.t.Fatalf("stored uploads = %d (%v), want %d", len(all), err, n)
 	}

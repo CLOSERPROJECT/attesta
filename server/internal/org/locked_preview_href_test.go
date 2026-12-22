@@ -221,4 +221,7 @@ func TestProvisionalWeighBundleOmitsEmptyEnum(t *testing.T) {
 	if strings.Contains(string(raw), `"enum":[]`) || strings.Contains(string(raw), `"enum":null`) {
 		t.Fatalf("marshaled schema must not contain empty/null enum: %s", raw)
 	}
+	if strings.Contains(string(raw), noChoicesKeyword) {
+		t.Fatalf("the form got a Commit's own keyword: %s", raw)
+	}
 }

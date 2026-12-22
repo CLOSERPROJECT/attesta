@@ -1,6 +1,9 @@
 package org
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestOrderedTaskIDsPreservesAuthoredOrder(t *testing.T) {
 	tasks := []TaskConfig{
@@ -20,6 +23,18 @@ func TestOrderedTaskIDsPreservesAuthoredOrder(t *testing.T) {
 	}
 }
 
+func gatesOf(cfg OrgConfig, domain Domain, jobID, taskID, jobInstanceID string) TaskEligibility {
+	return EvaluateTaskEligibility(cfg, newExprDomain(domain, cfg.Catalogs, ""), TaskInstance{
+		Ref: TaskPathRef{JobID: jobID, TaskID: taskID}, JobInstanceID: jobInstanceID,
+	})
+}
+
+// sequenceOk is the attribute Commit sends to Cerbos.
+func sequenceOk(cfg OrgConfig, domain Domain, jobID, taskID, jobInstanceID string) bool {
+	gates := gatesOf(cfg, domain, jobID, taskID, jobInstanceID)
+	return !gates.Done && gates.StartsWhenOk
+}
+
 func intakePathCfg() OrgConfig {
 	return OrgConfig{
 		Jobs: OrderedObject{
@@ -35,33 +50,33 @@ func intakePathCfg() OrgConfig {
 	}
 }
 
-func TestEvaluatePathAvailabilityDoneLaw(t *testing.T) {
+func TestTaskEligibilityDoneLaw(t *testing.T) {
 	cfg := intakePathCfg()
 	empty := EmptyDomain()
 
-	first := EvaluatePathAvailability(cfg, empty, TaskPathRef{JobID: "intake", TaskID: "truckArrive"}, "")
+	first := gatesOf(cfg, empty, "intake", "truckArrive", "")
 	if first.Done {
 		t.Fatalf("first leaf = %#v, want not done", first)
 	}
 
-	registerOpen := EvaluatePathAvailability(cfg, empty, TaskPathRef{JobID: "intake", TaskID: "register"}, "T1")
+	registerOpen := gatesOf(cfg, empty, "intake", "register", "T1")
 	if registerOpen.Done {
 		t.Fatalf("register many before submit = %#v, want not done", registerOpen)
 	}
 
 	afterArrive := Domain{Submissions: []Submission{sub("intake", "truckArrive", "T1")}}
-	arriveDone := EvaluatePathAvailability(cfg, afterArrive, TaskPathRef{JobID: "intake", TaskID: "truckArrive"}, "T1")
+	arriveDone := gatesOf(cfg, afterArrive, "intake", "truckArrive", "T1")
 	if !arriveDone.Done {
 		t.Fatalf("truckArrive submitted = %#v, want done", arriveDone)
 	}
 
-	registerStillOpen := EvaluatePathAvailability(cfg, afterArrive, TaskPathRef{JobID: "intake", TaskID: "register"}, "T1")
+	registerStillOpen := gatesOf(cfg, afterArrive, "intake", "register", "T1")
 	if registerStillOpen.Done {
 		t.Fatalf("register many after arrive = %#v, want not done", registerStillOpen)
 	}
 }
 
-func TestEvaluatePathAvailabilityManyDoneWhenBoolean(t *testing.T) {
+func TestTaskEligibilityManyDoneWhenBoolean(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
@@ -75,18 +90,18 @@ func TestEvaluatePathAvailabilityManyDoneWhenBoolean(t *testing.T) {
 	ref := TaskPathRef{JobID: "session", TaskID: "repeat"}
 
 	open := EmptyDomain()
-	if EvaluatePathAvailability(cfg, open, ref, "T1").Done {
+	if gatesOf(cfg, open, ref.JobID, ref.TaskID, "T1").Done {
 		t.Fatal("many doneWhen false → not done")
 	}
 
 	sealed := EmptyDomain()
 	putKind(&sealed, "truck", EntityMap{"T1": {"fullyUnloaded": true}})
-	if !EvaluatePathAvailability(cfg, sealed, ref, "T1").Done {
+	if !gatesOf(cfg, sealed, ref.JobID, ref.TaskID, "T1").Done {
 		t.Fatal("many doneWhen true → done (N=0 Submissions still done)")
 	}
 }
 
-func TestEvaluatePathAvailabilityManyDoneWhenSetComplete(t *testing.T) {
+func TestTaskEligibilityManyDoneWhenSetComplete(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
@@ -108,7 +123,7 @@ func TestEvaluatePathAvailabilityManyDoneWhenSetComplete(t *testing.T) {
 		"P1": {"lotId": "L1", "weight": 10},
 		"P2": {"lotId": "L1"},
 	})
-	if EvaluatePathAvailability(cfg, partial, ref, "L1").Done {
+	if gatesOf(cfg, partial, ref.JobID, ref.TaskID, "L1").Done {
 		t.Fatal("incomplete set → not done")
 	}
 
@@ -117,7 +132,7 @@ func TestEvaluatePathAvailabilityManyDoneWhenSetComplete(t *testing.T) {
 		"P1": {"lotId": "L1", "weight": 10},
 		"P2": {"lotId": "L1", "weight": 20},
 	})
-	if !EvaluatePathAvailability(cfg, complete, ref, "L1").Done {
+	if !gatesOf(cfg, complete, ref.JobID, ref.TaskID, "L1").Done {
 		t.Fatal("set complete → done")
 	}
 
@@ -127,40 +142,39 @@ func TestEvaluatePathAvailabilityManyDoneWhenSetComplete(t *testing.T) {
 		"P2": {"lotId": "L1", "weight": 20},
 		"P3": {"lotId": "L1"},
 	})
-	if EvaluatePathAvailability(cfg, grown, ref, "L1").Done {
+	if gatesOf(cfg, grown, ref.JobID, ref.TaskID, "L1").Done {
 		t.Fatal("set grew with incomplete entity → not done again")
 	}
 }
 
-func TestSequenceOkForPathIsNotDoneAndStartsWhen(t *testing.T) {
+func TestSequenceOkIsNotDoneAndStartsWhen(t *testing.T) {
 	cfg := intakePathCfg()
 	domain := Domain{Submissions: []Submission{sub("intake", "truckArrive", "T1")}}
 	// No Unlock half: weightCheck is sequenceOk before register Submission.
-	if !sequenceOkForPath(cfg, domain, TaskPathRef{JobID: "intake", TaskID: "weightCheck"}, "T1") {
+	if !sequenceOk(cfg, domain, "intake", "weightCheck", "T1") {
 		t.Fatal("sequenceOk before register (readyWhen is separate)")
 	}
 	domain.Submissions = append(domain.Submissions, sub("intake", "weightCheck", "T1"))
-	if sequenceOkForPath(cfg, domain, TaskPathRef{JobID: "intake", TaskID: "weightCheck"}, "T1") {
+	if sequenceOk(cfg, domain, "intake", "weightCheck", "T1") {
 		t.Fatal("sequenceOk after once Submission must be false (done)")
 	}
 }
 
-func TestProjectTaskReadinessMapsPathAvailability(t *testing.T) {
+func TestTaskEligibilityHasNoSiblingGate(t *testing.T) {
 	cfg := intakePathCfg()
 	domain := Domain{Submissions: []Submission{sub("intake", "truckArrive", "T1")}}
-
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "truckArrive", "T1"); got != taskFinished {
-		t.Fatalf("truckArrive readiness = %v", got)
-	}
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "register", "T1"); got != taskReady {
-		t.Fatalf("register readiness = %v, want ready (no sibling gate)", got)
-	}
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "weightCheck", "T1"); got != taskReady {
-		t.Fatalf("weightCheck readiness = %v, want ready (no Unlock gate)", got)
+	for taskID, want := range map[string]TaskEligibility{
+		"truckArrive": {Done: true, StartsWhenOk: true},
+		"register":    {StartsWhenOk: true, ReadyWhenOk: true},
+		"weightCheck": {StartsWhenOk: true, ReadyWhenOk: true},
+	} {
+		if got := gatesOf(cfg, domain, "intake", taskID, "T1"); got != want {
+			t.Errorf("%s = %+v, want %+v", taskID, got, want)
+		}
 	}
 }
 
-func TestSequenceOkForPathDeniesManyWhenDoneWhenTrue(t *testing.T) {
+func TestSequenceOkDeniesManyWhenDoneWhenTrue(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
@@ -172,15 +186,15 @@ func TestSequenceOkForPathDeniesManyWhenDoneWhenTrue(t *testing.T) {
 		},
 	}
 	ref := TaskPathRef{JobID: "session", TaskID: "repeat"}
-	if sequenceOkForPath(cfg, EmptyDomain(), ref, "S1") {
+	if sequenceOk(cfg, EmptyDomain(), ref.JobID, ref.TaskID, "S1") {
 		t.Fatal("many doneWhen true ⇒ SequenceOk false (same class as once-done)")
 	}
 }
 
 func TestWorklistManyDoneBeforeReadyWhen(t *testing.T) {
 	cfg := OrgConfig{
-		ID:  "dw-order",
-		Org: "cardorg",
+		ID:     "dw-order",
+		Org:    "cardorg",
 		Stream: streamForAnchor("card", "Cardinality", "session"),
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
@@ -216,5 +230,28 @@ func sub(jobID, taskID, instanceID string) Submission {
 		Timestamp:     "2026-10-29T15:00:00Z",
 		UserID:        "ada",
 		Facts:         map[string]any{},
+	}
+}
+
+// $today is the day of the Commit's own clock for doneWhen as for readyWhen.
+func TestCommitReadsEveryGateOnItsOwnClock(t *testing.T) {
+	cfg := rulesConfig(t)
+	task, _ := TaskByID(cfg.Jobs.Values["visit"].(Job).Tasks, "many")
+	delete(task, "readyWhen")
+	task["doneWhen"] = `$today >= "2030-01-01"`
+	for day, want := range map[int]RefusalCode{2026: "", 2030: CodeTaskDone} {
+		h := newRulesHarness(t, cfg, roleAuthorizer{}, OperatorIdentity{UserID: "olga", Org: "acme", Roles: operatorOnly}, rulesDomain())
+		h.api.TaskCommitter.Now = func() time.Time { return time.Date(day, 6, 1, 9, 0, 0, 0, time.UTC) }
+		_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, h.op, CommitRequest{
+			TaskPath: "visit/many", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
+		})
+		got := RefusalCode("")
+		var ce *Refusal
+		if asRefusal(err, &ce) {
+			got = ce.Code
+		}
+		if got != want {
+			t.Errorf("%d: commit = %v, want %q", day, err, want)
+		}
 	}
 }

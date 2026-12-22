@@ -34,7 +34,7 @@ Operators need many Tasks to become **done** under authored Domain law, without 
 
 **Finished** = every `submit: once` Task on the Job instance is **done**, **and** every `submit: many` Task’s **`doneWhen`** is **true**.
 
-Many are no longer ignored for finished. Past instances on the stage page follow that rule.
+Many are no longer ignored for finished. An instance closes when it is finished by that rule, or when a Task ends it early ([ADR-0020](../adr/0020-org-open-domain.md)). Past instances on the stage page lists both.
 
 ### 2.3 One logic for plant gates: entity Domain
 

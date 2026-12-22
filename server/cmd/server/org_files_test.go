@@ -26,7 +26,7 @@ func TestServerCleansUpUploadsThatNobodyTook(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server := &Server{store: NewMemoryStore(), now: time.Now}
 		server.ensureOrgStores()
-		if _, err := server.orgFiles.Save(t.Context(), org.Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().AddDate(0, 0, -5)}, strings.NewReader("x"), 10); err != nil {
+		if _, err := server.orgFiles.Save(t.Context(), org.Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().AddDate(0, 0, -5)}, strings.NewReader("x"), 10, nil); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithCancel(t.Context())

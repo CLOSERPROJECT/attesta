@@ -63,7 +63,7 @@ func TestCleanupGoesThroughMoreThanOneBatch(t *testing.T) {
 	var used []string
 	for i := range 2*fileCleanupBatch + 10 {
 		stream := fmt.Sprintf("s%d", i%3)
-		u, err := h.files.Save(t.Context(), Upload{Org: "acme", Stream: stream, UploadedAt: fileClock.Add(time.Duration(i/7) * time.Second)}, strings.NewReader("x"), 10)
+		u, err := h.files.Save(t.Context(), Upload{Org: "acme", Stream: stream, UploadedAt: fileClock.Add(time.Duration(i/7) * time.Second)}, strings.NewReader("x"), 10, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestCleanupRunsAtStartAndAgainUntilItsContextEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		files := NewMemoryFileStore()
 		upload := func() {
-			if _, err := files.Save(t.Context(), Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().Add(-5 * 24 * time.Hour)}, strings.NewReader("x"), 10); err != nil {
+			if _, err := files.Save(t.Context(), Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().Add(-5 * 24 * time.Hour)}, strings.NewReader("x"), 10, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

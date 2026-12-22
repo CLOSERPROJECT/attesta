@@ -25,9 +25,14 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 	for _, caseVal := range []struct {
 		name  string
 		value map[string]any
+		code  RefusalCode
+		says  string
 	}{
 		{
 			name: "industrial equal",
+			// The form binds the weight to resolvedTareWeight, which the browser computes: when that
+			// is not sent, only the transform refuses.
+			code: CodeConfigRule, says: "maggiore della tara",
 			value: map[string]any{
 				"palletId":           palletID,
 				"averagePanelWeight": 20.0,
@@ -39,6 +44,7 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 		},
 		{
 			name: "industrial below",
+			code: CodeConfigRule, says: "maggiore della tara",
 			value: map[string]any{
 				"palletId":           palletID,
 				"averagePanelWeight": 20.0,
@@ -50,6 +56,7 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 		},
 		{
 			name: "custom equal",
+			code: CodeSchema, says: "/customTareWeight exclusiveMaximum",
 			value: map[string]any{
 				"palletId":           palletID,
 				"averagePanelWeight": 20.0,
@@ -62,12 +69,12 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 		},
 	} {
 		err := commitWeighErr(t, c, loadID, caseVal.value)
-		var ce *CommitError
-		if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
-			t.Fatalf("%s: err = %v, want prep CommitError", caseVal.name, err)
+		var ce *Refusal
+		if err == nil || !asRefusal(err, &ce) || ce.Code != caseVal.code {
+			t.Fatalf("%s: err = %v, want %s", caseVal.name, err, caseVal.code)
 		}
-		if !strings.Contains(ce.Message, "maggiore della tara") {
-			t.Fatalf("%s: message = %q, want tare guard", caseVal.name, ce.Message)
+		if !strings.Contains(ce.Message, caseVal.says) {
+			t.Fatalf("%s: message = %q, want %q", caseVal.name, ce.Message, caseVal.says)
 		}
 		got := mustDomain(t, c).Kind("pallet")[palletID]
 		if _, has := got["weight"]; has {

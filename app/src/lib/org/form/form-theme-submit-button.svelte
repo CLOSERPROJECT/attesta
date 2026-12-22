@@ -6,6 +6,7 @@
 
 	import * as m from '#lib/paraglide/messages.js';
 
+	import ActingRoleField from './acting-role-field.svelte';
 	import { tryGetTaskFormSubmitContext } from './task-form-submit-context.js';
 
 	const { children, config }: ComponentProps['submitButton'] = $props();
@@ -18,6 +19,9 @@
 </script>
 
 {#if !submit?.omitSubmit}
+	{#if submit?.acting}
+		<ActingRoleField choice={submit.acting} />
+	{/if}
 	<Button
 		{...buttonAttributes(ctx, config, 'shadcn4SubmitButton', 'submit', {})}
 		aria-busy={submitting}

@@ -17,6 +17,17 @@
         </p>
       </div>
     </section>
+    {{ with .Outcome }}
+      <section class="ended-notice">
+        <h2>{{ .Label }}</h2>
+        <p class="ended-notice-reason">{{ .Reason }}</p>
+        <p class="u-text-xs">
+          {{ t "ended_by" "name" .By }} ·
+          {{ template "local_datetime" (dict "ISO" .At "Human" .AtHuman) }}
+        </p>
+        <p>{{ t "ended_notice_no_passport" }}</p>
+      </section>
+    {{ end }}
     {{ template "stream_timeline" .Timeline }}
   </div>
 {{ end }}

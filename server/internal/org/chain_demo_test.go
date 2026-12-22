@@ -92,6 +92,41 @@ func TestReplayChainDemosNamesTheFailingStep(t *testing.T) {
 	}
 }
 
+func TestReplayRefusesWhatNobodyCouldDo(t *testing.T) {
+	const collect, start = "c/lab-a--chain-collect.yaml", "        startLabel: Register batch\n"
+	const lock = "            - id: lock\n"
+	for name, tc := range map[string]struct {
+		file, old, new string
+		want           []string
+	}{
+		"not ready":       {collect, lock, lock + "              readyWhen: $lookup($domain.batch, $instance.id).weightKg > 1000\n", []string{"step 2", "not-ready"}},
+		"not to be begun": {collect, start, start + "        startsWhen: {substep: batch/lock, quantifier: some}\n", []string{"step 1", "job-not-started"}},
+		"done already": {"c/demo.yaml", "steps:\n", "steps:\n" +
+			"    - {id: b0, org: lab-a, stream: chain-collect, task: batch/register, start: true, values: {batchId: B-0, weightKg: 1}}\n" +
+			"    - {org: lab-a, stream: chain-collect, task: batch/register, of: b0, values: {batchId: B-0, weightKg: 1}}\n", []string{"step 2", "task-done"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			set := replayTestSet(t, func(files map[string]string) {
+				edited := strings.Replace(files[tc.file], tc.old, tc.new, 1)
+				if edited == files[tc.file] {
+					t.Fatalf("%s has no %q", tc.file, tc.old)
+				}
+				files[tc.file] = edited
+			})
+			configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+			if err := SeedConfigSet(t.Context(), domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			err := ReplayChainDemos(t.Context(), domains, configs, dpps, NewMemoryFileStore(), set)
+			for _, want := range tc.want {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("err = %v, want %q", err, want)
+				}
+			}
+		})
+	}
+}
+
 const twoBatchDemo = `steps:
   - {id: b1, org: lab-a, stream: chain-collect, task: batch/register, role: operator, start: true, values: {batchId: B-1, weightKg: 1}}
   - {org: lab-a, stream: chain-collect, task: batch/lock, role: operator, of: b1}
@@ -251,7 +286,7 @@ func seedEmbeddedChains(t *testing.T) (ConfigSet, DPPStore) {
 
 type seededFiles struct {
 	configs ConfigStore
-	domains OpenDomainStore
+	domains DomainStore
 	files   *MemoryFileStore
 }
 
@@ -281,7 +316,10 @@ func seedEmbeddedChainsWithFiles(t *testing.T) (ConfigSet, DPPStore, seededFiles
 // ends on an issued Passport.
 func TestEmbeddedChainDemos(t *testing.T) {
 	ctx := context.Background()
-	set, dpps := seedEmbeddedChains(t)
+	set, dpps, seeded := seedEmbeddedChainsWithFiles(t)
+	for _, cfg := range set.Configs {
+		assertRecordedRoles(t, seeded.domains, seeded.configs, Scope{Org: cfg.Org, Stream: cfg.Stream.Key})
+	}
 	for _, demo := range set.Demos {
 		if len(demo.Steps) == 0 {
 			t.Errorf("%s: no steps", demo.File)
@@ -291,6 +329,21 @@ func TestEmbeddedChainDemos(t *testing.T) {
 		page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: last.Org, Stream: last.Stream}}, Limit: 1})
 		if err != nil || len(page.Items) == 0 {
 			t.Errorf("%s: last step's stream %s/%s issued no Passport (%v)", demo.File, last.Org, last.Stream, err)
+		}
+	}
+}
+
+// assertRecordedRoles holds what a seed stores to what a Commit by a person stores.
+func assertRecordedRoles(t *testing.T, domains DomainStore, configs ConfigStore, scope Scope) {
+	t.Helper()
+	cfg, err := LoadActiveConfig(t.Context(), configs, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Closed records too, which GetOpen leaves out.
+	for _, sub := range domains.(*MemoryDomainStore).byKey[scopeKey(scope)].Submissions {
+		if !slices.Contains(rolesAllowedForTask(cfg, sub.JobID, sub.TaskID), sub.Role) || sub.ConfigVersion != cfg.Version || cfg.Version == "" {
+			t.Errorf("%s/%s %s/%s: recorded role %q under Config version %q", scope.Org, scope.Stream, sub.JobID, sub.TaskID, sub.Role, sub.ConfigVersion)
 		}
 	}
 }
@@ -315,7 +368,7 @@ func TestEmbeddedChainDemoFilesOpen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := activeConfig(ctx, seeded.configs, u.scope())
+		cfg, err := LoadActiveConfig(ctx, seeded.configs, u.scope())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -428,4 +481,63 @@ func TestEmbeddedChainDemosSurviveAnotherReplayDay(t *testing.T) {
 	replayClockBase = old.AddDate(0, 0, 300)
 	t.Cleanup(func() { replayClockBase = old })
 	TestEmbeddedChainDemos(t)
+}
+
+// A closed instance takes no uploads, so what a decision rests on is uploaded before it.
+func TestEmbeddedChainsUploadEvidenceBeforeTheDecision(t *testing.T) {
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ stream, evidence, decision string }{
+		{"ecosistem-raee-intake", "evidence", "accept"},
+		{"ecosistem-raee-output", "compliance", "release"},
+		{"pv-output", "evidence", "qualify"},
+	} {
+		var order []string
+		for _, cfg := range set.Configs {
+			if cfg.Stream.Key != tc.stream {
+				continue
+			}
+			job, _ := cfg.Jobs.Get(cfg.Stream.Instance.Job)
+			parsed, _ := AsJob(job)
+			for _, task := range parsed.Tasks {
+				order = append(order, task.ID())
+			}
+		}
+		evidence, decision := slices.Index(order, tc.evidence), slices.Index(order, tc.decision)
+		if evidence < 0 || decision < 0 || evidence > decision {
+			t.Errorf("%s: %q must come before %q in %v", tc.stream, tc.evidence, tc.decision, order)
+		}
+	}
+}
+
+func TestEmbeddedRejectedLoadKeepsNoAcceptedBatch(t *testing.T) {
+	ctx := context.Background()
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.Demos = slices.DeleteFunc(set.Demos, func(d ChainDemo) bool { return !strings.Contains(d.File, "ecosistem-raee/") })
+	if len(set.Demos) != 1 {
+		t.Fatalf("raee demos = %d", len(set.Demos))
+	}
+	rejected := 0
+	for _, step := range set.Demos[0].Steps {
+		if step.Values["acceptanceOutcome"] == "REJECTED" {
+			rejected++
+			step.Values["incomingBatches"] = []any{map[string]any{"incomingBatchId": "IB-X", "physicalUnitId": "U-1", "raeeGroup": "R4", "declaredEerCode": "20 01 36", "hazardous": false, "acceptedWeightKg": 10}}
+		}
+	}
+	if rejected != 1 {
+		t.Fatalf("rejected steps = %d", rejected)
+	}
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	err = ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set)
+	if err == nil || !strings.Contains(err.Error(), "Un carico respinto non può avere lotti accettati") {
+		t.Fatalf("replay = %v", err)
+	}
 }

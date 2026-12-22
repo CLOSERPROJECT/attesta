@@ -41,6 +41,17 @@ func (c Closing) isZero() bool { return c.Instance == "" && c.At.IsZero() }
 
 func (c Closing) equal(o Closing) bool { return c.Instance == o.Instance && c.At.Equal(o.At) }
 
+// Outcome is how somebody ended an Org stream instance with onSubmit.close: a key of
+// stream.outcomes, why, and who. It sits on the anchor's Job instance alone. Zero on a closed one
+// means that the work was finished.
+type Outcome struct {
+	Key      string
+	Reason   string
+	UserName string
+}
+
+func (o Outcome) isZero() bool { return o == Outcome{} }
+
 func (m EntityMeta) isZero() bool {
 	return m.CreatedAt.IsZero() && m.Closing.isZero() && len(m.Refs) == 0
 }
@@ -62,7 +73,11 @@ type Submission struct {
 	Timestamp     string `json:"timestamp"`
 	UserID        string `json:"userId"`
 	// UserName is the human-facing actor label at Commit (email / display name).
-	UserName        string         `json:"userName,omitempty"`
+	UserName string `json:"userName,omitempty"`
+	// Role is the one role the person acted in, checked at Commit (ADR-0029).
+	Role string `json:"role"`
+	// ConfigVersion is the Config version the Commit was checked and applied under.
+	ConfigVersion   string         `json:"configVersion"`
 	Facts           map[string]any `json:"facts"`
 	EntitiesTouched []EntityTouch  `json:"entitiesTouched"`
 	// Files are the uploads this Submission took: the only record that a file is in use.
@@ -75,6 +90,7 @@ type JobInstance struct {
 	ID      string  `json:"id"`
 	Label   string  `json:"label"`
 	Closing Closing `json:"-"`
+	Outcome Outcome `json:"-"`
 }
 
 type jobKey struct{ jobID, id string }

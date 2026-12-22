@@ -19,6 +19,11 @@ describe('streamStatusLabel', () => {
 		expect(streamStatusLabel('idle', { doneByMe: true })).toBe(m.stream_status_idle());
 	});
 
+	test('a Task left undone in an ended instance is not upcoming', () => {
+		expect(streamStatusLabel('upcoming', { ended: true })).toBe(m.stream_status_not_done());
+		expect(streamStatusLabel('done', { ended: true })).toBe(m.stream_status_done());
+	});
+
 	test('passes through unknown statuses', () => {
 		expect(streamStatusLabel('custom')).toBe('custom');
 		expect(streamStatusLabel('custom', { doneByMe: true })).toBe('custom');

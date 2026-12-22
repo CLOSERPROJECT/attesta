@@ -26,12 +26,12 @@ func TestCommitStartLotStartingNewTwiceDeniesDuplicate(t *testing.T) {
 
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath:         "lot_processing/weigh",
-		Value:            weighValue((loadID)+".1", 11),
+		Value:            weighValue(loadID+".2", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeAlreadyExists {
 		t.Fatalf("second startingNew must prep-deny: %v", err)
 	}
 

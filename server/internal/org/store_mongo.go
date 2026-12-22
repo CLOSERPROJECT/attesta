@@ -86,34 +86,30 @@ func (s *MongoConfigStore) Get(ctx context.Context, scope Scope, version string)
 }
 
 func (s *MongoConfigStore) Put(ctx context.Context, scope Scope, version string, cfg OrgConfig) error {
-	scope, err := scope.Normalize()
+	scope, cfg, payload, digest, err := prepareConfig(scope, version, cfg)
 	if err != nil {
 		return fmt.Errorf("org mongo config put: %w", err)
 	}
-	version = strings.TrimSpace(version)
-	if version == "" {
-		return fmt.Errorf("org mongo config put: org, stream and version required")
-	}
-	cfg.Org = scope.Org
-	cfg.Version = version
-	if cfg.Stream == nil {
-		cfg.Stream = &StreamConfig{Key: scope.Stream}
-	} else {
-		cfg.Stream.Key = scope.Stream
-	}
-	payload, digest, err := encodeConfig(cfg)
-	if err != nil {
-		return fmt.Errorf("org mongo config encode: %w", err)
-	}
 	doc := mongoOrgConfigDoc{
-		ID:      configKey(scope, version),
+		ID:      configKey(scope, cfg.Version),
 		Org:     scope.Org,
 		Stream:  scope.Stream,
-		Version: version,
+		Version: cfg.Version,
 		Payload: payload,
 		Digest:  digest,
 	}
-	_, err = s.configs().ReplaceOne(ctx, bson.M{"_id": doc.ID}, doc, options.Replace().SetUpsert(true))
+	// Insert, never replace: the unique _id decides between two Puts that arrive together.
+	_, err = s.configs().InsertOne(ctx, doc)
+	if mongo.IsDuplicateKeyError(err) {
+		var stored mongoOrgConfigDoc
+		if err := s.configs().FindOne(ctx, bson.M{"_id": doc.ID}, options.FindOne().SetProjection(bson.M{"payload": 0})).Decode(&stored); err != nil {
+			return fmt.Errorf("org mongo config put: read the stored version: %w", err)
+		}
+		if stored.Digest != digest {
+			return fmt.Errorf("org mongo config put: %s/%s version %s: %w", scope.Org, scope.Stream, cfg.Version, ErrConfigVersionTaken)
+		}
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("org mongo config put: %w", err)
 	}
@@ -221,7 +217,7 @@ func (s *MongoConfigStore) ListActive(ctx context.Context) ([]ActiveConfig, erro
 	// A pointer whose Config was deleted between the two reads is left out.
 	out := make([]ActiveConfig, 0, len(stored))
 	for _, doc := range stored {
-		// Without a digest a rewrite in place would go unseen.
+		// Without a digest, other content under a freed version would go unseen.
 		if doc.Digest == "" {
 			return nil, fmt.Errorf("org mongo list active: %s/%s version %s was stored without a digest: seed it again", doc.Org, doc.Stream, doc.Version)
 		}

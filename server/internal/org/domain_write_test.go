@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -171,7 +172,7 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Entities["lot"]["L1"]["client"] = "SU"
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
 		return d, nil
@@ -192,7 +193,7 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 
 func TestMemoryDomainStoreUpdateRejectsUndeclaredEntityChange(t *testing.T) {
 	s := NewMemoryDomainStore()
-	_, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		putKind(&d, "lot", EntityMap{"L9": {}})
 		return d, nil
 	})
@@ -401,6 +402,48 @@ func TestDeriveDomainWriteRefusesRestamping(t *testing.T) {
 			t.Fatalf("err = %v, want a reorder refused", err)
 		}
 	})
+}
+
+func TestDeriveDomainWriteOutcome(t *testing.T) {
+	closed := Closing{Instance: "T1", At: time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)}
+	outcome := Outcome{Key: "rejected", Reason: "wet", UserName: "Ada"}
+	other := Outcome{Key: "rejected", Reason: "dry", UserName: "Ada"}
+	for name, tc := range map[string]struct {
+		before, after JobInstance
+		want          string
+	}{
+		"with the closing":   {JobInstance{}, JobInstance{Closing: closed, Outcome: outcome}, ""},
+		"on open work":       {JobInstance{}, JobInstance{Outcome: outcome}, "outcome"},
+		"after the closing":  {JobInstance{Closing: closed}, JobInstance{Closing: closed, Outcome: outcome}, "outcome"},
+		"changed later":      {JobInstance{Closing: closed, Outcome: outcome}, JobInstance{Closing: closed, Outcome: other}, "outcome"},
+		"removed later":      {JobInstance{Closing: closed, Outcome: outcome}, JobInstance{Closing: closed}, "outcome"},
+		"without its key":    {JobInstance{}, JobInstance{Closing: closed, Outcome: Outcome{Reason: "wet"}}, "outcome"},
+		"without its reason": {JobInstance{}, JobInstance{Closing: closed, Outcome: Outcome{Key: "rejected"}}, "outcome"},
+		"left as it was":     {JobInstance{Closing: closed, Outcome: outcome}, JobInstance{Closing: closed, Outcome: outcome}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			before, after := EmptyDomain(), EmptyDomain()
+			before.JobInstances, after.JobInstances = []JobInstance{tc.before}, []JobInstance{tc.after}
+			write, err := deriveDomainWrite(before, after)
+			if tc.want != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := derivedWriteMustMatch(before, after, write); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	appended := EmptyDomain()
+	appended.JobInstances = []JobInstance{{JobID: "intake", ID: "T9", Outcome: outcome}}
+	if _, err := deriveDomainWrite(EmptyDomain(), appended); err == nil {
+		t.Fatal("a new Job instance with an outcome and no closing: want it refused")
+	}
 }
 
 func TestDeriveDomainWriteCarriesRefs(t *testing.T) {

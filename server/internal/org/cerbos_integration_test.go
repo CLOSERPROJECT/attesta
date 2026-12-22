@@ -12,15 +12,7 @@ import (
 )
 
 func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
-	cerbosURL := strings.TrimSpace(os.Getenv("CERBOS_URL"))
-	if cerbosURL == "" {
-		cerbosURL = "http://localhost:3592"
-	}
-	if !cerbosHealthy(cerbosURL) {
-		t.Skipf("skip: cerbos unavailable at %s", cerbosURL)
-	}
-
-	auth := NewCerbosAuthorizer(cerbosURL, http.DefaultClient, time.Now)
+	auth := integrationCerbos(t)
 	c, domains, _ := testTaskCommitter(t, auth)
 
 	allowOp := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
@@ -50,14 +42,41 @@ func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
 		Value:    truckArriveValue(),
 		Mint:     startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("logistic should be denied: %v", err)
 	}
 	if _, getErr := denyDomains.GetOpen(t.Context(), FeragameScope()); getErr == nil {
 		t.Fatal("domain should remain unset on deny")
 	}
 	_ = domains
+}
+
+// The unit tests run these rules against roleAuthorizer; here the real policy gives the same answers.
+func TestTaskRulesIntegrationCerbosPolicy(t *testing.T) {
+	auth := integrationCerbos(t)
+	testTaskRules(t, auth)
+	testTaskRulesOtherOrganization(t, auth)
+	testUploadRule(t, auth)
+	testCommitRoleRule(t, auth)
+}
+
+// integrationCerbos skips only where nobody named a Cerbos: with CERBOS_URL set, one that does not
+// answer fails.
+func integrationCerbos(t *testing.T) *CerbosAuthorizer {
+	t.Helper()
+	cerbosURL := strings.TrimSpace(os.Getenv("CERBOS_URL"))
+	named := cerbosURL != ""
+	if !named {
+		cerbosURL = "http://localhost:3592"
+	}
+	if !cerbosHealthy(cerbosURL) {
+		if named {
+			t.Fatalf("cerbos does not answer at %s", cerbosURL)
+		}
+		t.Skipf("skip: no cerbos at %s, and CERBOS_URL is not set", cerbosURL)
+	}
+	return NewCerbosAuthorizer(cerbosURL, http.DefaultClient, time.Now)
 }
 
 func cerbosHealthy(url string) bool {

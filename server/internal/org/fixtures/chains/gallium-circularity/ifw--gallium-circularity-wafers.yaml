@@ -15,6 +15,8 @@ stream:
     instance: {job: growthBatch, entity: growthBatch}
     steps:
         - job: growthBatch
+    outcomes:
+        rejected: {label: Rejected}
     measures:
         wafers: {label: Wafers produced, sum: growthBatch.waferCount, unit: none}
         releasedWafers: {label: Wafers released, sum: growthBatch.releasedWaferCount, unit: none}
@@ -39,6 +41,7 @@ domain:
                 - averageTtvUm
                 - dislocationDensityCm2
                 - acceptDisposition
+                - rejectionReason
                 - metrologyReport
                 - waferLotId
                 - releasedWaferCount
@@ -199,12 +202,16 @@ steps:
                       averageTtvUm: {type: number, minimum: 0, title: Average TTV (um)}
                       dislocationDensityCm2: {type: number, minimum: 0, title: Dislocation density (cm^-2)}
                       acceptDisposition: {type: string, title: Disposition}
+                      rejectionReason: {type: string, title: Rejection reason, description: Needed when the disposition is Reject. Rejecting ends this growth batch without a passport.}
                       metrologyReport: {type: string, format: file, title: Metrology report, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
                   acceptDisposition:
                       ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  rejectionReason:
+                      ui:components: {textWidget: textareaWidget}
                       ui:options: {layoutSpan: true}
                   metrologyReport:
                       ui:options: {layoutSpan: true}
@@ -219,7 +226,12 @@ steps:
                             averageTtvUm: $.averageTtvUm
                             dislocationDensityCm2: $.dislocationDensityCm2
                             acceptDisposition: $.acceptDisposition
+                            rejectionReason: $.rejectionReason
                             metrologyReport: $.metrologyReport
+                  close:
+                      outcome: rejected
+                      when: '$.acceptDisposition = "reject"'
+                      reason: rejectionReason
             - id: release
               roles: [projectmanager, chemicalprocesstechnologist, analyticalchemist]
               title: Wafer lot release for deposition

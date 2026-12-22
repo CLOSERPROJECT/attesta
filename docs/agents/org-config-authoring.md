@@ -7,7 +7,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 ## Rules
 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
-- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config; optional [`sort`](#domain-reads-readssort) orders the id list. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Schema fields with `ui:options.submit: false` (hidden bound peers for Ajv `$data`) are stripped the same way—do not mark continuation ids or other transform inputs. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
+- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config; optional [`sort`](#domain-reads-readssort) orders the id list. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Schema fields with `ui:options.submit: false` (hidden bound peers for Ajv `$data`) are stripped the same way—do not mark continuation ids or other transform inputs. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`; when a read gives no ids the form has no `enum`, and a Commit refuses any value for that property. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Chrome kinds:** a Task's `chrome` entry has one of three kinds: `readonly` (client-evaluated), `dataReport` and `measures` (both painted by the server into the form bundle). The DPP snapshot is the only other entry. An unknown `kind` fails Config load; it is never dropped silently.
 - **Field order:** a form lists fields in the order `schema.properties` lists them, including nested objects and array `items`; so do recap columns. Do not write `ui:options.order`: the parser fills it in. A property that a `dependencies` branch adds comes right after the property that reveals it, one that only `allOf` / `anyOf` / `oneOf` / `then` / `else` add comes after the schema's own, and chrome is placed with `before` / `after` (without either, at the end). Author `ui:options.order` only when the form must differ from the schema, and end it with `"*"` if it does not list every field, or the form fails to render.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
@@ -18,16 +18,26 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
 
+## What the server checks against the schema
+
+Every Commit (form, seed, demo) is checked against the same schema the form shows: catalog and read enums, one property for each row of `dynamicProperties`, file fields in their uploaded shape. The check uses the Domain as it is when the Commit arrives, before preparation, so a choice somebody else has used in the meantime is refused. It decides as the form's validator does (Ajv; `testdata/form_schema.json` holds both to it), and the refusal has code `schema` with one entry in `fields` for each error, up to a limit. When a read or catalog gives no choice at all, the form shows the field without a list and the Commit refuses any value sent for it. What follows for a Config:
+
+- **Defaults belong to the form.** The server fills in no `default`, so a seed or demo step writes every `required` value itself.
+- **`format` is not checked**, on either side: it picks the widget. Use `pattern` when the text must have a shape.
+- **`$data` works on `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`** only, as `1/peer` (levels up, then the path) or `/path` from the root. A missing peer means no bound; a peer that is there but is no number refuses every value.
+- **A peer with `submit: false` proves nothing.** The browser computes it and sends it. An API client can leave it out or make it up, so a rule that must hold also needs the `$error` of part B below.
+- **A schema the server cannot read is refused with the Config**: an unknown type, a `$ref` to another document (a `$ref` within the schema is fine, and keywords beside it apply too), a `pattern` that Go's regular expressions do not know (no look-ahead).
+
 ## Dynamic numeric bounds (A+B pattern)
 
 When a numeric input must stay above/below another Domain or draft value (not a static schema constant), author **both** layers in Config—no new platform keyword (`boundsFrom` / `validWhen` stay parked).
 
-**A — SPA Ajv `$data`.** Stamp a **hidden derived number** into the form, declare it on the schema, hide it with `ui:components` `*Field: hiddenField`, mark `ui:options.submit: false` so prep strips it from Facts (like chrome), and point the bound keyword at it:
+**A — schema `$data`.** Stamp a **hidden derived number** into the form, declare it on the schema, hide it with `ui:components` `*Field: hiddenField`, mark `ui:options.submit: false` so prep strips it from Facts (like chrome), and point the bound keyword at it:
 
 ```yaml
 derived:
   priorBinWeight:
-    expr: …   # number; use 0 when there is no peer (Ajv skips $data when the peer is absent)
+    expr: …   # number; use 0 when there is no peer (an absent peer means no bound)
 schema:
   properties:
     priorBinWeight: {type: number}
@@ -42,7 +52,7 @@ uiSchema:
       submit: false
 ```
 
-**B — Commit `$error`.** Mirror the same comparison in an `onSubmit` `bind` so API clients cannot bypass Ajv. Prefer `$error("…")` with plant copy; maps to HTTP 400 `prep` ([`jsonata-org.md`](jsonata-org.md)).
+**B — Commit `$error`.** Mirror the same comparison in an `onSubmit` `bind`, reading the Domain: the server checks `$data` too, but against the peer the client sent. Prefer `$error("…")` with plant copy; maps to HTTP 400 `config-rule` ([`jsonata-org.md`](jsonata-org.md)).
 
 **Authoring rules**
 
@@ -207,8 +217,9 @@ A gathered path is tagged with the input field that holds it on the subject or a
 - **Layout.** `chains/<chain>/<org>--<stream.key>.yaml`, one Org stream per file; the file stem equals the YAML `id`. `chains/orgs.yaml` is `orgs: [{slug, name}]` for every org that owns a file; `canonifySlug(name)` must equal `slug`. `demo.yaml` beside a chain's files is not a Config.
 - **Set lint.** Every `inputs.from` names an Org stream in the set that has a `dpp` block, and a given `kind` equals that stream's `dpp.subject.entity`. A literal `dpp.identity.gtin` has a valid GS1 check digit (the error names the right one) and is unique across the set. A role slug has one name and palette per org.
 - **GTIN blocks.** `09506000` + chain number (3 digits) + stream index in the chain (2 digits, from 01) + check digit.
+- **Versions.** A parsed file's Config version is a short digest of its content, so an edited file seeds as a new version and becomes the Active one. A stored version is never overwritten; older versions stay until the stream is deleted.
 - **Seed.** A stream that leaves the set is pruned (Config, Domain, Passports) only in orgs the set contains. `--replace` empties each stream's Domain and Passports per scope. The default seed creates each listed org with a demo org admin `<slug>@demo.attesta.test` (password = email) holding every role its Configs name.
-- **Demo script (`demo.yaml`).** Optional, beside a chain's files; an ordered list of Commits the seed replays through `TaskCommitter.Commit` (the HTTP entry point) as the org's demo user, so every check (input check, `min` at issue, `readyWhen`) applies and the chain shows a traced tree after seeding. Clock is fixed, one minute per step. A step names `org`, `stream`, `task` (`<jobId>/<taskId>`), optional `role` (default: every role of the org), `values` (the form submission), and one of `start: true` (mint a Job instance), `of: <stepId>` (the instance that step minted) or `instance: <id>`. In `values`, `{passportOf: <stepId>}` is that step's host-free Digital Link path and `{instanceOf: <stepId>}` its Job instance id. `{entityOf: <stepId>, kind: <entityKind>, nth: <n>}` is the id of the n-th (0-based, default 0) entity of that kind the step's Commit minted, in transform order; use it for ids the Config derives from the plant day or a counter, never spell them literally. It is also accepted as `instance:` to act on a minted child instance. A missing step or entity errors naming the step. `{passportFrom: "<org>/<stream>[/<kind>]"}` is the host-free Digital Link path of the newest Passport already issued by that source (`nth: <n>` picks the n-th newest, 0-based), so a demo can take inputs from another chain or from the Builtin Feragame stream (`feragame/pv-recovery/lot`); with no such Passport the error names the step, except in the seed, which logs a warning naming the demo and the source, skips that demo, and carries on. In a File field, `{file: "<name>"}` (a list field takes a list of them) makes the seed generate a small sample that says it is demo data, save it as an upload of the step's person, Task and field, and commit it; the extension picks the content (`pdf`, `png`, `jpg`, `zip`, `csv`, `json`, `txt`, `pem`, `jwt`) and must give a type the field accepts, any other extension is an error. Ids are local to one file; a failure names the file and step.
+- **Demo script (`demo.yaml`).** Optional, beside a chain's files; an ordered list of Commits the seed replays through `TaskCommitter.Commit` (the HTTP entry point) as the org's demo user, so a step is checked as a person's Commit is (role, form schema, input check, `min` at issue, `startsWhen`, `readyWhen`, a Task already done) and the chain shows a traced tree after seeding. The Feragame fixture's staged plant day is not a demo script: it skips `startsWhen`, `readyWhen` and "already done". Clock is fixed, one minute per step. A step names `org`, `stream`, `task` (`<jobId>/<taskId>`), optional `role`, the one the demo person holds in that step and the Submission records (default: the first role the Task lists; a role the Task does not allow stops the replay), `values` (the form submission), and one of `start: true` (mint a Job instance), `of: <stepId>` (the instance that step minted) or `instance: <id>`. In `values`, `{passportOf: <stepId>}` is that step's host-free Digital Link path and `{instanceOf: <stepId>}` its Job instance id. `{entityOf: <stepId>, kind: <entityKind>, nth: <n>}` is the id of the n-th (0-based, default 0) entity of that kind the step's Commit minted, in transform order; use it for ids the Config derives from the plant day or a counter, never spell them literally. It is also accepted as `instance:` to act on a minted child instance. A missing step or entity errors naming the step. `{passportFrom: "<org>/<stream>[/<kind>]"}` is the host-free Digital Link path of the newest Passport already issued by that source (`nth: <n>` picks the n-th newest, 0-based), so a demo can take inputs from another chain or from the Builtin Feragame stream (`feragame/pv-recovery/lot`); with no such Passport the error names the step, except in the seed, which logs a warning naming the demo and the source, skips that demo, and carries on. In a File field, `{file: "<name>"}` (a list field takes a list of them) makes the seed generate a small sample that says it is demo data, save it as an upload of the step's person, Task and field, and commit it; the extension picks the content (`pdf`, `png`, `jpg`, `zip`, `csv`, `json`, `txt`, `pem`, `jwt`) and must give a type the field accepts, any other extension is an error. Ids are local to one file; a failure names the file and step.
 - **Replay order and idempotence.** Demos replay in dependency order: a demo whose streams declare `inputs.from` a stream another demo writes runs after that demo; otherwise by file path; a cycle is an error. `SeedDemo` replays after the Feragame stage, so `feragame/pv-recovery/lot` Passports from the staged plant day exist (the Feragame-only scopes that wipe the Domain leave none, so a demo that references them is skipped there). A chain replays only when every stream its steps **write** has no Domain records and no Passports, so `--replace` or a new stack replays and a plain re-seed does not; streams it only references through `passportFrom` do not count. `TestEmbeddedChainDemos` replays every embedded demo in memory over a five-day Feragame plan and checks each chain's last step issued a Passport, so a skipped demo fails it: run it before committing a demo.
 
 ```yaml
@@ -241,7 +252,7 @@ reads:
 
 ## Roles catalog (`roles`)
 
-Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists and must align with this catalog when it is present. Gate slug list `OrgConfig.Roles` is derived from the authored block (order preserved) plus any task-only slugs.
+Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists. When a person holds more than one of them, the Commit must name the one they act in; the choices are offered in the Task's order ([ADR-0029](../adr/0029-what-a-submission-records.md)). When the block is present, a Config is refused if a Task has no `roles`, names a role that is not in the block, or if `roles` is not a list of non-empty strings. `OrgConfig.Roles` is the block's slugs in order; without a block it is derived from the Tasks.
 
 ```yaml
 roles:
@@ -272,7 +283,7 @@ stream:
       # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` when a Config is parsed and when it is stored — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance. `stream.outcomes` (optional) names the ways to [end work early](#ending-work-early-onsubmitclose).
 
 ### `stream.materials` (optional)
 
@@ -375,13 +386,62 @@ Top-level `qr.rules` (ordered) resolve Scan / cold `?entityId=` against the unfi
 
 ### Closing and the Open Domain
 
-Expressions, Commit gates, Worklist and the stream list bind the **Open Domain** only ([ADR-0020](../adr/0020-org-open-domain.md)). An Org stream instance **closes in the Commit that finishes it**: the same finished rule `/my` already uses (anchor Job instance finished, and every Job instance each `each` step selects finished). That Commit stamps the instance's Job instances, their Submissions, and every entity those Submissions **minted**. An entity the instance only patched is never stamped with that close. Records written outside every stream instance stay open; this ADR gives no way to close them. Closing is final—no reopen.
+Expressions, Commit gates, Worklist and the stream list bind the **Open Domain** only ([ADR-0020](../adr/0020-org-open-domain.md)). An Org stream instance **closes in the Commit that finishes it**, by the same finished rule `/my` already uses (anchor Job instance finished, and every Job instance each `each` step selects finished), or in a Commit that [ends it early](#ending-work-early-onsubmitclose). That Commit stamps the instance's Job instances, their Submissions, and every entity those Submissions **minted**. An entity the instance only patched is never stamped with that close. Records written outside every stream instance stay open; this ADR gives no way to close them. Closing is final—no reopen.
 
 Because `$domain` omits closed records, **counts and uniqueness over plant history undercount silently**. Do not encode running totals or “how many X ever” in expressions; numbered ids use [`number`](#entity-numbering-domainentitieskindnumber) ([ADR-0021](../adr/0021-org-entity-numbering.md)). Any other history rule needs a platform feature, not a Config expression.
 
 **`repeatable: false` and Job `startsWhen`** (including `all`) quantify over **open** Job instances only. A closed instance no longer blocks starting another of the same Job.
 
-Closing is checked only for the Commit's own instance, so Config must finish an instance through its own Tasks, and must not let the finished rule become true before the instance's work is over.
+Closing is checked only for the Commit's own instance, so Config must finish or end an instance through its own Tasks, and must not let the finished rule become true before the instance's work is over.
+
+### Ending work early (`onSubmit.close`)
+
+Use it when somebody decides that the work stops here and will never be finished, such as a rejected delivery. Name the outcomes under `stream`, and declare `close` on the Task where the decision is taken:
+
+```yaml
+stream:
+  outcomes:
+    rejected: {label: Rejected}
+# ...
+# a later Task of the anchor Job
+- id: decide
+  title: Accept or reject the delivery
+  roles: [inspector]
+  schema:
+    type: object
+    required: [decision]
+    properties:
+      decision: {type: string, title: Decision, enum: [accepted, rejected]}
+      rejectionReason: {type: string, title: "Reason (needed to reject; rejecting ends the work)"}
+  onSubmit:
+    transform:
+      - {op: patch, entity: delivery, id: $instance.id, set: {decision: $.decision}}
+    close:
+      outcome: rejected               # a key of stream.outcomes
+      when: '$.decision = "rejected"' # JSONata
+      reason: rejectionReason         # a field of this form
+```
+
+`when` is evaluated once, over the Domain after this Commit's transform. `$` is the submitted facts, and `$domain` and the transform's `as` names are bound as in the transform. On a first Task (the one that starts the instance) `$instance` is unbound: use `$` or an `as` name. An error in `when` refuses the Commit. When `when` holds and the reason is empty or only spaces, the Commit is refused with `reason-required` and the message is shown on that field. An ending Commit sends the person to the instance, whatever `onCommit` says. `onSubmit.http` still runs. What closing does is in [ADR-0020](../adr/0020-org-open-domain.md).
+
+Validation refuses:
+
+- a missing or empty `outcome`, `when` or `reason`, and any other key under `close`;
+- `close` on a Task outside `stream.instance.job`, or on a Task with `onSubmit.passport`;
+- an `outcome` that `stream.outcomes` does not declare, or a declared outcome without a `label`;
+- a `when` that does not parse or reads `$domain.submissions`;
+- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), uses `allOf`, `if` or `$ref`, is left out of the facts (chrome, `submit: false`), has a `default`, or is listed under `derived`;
+- `close` on a Task with `dynamicProperties`;
+- an unknown key under `onSubmit` (known: `transform`, `http`, `passport`, `close`), with or without `close`.
+
+How to use it:
+
+- **Only for a final decision.** A decision that can be taken again, such as "on hold" or "request changes", is not an outcome. Keep the work open and gate it with `readyWhen` / `doneWhen`.
+- **Evidence first.** A closed instance takes no uploads, so a Task that uploads evidence for the decision comes before the deciding Task.
+- **Say it on the form.** The reason field's `title` or `description` says that it is needed for this decision and that the work then ends. It is not `required` in the schema, because other decisions need no reason. `initialData` cannot fill it: the form leaves it empty, so that the person who closes the work says why.
+- **No guards downstream.** Later Tasks need no `readyWhen` against the rejected value.
+- **A second try is a new instance.** The id of the ended one is not used again.
+- **Keys are kept.** The stored value is the outcome key, and the label comes from the Active Config. A removed key is shown as it is.
 
 ### `openWhile` (entity kind)
 
@@ -517,5 +577,7 @@ Per Task, optional `onCommit` keys control **server-side** post-Commit routing (
 
 - **`navigation`:** `advance` keeps role-eligible auto-advance on the Job instance; `home` / `overview` force that destination (`overview` maps to **home** on the wire); `stay` parks on the submitted Task (download links; many-submit loops typically stay) and Commit ships deferred **Continue**. When Commit is **`mint.startingNew`** with authored `stay`, the wire first returns **`task`** + same-Task minted form bundle so the client lands on the real Job instance; subsequent `none`+`stay` Commits park ([ADR-0006](../adr/0006-org-operator-worklist-home.md)).
 - **`advanceTarget: false`:** never auto-advance to the next Task after this Commit. When nothing else is authored, land on **Worklist** home.
+
+A Commit that [ends the instance early](#ending-work-early-onsubmitclose) ignores both keys.
 
 The SPA follows Commit `navigation` only—it must not infer stay from links or invent navigate-from-stay to adopt a minted instance.

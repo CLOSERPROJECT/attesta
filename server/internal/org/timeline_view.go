@@ -18,6 +18,9 @@ type TimelineSubmissionDTO struct {
 	Timestamp      string `json:"timestamp,omitempty"`
 	TimestampHuman string `json:"timestampHuman,omitempty"`
 	UserID         string `json:"userId,omitempty"`
+	// Role is the one the person acted in, by slug; RoleName is what the Config calls it now.
+	Role     string `json:"role,omitempty"`
+	RoleName string `json:"roleName,omitempty"`
 }
 
 // TimelineRoleBadgeDTO is an allowed-role pill on a timeline substep (SPA chrome).
@@ -34,6 +37,7 @@ type TimelineSubstepDTO struct {
 	Status        string                  `json:"status"`
 	StatusLabel   string                  `json:"statusLabel,omitempty"`
 	OrgActionable bool                    `json:"orgActionable,omitempty"`
+	FormServed    bool                    `json:"formServed,omitempty"`
 	ForMyRole     bool                    `json:"forMyRole,omitempty"`
 	DoneByMe      bool                    `json:"doneByMe,omitempty"`
 	SubmitMany    bool                    `json:"submitMany,omitempty"`
@@ -65,6 +69,15 @@ type TimelineStepDTO struct {
 	Rows         []TimelineRowDTO     `json:"rows,omitempty"`
 }
 
+// TimelineOutcomeDTO is how somebody ended the instance before its work was finished.
+type TimelineOutcomeDTO struct {
+	Label   string `json:"label"`
+	Reason  string `json:"reason"`
+	By      string `json:"by"`
+	At      string `json:"at"`
+	AtHuman string `json:"atHuman"`
+}
+
 // TimelineView is GET /api/org/timeline for Boot (stream-only) or one stream instance.
 type TimelineView struct {
 	Mode     string            `json:"mode"`
@@ -74,6 +87,8 @@ type TimelineView struct {
 	Status   string            `json:"status"`
 	Steps    []TimelineStepDTO `json:"steps"`
 	Revision int64             `json:"revision"`
+	// Outcome is nil unless the instance was ended early.
+	Outcome *TimelineOutcomeDTO `json:"outcome,omitempty"`
 }
 
 // TimelineHrefPolicy builds Task hrefs for timeline enrichment.
@@ -151,6 +166,7 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 			}
 		}
 		steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
+		markServedForms(steps, cfg, domain, op, focus, timeline)
 		if focus.IsBootPreview() {
 			steps = forceTimelineStepsNonActionable(steps)
 		}
@@ -176,13 +192,50 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 	}
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
+	markServedForms(steps, cfg, domain, op, focus, timeline)
+	var outcome *TimelineOutcomeDTO
+	if anchor, ok := closedAnchor(cfg, domain, instanceID); ok {
+		dropUndoneHrefs(steps)
+		outcome = timelineOutcome(cfg, anchor)
+	}
 	return TimelineView{
+		Outcome:  outcome,
 		Mode:     TimelineModeInstance,
 		Stream:   streamKey,
 		Instance: instanceID,
 		Label:    label,
 		Status:   status,
 		Steps:    steps,
+	}
+}
+
+// markServedForms tells /app which Task forms it may ask for again. steps are those built
+// from timeline.
+func markServedForms(steps []TimelineStepDTO, cfg OrgConfig, domain Domain, op OperatorIdentity, focus TimelineFocus, timeline StreamTimeline) {
+	pageInstance, _ := focus.InstanceID()
+	board := func(streamInstanceID string) Worklist {
+		if streamInstanceID == pageInstance {
+			return timeline.board
+		}
+		return mountWorklist(cfg, domain, op, streamInstanceID)
+	}
+	mark := func(substeps []TimelineSubstepDTO, jobID, jobInstanceID string) {
+		for i := range substeps {
+			taskID := strings.TrimPrefix(substeps[i].SubstepID, jobID+".")
+			substeps[i].FormServed = taskFormServed(cfg, op, focus, board, jobID, taskID, jobInstanceID)
+		}
+	}
+	for i := range steps {
+		jobID := timeline.Steps[i].JobID
+		mark(steps[i].Substeps, jobID, pageInstance)
+		for _, row := range steps[i].Rows {
+			// A row not started yet has no Job instance to name.
+			jobInstanceID := ""
+			if orgJobInstanceExists(domain, jobID, row.ID) {
+				jobInstanceID = row.ID
+			}
+			mark(row.Substeps, jobID, jobInstanceID)
+		}
 	}
 }
 
@@ -198,6 +251,48 @@ func forceTimelineStepsNonActionable(steps []TimelineStepDTO) []TimelineStepDTO 
 		}
 	}
 	return steps
+}
+
+func closedAnchor(cfg OrgConfig, domain Domain, id string) (JobInstance, bool) {
+	if cfg.Stream == nil {
+		return JobInstance{}, false
+	}
+	for _, inst := range domain.JobInstances {
+		if inst.JobID == cfg.Stream.Instance.Job && inst.ID == id {
+			return inst, inst.Closing.Closed()
+		}
+	}
+	return JobInstance{}, false
+}
+
+func timelineOutcome(cfg OrgConfig, anchor JobInstance) *TimelineOutcomeDTO {
+	if anchor.Outcome.isZero() {
+		return nil
+	}
+	return &TimelineOutcomeDTO{
+		Label:   cfg.Stream.OutcomeLabel(anchor.Outcome.Key),
+		Reason:  anchor.Outcome.Reason,
+		By:      anchor.Outcome.UserName,
+		At:      rfc3339UTC(anchor.Closing.At),
+		AtHuman: humanReadableTimelineTime(anchor.Closing.At),
+	}
+}
+
+// dropUndoneHrefs: on a closed instance only a done Task has anything to open, its recap.
+func dropUndoneHrefs(steps []TimelineStepDTO) {
+	drop := func(substeps []TimelineSubstepDTO) {
+		for i := range substeps {
+			if substeps[i].Status != string(TaskStatusDone) {
+				substeps[i].Href = ""
+			}
+		}
+	}
+	for i := range steps {
+		drop(steps[i].Substeps)
+		for _, row := range steps[i].Rows {
+			drop(row.Substeps)
+		}
+	}
 }
 
 // BuildOrgTimelineSteps enriches a ProjectStreamTimeline with Href / submissions / flags.
@@ -319,7 +414,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			sub.Href = hrefs.SeededStartHref(jobID, task.ID, seedField, jobInstanceID)
 		default:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
-			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
+			sub.Submissions = OrgTimelineSubmissions(cfg, domain, jobID, jobInstanceID, task.ID)
 			sub.DoneByMe = task.State == TaskStatusDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
 		}
 		out = append(out, sub)
@@ -374,6 +469,14 @@ func roleBadgesForSlugs(cfg OrgConfig, slugs []string) []TimelineRoleBadgeDTO {
 	return out
 }
 
+// roleName is the slug itself for a role the Config no longer has.
+func roleName(cfg OrgConfig, slug string) string {
+	for _, badge := range roleBadgesForSlugs(cfg, []string{slug}) {
+		return badge.Label
+	}
+	return ""
+}
+
 func roleDefIndex(defs []RoleDef) map[string]RoleDef {
 	if len(defs) == 0 {
 		return nil
@@ -390,7 +493,7 @@ func roleDefIndex(defs []RoleDef) map[string]RoleDef {
 }
 
 // OrgTimelineSubmissions lists Domain submissions for a Task address (oldest first).
-func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionDTO {
+func OrgTimelineSubmissions(cfg OrgConfig, domain Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionDTO {
 	jobID = strings.TrimSpace(jobID)
 	jobInstanceID = strings.TrimSpace(jobInstanceID)
 	taskID = strings.TrimSpace(taskID)
@@ -411,6 +514,8 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 		view := TimelineSubmissionDTO{
 			Timestamp: strings.TrimSpace(s.Timestamp),
 			UserID:    strings.TrimSpace(s.UserID),
+			Role:      s.Role,
+			RoleName:  roleName(cfg, s.Role),
 		}
 		if view.Timestamp != "" {
 			if parsed, err := time.Parse(time.RFC3339Nano, view.Timestamp); err == nil {

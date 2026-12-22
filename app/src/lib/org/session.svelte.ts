@@ -1,11 +1,15 @@
 import { SvelteMap } from 'svelte/reactivity';
 
-import type {
-	CommitDomainPort,
-	CommitOutcome,
-	CommitRequest,
-	HttpLinkItem
+import {
+	type CommitDomainPort,
+	type CommitOutcome,
+	type CommitRequest,
+	type HttpLinkItem,
+	CommitDomainError
 } from './commit-port.js';
+import { failedEffectsNotice } from './failed-effects.js';
+import { isPageOutOfDate } from './refusal-text.js';
+import { orgToast } from './toast.svelte.js';
 import { createHttpCommitDomainPort } from './http-commit-port.js';
 import {
 	draftKey,
@@ -62,6 +66,8 @@ export type CommitObserver = {
 	started(): void;
 	/** Revision the Commit wrote, or null when it failed or the server sent none. */
 	settled(revision: number | null): void;
+	/** The refusal showed that the page is no longer true, whatever the revision says. */
+	outOfDate?(): void;
 };
 
 export class OrgSession {
@@ -85,9 +91,12 @@ export class OrgSession {
 	committing = $state(false);
 	error = $state.raw<string | null>(null);
 	commitError = $state.raw<string | null>(null);
+	/** Set with `commitError` when there is a code to word it by. */
+	commitRefusal = $state.raw<CommitDomainError | null>(null);
+	#commitForm = '';
+	#page = '';
 	/** Last Commit HttpPort links (FormPlan strip can wait for ticket 14). */
 	lastHttpLinks = $state.raw<HttpLinkItem[]>([]);
-	lastHttpErrors = $state.raw<string[]>([]);
 	drafts = $state.raw<Record<string, DraftEntry>>({});
 	/**
 	 * Seed captured for a Task path after URL strip (timeline soft-nav loses `?seed.*`).
@@ -367,6 +376,9 @@ export class OrgSession {
 		if (this.committing) return null;
 		this.committing = true;
 		this.commitError = null;
+		this.commitRefusal = null;
+		this.#commitForm = draftKey(req.taskPath, req.draftBagInstanceKey ?? req.jobInstanceId);
+		const page = this.#page;
 		let settledRevision: number | null = null;
 		for (const observer of this.#commitObservers) observer.started();
 		try {
@@ -391,7 +403,9 @@ export class OrgSession {
 				}
 			}
 			this.lastHttpLinks = committed.links ?? [];
-			this.lastHttpErrors = committed.httpErrors ?? [];
+			const notice = failedEffectsNotice(committed.failedEffects);
+			// Longer than other toasts: the page may move on while it is being read.
+			if (notice) orgToast.show(notice, 15_000);
 			this.clearDraft(req.taskPath, bagKey ?? req.jobInstanceId);
 			this.clearOpenSeed(req.taskPath);
 			return {
@@ -404,9 +418,15 @@ export class OrgSession {
 				...(committed.revision !== undefined ? { revision: committed.revision } : {})
 			};
 		} catch (err) {
-			this.commitError = err instanceof Error ? err.message : String(err);
+			const refusal = err instanceof CommitDomainError ? err : null;
+			if (page === this.#page) {
+				this.commitError = err instanceof Error ? err.message : String(err);
+				this.commitRefusal = refusal;
+			}
+			if (refusal && isPageOutOfDate(refusal.code, refusal.details)) {
+				for (const observer of this.#commitObservers) observer.outOfDate?.();
+			}
 			this.lastHttpLinks = [];
-			this.lastHttpErrors = [];
 			await this.refreshKeepDrafts();
 			return null;
 		} finally {
@@ -415,10 +435,24 @@ export class OrgSession {
 		}
 	};
 
+	/** A refusal belongs to the page it was made on: showing another one drops it. */
+	showPage = (page: string): void => {
+		if (page === this.#page) return;
+		this.#page = page;
+		this.commitError = null;
+		this.commitRefusal = null;
+	};
+
+	/** A refusal is about one form: it goes only when that form is no longer what was refused. */
+	clearCommitRefusal = (taskPath: string, jobInstanceId: string): void => {
+		if (this.#commitForm !== draftKey(taskPath, jobInstanceId)) return;
+		this.commitError = null;
+		this.commitRefusal = null;
+	};
+
 	/** Clear session leave-link state (stay → recap, or non-stay post-Commit navigate). */
 	clearLinksStay = (): void => {
 		this.lastHttpLinks = [];
-		this.lastHttpErrors = [];
 	};
 
 	#syncIdentityFromResult = (

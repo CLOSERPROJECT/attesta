@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -267,12 +268,16 @@ func (h *API) handleStreams(w http.ResponseWriter, r *http.Request) {
 	out := make([]StreamListItem, 0, len(keys))
 	for _, key := range keys {
 		scope := Scope{Org: org, Stream: key}
-		version, err := h.DomainLoader.Configs.ActiveVersion(r.Context(), scope)
-		if err != nil {
+		cfg, err := LoadActiveConfig(r.Context(), h.DomainLoader.Configs, scope)
+		if errors.Is(err, ErrNotFound) {
 			continue
 		}
-		cfg, err := h.DomainLoader.Configs.Get(r.Context(), scope, version)
-		if err != nil || cfg.Stream == nil {
+		if err != nil {
+			log.Printf("org: list streams: active config %s/%s: %v", org, key, err)
+			http.Error(w, "failed to list streams", http.StatusInternalServerError)
+			return
+		}
+		if cfg.Stream == nil {
 			continue
 		}
 		title := strings.TrimSpace(cfg.Stream.Title)
@@ -313,12 +318,12 @@ func (h *API) handleLoad(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	scope, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
+	scope, cfg, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
 	if !ok {
 		return
 	}
 
-	result, err := h.DomainLoader.LoadForStreamInstance(r.Context(), scope, op, instanceID)
+	result, err := h.DomainLoader.loadWithConfig(r.Context(), scope, op, cfg, instanceID)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "active config not found", http.StatusNotFound)
@@ -352,9 +357,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 	var bundle *TaskFormBundle
 	var err error
 	if focus.IsBootPreview() {
-		bundle, err = h.DomainLoader.LoadTaskBundleForBootPreview(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID, h.locale(r),
-		)
+		bundle, err = bootPreviewTaskBundle(cfg, op, jobID, taskID, h.locale(r))
 	} else {
 		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
 		if !liveOK {
@@ -426,9 +429,7 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 	var numbering map[string]int64
 	var err error
 	if focus.IsBootPreview() {
-		numbering, err = h.DomainLoader.PeekTaskFormNumberingForBootPreview(
-			r.Context(), scope, jobID, taskID, req.Draft,
-		)
+		numbering, err = NumberingForTaskDraft(cfg, EmptyDomain(), jobID, taskID, req.Draft, plantDay(cfg, time.Now()))
 	} else {
 		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
 		if !liveOK {
@@ -475,17 +476,13 @@ func (h *API) resolveTaskFormLiveStream(
 	focus TimelineFocus,
 	jobID, taskID, jobInstanceID string,
 ) (streamInstanceID string, ok bool) {
-	play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-	instanceID := ""
-	if id, ok := focus.InstanceID(); ok {
-		instanceID = id
-	}
-	if play {
-		return "", true
-	}
-	if instanceID == "" {
+	instanceID, ok := taskFormInstance(cfg, focus, jobID, taskID, jobInstanceID)
+	if !ok {
 		http.Error(w, "instance required", http.StatusBadRequest)
 		return "", false
+	}
+	if instanceID == "" {
+		return "", true
 	}
 	if _, ok := h.ensureStreamInstance(w, ctx, scope, cfg, instanceID); !ok {
 		return "", false
@@ -555,7 +552,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	scope, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
+	scope, cfg, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
 	if !ok {
 		return
 	}
@@ -575,7 +572,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list, err := h.DomainLoader.LoadTaskRecap(r.Context(), scope, instanceID, addr, page)
+	list, err := h.DomainLoader.taskRecap(r.Context(), scope, cfg, instanceID, addr, page)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "task recap not found", http.StatusNotFound)
@@ -613,24 +610,25 @@ func parseTaskRecapPage(q url.Values) (TaskRecapPage, bool) {
 }
 
 func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {
-	op, org, body, ok := h.preparePOSTAuth(w, r, "org commit not configured", h.TaskCommitter != nil)
+	op, org, body, ok := h.preparePOSTAuth(w, r, "org commit not configured", h.TaskCommitter != nil, writeRefusal)
 	if !ok {
 		return
 	}
 
 	var req CommitRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeRefusal(w, refuse(http.StatusBadRequest, CodeBadRequest, "invalid json"))
 		return
 	}
 
 	streamKey := strings.TrimSpace(r.URL.Query().Get("stream"))
 	if streamKey == "" {
-		http.Error(w, "stream required", http.StatusBadRequest)
+		writeRefusal(w, refuse(http.StatusBadRequest, CodeBadRequest, "stream required"))
 		return
 	}
-	scope, cfg, ok := h.resolveStreamScope(w, r.Context(), org, streamKey, h.TaskCommitter.Configs)
-	if !ok {
+	scope, cfg, refusal := streamScope(r.Context(), org, streamKey, h.TaskCommitter.Configs)
+	if refusal != nil {
+		writeRefusal(w, refusal)
 		return
 	}
 	ref, err := ParseTaskPath(strings.TrimSpace(req.TaskPath))
@@ -638,17 +636,18 @@ func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {
 	instanceID := strings.TrimSpace(r.URL.Query().Get("instance"))
 	if !play {
 		if instanceID == "" {
-			http.Error(w, "instance required", http.StatusBadRequest)
+			writeRefusal(w, refuse(http.StatusBadRequest, CodeBadRequest, "instance required"))
 			return
 		}
-		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
+		if _, refusal := h.streamInstance(r.Context(), scope, cfg, instanceID); refusal != nil {
+			writeRefusal(w, refusal)
 			return
 		}
 	}
 	req.StreamInstanceID = instanceID
 	req.Locale = h.locale(r)
 
-	result, err := h.TaskCommitter.Commit(r.Context(), scope, op, req)
+	result, err := h.TaskCommitter.commitUnder(r.Context(), scope, cfg, op, req)
 	if err != nil {
 		writeCommitError(w, err)
 		return
@@ -661,7 +660,7 @@ type qrResolveRequest struct {
 }
 
 func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
-	op, org, body, ok := h.preparePOSTAuth(w, r, "org qr-resolve not configured", h.DomainLoader != nil)
+	op, org, body, ok := h.preparePOSTAuth(w, r, "org qr-resolve not configured", h.DomainLoader != nil, writePlainRefusal)
 	if !ok {
 		return
 	}
@@ -687,7 +686,7 @@ func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	loaded, err := h.DomainLoader.Load(r.Context(), scope, op)
+	loaded, err := h.DomainLoader.loadWithConfig(r.Context(), scope, op, cfg, "")
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "active config not found", http.StatusNotFound)
@@ -716,13 +715,14 @@ func (h *API) preparePOSTAuth(
 	r *http.Request,
 	notConfigured string,
 	depOK bool,
+	answer func(http.ResponseWriter, *Refusal),
 ) (op OperatorIdentity, org string, body []byte, ok bool) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		answer(w, refuse(http.StatusMethodNotAllowed, CodeMethodNotAllowed, "method not allowed"))
 		return
 	}
 	if h.Gate == nil || !depOK {
-		http.Error(w, notConfigured, http.StatusInternalServerError)
+		answer(w, refuse(http.StatusInternalServerError, CodeNotConfigured, notConfigured))
 		return
 	}
 	op, gated := h.Gate(w, r)
@@ -731,11 +731,15 @@ func (h *API) preparePOSTAuth(
 	}
 	org = strings.TrimSpace(op.Org)
 	if org == "" {
-		http.Error(w, "organization required", http.StatusForbidden)
+		answer(w, refuse(http.StatusForbidden, CodeForbidden, "organization required"))
 		return
 	}
-	body, ok = readJSONBody(w, r)
-	return
+	body, refusal := jsonBody(w, r)
+	if refusal != nil {
+		answer(w, refusal)
+		return
+	}
+	return op, org, body, true
 }
 
 func writeCommitResult(w http.ResponseWriter, result CommitResult) {
@@ -811,23 +815,23 @@ func (h *API) requireStreamAndInstance(
 	org string,
 	configs ConfigStore,
 	requireInstance bool,
-) (Scope, string, bool) {
+) (Scope, OrgConfig, string, bool) {
 	streamKey := strings.TrimSpace(r.URL.Query().Get("stream"))
 	instanceID := strings.TrimSpace(r.URL.Query().Get("instance"))
 	if streamKey == "" || (requireInstance && instanceID == "") {
 		http.Error(w, "stream and instance required", http.StatusBadRequest)
-		return Scope{}, "", false
+		return Scope{}, OrgConfig{}, "", false
 	}
 	scope, cfg, ok := h.resolveStreamScope(w, r.Context(), org, streamKey, configs)
 	if !ok {
-		return Scope{}, "", false
+		return Scope{}, OrgConfig{}, "", false
 	}
 	if requireInstance {
 		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
-			return Scope{}, "", false
+			return Scope{}, OrgConfig{}, "", false
 		}
 	}
-	return scope, instanceID, true
+	return scope, cfg, instanceID, true
 }
 
 func (h *API) resolveStreamScope(
@@ -836,25 +840,34 @@ func (h *API) resolveStreamScope(
 	org, streamKey string,
 	configs ConfigStore,
 ) (Scope, OrgConfig, bool) {
-	if configs == nil {
-		http.Error(w, "org config store required", http.StatusInternalServerError)
-		return Scope{}, OrgConfig{}, false
-	}
-	scope, err := Scope{Org: org, Stream: streamKey}.Normalize()
-	if err != nil {
-		http.Error(w, "stream required", http.StatusBadRequest)
-		return Scope{}, OrgConfig{}, false
-	}
-	cfg, err := activeConfig(ctx, configs, scope)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "stream not found", http.StatusNotFound)
-			return Scope{}, OrgConfig{}, false
-		}
-		http.Error(w, "failed to resolve stream", http.StatusInternalServerError)
+	scope, cfg, refusal := streamScope(ctx, org, streamKey, configs)
+	if refusal != nil {
+		writePlainRefusal(w, refusal)
 		return Scope{}, OrgConfig{}, false
 	}
 	return scope, cfg, true
+}
+
+func streamScope(ctx context.Context, org, streamKey string, configs ConfigStore) (Scope, OrgConfig, *Refusal) {
+	fail := func(status int, code RefusalCode, message string) (Scope, OrgConfig, *Refusal) {
+		return Scope{}, OrgConfig{}, refuse(status, code, message)
+	}
+	if configs == nil {
+		return fail(http.StatusInternalServerError, CodeNotConfigured, "org config store required")
+	}
+	scope, err := Scope{Org: org, Stream: streamKey}.Normalize()
+	if err != nil {
+		return fail(http.StatusBadRequest, CodeBadRequest, "stream required")
+	}
+	cfg, err := LoadActiveConfig(ctx, configs, scope)
+	if errors.Is(err, ErrNotFound) {
+		return fail(http.StatusNotFound, CodeStreamNotFound, "stream not found")
+	}
+	if err != nil {
+		log.Printf("org: active config %s/%s: %v", scope.Org, scope.Stream, err)
+		return fail(http.StatusInternalServerError, CodeFailed, "failed to resolve stream")
+	}
+	return scope, cfg, nil
 }
 
 func streamPlayStart(cfg OrgConfig) *StreamPlayStart {
@@ -889,44 +902,40 @@ func (h *API) ensureStreamInstance(
 	cfg OrgConfig,
 	instanceID string,
 ) (Domain, bool) {
-	if h.DomainLoader == nil || h.DomainLoader.Domains == nil {
-		http.Error(w, "org domain store required", http.StatusInternalServerError)
-		return Domain{}, false
-	}
-	domain, err := ReadStreamInstanceDomain(ctx, h.DomainLoader.Domains, cfg, scope, instanceID)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "instance not found", http.StatusNotFound)
-			return Domain{}, false
-		}
-		http.Error(w, "failed to resolve instance", http.StatusInternalServerError)
+	domain, refusal := h.streamInstance(ctx, scope, cfg, instanceID)
+	if refusal != nil {
+		writePlainRefusal(w, refusal)
 		return Domain{}, false
 	}
 	return domain, true
 }
 
-func writeCommitError(w http.ResponseWriter, err error) {
-	var ce *CommitError
-	if errors.As(err, &ce) {
-		switch ce.Kind {
-		case "unauthorized":
-			http.Error(w, "forbidden", http.StatusForbidden)
-		case "unknown-target", "prep", "input", "file":
-			http.Error(w, ce.Message, http.StatusBadRequest)
-		case "forbidden":
-			http.Error(w, ce.Message, http.StatusForbidden)
-		case "mutate", "passport-exists", "conflict", "file-taken":
-			http.Error(w, ce.Message, http.StatusConflict)
-		default:
-			http.Error(w, "commit failed", http.StatusInternalServerError)
-		}
-		return
+func (h *API) streamInstance(ctx context.Context, scope Scope, cfg OrgConfig, instanceID string) (Domain, *Refusal) {
+	if h.DomainLoader == nil || h.DomainLoader.Domains == nil {
+		return Domain{}, refuse(http.StatusInternalServerError, CodeNotConfigured, "org domain store required")
 	}
+	domain, err := ReadStreamInstanceDomain(ctx, h.DomainLoader.Domains, cfg, scope, instanceID)
 	if errors.Is(err, ErrNotFound) {
-		http.Error(w, "active config not found", http.StatusNotFound)
-		return
+		return Domain{}, refuse(http.StatusNotFound, CodeInstanceNotFound, "instance not found")
 	}
-	http.Error(w, "failed to commit", http.StatusInternalServerError)
+	if err != nil {
+		log.Printf("org: stream instance %s/%s %q: %v", scope.Org, scope.Stream, instanceID, err)
+		return Domain{}, refuse(http.StatusInternalServerError, CodeFailed, "failed to resolve instance")
+	}
+	return domain, nil
+}
+
+func writeCommitError(w http.ResponseWriter, err error) {
+	var refusal *Refusal
+	switch {
+	case errors.As(err, &refusal):
+	case errors.Is(err, ErrNotFound):
+		refusal = refuse(http.StatusNotFound, CodeStreamNotFound, "active config not found")
+	default:
+		log.Printf("org: commit: %v", err)
+		refusal = refuse(http.StatusInternalServerError, CodeFailed, "failed to commit")
+	}
+	writeRefusal(w, refusal)
 }
 
 // parseSeedQuery collects ?seed.<field>= values for ProjectionSeedID

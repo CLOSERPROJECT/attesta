@@ -69,7 +69,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
-	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg)
+	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, nil)
 }
 
 func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {
@@ -387,5 +387,40 @@ func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
 	}
 	if !strings.Contains(stray, "stream-present-board") {
 		t.Fatal("Org page must carry stream-present-board")
+	}
+}
+
+func TestAdminOrgStreamPastInstancesShowsWorkEndedEarly(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	closedAt := time.Date(2026, 11, 1, 17, 30, 0, 0, time.UTC)
+	domain := org.EmptyDomain()
+	domain.JobInstances = append(domain.JobInstances, org.JobInstance{
+		JobID: "intake", ID: "T-01", Label: "T-01",
+		Closing: org.Closing{Instance: "T-01", At: closedAt},
+		Outcome: org.Outcome{Key: "rejected", Reason: "wet\ncardboard", UserName: "Olga B."},
+	})
+	if err := server.orgDomains.Put(t.Context(), org.FeragameScope(), domain); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=past-instances", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminStreamRoutes(rec, req)
+	body := rec.Body.String()
+	for _, want := range []string{
+		`data-stream-status="ended">rejected<`,
+		">wet\ncardboard<",
+		testCatalogT(t, "ended_by", "name", "Olga B."),
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page missing %q", want)
+		}
+	}
+	if strings.Contains(body, ">"+testCatalogT(t, "stream_past_instances_closed")+"<") || strings.Contains(body, `data-stream-status="done"`) {
+		t.Error("an ended instance must not look finished")
+	}
+	if t.Failed() {
+		t.Log(body)
 	}
 }

@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -337,14 +338,23 @@ func TestHandleStreamsEdges(t *testing.T) {
 		t.Fatalf("list boom = %d", rec.Code)
 	}
 
-	// Skip streams whose active version / get fails
-	rec = httptest.NewRecorder()
-	(&API{
-		DomainLoader: &DomainLoader{Configs: activeVersionErrStore{ConfigStore: configs, err: errors.New("skip")}},
-		Gate:         gateOK,
-	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/streams", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("skip active errors = %d", rec.Code)
+	// A stream with no Active Config is left out; a failing store is an error.
+	for _, tc := range []struct {
+		store      ConfigStore
+		code       int
+		emptyItems bool
+	}{
+		{activeVersionErrStore{ConfigStore: configs, err: ErrNotFound}, http.StatusOK, true},
+		{getConfigErrStore{ConfigStore: configs, err: ErrNotFound}, http.StatusOK, true},
+		{activeVersionErrStore{ConfigStore: configs, err: errors.New("active down")}, http.StatusInternalServerError, false},
+		{getConfigErrStore{ConfigStore: configs, err: errors.New("get down")}, http.StatusInternalServerError, false},
+	} {
+		rec = httptest.NewRecorder()
+		(&API{DomainLoader: &DomainLoader{Configs: tc.store}, Gate: gateOK}).
+			ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/streams", nil))
+		if rec.Code != tc.code || (tc.emptyItems && strings.TrimSpace(rec.Body.String()) != "[]") {
+			t.Fatalf("%#v = %d %q, want %d", tc.store, rec.Code, rec.Body.String(), tc.code)
+		}
 	}
 }
 
@@ -368,7 +378,7 @@ func TestOrgTimelineSubmissionsTimestampFormats(t *testing.T) {
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "not-a-time", UserID: "c"},
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "", UserID: "d"},
 	}
-	got := OrgTimelineSubmissions(domain, "intake", "T1", "arrive")
+	got := OrgTimelineSubmissions(OrgConfig{}, domain, "intake", "T1", "arrive")
 	if len(got) != 4 {
 		t.Fatalf("got %#v", got)
 	}
@@ -395,7 +405,7 @@ func TestRequireStreamAndMissingStreamQuery(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain?instance=T1", nil)
-	_, _, ok := h.requireStreamAndInstance(rec, req, "feragame", loader.Configs, true)
+	_, _, _, ok := h.requireStreamAndInstance(rec, req, "feragame", loader.Configs, true)
 	if ok || rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing stream = ok=%v code=%d", ok, rec.Code)
 	}
@@ -451,26 +461,23 @@ func TestBuildOrgTimelineMissingJobFallsBack(t *testing.T) {
 
 func TestWriteCommitErrorKinds(t *testing.T) {
 	cases := []struct {
-		err  error
-		code int
-		body string
+		err    error
+		status int
+		body   string
 	}{
-		{&CommitError{Kind: "unauthorized"}, http.StatusForbidden, "forbidden"},
-		{&CommitError{Kind: "unknown-target", Message: "bad target"}, http.StatusBadRequest, "bad target"},
-		{&CommitError{Kind: "prep", Message: "prep fail"}, http.StatusBadRequest, "prep fail"},
-		{&CommitError{Kind: "forbidden", Message: "nope"}, http.StatusForbidden, "nope"},
-		{&CommitError{Kind: "mutate", Message: "mut"}, http.StatusConflict, "mut"},
-		{&CommitError{Kind: "passport-exists", Message: "dup"}, http.StatusConflict, "dup"},
-		{&CommitError{Kind: "conflict", Message: "race"}, http.StatusConflict, "race"},
-		{&CommitError{Kind: "other", Message: "x"}, http.StatusInternalServerError, "commit failed"},
-		{ErrNotFound, http.StatusNotFound, "active config not found"},
-		{errors.New("plain"), http.StatusInternalServerError, "failed to commit"},
+		{refuse(http.StatusConflict, CodeClosed, "shut"), http.StatusConflict, `{"code":"closed","message":"shut"}`},
+		{fmt.Errorf("wrapped: %w", refusePassportExists()), http.StatusConflict, `{"code":"passport-exists","message":"passport already issued for subject"}`},
+		{ErrNotFound, http.StatusNotFound, `{"code":"stream-not-found","message":"active config not found"}`},
+		{errors.New("secret internals"), http.StatusInternalServerError, `{"code":"failed","message":"failed to commit"}`},
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()
 		writeCommitError(rec, tc.err)
-		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.body) {
-			t.Fatalf("%v → %d %q, want %d containing %q", tc.err, rec.Code, rec.Body.String(), tc.code, tc.body)
+		if rec.Code != tc.status || strings.TrimSpace(rec.Body.String()) != tc.body {
+			t.Fatalf("%v → %d %q, want %d %q", tc.err, rec.Code, rec.Body.String(), tc.status, tc.body)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("Content-Type = %q", got)
 		}
 	}
 }
@@ -510,25 +517,17 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		return adminOp(), true
 	}
 
-	// Load: requireStreamAndInstance OK, then ActiveVersion fails as ErrNotFound / boom
-	for _, tc := range []struct {
-		err  error
-		code int
-	}{
-		{ErrNotFound, http.StatusNotFound},
-		{errors.New("load boom"), http.StatusInternalServerError},
-	} {
-		rec := httptest.NewRecorder()
-		(&API{
-			DomainLoader: &DomainLoader{
-				Domains: loader.Domains,
-				Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: tc.err},
-			},
-			Gate: gateOK,
-		}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truck, nil))
-		if rec.Code != tc.code {
-			t.Fatalf("load second active %v = %d, want %d", tc.err, rec.Code, tc.code)
-		}
+	// Load reads the Active Config once: a store that fails a second read is never asked.
+	once := httptest.NewRecorder()
+	(&API{
+		DomainLoader: &DomainLoader{
+			Domains: loader.Domains,
+			Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: errors.New("load boom")},
+		},
+		Gate: gateOK,
+	}).ServeHTTP(once, httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truck, nil))
+	if once.Code != http.StatusOK {
+		t.Fatalf("load = %d", once.Code)
 	}
 
 	// Timeline: the one instance read fails
@@ -616,33 +615,33 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 	}
 }
 
-func TestWorklistAndPathAvailabilityEdges(t *testing.T) {
-	if got := EvaluatePathAvailability(OrgConfig{}, EmptyDomain(), TaskPathRef{JobID: "x", TaskID: "y"}, "T"); got.Done {
+func TestWorklistAndEligibilityEdges(t *testing.T) {
+	if got := gatesOf(OrgConfig{}, EmptyDomain(), "x", "y", "T"); got.Done {
 		t.Fatal("missing job")
 	}
 	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"j"}, Values: map[string]any{"j": "nope"}}}
-	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "t"}, "T").Done {
+	if gatesOf(cfg, EmptyDomain(), "j", "t", "T").Done {
 		t.Fatal("bad job")
 	}
 	cfg.Jobs.Values["j"] = Job{Tasks: []TaskConfig{{"id": "once"}, {"id": "many", "submit": "many", "doneWhen": "false"}}}
-	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "missing"}, "T").Done {
+	if gatesOf(cfg, EmptyDomain(), "j", "missing", "T").Done {
 		t.Fatal("missing task")
 	}
 	domain := EmptyDomain()
 	domain.Submissions = []Submission{{JobID: "j", TaskID: "once", JobInstanceID: "T"}}
-	if !EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: "j", TaskID: "once"}, "T").Done {
+	if !gatesOf(cfg, domain, "j", "once", "T").Done {
 		t.Fatal("once done")
 	}
-	if EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: "j", TaskID: "many"}, "T").Done {
+	if gatesOf(cfg, domain, "j", "many", "T").Done {
 		t.Fatal("many doneWhen false → not done")
 	}
-	if sequenceOkForPath(OrgConfig{}, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "once"}, "T") {
+	if sequenceOk(OrgConfig{}, EmptyDomain(), "j", "once", "T") {
 		t.Fatal("sequence missing job")
 	}
-	if sequenceOkForPath(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "nope"}, "T") {
+	if sequenceOk(cfg, EmptyDomain(), "j", "nope", "T") {
 		t.Fatal("sequence missing task")
 	}
-	if !startsWhenOk(cfg, Job{}, EmptyDomain()) {
+	if !startsWhenOk(cfg, newExprDomain(EmptyDomain(), nil, ""), Job{}) {
 		t.Fatal("nil startsWhen")
 	}
 
@@ -875,23 +874,23 @@ func TestMapApplyCommitErrorAndStreamDefaults(t *testing.T) {
 		t.Fatal("nil stream instances")
 	}
 
-	ce := &CommitError{Kind: "prep", Message: "x"}
+	ce := refuse(http.StatusBadRequest, CodeBadRequest, "x")
 	if got := mapApplyCommitError(ce); got != ce {
 		t.Fatalf("commit error passthrough = %#v", got)
 	}
 	if got := mapApplyCommitError(TransformError{Kind: "bad", Message: "m"}); got == nil {
 		t.Fatal("transform wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "prep" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeConfigError {
 		t.Fatalf("transform wrap = %#v", got)
 	}
 	if got := mapApplyCommitError(InstanceExprError{Kind: "type", Message: "boom"}); got == nil {
 		t.Fatal("instance wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "prep" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeConfigError {
 		t.Fatalf("instance wrap = %#v", got)
 	}
 	if got := mapApplyCommitError(MutateError{Kind: "missing-id", Entity: EntityType("lot"), ID: "L1"}); got == nil {
 		t.Fatal("mutate wrap")
-	} else if c, ok := got.(*CommitError); !ok || c.Kind != "mutate" {
+	} else if c, ok := got.(*Refusal); !ok || c.Code != CodeRecordMissing {
 		t.Fatalf("mutate wrap = %#v", got)
 	}
 	plain := errors.New("plain")
@@ -907,26 +906,18 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		return adminOp(), true
 	}
 
-	// qr-resolve: scope OK, then Load ActiveVersion ErrNotFound / boom
-	for _, tc := range []struct {
-		err  error
-		code int
-	}{
-		{ErrNotFound, http.StatusNotFound},
-		{errors.New("qr load boom"), http.StatusInternalServerError},
-	} {
-		rec := httptest.NewRecorder()
-		(&API{
-			DomainLoader: &DomainLoader{
-				Domains: loader.Domains,
-				Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: tc.err},
-			},
-			Gate: gateOK,
-		}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
-			strings.NewReader(`{"raw":"x"}`)))
-		if rec.Code != tc.code {
-			t.Fatalf("qr load %v = %d, want %d", tc.err, rec.Code, tc.code)
-		}
+	// qr-resolve reads the Active Config once.
+	once := httptest.NewRecorder()
+	(&API{
+		DomainLoader: &DomainLoader{
+			Domains: loader.Domains,
+			Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: errors.New("qr load boom")},
+		},
+		Gate: gateOK,
+	}).ServeHTTP(once, httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
+		strings.NewReader(`{"raw":"x"}`)))
+	if once.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("qr = %d", once.Code)
 	}
 
 	// task-recap: ensure OK, LoadTaskRecap Domains.Get boom → 500
@@ -1007,7 +998,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		JobID: "j", JobInstanceID: "i", TaskID: "t",
 		Timestamp: "not-a-time", UserID: "ada",
 	}}
-	subs := OrgTimelineSubmissions(domain, "j", "i", "t")
+	subs := OrgTimelineSubmissions(OrgConfig{}, domain, "j", "i", "t")
 	if len(subs) != 1 || subs[0].TimestampHuman != "not-a-time" {
 		t.Fatalf("raw timestamp = %#v", subs)
 	}
@@ -1032,7 +1023,6 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 				"items": map[string]any{"type": "string"},
 			},
 		}},
-		nil,
 	)
 	itemsUi, _ := ui["arr"].(map[string]any)["items"].(map[string]any)
 	if itemsUi == nil {

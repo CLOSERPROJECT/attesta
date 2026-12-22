@@ -32,6 +32,16 @@ describe('statusChrome', () => {
 	});
 });
 
+describe('ended instance', () => {
+	test('reads as an archive that still tells done from not done', () => {
+		expect(statusChrome('ended')).toEqual({
+			...statusChrome('done'),
+			nestStatusChips: true
+		});
+		expect(defaultShowAllForStatus('ended')).toBe(true);
+	});
+});
+
 describe('defaultShowAllForStatus', () => {
 	test('done defaults on; active / missing stay off', () => {
 		expect(defaultShowAllForStatus('done')).toBe(true);

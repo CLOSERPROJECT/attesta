@@ -121,8 +121,8 @@ func TestCommitRejectsWireNewSentinel(t *testing.T) {
 		Value:         truckArriveValue(),
 		Mint:          startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(ce.Message, "_new") {

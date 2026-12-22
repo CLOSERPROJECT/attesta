@@ -7,18 +7,22 @@
 	type Props = {
 		entry: Pick<TimelineFormEntry, 'stale' | 'refreshFailed' | 'unsubmittable'>;
 		draftDirty: boolean;
+		/** The work was closed: there is no newer form to load, and what was typed stays readable. */
+		closed?: boolean;
 		onAccept: () => void;
 	};
 
-	let { entry, draftDirty, onAccept }: Props = $props();
+	let { entry, draftDirty, closed = false, onAccept }: Props = $props();
 
 	const held = $derived(isHeldForm(entry));
 	const reason = $derived(
-		entry.unsubmittable
-			? m.embed_unsubmittable_notice()
-			: entry.refreshFailed
-				? m.embed_refresh_failed_notice()
-				: m.embed_stale_notice()
+		closed
+			? m.refusal_closed()
+			: entry.unsubmittable
+				? m.embed_unsubmittable_notice()
+				: entry.refreshFailed
+					? m.embed_refresh_failed_notice()
+					: m.embed_stale_notice()
 	);
 </script>
 
@@ -33,12 +37,12 @@
 	<span class={held ? 'min-w-0 flex-1 basis-60' : undefined} role="status">
 		{#if held}
 			{reason}
-			{#if draftDirty}
+			{#if draftDirty && !closed}
 				{m.embed_stale_discards()}
 			{/if}
 		{/if}
 	</span>
-	{#if held}
+	{#if held && !closed}
 		<Button
 			type="button"
 			variant="outline"

@@ -70,7 +70,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
-		http.NotFound(w, r)
+		failStageLookup(w, r, err, streamKey)
 		return
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
@@ -99,7 +99,7 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
-		http.NotFound(w, r)
+		failStageLookup(w, r, err, streamKey)
 		return
 	}
 	if s.orgDomains == nil {
@@ -125,7 +125,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		focus = org.TimelineBoot()
 	}
 	view := org.BuildOrgTimelineViewWith(orgCfg, domain, op, streamKey, focus, org.ReadOnlyTimelineHrefPolicy(streamKey, focus))
-	steps := timelineStepsFromDTO(view.Steps, view.Status == org.StreamInstanceDone)
+	steps := timelineStepsFromDTO(view.Steps, view.Status)
 
 	label := view.Label
 
@@ -143,6 +143,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		),
 		ProcessID:    instanceID,
 		InstanceName: label,
+		Outcome:      view.Outcome,
 		Timeline:     steps,
 	}
 }

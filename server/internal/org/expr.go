@@ -20,6 +20,16 @@ type exprError struct {
 	Message string
 }
 
+// configRuleError is what $error(text) in a Config expression fails with: text the author wrote
+// for the person, unlike an expression that breaks.
+type configRuleError struct{ text string }
+
+func (e configRuleError) Error() string { return "org: config rule: " + e.text }
+
+var configRuleFunc = map[string]jsonata.Extension{
+	"error": {Func: func(text string) (any, error) { return nil, configRuleError{text} }},
+}
+
 func (e exprError) Error() string {
 	return fmt.Sprintf("org: expr %s: %s", e.Kind, e.Message)
 }
@@ -84,8 +94,15 @@ func (p *parsedExpr) bind(bindings ExprBindings) (*jsonata.Expr, error) {
 	for name, v := range bindings {
 		vars[name] = v
 	}
+	_, throws := vars["error"]
+	delete(vars, "error")
 	if err := own.RegisterVars(vars); err != nil {
 		return nil, exprError{Kind: "compile", Message: err.Error()}
+	}
+	if throws {
+		if err := own.RegisterExts(configRuleFunc); err != nil {
+			return nil, exprError{Kind: "compile", Message: err.Error()}
+		}
 	}
 	return &own, nil
 }
@@ -132,6 +149,10 @@ func (c *compiledExpr) eval(input any) (any, error) {
 	if err != nil {
 		if errors.Is(err, jsonata.ErrUndefined) {
 			return nil, nil
+		}
+		var rule configRuleError
+		if errors.As(err, &rule) {
+			return nil, rule
 		}
 		return nil, exprError{Kind: "evaluate", Message: err.Error()}
 	}

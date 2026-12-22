@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -23,7 +24,7 @@ func filterFilledObjectRows(value map[string]any, rowSchema map[string]any) (map
 			if isEmptyScalar(cell) {
 				continue
 			}
-			return nil, fmt.Errorf("invalid row for %s", id)
+			return nil, refuseCell(id, "", "invalid row for "+id)
 		}
 		if objectRowUntouched(row, required) {
 			continue
@@ -64,7 +65,7 @@ func coerceObjectRow(row map[string]any, props map[string]any, required []string
 		}
 		if isEmptyScalar(raw) {
 			if _, need := req[key]; need {
-				return nil, fmt.Errorf("invalid %s for %s", key, id)
+				return nil, refuseCell(id, key, fmt.Sprintf("invalid %s for %s", key, id))
 			}
 			continue
 		}
@@ -76,7 +77,7 @@ func coerceObjectRow(row map[string]any, props map[string]any, required []string
 	}
 	for _, key := range required {
 		if _, ok := out[key]; !ok {
-			return nil, fmt.Errorf("invalid %s for %s", key, id)
+			return nil, refuseCell(id, key, fmt.Sprintf("invalid %s for %s", key, id))
 		}
 	}
 	return out, nil
@@ -86,65 +87,25 @@ func coerceSchemaValue(raw any, prop map[string]any, key, id string) (any, error
 	if enums := schemaStringEnum(prop); len(enums) > 0 {
 		s, ok := raw.(string)
 		if !ok || !stringInList(s, enums) {
-			return nil, fmt.Errorf("invalid %s for %s", key, id)
+			return nil, refuseCell(id, key, fmt.Sprintf("invalid %s for %s", key, id))
 		}
 		return s, nil
 	}
 	if schemaTypeIncludesNumber(prop["type"]) {
 		n, ok := floatFromAny(raw)
 		if !ok {
-			return nil, fmt.Errorf("invalid %s for %s", key, id)
+			return nil, refuseCell(id, key, fmt.Sprintf("invalid %s for %s", key, id))
 		}
 		return n, nil
 	}
 	if schemaTypeIncludesString(prop["type"]) {
 		s, ok := raw.(string)
 		if !ok || strings.TrimSpace(s) == "" {
-			return nil, fmt.Errorf("invalid %s for %s", key, id)
+			return nil, refuseCell(id, key, fmt.Sprintf("invalid %s for %s", key, id))
 		}
 		return s, nil
 	}
 	return raw, nil
-}
-
-func validateObjectRowFacts(facts map[string]any, rowIDs []string, rowSchema map[string]any) string {
-	if len(facts) == 0 {
-		return "nothing to submit — fill at least one row"
-	}
-	allowed := make(map[string]struct{}, len(rowIDs))
-	for _, id := range rowIDs {
-		allowed[id] = struct{}{}
-	}
-	props, _ := rowSchema["properties"].(map[string]any)
-	for id, raw := range facts {
-		if _, ok := allowed[id]; !ok {
-			return fmt.Sprintf("id not in rows: %s", id)
-		}
-		row, _ := raw.(map[string]any)
-		if row == nil {
-			continue
-		}
-		for key, val := range row {
-			prop, _ := props[key].(map[string]any)
-			if prop == nil {
-				continue
-			}
-			if n, ok := val.(float64); ok && numberViolatesBounds(n, prop) {
-				return fmt.Sprintf("%s must be > 0 for %s", key, id)
-			}
-		}
-	}
-	return ""
-}
-
-func numberViolatesBounds(v float64, prop map[string]any) bool {
-	if ex, ok := floatFromAny(prop["exclusiveMinimum"]); ok {
-		return !(v > ex)
-	}
-	if min, ok := floatFromAny(prop["minimum"]); ok {
-		return v < min
-	}
-	return false
 }
 
 func isEmptyScalar(cell any) bool {
@@ -186,7 +147,7 @@ func filterFilledCells(value map[string]any, cellSchema map[string]any) (map[str
 		}
 		s, ok := cell.(string)
 		if !ok || !stringInList(s, enums) {
-			return nil, fmt.Errorf("invalid cell for %s", id)
+			return nil, refuseCell(id, "", "invalid cell for "+id)
 		}
 		filled[id] = s
 	}
@@ -222,9 +183,9 @@ func anyOfObjectBranches(schema map[string]any) []map[string]any {
 	return out
 }
 
-func validateCellFacts(facts map[string]any, rowIDs []string) string {
+func validateRowIDs(facts map[string]any, rowIDs []string) *Refusal {
 	if len(facts) == 0 {
-		return "nothing to submit — fill at least one row"
+		return refuse(http.StatusBadRequest, CodeNothingToSubmit, "nothing to submit — fill at least one row")
 	}
 	allowed := make(map[string]struct{}, len(rowIDs))
 	for _, id := range rowIDs {
@@ -232,10 +193,10 @@ func validateCellFacts(facts map[string]any, rowIDs []string) string {
 	}
 	for id := range facts {
 		if _, ok := allowed[id]; !ok {
-			return fmt.Sprintf("id not in rows: %s", id)
+			return refuseUnknownRow(id)
 		}
 	}
-	return ""
+	return nil
 }
 
 func floatFromAny(v any) (float64, bool) {
@@ -256,6 +217,9 @@ func floatFromAny(v any) (float64, bool) {
 }
 
 func schemaStringList(raw any) []string {
+	if list, ok := raw.([]string); ok {
+		return list
+	}
 	arr, ok := raw.([]any)
 	if !ok {
 		return nil
@@ -325,4 +289,19 @@ func rowIDsForTask(ev *exprDomain, jobID string, task map[string]any, jobInstanc
 	}
 	label := jobInstanceLabel(ev.Domain, jobID, jobInstanceID)
 	return ev.resolveRead(read, jobInstanceID, label, stream)
+}
+
+func refuseCell(rowID, key, message string) *Refusal {
+	r := refuse(http.StatusBadRequest, CodeInvalidValue, message)
+	r.ID = rowID
+	if key != "" {
+		r.Field = []string{key}
+	}
+	return r
+}
+
+func refuseUnknownRow(id string) *Refusal {
+	r := refuse(http.StatusBadRequest, CodeUnknownRow, "id not in rows: "+id)
+	r.ID = id
+	return r
 }

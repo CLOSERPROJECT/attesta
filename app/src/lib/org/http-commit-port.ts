@@ -1,14 +1,15 @@
-import * as m from '#lib/paraglide/messages.js';
-
 import {
 	CommitDomainError,
 	type CommitDomainPort,
 	type CommitNavigation,
 	type CommitResult,
 	type ContinueNavigation,
-	type HttpLinkItem
+	type HttpLinkItem,
+	type RefusalDetails,
+	type SchemaRefusalField
 } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
+import { refusalText } from './refusal-text.js';
 import { streamScopeQuery } from './stream-scope.js';
 import { emptyWorklist, type TaskFormBundle, type Worklist } from './types.js';
 
@@ -78,21 +79,17 @@ function parseContinueNavigation(raw: unknown): ContinueNavigation | null {
 	return null;
 }
 
-/** Normalize Commit JSON so SPA always sees arrays for links / httpErrors. */
+/** Normalize Commit JSON so SPA always sees an array for links. */
 export function parseCommitResult(raw: unknown): CommitResult {
 	const body = raw as CommitResult;
 	const linksRaw = Array.isArray((raw as { links?: unknown })?.links)
 		? (raw as { links: unknown[] }).links
-		: [];
-	const errorsRaw = Array.isArray((raw as { httpErrors?: unknown })?.httpErrors)
-		? (raw as { httpErrors: unknown[] }).httpErrors
 		: [];
 	const links: HttpLinkItem[] = [];
 	for (const item of linksRaw) {
 		const parsed = parseHttpLinkItem(item);
 		if (parsed) links.push(parsed);
 	}
-	const httpErrors = errorsRaw.filter((e): e is string => typeof e === 'string');
 	const nextBundle = parseOptionalTaskFormBundle(
 		(raw as { nextTaskFormBundle?: unknown })?.nextTaskFormBundle
 	);
@@ -115,10 +112,65 @@ export function parseCommitResult(raw: unknown): CommitResult {
 		continueNavigation,
 		nextTaskFormBundle: nextBundle,
 		links,
-		httpErrors,
 		...(submissionId !== undefined ? { submissionId } : {}),
 		...(revision !== undefined ? { revision } : {})
 	};
+}
+
+const isObject = (raw: unknown): raw is Record<string, unknown> =>
+	raw !== null && typeof raw === 'object' && !Array.isArray(raw);
+
+const isPosition = (raw: unknown, from: number): raw is number =>
+	Number.isInteger(raw) && (raw as number) >= from;
+
+function parseSchemaField(raw: unknown): SchemaRefusalField | null {
+	if (!isObject(raw)) return null;
+	const { path, keyword, params } = raw;
+	if (typeof keyword !== 'string' || !Array.isArray(path)) return null;
+	if (!path.every((step) => typeof step === 'string' || isPosition(step, 0))) return null;
+	return { path, keyword, params: isObject(params) ? params : {} };
+}
+
+/** Keeps what places a refusal in the form only in the shape the form can follow. */
+function parseDetails({ fields, field, row, ...rest }: Record<string, unknown>): RefusalDetails {
+	const details = rest as RefusalDetails;
+	if (Array.isArray(fields)) {
+		details.fields = fields.map(parseSchemaField).filter((parsed) => parsed !== null);
+	}
+	if (Array.isArray(field) && field.every((name) => typeof name === 'string')) {
+		details.field = field;
+	}
+	if (Array.isArray(row) && row.every((n) => isPosition(n, 1))) details.row = row;
+	return details;
+}
+
+// The session gate and proxies answer in plain text.
+const CODE_BY_STATUS: Record<number, string> = {
+	401: 'signed-out',
+	403: 'forbidden',
+	413: 'request-too-large'
+};
+
+async function refusal(res: Response): Promise<CommitDomainError> {
+	const text = (await res.text().catch(() => '')).trim();
+	let body: Record<string, unknown> = {};
+	try {
+		const parsed: unknown = JSON.parse(text);
+		if (parsed !== null && typeof parsed === 'object') body = parsed as Record<string, unknown>;
+	} catch {
+		// Plain text.
+	}
+	const { code, message: _inEnglish, ...details } = body;
+	const known = typeof code === 'string';
+	return refused(
+		res.status,
+		known ? code : (CODE_BY_STATUS[res.status] ?? 'failed'),
+		known ? parseDetails(details) : {}
+	);
+}
+
+function refused(status: number, code: string, details: RefusalDetails = {}): CommitDomainError {
+	return new CommitDomainError(refusalText(code, details), status, code, details);
 }
 
 export function createHttpCommitDomainPort(
@@ -145,18 +197,18 @@ export function createHttpCommitDomainPort(
 					taskPath: req.taskPath,
 					jobInstanceId: req.jobInstanceId,
 					value: req.value,
-					mint: req.mint ?? { kind: 'none' }
+					mint: req.mint ?? { kind: 'none' },
+					role: req.role
 				})
+			}).catch(() => {
+				throw refused(0, 'connection');
 			});
-			if (!res.ok) {
-				const detail =
-					res.status === 413 ? m.commit_too_large() : (await res.text().catch(() => '')).trim();
-				throw new CommitDomainError(
-					detail || m.org_commit_failed({ status: res.status }),
-					res.status
-				);
-			}
-			return parseCommitResult(await res.json());
+			if (!res.ok) throw await refusal(res);
+			// Cut off here, the work is stored: only the person can find that out, by looking.
+			const body: unknown = await res.json().catch(() => {
+				throw refused(res.status, 'connection');
+			});
+			return parseCommitResult(body);
 		}
 	};
 }

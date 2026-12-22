@@ -252,11 +252,45 @@ func TestUploadNeedsAStore(t *testing.T) {
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "not-configured")
 }
 
+type uploadDownAuthorizer struct {
+	Authorizer
+	err error
+}
+
+func (a uploadDownAuthorizer) AllowUpload(context.Context, AuthorizeUpload) (bool, error) {
+	return false, a.err
+}
+
+func TestUploadSaysNothingOfWhatBrokeWhileChecking(t *testing.T) {
+	down := errors.New("mongo at 10.0.0.7 is down")
+	for name, breakIt := range map[string]func(*FileAccess){
+		"authorizer":   func(a *FileAccess) { a.Authorizer = uploadDownAuthorizer{a.Authorizer, down} },
+		"Domain store": func(a *FileAccess) { a.Domains = &errDomainStore{down} },
+		"Config store": func(a *FileAccess) { a.Configs = activeConfigDownStore{a.Configs, down} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newFileHarness(t)
+			path := uploadPath("inspect", h.open("J1"), "photo")
+			breakIt(h.access)
+			logged := captureLog(t)
+			rec := h.post(fileInspect, path, filePart{"a.png", "", pngHead})
+			wantRefusal(t, rec, http.StatusInternalServerError, "failed")
+			if strings.Contains(rec.Body.String(), "10.0.0.7") || strings.Contains(rec.Body.String(), "stored") {
+				t.Errorf("answer = %s", rec.Body)
+			}
+			if !strings.Contains(logged.String(), "10.0.0.7") {
+				t.Errorf("the log misses the error: %q", logged)
+			}
+			h.wantStored(0)
+		})
+	}
+}
+
 type failingFileStore struct{ FileStore }
 
 var errFileStoreDown = errors.New("file store down")
 
-func (failingFileStore) Save(context.Context, Upload, io.Reader, int64) (Upload, error) {
+func (failingFileStore) Save(context.Context, Upload, io.Reader, int64, AdmitUpload) (Upload, error) {
 	return Upload{}, errFileStoreDown
 }
 func (failingFileStore) Get(context.Context, string) (Upload, error) {

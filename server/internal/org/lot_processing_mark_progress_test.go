@@ -77,8 +77,8 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 			},
 		},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeSchema || ce.Fields[0].Params["additionalProperty"] != loadID+".2" {
 		t.Fatalf("unweighed markProgress err = %v", err)
 	}
 
@@ -93,7 +93,6 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 		t.Fatalf("unweighed pallet must not gain progress; got %#v", domain.Kind("pallet")[loadID+".1"])
 	}
 
-	_ = commitWeigh(t, c, loadID, loadID+".1", 11)
 	weighted := mustDomain(t, c)
 	rows := markProgressRowIDs(weighted, loadID)
 	if len(rows) != 1 || rows[0] != loadID+".1" {
@@ -128,8 +127,8 @@ func TestCommitMarkProgressRejectsEmptyBatch(t *testing.T) {
 		JobInstanceID: lotID,
 		Value:         map[string]any{"progress": map[string]any{}},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNothingToSubmit {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(ce.Message, "nothing to submit") {

@@ -3,7 +3,7 @@ package org
 import (
 	"errors"
 	"fmt"
-	"time"
+	"net/http"
 )
 
 // appliedCommit is the Domain outcome of applying one Task Commit
@@ -15,6 +15,8 @@ type appliedCommit struct {
 	TaskID        string
 	Facts         map[string]any
 	Bindings      ExprBindings
+	// Outcome is set by close when the Commit ended the instance early.
+	Outcome Outcome
 }
 
 func (a appliedCommit) submissionAddress() SubmissionAddress {
@@ -28,54 +30,41 @@ func (a appliedCommit) submissionAddress() SubmissionAddress {
 // applyConfigCommit is the apply-Task-Commit-to-Domain interface: sealed value +
 // Config/Domain context in → Domain + bindings + Job instance id out. Prep,
 // transform op parsing, mint.startingNew, and Mutate stay behind this seam;
-// callers see CommitError kinds, not TransformError / InstanceExprError / MutateError.
-func applyConfigCommit(
-	domain Domain,
-	cfg OrgConfig,
-	job Job,
-	task map[string]any,
-	ref TaskPathRef,
-	jobInstanceID, userID, userName string,
-	value map[string]any,
-	files []string,
-	transform any,
-	now time.Time,
-	mintKind MintKind,
-) (appliedCommit, error) {
-	jobID := ref.JobID
-	taskID := ref.TaskID
-	today := plantDay(cfg, now)
-
-	if mintKind == MintKindNone && !hasJobInstance(domain, jobID, jobInstanceID) {
-		// domain is the Open Domain: a Job instance missing from it is closed.
-		return appliedCommit{}, &CommitError{Kind: "conflict", Message: "job instance is closed"}
-	}
+// callers see Refusals, not TransformError / InstanceExprError / MutateError.
+// The caller has asked checkTaskInstance first.
+func applyConfigCommit(domain Domain, t taskCommit) (appliedCommit, error) {
+	cfg, task := t.cfg, t.task
+	jobID, taskID, jobInstanceID := t.act.Ref.JobID, t.act.Ref.TaskID, t.act.JobInstanceID
 
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
 	if needsRowProjection(task) {
-		ids, err := rowIDsForTask(newExprDomain(domain, cfg.Catalogs, today), jobID, task, jobInstanceID, stream)
+		ids, err := rowIDsForTask(t.on(domain), jobID, task, jobInstanceID, stream)
 		if err != nil {
-			return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
+			return appliedCommit{}, refuseExpr(err)
 		}
 		rowIDs = ids
 	}
 
-	prep, err := prepTaskSubmission(task, value, rowIDs, cfg.Catalogs)
+	prep, err := prepTaskSubmission(task, t.value, rowIDs, cfg.Catalogs)
 	if err != nil {
-		return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
+		var refusal *Refusal
+		if errors.As(err, &refusal) {
+			return appliedCommit{}, refusal
+		}
+		return appliedCommit{}, refuseExpr(err)
 	}
 
 	run, err := RunTransform(domain, RunTransformInput{
 		JobID:         jobID,
 		TaskID:        taskID,
 		JobInstanceID: jobInstanceID,
-		UserID:        userID,
+		UserID:        t.op.UserID,
 		Facts:         prep.Facts,
-		Transform:     transform,
+		Transform:     t.transform,
 		Entities:      cfg.Domain.Entities,
 		Catalogs:      cfg.Catalogs,
-		Today:         today,
+		Today:         t.today(),
 		Stream:        stream,
 	})
 	if err != nil {
@@ -83,30 +72,24 @@ func applyConfigCommit(
 	}
 
 	req := run.Request
-	req.Timestamp = now.Format(time.RFC3339Nano)
-	req.CreatedAt = now
-	req.UserID = userID
-	req.UserName = userName
-	req.Files = files
+	req.Timestamp = t.submissionID()
+	req.CreatedAt = t.at
+	req.UserID = t.op.UserID
+	req.UserName = t.userName()
+	req.Role = t.role
+	req.ConfigVersion = cfg.Version
+	req.Files = t.files
 
 	resultInstanceID := jobInstanceID
-	if mintKind == MintKindStartingNew {
-		ids := OrderedTaskIDs(job.Tasks)
-		if len(ids) == 0 || ids[0] != taskID {
-			return appliedCommit{}, &CommitError{
-				Kind:    "prep",
-				Message: "mint.startingNew requires the first Task in Job order",
-			}
-		}
-		id, label, err := EvaluateJobInstanceExprs(job, prep.Facts, run.Bindings)
+	if t.mint == MintKindStartingNew {
+		id, label, err := EvaluateJobInstanceExprs(t.job, prep.Facts, run.Bindings)
 		if err != nil {
 			return appliedCommit{}, mapApplyCommitError(err)
 		}
 		if hasJobInstance(domain, jobID, id) {
-			return appliedCommit{}, &CommitError{
-				Kind:    "prep",
-				Message: fmt.Sprintf("job instance %s/%s already exists", jobID, id),
-			}
+			refusal := refuse(http.StatusBadRequest, CodeAlreadyExists, fmt.Sprintf("job instance %s/%s already exists", jobID, id))
+			refusal.ID = id
+			return appliedCommit{}, refusal
 		}
 		req.NewJobInstance = &JobInstance{JobID: jobID, ID: id, Label: label}
 		req.JobInstanceID = id
@@ -114,10 +97,6 @@ func applyConfigCommit(
 	}
 
 	next, err := Mutate(domain, req)
-	if err != nil {
-		return appliedCommit{}, mapApplyCommitError(err)
-	}
-	next, err = closeAfterCommit(cfg, next, domain, jobID, resultInstanceID, now)
 	if err != nil {
 		return appliedCommit{}, mapApplyCommitError(err)
 	}
@@ -132,21 +111,25 @@ func applyConfigCommit(
 }
 
 func mapApplyCommitError(err error) error {
-	var ce *CommitError
-	if errors.As(err, &ce) {
-		return ce
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		return refusal
 	}
 	var te TransformError
-	if errors.As(err, &te) {
-		return &CommitError{Kind: "prep", Message: te.Error()}
-	}
 	var ie InstanceExprError
-	if errors.As(err, &ie) {
-		return &CommitError{Kind: "prep", Message: ie.Error()}
+	var rule configRuleError
+	if errors.As(err, &te) || errors.As(err, &ie) || errors.As(err, &rule) {
+		return refuseExpr(err)
 	}
 	var me MutateError
 	if errors.As(err, &me) {
-		return &CommitError{Kind: "mutate", Message: me.Error()}
+		code := CodeAlreadyExists
+		if me.Kind == "missing-id" {
+			code = CodeRecordMissing
+		}
+		r := refuse(http.StatusConflict, code, me.Error())
+		r.ID = me.ID
+		return r
 	}
 	return err
 }

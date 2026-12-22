@@ -115,8 +115,8 @@ func TestCommitHTTPUnconfiguredDoesNotRollbackDomain(t *testing.T) {
 	if len(result.Links) != 0 {
 		t.Fatalf("links = %#v", result.Links)
 	}
-	if len(result.HttpErrors) != 1 {
-		t.Fatalf("httpErrors = %#v", result.HttpErrors)
+	if len(result.FailedEffects) != 1 {
+		t.Fatalf("failedEffects = %#v", result.FailedEffects)
 	}
 	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
@@ -147,8 +147,8 @@ func TestCommitSidecarHttpPortSuccessLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.HttpErrors) != 0 {
-		t.Fatalf("httpErrors = %#v", result.HttpErrors)
+	if len(result.FailedEffects) != 0 {
+		t.Fatalf("failedEffects = %#v", result.FailedEffects)
 	}
 	if len(result.Links) != 1 {
 		t.Fatalf("links = %#v", result.Links)

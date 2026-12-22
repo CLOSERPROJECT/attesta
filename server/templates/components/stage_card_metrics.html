@@ -4,6 +4,7 @@
   {{ $instanceCount := index . "instanceCount" }}
   {{ $activeCount := index . "activeCount" }}
   {{ $allCompleted := index . "allCompleted" }}
+  {{ $anyEndedEarly := index . "anyEndedEarly" }}
   {{ $stepCount := index . "stepCount" }}
   {{ $roleCount := index . "roleCount" }}
   <div class="stage-card-metrics-row">
@@ -19,7 +20,7 @@
       </span>
       <span class="stream-metric">
         {{ template "icon-check-circle" $iconCtx }}
-        {{ t "public_marketing_metric_all_completed" }}
+        {{ if $anyEndedEarly }}{{ t "public_marketing_metric_all_closed" }}{{ else }}{{ t "public_marketing_metric_all_completed" }}{{ end }}
       </span>
     {{ else }}
       <span class="stream-metric">

@@ -13,7 +13,7 @@
 	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
-	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
+	import type { TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import HeldFormNotice from './held-form-notice.svelte';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
@@ -43,10 +43,13 @@
 		seed?: Record<string, string>;
 		/** Optional id for the embed body region (aria-controls). */
 		bodyId?: string;
+		closed?: boolean;
 		onOpenChange?: (open: boolean) => void;
 		onCommitted?: (outcome: CommitOutcome) => void;
 		onFocus?: () => void;
 		onAcceptStale?: () => Promise<void>;
+		/** The operator cleared the form: it has to reopen. */
+		onDiscard: () => void;
 	};
 
 	let {
@@ -62,10 +65,12 @@
 		previewLocked = false,
 		seed = {},
 		bodyId,
+		closed = false,
 		onOpenChange,
 		onCommitted,
 		onFocus,
-		onAcceptStale
+		onAcceptStale,
+		onDiscard
 	}: Props = $props();
 
 	/** The operator's form stays up, but the Task takes no Commit any more. */
@@ -177,7 +182,7 @@
 	function discardComposer() {
 		resetComposerDraft(address, draftAddr, {
 			clearDraft: orgSession.clearDraft,
-			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr, seed)
+			beginFreshDraft: onDiscard
 		});
 	}
 
@@ -222,7 +227,7 @@
 			{error}
 		</p>
 	{:else if entry?.status === 'ready' && bundle}
-		<HeldFormNotice {entry} {draftDirty} onAccept={acceptNewest} />
+		<HeldFormNotice {entry} {draftDirty} {closed} onAccept={acceptNewest} />
 		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
 		{#key taskFormOpeningKey(draftAddr, scopeKey)}
 			<TaskForm
@@ -307,7 +312,11 @@
 					</div>
 				{/if}
 			{:else if !composerVisible && !previewLocked}
-				<TimelineOnceRecap {address} data-testid="embed-once-recap" />
+				<TimelineOnceRecap
+					{address}
+					emptyText={closed ? m.recap_empty() : undefined}
+					data-testid="embed-once-recap"
+				/>
 			{:else}
 				<div
 					class="outline-none"

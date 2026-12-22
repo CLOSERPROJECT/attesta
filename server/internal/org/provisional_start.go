@@ -135,24 +135,15 @@ func (b seedBinding) offers(p ProvisionalStart, projectionSeed string) bool {
 	return b.bound() && strings.TrimSpace(p.Seed[b.field]) == projectionSeed
 }
 
-// readinessOnRow folds one Task's readyWhen with rowSeed bound as $instance.id
-// ("" reads it unbound); blockedReason is set only when the Task is not ready.
-func readinessOnRow(ev *exprDomain, tc TaskConfig, rowSeed string, stream *streamBinding) (taskReadiness, string) {
-	readiness := foldReadyWhen(ev, taskReady, tc, rowSeed, stream)
-	if readiness != taskNotReady {
-		return readiness, ""
-	}
-	return readiness, evaluateBlockedReason(ev, taskPayload(tc), rowSeed, stream)
-}
-
-// firstTaskOnRow is the Job's first Task before its Job instance exists. A Job
-// with no resolvable first Task is ready: nothing gates it.
-func (b seedBinding) firstTaskOnRow(ev *exprDomain, rowSeed string, stream *streamBinding) (taskReadiness, string) {
+// firstTaskOnRow is the Job's first Task before its Job instance exists, with rowSeed bound
+// as $instance.id ("" reads it unbound). A Job with no resolvable first Task is ready:
+// nothing gates it. blockedReason is set only when the Task is not ready.
+func (b seedBinding) firstTaskOnRow(ev *exprDomain, rowSeed string, stream *streamBinding) (ready bool, blockedReason string) {
 	_, tc, ok := firstTask(b.job)
-	if !ok {
-		return taskReady, ""
+	if !ok || readyWhenOk(ev, tc, rowSeed, stream) {
+		return true, ""
 	}
-	return readinessOnRow(ev, tc, rowSeed, stream)
+	return false, evaluateBlockedReason(ev, tc, rowSeed, stream)
 }
 
 func firstTask(job Job) (id string, tc TaskConfig, ok bool) {
@@ -202,8 +193,7 @@ func scanProvisionalRows(cfg OrgConfig, ev *exprDomain, jobID string, job Job, s
 			if hasJobInstance(ev.Domain, jobID, id) {
 				continue
 			}
-			readiness, _ := readinessOnRow(ev, s.first, id, stream)
-			s.rows = append(s.rows, provisionalRow{id: id, ready: readiness == taskReady})
+			s.rows = append(s.rows, provisionalRow{id: id, ready: readyWhenOk(ev, s.first, id, stream)})
 		}
 		break
 	}
@@ -221,8 +211,7 @@ func (s provisionalScan) anyReady() bool {
 		return false
 	}
 	if !s.onEach {
-		readiness, _ := readinessOnRow(s.ev, s.first, "", s.stream)
-		return readiness == taskReady
+		return readyWhenOk(s.ev, s.first, "", s.stream)
 	}
 	for _, r := range s.rows {
 		if r.ready {

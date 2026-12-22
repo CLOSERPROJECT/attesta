@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -83,6 +84,48 @@ func TestCerbosAuthorizerAllowCommitBuildsLivingCheck(t *testing.T) {
 	actions := captured["actions"].([]any)
 	if len(actions) != 1 || actions[0] != "commit" {
 		t.Fatalf("actions = %#v", actions)
+	}
+}
+
+func TestCerbosAuthorizerAllowUploadAsksItsOwnQuestion(t *testing.T) {
+	var request struct {
+		Principal struct{ Attr map[string]any }
+		Resource  struct {
+			Kind      string
+			Instances map[string]struct{ Attr map[string]any }
+		}
+		Actions []string
+	}
+	pdp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		_, _ = w.Write([]byte(`{"resourceInstances":{"intake/register":{"actions":{"upload":"EFFECT_ALLOW"}}}}`))
+	}))
+	defer pdp.Close()
+
+	allowed, err := NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now).AllowUpload(t.Context(), AuthorizeUpload{
+		Operator:     OperatorIdentity{UserID: "ada", Org: "operator-org", Roles: []string{"line"}},
+		Org:          "target-org",
+		Stream:       "pv-recovery",
+		Task:         TaskPathRef{JobID: "intake", TaskID: "register"},
+		RolesAllowed: []string{"administration"},
+	})
+	if err != nil || !allowed {
+		t.Fatalf("allowed = %v, %v", allowed, err)
+	}
+	if !reflect.DeepEqual(request.Actions, []string{"upload"}) || request.Resource.Kind != "task" {
+		t.Errorf("asked %q on %q", request.Actions, request.Resource.Kind)
+	}
+	if want := map[string]any{"orgSlug": "operator-org", "roleSlugs": []any{"line"}}; !reflect.DeepEqual(request.Principal.Attr, want) {
+		t.Errorf("principal = %v, want %v", request.Principal.Attr, want)
+	}
+	want := map[string]any{
+		"orgSlug": "target-org", "stream": "pv-recovery", "taskPath": "intake/register",
+		"jobId": "intake", "taskId": "register", "rolesAllowed": []any{"administration"},
+	}
+	if got := request.Resource.Instances["intake/register"].Attr; !reflect.DeepEqual(got, want) {
+		t.Errorf("resource = %v, want %v", got, want)
 	}
 }
 

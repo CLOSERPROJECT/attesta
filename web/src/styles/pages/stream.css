@@ -78,11 +78,22 @@
 
 .stream-past-instance-meta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   margin-inline-start: auto;
   font-size: var(--text-sm);
   color: var(--secondary-foreground);
+}
+
+.stream-past-instance-end {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
 }
 
 .stream-history-views {

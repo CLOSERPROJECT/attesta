@@ -32,11 +32,13 @@ export type FileUploadPort = {
 export class FileUploadError extends Error {
 	readonly code: string;
 	readonly maxBytes?: number;
+	readonly max?: number;
 
-	constructor(code: string, options: { message?: string; maxBytes?: number } = {}) {
+	constructor(code: string, options: { message?: string; maxBytes?: number; max?: number } = {}) {
 		super(options.message ?? code);
 		this.name = 'FileUploadError';
 		this.code = code;
 		this.maxBytes = options.maxBytes;
+		this.max = options.max;
 	}
 }

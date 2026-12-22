@@ -243,7 +243,7 @@ describe('OrgSession', () => {
 			load: { load: async () => sample },
 			commit: {
 				commit: async () => {
-					throw new CommitDomainError('forbidden', 403);
+					throw new CommitDomainError('forbidden', 403, 'forbidden');
 				}
 			},
 			hydrate: false
@@ -265,6 +265,78 @@ describe('OrgSession', () => {
 		expect(started).toHaveBeenCalledOnce();
 		expect(settled).toHaveBeenCalledOnce();
 		expect(settled).toHaveBeenLastCalledWith(null);
+	});
+
+	test.each([
+		['closed', 1],
+		['invalid-value', 0],
+		['role-choice-needed', 1],
+		['role-not-allowed', 1],
+		['schema', 0],
+		['schema', 1, [{ path: ['pallet'], keyword: 'enum', params: {} }]],
+		['schema', 1, [{ path: ['weights'], keyword: 'additionalProperties', params: {} }]],
+		['schema', 0, [{ path: ['weight'], keyword: 'minimum', params: {} }]]
+	])(
+		'a refusal (%s) tells observers whether the page is out of date',
+		async (code, times, fields?) => {
+			const outOfDate = vi.fn();
+			const session = new OrgSession({
+				load: { load: async () => sample },
+				commit: {
+					commit: async () => {
+						throw new CommitDomainError('refused', 409, code, { fields });
+					}
+				},
+				hydrate: false
+			});
+			session.setScope(hydrateScope);
+			session.observeCommits({ started: vi.fn(), settled: vi.fn(), outOfDate });
+
+			await session.commit({
+				stream: 'recycling',
+				instance: '261102-1',
+				taskPath: 'intake/register',
+				jobInstanceId: 'NIR-1',
+				value: {},
+				mint: { kind: 'none' }
+			});
+
+			expect(outOfDate).toHaveBeenCalledTimes(times);
+			expect(session.commitRefusal?.code).toBe(code);
+
+			session.clearCommitRefusal('intake/seal', 'NIR-1');
+			expect(session.commitRefusal).not.toBeNull();
+			session.clearCommitRefusal('intake/register', 'NIR-1');
+			expect(session.commitRefusal).toBeNull();
+			expect(session.commitError).toBeNull();
+		}
+	);
+
+	test('a refusal that arrives after the person left the page is not shown', async () => {
+		const session = new OrgSession({
+			load: { load: async () => sample },
+			commit: {
+				commit: async () => {
+					session.showPage('recycling|261102-2|instance');
+					throw new CommitDomainError('refused', 409, 'closed', {});
+				}
+			},
+			hydrate: false
+		});
+		session.setScope(hydrateScope);
+		session.showPage('recycling|261102-1|instance');
+
+		await session.commit({
+			stream: 'recycling',
+			instance: '261102-1',
+			taskPath: 'intake/register',
+			jobInstanceId: 'NIR-1',
+			value: {},
+			mint: { kind: 'none' }
+		});
+
+		expect(session.commitError).toBeNull();
+		expect(session.commitRefusal).toBeNull();
 	});
 
 	test('unsubscribing a commit observer stops further calls', async () => {
@@ -474,8 +546,7 @@ describe('OrgSession', () => {
 					url: 'https://example.test/01/09506000134352',
 					action: 'link' as const
 				}
-			],
-			httpErrors: ['warn']
+			]
 		}));
 		const session = new OrgSession({
 			load: { load: async () => sample },
@@ -492,7 +563,6 @@ describe('OrgSession', () => {
 			mint: { kind: 'none' }
 		});
 		expect(session.lastHttpLinks).toHaveLength(1);
-		expect(session.lastHttpErrors).toEqual(['warn']);
 
 		const stayCommit = vi.fn(async () => ({
 			org: 'feragame',
@@ -507,8 +577,7 @@ describe('OrgSession', () => {
 					url: 'https://example.test/01/09506000134352',
 					action: 'link' as const
 				}
-			],
-			httpErrors: ['warn']
+			]
 		}));
 		const staySession = new OrgSession({
 			load: { load: async () => sample },
@@ -529,7 +598,6 @@ describe('OrgSession', () => {
 		expect(staySession.lastHttpLinks).toHaveLength(1);
 		staySession.clearLinksStay();
 		expect(staySession.lastHttpLinks).toEqual([]);
-		expect(staySession.lastHttpErrors).toEqual([]);
 	});
 
 	test('commit denial keeps Draft and re-Loads Worklist', async () => {
@@ -548,7 +616,7 @@ describe('OrgSession', () => {
 		};
 		const load = vi.fn(async () => reloaded);
 		const commit = vi.fn(async () => {
-			throw new CommitDomainError('forbidden', 403);
+			throw new CommitDomainError('forbidden', 403, 'forbidden');
 		});
 		const session = new OrgSession({
 			load: { load },

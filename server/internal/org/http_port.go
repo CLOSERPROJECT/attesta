@@ -33,7 +33,7 @@ type HttpLinkItem struct {
 }
 
 // HttpPort runs config-declared HTTP after a successful Domain mutate.
-// Failures must not roll back Domain; the TaskCommitter collects errors on CommitResult.
+// Failures must not roll back Domain; CommitResult.FailedEffects names them.
 type HttpPort interface {
 	Request(ctx context.Context, req HttpRequest) (HttpPortResponse, error)
 }

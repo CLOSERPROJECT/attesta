@@ -25,6 +25,8 @@ stream:
         entity: treatmentCampaign
     steps:
         - job: campaign
+    outcomes:
+        nonConforming: {label: Non conforme}
     measures:
         ingresso: {label: In trattamento, sum: treatmentCampaign.totalInputWeightKg, unit: kg}
         output: {label: Output, sum: campaignOutput.weightKg, by: legalStatus, unit: kg, of: ingresso, rest: {label: Perdite e scostamento}}
@@ -555,7 +557,7 @@ steps:
                           type: string
                           title: Esito del bilancio
                           enum: [PASS, REVIEW_REQUIRED, FAIL]
-                      balanceNotes: {type: string, title: Motivazione di scostamenti e note}
+                      balanceNotes: {type: string, title: Motivazione di scostamenti e note, description: "Obbligatoria se l'esito è Non conforme. L'esito Non conforme chiude la campagna senza passaporto."}
               uiSchema:
                   balanceResult:
                       ui:components:
@@ -600,6 +602,10 @@ steps:
                             tolerancePct: $.tolerancePct
                             balanceResult: $.balanceResult
                             balanceNotes: $.balanceNotes
+                  close:
+                      outcome: nonConforming
+                      when: '$.balanceResult = "FAIL"'
+                      reason: balanceNotes
             # Campaign half of legacy 6.3; shipment documentation is attested per output batch downstream.
             - id: close
               roles: [responsabileambientale]
@@ -608,10 +614,6 @@ steps:
               doneWhen: $lookup($domain.treatmentCampaign, $instance.id).closureApproved = true
               readyWhen: >-
                 $lookup($domain.treatmentCampaign, $instance.id).balanceResult in ["PASS", "REVIEW_REQUIRED"]
-              blockedReason: >-
-                $lookup($domain.treatmentCampaign, $instance.id).balanceResult = "FAIL"
-                  ? 'Bilancio di massa non conforme'
-                  : ''
               schema:
                   type: object
                   required: [closureDate, allOutputsAccountedFor, closureApproved, responsiblePerson]

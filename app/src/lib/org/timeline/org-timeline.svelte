@@ -17,6 +17,7 @@
 	import { createHttpTimelinePort } from './http-timeline-port.js';
 	import { pageChromeAttrs } from './timeline-chrome.js';
 	import TimelineStep from './timeline-step.svelte';
+	import EndedNotice from './ended-notice.svelte';
 	import { navigateOrgTarget, orgMyStreamDashboardPath } from '../../router/navigate-target.js';
 	import { navigate } from '../../router/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -35,6 +36,9 @@
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
+	import { refusalText } from '../refusal-text.js';
+	import { timelineCards } from './timeline-held-cards.js';
+	import { timelineRoleBadgeLabel } from './timeline-role-badge-label.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { timelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import {
@@ -134,11 +138,26 @@
 			discard: (addr, seed) => {
 				const d = orgSession.draftAddress(addr, seed);
 				orgSession.clearDraft(d.taskPath, d.draftBagInstanceKey);
-			}
+			},
+			forgetRefusal: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.clearCommitRefusal(d.taskPath, d.draftBagInstanceKey);
+			},
+			showPage: orgSession.showPage
 		}
 	});
 
 	const view = $derived(session.view);
+	const commitError = $derived.by(() => {
+		const refused = orgSession.commitRefusal;
+		if (!refused) return orgSession.commitError;
+		const badges = [
+			...(orgSession.result?.roleBadges ?? []),
+			...(view ? timelineCards(view).flatMap((card) => card.sub.roleBadges ?? []) : [])
+		];
+		const names = new Map(badges.map((badge) => [badge.id, timelineRoleBadgeLabel(badge)]));
+		return refusalText(refused.code, refused.details, (slug) => names.get(slug) ?? slug);
+	});
 	const error = $derived(session.error);
 	const loading = $derived(session.loading);
 	const stream = $derived(route.stream);
@@ -249,6 +268,8 @@
 	}
 
 	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
+		// A Job instance of the anchor Job is the Stream instance, the one that can end.
+		session.ownCommit({ instance: outcome.jobInstanceId, revision: outcome.revision ?? 0 });
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
@@ -350,6 +371,7 @@
 		confirmRecapFor,
 		onCommitted,
 		acceptStale: (addr, seed) => session.acceptStale(addr, seed),
+		formDiscarded: (addr, seed) => session.formDiscarded(addr, seed),
 		get presentation() {
 			return presentation;
 		}
@@ -588,11 +610,11 @@
 				<span class="timeline-header-trail mr-0 shrink-0">
 					<span
 						class="status"
-						data-status="completed"
+						data-status={model.ended ? 'ended' : 'completed'}
 						data-testid="board-chrome-status"
-						aria-label={m.stream_status_done()}
+						aria-label={model.ended ? m.stream_status_ended() : m.stream_status_done()}
 					>
-						{m.stream_status_done()}
+						{model.ended ? m.stream_status_ended() : m.stream_status_done()}
 					</span>
 				</span>
 			{/if}
@@ -639,7 +661,13 @@
 		{/if}
 	</div>
 
-	{#if orgSession.commitError}
+	<EndedNotice
+		outcome={view?.outcome}
+		reveal={session.endedByOwnCommit}
+		class={chrome.toolbarContentInset ? 'mx-4 sm:mx-0' : undefined}
+	/>
+
+	{#if commitError}
 		<!-- It stands far above the button that was pressed, off a phone's screen. -->
 		<p
 			class="text-sm text-destructive"
@@ -647,7 +675,7 @@
 			role="alert"
 			{@attach (el) => scrollFormIntoView(el)}
 		>
-			{m.commit_denied()}: {orgSession.commitError}
+			{commitError}
 		</p>
 	{/if}
 
@@ -674,6 +702,7 @@
 							onFocus={() => setFocus(orphanFocus)}
 							onCommitted={(outcome) => onCommitted(orphanFocus, outcome)}
 							onAcceptStale={() => session.acceptStale(orphanFocus)}
+							onDiscard={() => session.formDiscarded(orphanFocus)}
 						/>
 					</section>
 				{/if}

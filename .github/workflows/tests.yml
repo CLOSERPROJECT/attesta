@@ -29,6 +29,9 @@ jobs:
       - name: 🎨 Web lint
         run: mise run web:lint
         shell: bash
+      - name: 🎭 Install the browser of the component tests
+        run: cd app && bun install && bunx playwright install --with-deps chromium
+        shell: bash
       - name: 🧩 App unit tests
         run: mise run app:test
         shell: bash
@@ -49,3 +52,17 @@ jobs:
         shell: bash
         env:
           MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
+      # Same image, policies and config as deployment/docker-compose.local.yaml.
+      - name: 🛂 Start Cerbos
+        run: |
+          docker run -d --name cerbos -p 3592:3592 -v "$PWD/cerbos/policies:/policies" -v "$PWD/cerbos/config:/config" ghcr.io/cerbos/cerbos:0.50.0 server --config=/config/config.yaml
+          for i in $(seq 1 30); do curl -fsS http://localhost:3592/_cerbos/health && exit 0; sleep 1; done
+          docker logs cerbos
+          exit 1
+        shell: bash
+      - name: 🛂 Go integration tests (Mongo and Cerbos)
+        run: cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test -tags=integration ./internal/org ./cmd/server
+        shell: bash
+        env:
+          MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
+          CERBOS_URL: http://localhost:3592

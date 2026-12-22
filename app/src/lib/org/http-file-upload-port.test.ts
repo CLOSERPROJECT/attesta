@@ -94,6 +94,12 @@ describe('http file upload port', () => {
 		expect(await refused()).toMatchObject({ code, maxBytes });
 	});
 
+	test('the number of files allowed comes along', async () => {
+		const { request, refused } = start();
+		request.answer(409, '{"code":"too-many-uploads","message":"no","max":100}');
+		expect(await refused()).toMatchObject({ code: 'too-many-uploads', max: 100 });
+	});
+
 	test('a dropped connection and a cancel both end the upload', async () => {
 		const dropped = start();
 		dropped.request.onerror?.();

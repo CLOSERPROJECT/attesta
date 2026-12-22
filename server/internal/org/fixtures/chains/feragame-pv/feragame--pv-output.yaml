@@ -18,6 +18,8 @@ stream:
         entity: outputBatch
     steps:
         - job: outputBatch
+    outcomes:
+        rejected: {label: Respinto}
     measures:
         netto: {label: Netto, sum: outputBatch.netKg, unit: kg}
         contributi: {label: Contributi campagne, sum: campaignContribution.contributionKg, unit: kg}
@@ -459,6 +461,56 @@ steps:
                             genealogyReviewer: $.reviewer
                             genealogyReviewedOn: $.reviewedOn
                             discrepancyNotes: $.discrepancyNotes
+            # Legacy 6.2.
+            - id: evidence
+              roles: [responsabilequalitaeconformita]
+              title: Collegare analisi e documenti di conformita
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $type($b.genealogyReviewedOn) = "string" and $not($type($b.evidenceRecordedOn) = "string")
+                  )
+              schema:
+                  type: object
+                  properties:
+                      laboratoryReports:
+                          type: array
+                          title: Rapporti di laboratorio
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      conformityDeclarations:
+                          type: array
+                          title: Dichiarazioni di conformita o End of Waste
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      productSpecifications:
+                          type: array
+                          title: Specifiche tecniche dei prodotti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      wasteClassificationDocuments:
+                          type: array
+                          title: Documenti di classificazione dei rifiuti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      authorizationExtracts:
+                          type: array
+                          title: Estratti autorizzativi applicabili
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      evidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  evidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            laboratoryReports: $.laboratoryReports
+                            conformityDeclarations: $.conformityDeclarations
+                            productSpecifications: $.productSpecifications
+                            wasteClassificationDocuments: $.wasteClassificationDocuments
+                            authorizationExtracts: $.authorizationExtracts
+                            evidenceNotes: $.evidenceNotes
+                            evidenceRecordedOn: $today
             # Legacy 6.1. Many so an on-hold batch can be qualified again later; done once released.
             - id: qualify
               roles: [responsabilequalitaeconformita]
@@ -469,7 +521,7 @@ steps:
                   (
                     $b := $lookup($domain.outputBatch, $instance.id);
                     $type($b.genealogyReviewedOn) = "string"
-                    and $not($b.releaseDecision = "released" or $b.releaseDecision = "rejected")
+                    and $not($b.releaseDecision = "released")
                   )
               recap:
                   entity: outputBatch
@@ -493,7 +545,7 @@ steps:
                           type: array
                           title: Riferimenti analisi e prove
                           items: {type: string, minLength: 1, title: Riferimento}
-                      notes: {type: string, title: Note}
+                      notes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza DPP: collega prima analisi e documenti."}
                   dependencies:
                       legalStatus:
                           oneOf:
@@ -567,56 +619,10 @@ steps:
                             intendedUse: $.intendedUse
                             productSpecificationReference: $.productSpecificationReference
                             conformityDeclarationReference: $.conformityDeclarationReference
-            # Legacy 6.2.
-            - id: evidence
-              roles: [responsabilequalitaeconformita]
-              title: Collegare analisi e documenti di conformita
-              readyWhen: >-
-                  (
-                    $b := $lookup($domain.outputBatch, $instance.id);
-                    $type($b.legalStatus) = "string" and $not($type($b.evidenceRecordedOn) = "string")
-                  )
-              schema:
-                  type: object
-                  properties:
-                      laboratoryReports:
-                          type: array
-                          title: Rapporti di laboratorio
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      conformityDeclarations:
-                          type: array
-                          title: Dichiarazioni di conformita o End of Waste
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      productSpecifications:
-                          type: array
-                          title: Specifiche tecniche dei prodotti
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      wasteClassificationDocuments:
-                          type: array
-                          title: Documenti di classificazione dei rifiuti
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      authorizationExtracts:
-                          type: array
-                          title: Estratti autorizzativi applicabili
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      evidenceNotes: {type: string, title: Note sulle evidenze}
-              uiSchema:
-                  evidenceNotes:
-                      ui:components:
-                          textWidget: textareaWidget
-              onSubmit:
-                  transform:
-                      - op: patch
-                        entity: outputBatch
-                        id: $instance.id
-                        set:
-                            laboratoryReports: $.laboratoryReports
-                            conformityDeclarations: $.conformityDeclarations
-                            productSpecifications: $.productSpecifications
-                            wasteClassificationDocuments: $.wasteClassificationDocuments
-                            authorizationExtracts: $.authorizationExtracts
-                            evidenceNotes: $.evidenceNotes
-                            evidenceRecordedOn: $today
+                  close:
+                      outcome: rejected
+                      when: '$.releaseDecision = "rejected"'
+                      reason: notes
             # Legacy 8.1, one candidate per output batch. Publication approval is the lock Commit.
             - id: candidate
               roles: [responsabilequalitaeconformita]

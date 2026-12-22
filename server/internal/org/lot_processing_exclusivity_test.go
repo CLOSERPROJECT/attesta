@@ -7,7 +7,7 @@ import (
 
 // readyWhenGateAuthorizer mirrors Cerbos living-commit gates without an HTTP PDP:
 // deny when sequenceOk or Task readyWhen is false.
-type readyWhenGateAuthorizer struct{}
+type readyWhenGateAuthorizer struct{ DenyAllAuthorizer }
 
 func (readyWhenGateAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, error) {
 	if !q.SequenceOk || !q.ReadyWhenOk {
@@ -107,8 +107,8 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeNotReady {
 		t.Fatalf("second lot first weigh while open lot must deny: %v", err)
 	}
 
@@ -159,8 +159,8 @@ func TestLineCannotStartLotProcessing(t *testing.T) {
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("line first weigh must deny: %v", err)
 	}
 }

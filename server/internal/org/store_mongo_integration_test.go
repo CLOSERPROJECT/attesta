@@ -61,14 +61,7 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 		t.Fatalf("submissions = %#v", got.Submissions)
 	}
 
-	cfg := OrgConfig{
-		ID:      "cfg-1",
-		Org:     org,
-		Version: "v1",
-		Roles:   []string{"administration"},
-		Jobs:    newOrderedObject(),
-	}
-	cfg.Jobs.Set("intake", map[string]any{"repeatable": true})
+	cfg := submitCardinalityConfig()
 	if err := configs.Put(ctx, Scope{Org: org, Stream: "main"}, "v1", cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +75,12 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 	if loaded.Version != "v1" || loaded.Org != org {
 		t.Fatalf("loaded = %#v", loaded)
 	}
-	intakeVal, ok := loaded.Jobs.Get("intake")
-	if !ok || len(loaded.Jobs.Keys) != 1 || loaded.Jobs.Keys[0] != "intake" {
+	sessionVal, ok := loaded.Jobs.Get("session")
+	if !ok || len(loaded.Jobs.Keys) != 1 || loaded.Jobs.Keys[0] != "session" {
 		t.Fatalf("jobs = %#v", loaded.Jobs)
 	}
-	if _, typed := intakeVal.(Job); !typed {
-		t.Fatalf("Get should normalize Job, got %T", intakeVal)
+	if _, typed := sessionVal.(Job); !typed {
+		t.Fatalf("Get should normalize Job, got %T", sessionVal)
 	}
 	active, err := configs.ActiveVersion(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
@@ -154,9 +147,9 @@ func TestMongoStoresSurviveReconnect(t *testing.T) {
 	if _, typed := intakeVal.(Job); !typed {
 		t.Fatalf("Get should normalize Job, got %T", intakeVal)
 	}
-	_, task, err := lookupTask(loaded, "intake", "register")
+	_, task, err := lookupLeafTask(loaded, TaskPathRef{JobID: "intake", TaskID: "register"})
 	if err != nil {
-		t.Fatalf("lookupTask after Mongo Get: %v", err)
+		t.Fatalf("lookupLeafTask after Mongo Get: %v", err)
 	}
 	if task == nil {
 		t.Fatal("register task nil")
@@ -189,7 +182,7 @@ func TestMongoSeedDemoWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active != DefaultFixtureVersion {
+	if active != fixtureVersion(t) {
 		t.Fatalf("active = %q", active)
 	}
 }
@@ -274,6 +267,165 @@ func TestMongoCommitConcurrentMintsDistinctIDs(t *testing.T) {
 	}
 }
 
+func TestMongoJobThatIsNotRepeatableStartsOnce(t *testing.T) {
+	testJobStartsOnceUnderConcurrentCommits(t, NewMongoDomainStore(livingTestMongoDB(t)))
+}
+
+func mongoParcelStores(t *testing.T) (DomainStore, DPPStore) {
+	db := livingTestMongoDB(t)
+	passports := NewMongoDPPStore(db)
+	if err := passports.EnsureIndexes(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return NewMongoDomainStore(db), passports
+}
+
+func TestMongoPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T) {
+	testPassportIsStoredWithTheDomainOrNotAtAll(t, mongoParcelStores)
+}
+
+func TestMongoOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
+	testOfTwoCommitsIssuingTogetherOneIsStored(t, mongoParcelStores)
+}
+
+// overtakenDPPStore lets another Commit store first, between a Commit's read of the Domain and its
+// first Passport lookup.
+type overtakenDPPStore struct {
+	DPPStore
+	overtake func()
+}
+
+func (s *overtakenDPPStore) Get(ctx context.Context, scope Scope, subjectID string) (DPPRecord, error) {
+	if overtake := s.overtake; overtake != nil {
+		s.overtake = nil
+		overtake()
+	}
+	return s.DPPStore.Get(ctx, scope, subjectID)
+}
+
+func TestMongoACommitDecidesOnOneStateOfDomainAndPassports(t *testing.T) {
+	h := newParcelHarnessOn(t, mongoParcelStores)
+	parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+	winner := *h.committer
+	overtaken := &overtakenDPPStore{DPPStore: h.passports}
+	overtaken.overtake = func() {
+		h.committer = &winner
+		if _, err := h.commit("lock", parcel); err != nil {
+			t.Errorf("the winning Commit: %v", err)
+		}
+	}
+	loser := winner
+	loser.DPPs = overtaken
+	h.committer = &loser
+	_, err := h.commit("lock", parcel)
+	wantCommitErr(t, err, CodeClosed, "")
+}
+
+// A read inside the transaction can fail the way a write does.
+func TestMongoUpdateRunsAgainWhenAReadInItLosesARace(t *testing.T) {
+	store := NewMongoDomainStore(livingTestMongoDB(t))
+	runs := 0
+	_, _, err := store.Update(t.Context(), parcelScope, func(_ context.Context, d Domain) (Domain, error) {
+		if runs++; runs == 1 {
+			return Domain{}, fmt.Errorf("lookup: %w", mongo.CommandError{Labels: []string{"TransientTransactionError"}})
+		}
+		return d, nil
+	})
+	if err != nil || runs != 2 {
+		t.Errorf("err = %v after %d runs, want stored on the second", err, runs)
+	}
+}
+
+func TestMongoTheCommitThatClosesIssuesItsPassport(t *testing.T) {
+	testTheCommitThatClosesIssuesItsPassport(t, mongoParcelStores)
+}
+
+func TestMongoDeclaredOutcomeClosesUnfinishedWork(t *testing.T) {
+	db := livingTestMongoDB(t)
+	store := NewMongoDomainStore(db)
+	testDeclaredOutcomeClosesUnfinishedWork(t, store)
+	for collection, want := range map[*mongo.Collection]int64{store.entities(): 0, store.submissions(): 0, store.jobInstances(): 1} {
+		stamped, err := collection.CountDocuments(t.Context(), bson.D{{Key: "outcome", Value: bson.D{{Key: "$exists", Value: true}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stamped != want {
+			t.Errorf("%s has %d records with an outcome, want %d", collection.Name(), stamped, want)
+		}
+	}
+}
+
+func TestMongoFirstTaskCanStartAndEndAnInstance(t *testing.T) {
+	testFirstTaskCanStartAndEndAnInstance(t, NewMongoDomainStore(livingTestMongoDB(t)))
+}
+
+func TestMongoAttemptThatLostLeavesNoPassport(t *testing.T) {
+	domains, passports := mongoParcelStores(t)
+	attempts := 0
+	_, revision, err := domains.Update(t.Context(), parcelScope, func(_ context.Context, d Domain) (Domain, error) {
+		return d, nil
+	}, func(ctx context.Context) error {
+		attempts++
+		if err := passports.Create(ctx, DPPRecord{Org: "acme", Stream: "parcels", SubjectID: "P1", GTIN: "1", Lot: "A", Serial: "S1"}); err != nil {
+			return err
+		}
+		if attempts == 1 {
+			return errDomainRetry
+		}
+		return nil
+	})
+	if err != nil || revision != 1 || attempts != 2 {
+		t.Fatalf("revision %d after %d attempts: %v", revision, attempts, err)
+	}
+	if _, err := passports.Get(t.Context(), parcelScope, "P1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The streams share no head, so only the Passport itself can stop the second one.
+func TestMongoStreamsIssuingOneIdentityTogetherStoreItOnce(t *testing.T) {
+	domains, passports := mongoParcelStores(t)
+	const n = 4
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			scope := Scope{Org: "acme", Stream: fmt.Sprintf("s%d", i)}
+			_, _, errs[i] = domains.Update(context.Background(), scope, func(_ context.Context, d Domain) (Domain, error) {
+				return d, nil
+			}, func(ctx context.Context) error {
+				return passports.Create(ctx, DPPRecord{Org: scope.Org, Stream: scope.Stream, SubjectID: "P", GTIN: "1", Lot: "A", Serial: "S1"})
+			})
+		})
+	}
+	wg.Wait()
+	stored := 0
+	for i, err := range errs {
+		scope := Scope{Org: "acme", Stream: fmt.Sprintf("s%d", i)}
+		revision, revErr := domains.Revision(t.Context(), scope)
+		if revErr != nil {
+			t.Fatal(revErr)
+		}
+		_, getErr := passports.Get(t.Context(), scope, "P")
+		switch {
+		case err == nil:
+			stored++
+			if revision != 1 || getErr != nil {
+				t.Errorf("%s stored: revision %d, passport %v", scope.Stream, revision, getErr)
+			}
+		case errors.Is(err, ErrDPPExists) || errors.Is(err, ErrDomainConflict):
+			if revision != 0 || !errors.Is(getErr, ErrNotFound) {
+				t.Errorf("%s refused: revision %d, passport %v", scope.Stream, revision, getErr)
+			}
+		default:
+			t.Errorf("%s: %v", scope.Stream, err)
+		}
+	}
+	if stored != 1 {
+		t.Errorf("%d stored, want 1", stored)
+	}
+}
+
 func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 	db := livingTestMongoDB(t)
 	ctx := t.Context()
@@ -284,7 +436,7 @@ func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := 0
-	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		calls++
 		if calls == 1 {
 			// Lands between this Update's read and its conditional write.
@@ -292,7 +444,7 @@ func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		return appendSubmission("a")(d)
+		return appendSubmission("a")(t.Context(), d)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -318,7 +470,7 @@ func TestMongoDomainUpdateConflictWhenRetriesExhausted(t *testing.T) {
 	if err := domains.Put(ctx, Scope{Org: org, Stream: "main"}, EmptyDomain()); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		if err := domains.Put(ctx, Scope{Org: org, Stream: "main"}, EmptyDomain()); err != nil {
 			t.Fatal(err)
 		}
@@ -431,11 +583,11 @@ func TestMongoListActiveSeesARewriteFromAnotherProcess(t *testing.T) {
 		t.Fatal("seeding the same Config again changed its digest")
 	}
 	cfg.Stream.Materials = []string{"glass"}
-	if err := seed.Put(ctx, FeragameScope(), cfg.Version, cfg); err != nil {
-		t.Fatal(err)
+	if err := seed.Put(ctx, FeragameScope(), cfg.Version, cfg); !errors.Is(err, ErrConfigVersionTaken) {
+		t.Fatalf("Put of other content = %v, want ErrConfigVersionTaken", err)
 	}
-	if digestOf() == first {
-		t.Fatal("a rewrite of the same version kept its digest")
+	if digestOf() != first {
+		t.Fatal("a refused Put changed the stored digest")
 	}
 }
 
@@ -534,16 +686,21 @@ func TestMongoStreamsOfOneOrgKeepSeparateDPPsAndLinks(t *testing.T) {
 
 func livingTestMongoDB(t *testing.T) *mongo.Database {
 	t.Helper()
+	// Only a missing Mongo that nobody named is a reason to skip.
+	unavailable := t.Skipf
+	if os.Getenv("MONGODB_URI") != "" {
+		unavailable = t.Fatalf
+	}
 	uri := mongoenv.URI()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
-		t.Skipf("skip mongo store test: connect: %v", err)
+		unavailable("mongo store test: connect: %v", err)
 	}
 	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("skip mongo store test: ping: %v", err)
+		unavailable("mongo store test: ping: %v", err)
 	}
 	dbName := "living_store_test"
 	if override := os.Getenv("MONGODB_DATABASE"); override != "" {

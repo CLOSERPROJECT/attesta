@@ -1,5 +1,7 @@
 package main
 
+import "github.com/CLOSERPROJECT/attesta/server/internal/org"
+
 type StageCardOrgView struct {
 	Name     string
 	Initials string
@@ -56,12 +58,14 @@ type StreamTaxonomyCatalogView struct {
 }
 
 type StageCardView struct {
-	Name              string
-	Description       string
-	Href              string // empty keeps a non-link article
-	InstanceCount     int
-	ActiveCount       int
-	AllCompleted      bool // true when there are instances and none is active
+	Name          string
+	Description   string
+	Href          string // empty keeps a non-link article
+	InstanceCount int
+	ActiveCount   int
+	AllCompleted  bool // true when there are instances and none is active
+	// AnyEndedEarly is only set with AllCompleted: the two chips it picks between.
+	AnyEndedEarly     bool
 	StepCount         int
 	RoleCount         int
 	OrganizationCount int
@@ -250,6 +254,8 @@ type StreamPastInstanceRowView struct {
 	DetailHref  string
 	ClosedAt    string
 	ClosedAtISO string
+	// Outcome is nil unless the instance was ended early.
+	Outcome *org.TimelineOutcomeDTO
 }
 
 // StepSummaryView is the view model for templates/components/stream_step_summary.html.
@@ -264,6 +270,7 @@ type TimelineSubmissionView struct {
 	Timestamp      string
 	TimestampHuman string
 	UserID         string
+	RoleName       string
 }
 
 // TimelineSubstep is one row in the stream timeline accordion.
@@ -273,6 +280,8 @@ type TimelineSubstep struct {
 	Status        string // an Org Task status (ADR-0018)
 	BlockedReason string
 	Submissions   []TimelineSubmissionView
+	// NotDone marks a Task of an instance ended early that nobody will do any more.
+	NotDone bool
 }
 
 type TimelineStep struct {

@@ -209,8 +209,8 @@ func TestCommitRejectsWhenAuthorizerDenies(t *testing.T) {
 		Value:    truckArriveValue(),
 		Mint:     startingNewMint(),
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeRoleNotAllowed {
 		t.Fatalf("err = %v", err)
 	}
 	_, getErr := domains.GetOpen(t.Context(), FeragameScope())
@@ -226,8 +226,8 @@ func TestCommitRejectsUnsupportedPath(t *testing.T) {
 		JobInstanceID: "261029-1",
 		Value:         map[string]any{},
 	})
-	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unknown-target" {
+	var ce *Refusal
+	if err == nil || !asRefusal(err, &ce) || ce.Code != CodeTaskNotFound {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -256,10 +256,10 @@ func TestCommitRegisterReadyWhenAfterArrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sequenceOkForCommit(cfg, domain, "intake", "register", truckID) {
+	if !sequenceOk(cfg, domain, "intake", "register", truckID) {
 		t.Fatal("register sequenceOk after arrive (Done/startsWhen only)")
 	}
-	if !sequenceOkForCommit(cfg, domain, "intake", "weightCheck", truckID) {
+	if !sequenceOk(cfg, domain, "intake", "weightCheck", truckID) {
 		t.Fatal("weightCheck sequenceOk after arrive (Unlock removed; readyWhen separate)")
 	}
 	wl := projectWorklistUnfiltered(cfg, domain, OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}})
@@ -361,11 +361,11 @@ func TestHandleCommitRejectsWhenGateDenies(t *testing.T) {
 	}
 }
 
-func asCommitError(err error, dest **CommitError) bool {
+func asRefusal(err error, dest **Refusal) bool {
 	if err == nil {
 		return false
 	}
-	ce, ok := err.(*CommitError)
+	ce, ok := err.(*Refusal)
 	if !ok {
 		return false
 	}
@@ -451,7 +451,6 @@ func TestCommitNumbersContainersAcrossLots(t *testing.T) {
 		}
 	}
 	_ = plantCommitFirstWeigh(t, c, lot2)
-	_ = plantCommitWeigh(t, c, lot2, lot2+".1", 11)
 	_ = plantCommitWeigh(t, c, lot2, lot2+".2", 22)
 	second := commitContainerReg(t, c, lot2, containerRegValue("plastica", 20.0))
 	if _, ok := second.Domain.Kind("container")["C-2"]; !ok || len(second.Domain.Kind("container")) != 2 {
@@ -472,7 +471,10 @@ func TestCommitFailureAfterNumberedMintConsumesNoNumber(t *testing.T) {
 	})
 
 	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
-	if err := c.Configs.Put(t.Context(), FeragameScope(), DefaultFixtureVersion, cfg); err != nil {
+	if err := c.Configs.Put(t.Context(), FeragameScope(), "edited", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Configs.SetActiveVersion(t.Context(), FeragameScope(), "edited"); err != nil {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{

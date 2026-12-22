@@ -54,11 +54,8 @@ func TestOrderedObjectJSONRoundTripAndErrors(t *testing.T) {
 }
 
 func TestErrorStringsAndMarkerMethods(t *testing.T) {
-	if (&CommitError{Kind: "prep"}).Error() != "org: prep" {
-		t.Fatal("CommitError empty message")
-	}
-	if !strings.Contains((&CommitError{Kind: "prep", Message: "x"}).Error(), "prep: x") {
-		t.Fatal("CommitError with message")
+	if got := refuse(http.StatusBadRequest, CodeBadRequest, "x").Error(); got != "org: bad-request: x" {
+		t.Fatalf("Refusal = %q", got)
 	}
 	if (MutateError{Kind: "missing-id", Entity: EntityType("lot"), ID: "L1"}).Error() == "" {
 		t.Fatal("MutateError")
@@ -209,10 +206,14 @@ func TestParseTaskPathAndStartsWhenAll(t *testing.T) {
 	}
 
 	job := Job{Repeatable: false, StartsWhen: gate}
-	if CanStartJob(job, "intake", nil, instances, eligible) {
+	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"intake"}, Values: map[string]any{
+		"intake": Job{Tasks: []TaskConfig{{"id": "palletWeight"}}},
+	}}}
+	started := newExprDomain(Domain{JobInstances: instances, Submissions: subs}, nil, "")
+	if EvaluateJobStart(cfg, started, "intake", job, nil) {
 		t.Fatal("non-repeatable with existing instances")
 	}
-	if !CanStartJob(Job{Repeatable: true, StartsWhen: gate}, "intake", subs, instances, eligible) {
+	if !EvaluateJobStart(cfg, started, "intake", Job{Repeatable: true, StartsWhen: gate}, nil) {
 		t.Fatal("repeatable can start when gate ok")
 	}
 }
@@ -538,20 +539,6 @@ func TestHandlerHTTPErrorPaths(t *testing.T) {
 		t.Fatalf("prep/forbidden path = %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	writeCommitError(httptest.NewRecorder(), &CommitError{Kind: "mutate", Message: "dup"})
-	writeCommitError(httptest.NewRecorder(), &CommitError{Kind: "forbidden", Message: "no"})
-	writeCommitError(httptest.NewRecorder(), &CommitError{Kind: "other", Message: "x"})
-	writeCommitError(httptest.NewRecorder(), ErrNotFound)
-	writeCommitError(httptest.NewRecorder(), errors.New("boom"))
-
-	rec = httptest.NewRecorder()
-	writeCommitError(rec, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"})
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("passport-exists = %d, want 409", rec.Code)
-	}
-	if body := strings.TrimSpace(rec.Body.String()); body != "passport already issued for subject" {
-		t.Fatalf("passport-exists body = %q", body)
-	}
 }
 
 func TestCommitterValidationBranches(t *testing.T) {
@@ -559,8 +546,8 @@ func TestCommitterValidationBranches(t *testing.T) {
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 
 	_, err := c.Commit(t.Context(), Scope{}, op, CommitRequest{})
-	var ce *CommitError
-	if !asCommitError(err, &ce) || ce.Kind != "forbidden" {
+	var ce *Refusal
+	if !asRefusal(err, &ce) || ce.Code != CodeForbidden {
 		t.Fatalf("empty org = %v", err)
 	}
 	_, err = (&TaskCommitter{}).Commit(t.Context(), FeragameScope(), op, CommitRequest{})
@@ -568,31 +555,31 @@ func TestCommitterValidationBranches(t *testing.T) {
 		t.Fatal("nil stores")
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{TaskPath: "bad", Value: map[string]any{}})
-	if !asCommitError(err, &ce) || ce.Kind != "unknown-target" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("bad path = %v", err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/register", Mint: &CommitMint{Kind: "weird"}, Value: map[string]any{},
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("bad mint = %v", err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/register", JobInstanceID: "_new", Value: map[string]any{},
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("_new = %v", err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/register", Mint: &CommitMint{Kind: MintKindNone}, Value: map[string]any{},
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("missing instance = %v", err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/register", JobInstanceID: "x", Mint: &CommitMint{Kind: MintKindNone},
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("nil value = %v", err)
 	}
 }
@@ -901,15 +888,11 @@ func TestWeighFilterAndValidateEdges(t *testing.T) {
 	if row["weight"] != 2.0 {
 		t.Fatalf("filled = %#v", filled)
 	}
-	if msg := validateObjectRowFacts(nil, []string{"ok"}, schema); msg == "" {
+	if r := validateRowIDs(nil, []string{"ok"}); r == nil {
 		t.Fatal("empty facts")
 	}
-	if msg := validateObjectRowFacts(filled, []string{"other"}, schema); !strings.Contains(msg, "rows") {
-		t.Fatalf("not in rows = %q", msg)
-	}
-	filled["ok"] = map[string]any{"weight": 0.0, "tareKind": "euro", "idoneita": "IR", "panelCount": 1.0}
-	if msg := validateObjectRowFacts(filled, []string{"ok"}, schema); !strings.Contains(msg, "> 0") {
-		t.Fatalf("weight>0 = %q", msg)
+	if r := validateRowIDs(filled, []string{"other"}); r == nil || r.Code != CodeUnknownRow {
+		t.Fatalf("not in rows = %v", r)
 	}
 	if isEmptyScalar("  ") != true || isEmptyScalar(1) {
 		t.Fatal("isEmptyScalar")
@@ -1221,10 +1204,10 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 	if err == nil {
 		t.Fatal("missing enum must not silently accept progress")
 	}
-	if msg := validateCellFacts(nil, []string{"a"}); msg == "" {
+	if r := validateRowIDs(nil, []string{"a"}); r == nil {
 		t.Fatal("empty progress facts")
 	}
-	if msg := validateCellFacts(map[string]any{"z": "done"}, []string{"a"}); msg == "" {
+	if r := validateRowIDs(map[string]any{"z": "done"}, []string{"a"}); r == nil {
 		t.Fatal("progress not in rows")
 	}
 	if rowMapValue(nil, map[string]any{"a": 1}, "")["a"] != 1 {
@@ -1245,10 +1228,10 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 	if additionalPropertiesIsCellMap(map[string]any{"type": "object"}) {
 		t.Fatal("object not progress")
 	}
-	if enforceRequiredMapKeys(map[string]any{}, nil) != "" {
+	if enforceRequiredMapKeys(map[string]any{}, nil) != nil {
 		t.Fatal("empty rows ok")
 	}
-	if msg := enforceRequiredMapKeys(map[string]any{}, []string{"a"}); msg == "" {
+	if r := enforceRequiredMapKeys(map[string]any{}, []string{"a"}); r == nil {
 		t.Fatal("missing keys")
 	}
 
@@ -1281,7 +1264,7 @@ func (e *errDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, e.err
 }
 func (e *errDomainStore) Put(context.Context, Scope, Domain) error { return e.err }
-func (e *errDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error)) (Domain, int64, error) {
+func (e *errDomainStore) Update(context.Context, Scope, func(context.Context, Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
 	return Domain{}, 0, e.err
 }
 func (e *errDomainStore) DeleteStream(context.Context, Scope) error { return e.err }
@@ -1302,6 +1285,7 @@ func (e *errDomainStore) ListClosedJobInstances(context.Context, Scope, string, 
 	return nil, 0, e.err
 }
 
+func (e *errDomainStore) AnyOutcome(context.Context, Scope) (bool, error) { return false, e.err }
 func (e *errDomainStore) FilesInSubmissions(context.Context, Scope, []string) (map[string]bool, error) {
 	return nil, e.err
 }
@@ -1349,7 +1333,7 @@ func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 	if encodeFormPath([]string{"row", "a.b", "cell"}) == "row.a.b.cell" {
 		t.Fatal("dotted path should use json pointer style")
 	}
-	if sequenceOkForCommit(OrgConfig{}, EmptyDomain(), "missing", "t", "") {
+	if sequenceOk(OrgConfig{}, EmptyDomain(), "missing", "t", "") {
 		t.Fatal("unknown job sequence")
 	}
 	configs := NewMemoryConfigStore()
@@ -1368,11 +1352,11 @@ func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 func TestCommitErrorWrappingViaApply(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
-	var ce *CommitError
+	var ce *Refusal
 	_, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/nope", JobInstanceID: "x", Value: map[string]any{"a": 1},
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "unknown-target" {
+	if !asRefusal(err, &ce) || ce.Code != CodeTaskNotFound {
 		t.Fatalf("unknown task = %v", err)
 	}
 	if _, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
@@ -1383,7 +1367,7 @@ func TestCommitErrorWrappingViaApply(t *testing.T) {
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: "", Value: map[string]any{}, Mint: startingNewMint(),
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeBadRequest {
 		t.Fatalf("startingNew non-first = %v", err)
 	}
 	truckID, loadID := plantIntakeOneLot(t, c)
@@ -1395,10 +1379,10 @@ func TestCommitErrorWrappingViaApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".1", 11), Mint: startingNewMint(),
+		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".2", 11), Mint: startingNewMint(),
 		StreamInstanceID: truckID,
 	})
-	if !asCommitError(err, &ce) || ce.Kind != "prep" {
+	if !asRefusal(err, &ce) || ce.Code != CodeAlreadyExists {
 		t.Fatalf("duplicate weigh mint instance = %v", err)
 	}
 }
@@ -1571,6 +1555,9 @@ func TestCerbosAuthorizerErrorBranches(t *testing.T) {
 	if _, err := nilAuth.AllowCommit(t.Context(), AuthorizeCommit{}); err == nil {
 		t.Fatal("nil authorizer")
 	}
+	if _, err := nilAuth.AllowUpload(t.Context(), AuthorizeUpload{}); err == nil {
+		t.Fatal("nil authorizer, upload")
+	}
 	pdp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`not-json`))
@@ -1605,6 +1592,10 @@ func (errAuthorizer) AllowCommit(context.Context, AuthorizeCommit) (bool, error)
 	return false, errors.New("auth boom")
 }
 
+func (errAuthorizer) AllowUpload(context.Context, AuthorizeUpload) (bool, error) {
+	return false, errors.New("auth boom")
+}
+
 func TestCommitAuthorizerErrorAndReadyWhen(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, errAuthorizer{})
 	_, err := c.Commit(t.Context(), FeragameScope(), OperatorIdentity{UserID: "ada", Org: "feragame"}, CommitRequest{
@@ -1616,13 +1607,13 @@ func TestCommitAuthorizerErrorAndReadyWhen(t *testing.T) {
 	if readyWhenFromTask(nil) != nil {
 		t.Fatal("nil task readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": 1}, "") {
+	if readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": 1}, "", nil) {
 		t.Fatal("non-string readyWhen")
 	}
-	if !readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "   "}, "") {
+	if !readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "   "}, "", nil) {
 		t.Fatal("blank readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "1+"}, "") {
+	if readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "1+"}, "", nil) {
 		t.Fatal("bad readyWhen expr")
 	}
 	noSub := false
@@ -1730,25 +1721,25 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if !additionalPropertiesIsCellMap(map[string]any{"anyOf": []any{map[string]any{"type": "string"}}}) {
 		t.Fatal("anyOf string must classify as cell map")
 	}
-	if msg := enforceRequiredMapKeys(map[string]any{}, []string{"a", "b"}); !strings.Contains(msg, "a, b") {
-		t.Fatalf("joinComma via required keys = %q", msg)
+	if r := enforceRequiredMapKeys(map[string]any{}, []string{"a", "b"}); r == nil || r.ID != "a, b" {
+		t.Fatalf("joinComma via required keys = %v", r)
 	}
 	if _, ok := taskOnSubmitTransform(map[string]any{}); ok {
 		t.Fatal("no onSubmit")
 	}
-	_, _, err = lookupTask(OrgConfig{}, "missing", "t")
+	_, _, err = lookupLeafTask(OrgConfig{}, TaskPathRef{JobID: "missing", TaskID: "t"})
 	if err == nil {
 		t.Fatal("unknown job")
 	}
 	badJobs := newOrderedObject()
 	badJobs.Set("j", "not-a-job")
-	_, _, err = lookupTask(OrgConfig{Jobs: badJobs}, "j", "t")
+	_, _, err = lookupLeafTask(OrgConfig{Jobs: badJobs}, TaskPathRef{JobID: "j", TaskID: "t"})
 	if err == nil {
 		t.Fatal("invalid job")
 	}
 	goodJobs := newOrderedObject()
 	goodJobs.Set("j", Job{Tasks: []TaskConfig{{"id": "only"}}})
-	_, _, err = lookupTask(OrgConfig{Jobs: goodJobs}, "j", "missing")
+	_, _, err = lookupLeafTask(OrgConfig{Jobs: goodJobs}, TaskPathRef{JobID: "j", TaskID: "missing"})
 	if err == nil {
 		t.Fatal("unknown task")
 	}

@@ -339,6 +339,20 @@ describe('sameTaskForm', () => {
 		).toBe(true);
 	});
 
+	test('a change in the roles offered keeps the form as it is', () => {
+		expect(
+			sameTaskForm(
+				sampleBundle(),
+				sampleBundle({
+					actingRoles: [
+						{ slug: 'ins', name: 'Inspector' },
+						{ slug: 'op', name: 'Operator' }
+					]
+				})
+			)
+		).toBe(true);
+	});
+
 	test('compares forms without chrome, which the server sends as null', () => {
 		const chrome = null as unknown as TaskFormBundle['chrome'];
 		expect(sameTaskForm(sampleBundle({ chrome }), sampleBundle({ chrome }))).toBe(true);

@@ -143,7 +143,7 @@ func (s *MongoDPPStore) DeleteByScope(ctx context.Context, scope Scope) error {
 }
 
 // EnsureIndexes is idempotent. The identity index is partial so a Passport without a
-// full identity (never created by issueDPP) cannot collide on empty strings.
+// full identity, which no Commit creates, cannot collide on empty strings.
 func (s *MongoDPPStore) EnsureIndexes(ctx context.Context) error {
 	nonEmpty := bson.M{"$gt": ""}
 	_, err := s.coll().Indexes().CreateMany(ctx, []mongo.IndexModel{

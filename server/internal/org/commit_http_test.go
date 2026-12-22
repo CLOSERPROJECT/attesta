@@ -62,8 +62,8 @@ func TestCommitRegisterRunsOnSubmitHTTP(t *testing.T) {
 	if result.Links[0].Label != "Stampa etichette" || result.Links[0].Action != HttpActionLink || result.Links[0].URL != "blob:labels" {
 		t.Fatalf("link0 = %#v", result.Links[0])
 	}
-	if len(result.HttpErrors) != 0 {
-		t.Fatalf("httpErrors = %#v", result.HttpErrors)
+	if len(result.FailedEffects) != 0 {
+		t.Fatalf("failedEffects = %#v", result.FailedEffects)
 	}
 
 	stored, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -179,11 +179,11 @@ func TestCommitHTTPFailureDoesNotRollbackDomain(t *testing.T) {
 	if len(result.Links) != 0 {
 		t.Fatalf("links = %#v", result.Links)
 	}
-	if len(result.HttpErrors) != 1 {
-		t.Fatalf("httpErrors = %#v", result.HttpErrors)
+	if len(result.FailedEffects) != 1 {
+		t.Fatalf("failedEffects = %#v", result.FailedEffects)
 	}
-	if result.HttpErrors[0] != "printer down" {
-		t.Fatalf("httpErrors = %#v", result.HttpErrors)
+	if result.FailedEffects[0].Code != EffectHTTPFailed {
+		t.Fatalf("failedEffects = %#v", result.FailedEffects)
 	}
 
 	stored, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -211,7 +211,7 @@ func TestCommitWithoutHTTPSkipsPort(t *testing.T) {
 	if len(port.calls) != 1 {
 		t.Fatalf("weightCheck must not call http — calls=%d", len(port.calls))
 	}
-	if len(result.Links) != 0 || len(result.HttpErrors) != 0 {
-		t.Fatalf("weightCheck http fields = links %#v errors %#v", result.Links, result.HttpErrors)
+	if len(result.Links) != 0 || len(result.FailedEffects) != 0 {
+		t.Fatalf("weightCheck http fields = links %#v errors %#v", result.Links, result.FailedEffects)
 	}
 }
