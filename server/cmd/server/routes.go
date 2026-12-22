@@ -13,7 +13,8 @@ import (
 //
 // Addresses are written as for http.ServeMux: one that ends in "/" also takes everything
 // below it, {$} takes that away again, and the most precise address wins. A row without a
-// method takes any. A wrong method is refused after the visitor is.
+// method takes any. A wrong method is refused after the visitor is; with MethodFirst before
+// the last question about the visitor, and with MethodLast by the page itself.
 func routeTable(is access.Guards, on pages) []router.Route {
 	return slices.Concat(
 		openToAll(is, on),
@@ -56,17 +57,19 @@ func signingIn(is access.Guards, on pages) []router.Route {
 
 		is.Unverified("GET /verify", on.account.WaitForEmail),
 		is.Unverified("POST /verify", on.account.SendEmailAgain),
-		is.ChecksItself("anyone with the link from the verification email", "GET /verify/confirm", on.account.ConfirmEmail),
+		is.ChecksItself("anyone with the link from the verification email; once the email is verified, any secret will do",
+			"GET /verify/confirm", on.account.ConfirmEmail),
 
 		is.Anyone("GET /reset", on.account.ResetForm),
 		is.Anyone("POST /reset", on.account.AskReset),
-		is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
-			"/reset/confirm", on.account.SetPassword),
+		router.MethodLast(is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
+			"GET,POST /reset/confirm", on.account.SetPassword)),
 
 		is.Anyone("/invite/", nothingHere),
 	}
 	return append(rows, router.WithSlash(
-		is.ChecksItself("anyone with a valid invitation link; it signs them in", "/invite/accept", on.account.AcceptInvite),
+		router.MethodLast(is.ChecksItself("anyone with a valid invitation link; it signs them in",
+			"GET /invite/accept", on.account.AcceptInvite)),
 		is.SignedIn("GET /invite/password", on.account.InvitePasswordForm),
 		is.SignedIn("POST /invite/password", on.account.SetInvitePassword),
 	)...)
@@ -85,7 +88,7 @@ func myOrganization(is access.Guards, on pages) []router.Route {
 		ownStage("/my/streams/{stage}", on.stages.Stage),
 		router.Only("members of the Stage's Organization with a role that starts this work",
 			ownStage("POST /my/streams/{stage}/instance/start", on.stages.Start)),
-		ownStage("/my/streams/{stage}/instance/{instance}", on.stages.OpenInstance),
+		router.MethodLast(ownStage("GET /my/streams/{stage}/instance/{instance}", on.stages.OpenInstance)),
 
 		is.Verified("GET /my/organization", on.organization.Landing),
 		router.MethodFirst(is.OrgAdmin("GET /my/organization/profile", on.organization.Console)),
@@ -139,15 +142,41 @@ func platformAdmin(is access.Guards, on pages) []router.Route {
 }
 
 func orgApp(is access.Guards, on pages) []router.Route {
-	return []router.Route{
+	// One handler answers all of /api/org/ and makes these checks itself.
+	api := func(audience, pattern string) router.Route {
+		return router.MethodLast(is.ChecksItself(audience, pattern, on.orgAPI.ServeHTTP))
+	}
+	const (
+		reads = "verified members, for their own Organization; the Platform Admin, for the one that ?org= names"
+		works = "verified members with a role that the Task asks for, in their own Organization"
+	)
+	rows := router.WithSlash(
+		api(reads, "GET,HEAD /api/org/streams"),
+		api(reads, "GET,HEAD /api/org/domain"),
+		api(reads, "GET,HEAD /api/org/timeline"),
+		api(reads, "GET,HEAD /api/org/passports"),
+		api(reads, "GET /api/org/events"),
+		api(reads, "GET,HEAD /api/org/task-form"),
+		api(reads, "GET,HEAD /api/org/task-recap"),
+		api(reads, "GET,HEAD /api/org/input-candidates"),
+		api(reads, "GET,HEAD /api/org/files/{file}"),
+		api(reads, "GET,HEAD /api/org/artifacts/{artifact}"),
+
+		// These POST a draft or a scanned code to ask about it, and store nothing.
+		api(reads, "POST /api/org/task-form/numbering"),
+		api(reads, "POST /api/org/qr-resolve"),
+		api(reads, "POST /api/org/input-resolve"),
+
+		api(works, "POST /api/org/commit"),
+		api(works, "POST /api/org/files"),
+	)
+	return append(rows,
+		api("nobody: no such page, unless it is an address from above with %2F for a slash", "/api/org/"),
+
 		// One empty shell for every verified visitor. What it shows comes from /api/org.
 		router.MethodFirst(is.Verified("GET,HEAD /app", on.app)),
 		router.MethodFirst(is.Verified("GET,HEAD /app/", on.app)),
-
-		// The addresses below it are listed in internal/org/http.go.
-		is.ChecksItself("verified members, for their own Organization; the Platform Admin reads any; sending work also needs a role the Task asks for",
-			"/api/org/", on.orgAPI.ServeHTTP),
-	}
+	)
 }
 
 func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }

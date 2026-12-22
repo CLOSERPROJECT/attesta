@@ -42,6 +42,7 @@ func TestRequests(t *testing.T) {
 		}), check("session"), check("role")),
 		router.MethodFirst(router.Row("members", "GET,HEAD /early", page("early"), check("session"), check("role"))),
 		router.MethodFirst(router.Row("anyone", "GET /early/open", page("open"))),
+		router.MethodLast(router.Row("members", "GET /late", page("late"), check("session"), check("role"))),
 	)
 	app := router.New(rows...)
 
@@ -72,6 +73,9 @@ func TestRequests(t *testing.T) {
 		{"method first: still after the others", "POST", "/early?refuse=session", 403, "refused by session"},
 		{"method first: the right method is still checked", "GET", "/early?refuse=role", 403, "refused by role"},
 		{"method first: without checks", "POST", "/early/open", 405, "method not allowed"},
+
+		{"method last: the handler answers", "POST", "/late", 200, "session role late"},
+		{"method last: after the checks", "POST", "/late?refuse=role", 403, "refused by role"},
 	} {
 		t.Run(tt.name+": "+tt.method+" "+tt.address, func(t *testing.T) {
 			rec := httptest.NewRecorder()

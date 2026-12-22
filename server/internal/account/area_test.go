@@ -52,17 +52,19 @@ func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		is.Unverified("GET /verify", on.WaitForEmail),
 		is.Unverified("POST /verify", on.SendEmailAgain),
-		is.ChecksItself("anyone with the link from the verification email", "GET /verify/confirm", on.ConfirmEmail),
+		is.ChecksItself("anyone with the link from the verification email; once the email is verified, any secret will do",
+			"GET /verify/confirm", on.ConfirmEmail),
 
 		is.Anyone("GET /reset", on.ResetForm),
 		is.Anyone("POST /reset", on.AskReset),
-		is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
-			"/reset/confirm", on.SetPassword),
+		router.MethodLast(is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
+			"GET,POST /reset/confirm", on.SetPassword)),
 
 		is.Anyone("/invite/", nothingThere),
 	}
 	rows = append(rows, router.WithSlash(
-		is.ChecksItself("anyone with a valid invitation link; it signs them in", "/invite/accept", on.AcceptInvite),
+		router.MethodLast(is.ChecksItself("anyone with a valid invitation link; it signs them in",
+			"GET /invite/accept", on.AcceptInvite)),
 		is.SignedIn("GET /invite/password", on.InvitePasswordForm),
 		is.SignedIn("POST /invite/password", on.SetInvitePassword),
 	)...)

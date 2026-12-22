@@ -648,7 +648,7 @@ func appUnderTest(t *testing.T) routesApp {
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
-		authorizer: accesstest.Cerbos{}, orgAuthorizer: org.AllowAllAuthorizer{},
+		authorizer: accesstest.Cerbos{}, orgAuthorizer: uploadsByRole{},
 		store: store, site: testSite(t),
 		now: func() time.Time { return now },
 	}
@@ -682,10 +682,13 @@ func appUnderTest(t *testing.T) routesApp {
 		return user, err
 	}
 	idp.GetUserByIDFunc = func(ctx context.Context, id string) (identity.User, error) {
-		if id != "new@example.test" {
-			return identity.User{}, identity.ErrNotFound
+		switch id {
+		case "new@example.test":
+			return currentUser(ctx, "invited")
+		case "confirmed@example.test":
+			return identity.User{ID: id, Email: id, EmailVerified: true}, nil
 		}
-		return currentUser(ctx, "invited")
+		return identity.User{}, identity.ErrNotFound
 	}
 	idp.CompleteEmailVerificationFunc = func(_ context.Context, _, secret string) error {
 		if secret != "right" {

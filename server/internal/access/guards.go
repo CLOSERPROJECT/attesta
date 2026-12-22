@@ -52,13 +52,13 @@ func (g Guards) Verified(pattern string, h func(http.ResponseWriter, *http.Reque
 
 // Unaffiliated sends members of an Organization home.
 func (g Guards) Unaffiliated(pattern string, h func(http.ResponseWriter, *http.Request, Verified)) router.Route {
-	return router.Row("signed in, email verified, in no Organization", pattern, given(h), g.verified, g.unaffiliated)
+	return router.Row("signed in, email verified, in no Organization; also the Platform Admin", pattern, given(h), g.verified, g.unaffiliated)
 }
 
 // FreeToAsk is Unaffiliated for those who are not waiting for an answer already. The
 // others go back to where they can withdraw what they asked.
 func (g Guards) FreeToAsk(pattern string, h func(http.ResponseWriter, *http.Request, Verified)) router.Route {
-	return router.Row("signed in, email verified, in no Organization and with no request pending", pattern, given(h),
+	return router.Row("signed in, email verified, in no Organization and with no request pending; also the Platform Admin", pattern, given(h),
 		g.verified, g.unaffiliated, g.nothingPending)
 }
 

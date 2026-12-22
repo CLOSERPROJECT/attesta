@@ -18,9 +18,18 @@ type Route struct {
 	Path     string   // a ServeMux path, never with a method
 	Audience string   // who gets in, in words
 	Checks   []Check
-	Early    bool // refuse a wrong method before the last check, not after it
 	Handler  http.Handler
+
+	wrongMethod wrongMethod
 }
+
+type wrongMethod int
+
+const (
+	refusedAfterChecks wrongMethod = iota
+	refusedBeforeLastCheck
+	refusedByHandler
+)
 
 // Row takes a pattern like "GET,HEAD /app", or only the path for any method.
 func Row(audience, pattern string, h http.Handler, checks ...Check) Route {
@@ -33,7 +42,14 @@ func Row(audience, pattern string, h http.Handler, checks ...Check) Route {
 
 // MethodFirst refuses a wrong method before the last check of the row is made.
 func MethodFirst(row Route) Route {
-	row.Early = true
+	row.wrongMethod = refusedBeforeLastCheck
+	return row
+}
+
+// MethodLast leaves a wrong method to the handler, for one that looks at more than the
+// method before it refuses, or refuses in words of its own.
+func MethodLast(row Route) Route {
+	row.wrongMethod = refusedByHandler
 	return row
 }
 
@@ -56,7 +72,8 @@ func WithSlash(rows ...Route) []Route {
 
 // New panics when two rows want the same method at the same address. A request runs the
 // checks of its row, then the method is judged, then the handler runs. A method that no
-// row of the address names is refused with 405, after the checks of the first of them.
+// row of the address names is refused with 405, after the checks of the first of them,
+// unless MethodFirst or MethodLast says otherwise about that one.
 func New(rows ...Route) http.Handler {
 	at := map[string][]Route{}
 	for _, row := range rows {
@@ -102,7 +119,7 @@ func (rows address) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for i, check := range row.Checks {
-		if !allowed && row.Early && i == len(row.Checks)-1 {
+		if !allowed && row.wrongMethod == refusedBeforeLastCheck && i == len(row.Checks)-1 {
 			break
 		}
 		next, ok := check(w, r)
@@ -111,7 +128,7 @@ func (rows address) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		r = next
 	}
-	if !allowed {
+	if !allowed && row.wrongMethod != refusedByHandler {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
