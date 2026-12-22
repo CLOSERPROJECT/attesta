@@ -58,6 +58,25 @@ func memberSteps(cfg OrgConfig) map[string]memberStep {
 	return out
 }
 
+func jobInstanceByID(instances []JobInstance, id string) (JobInstance, bool) {
+	for _, inst := range instances {
+		if inst.ID == id {
+			return inst, true
+		}
+	}
+	return JobInstance{}, false
+}
+
+// closed: a closed stream instance takes no more work, however much of it was done (ADR-0020).
+// An Open Domain read after the close has no anchor record at all, which counts the same.
+func (m *streamMembers) closed() bool {
+	if m.id == "" || m.anchorJob == "" {
+		return false
+	}
+	anchor, ok := jobInstanceByID(m.ev.jobInstancesFor(m.anchorJob), m.id)
+	return !ok || anchor.Closing.Closed()
+}
+
 // has reports whether a Job instance is in the filtered view of this stream instance (§3
 // membership, ADR-0022): the anchor matches only its own id; an each-step Job's instance is a member
 // when its entity's JoinVia ref fact equals this instance (refID on facts — point

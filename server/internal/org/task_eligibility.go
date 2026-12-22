@@ -47,7 +47,7 @@ func EvaluateTaskEligibility(cfg OrgConfig, ev *exprDomain, at TaskInstance) Tas
 // its first Task's readyWhen and the role. An anchor start there would open a sibling
 // stream, and Play owns that affordance (ADR-0014 / #361).
 func EvaluateJobStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
-	if jobStartSpent(ev, jobID, job) {
+	if jobStartSpent(ev, jobID, job) || members != nil && members.closed() {
 		return false
 	}
 	if members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {

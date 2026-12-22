@@ -1,0 +1,27 @@
+import { render } from 'svelte/server';
+import { describe, expect, test } from 'vitest';
+
+import * as m from '#lib/paraglide/messages.js';
+
+import EndedNotice from './ended-notice.svelte';
+
+describe('ended notice', () => {
+	test('shows the outcome as authored, the reason with its lines, who and that no Passport comes', () => {
+		const html = render(EndedNotice, {
+			props: {
+				outcome: {
+					label: 'Respinto',
+					reason: 'wet\ncardboard',
+					by: 'Olga B.',
+					at: '2026-12-22T09:00:00Z',
+					atHuman: ''
+				}
+			}
+		}).body;
+		expect(html).toContain('Respinto');
+		expect(html).toContain('wet\ncardboard');
+		expect(html).toContain('whitespace-pre-wrap');
+		expect(html).toContain('Olga B.');
+		expect(html).toContain(m.ended_notice_no_passport());
+	});
+});

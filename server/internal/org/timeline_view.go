@@ -68,6 +68,15 @@ type TimelineStepDTO struct {
 	Rows         []TimelineRowDTO     `json:"rows,omitempty"`
 }
 
+// TimelineOutcomeDTO is how somebody ended the instance before its work was finished.
+type TimelineOutcomeDTO struct {
+	Label   string `json:"label"`
+	Reason  string `json:"reason"`
+	By      string `json:"by"`
+	At      string `json:"at"`
+	AtHuman string `json:"atHuman"`
+}
+
 // TimelineView is GET /api/org/timeline for Boot (stream-only) or one stream instance.
 type TimelineView struct {
 	Mode     string            `json:"mode"`
@@ -77,6 +86,8 @@ type TimelineView struct {
 	Status   string            `json:"status"`
 	Steps    []TimelineStepDTO `json:"steps"`
 	Revision int64             `json:"revision"`
+	// Outcome is nil unless the instance was ended early.
+	Outcome *TimelineOutcomeDTO `json:"outcome,omitempty"`
 }
 
 // TimelineHrefPolicy builds Task hrefs for timeline enrichment.
@@ -179,7 +190,13 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 	}
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
+	var outcome *TimelineOutcomeDTO
+	if anchor, ok := closedAnchor(cfg, domain, instanceID); ok {
+		dropUndoneHrefs(steps)
+		outcome = timelineOutcome(cfg, anchor)
+	}
 	return TimelineView{
+		Outcome:  outcome,
 		Mode:     TimelineModeInstance,
 		Stream:   streamKey,
 		Instance: instanceID,
@@ -201,6 +218,48 @@ func forceTimelineStepsNonActionable(steps []TimelineStepDTO) []TimelineStepDTO 
 		}
 	}
 	return steps
+}
+
+func closedAnchor(cfg OrgConfig, domain Domain, id string) (JobInstance, bool) {
+	if cfg.Stream == nil {
+		return JobInstance{}, false
+	}
+	for _, inst := range domain.JobInstances {
+		if inst.JobID == cfg.Stream.Instance.Job && inst.ID == id {
+			return inst, inst.Closing.Closed()
+		}
+	}
+	return JobInstance{}, false
+}
+
+func timelineOutcome(cfg OrgConfig, anchor JobInstance) *TimelineOutcomeDTO {
+	if anchor.Outcome.isZero() {
+		return nil
+	}
+	return &TimelineOutcomeDTO{
+		Label:   cfg.Stream.OutcomeLabel(anchor.Outcome.Key),
+		Reason:  anchor.Outcome.Reason,
+		By:      anchor.Outcome.UserName,
+		At:      rfc3339UTC(anchor.Closing.At),
+		AtHuman: humanReadableTimelineTime(anchor.Closing.At),
+	}
+}
+
+// dropUndoneHrefs: on a closed instance only a done Task has anything to open, its recap.
+func dropUndoneHrefs(steps []TimelineStepDTO) {
+	drop := func(substeps []TimelineSubstepDTO) {
+		for i := range substeps {
+			if substeps[i].Status != string(TaskStatusDone) {
+				substeps[i].Href = ""
+			}
+		}
+	}
+	for i := range steps {
+		drop(steps[i].Substeps)
+		for _, row := range steps[i].Rows {
+			drop(row.Substeps)
+		}
+	}
 }
 
 // BuildOrgTimelineSteps enriches a ProjectStreamTimeline with Href / submissions / flags.

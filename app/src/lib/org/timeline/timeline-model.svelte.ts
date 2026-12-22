@@ -364,6 +364,10 @@ export class TimelineModel {
 		this.#rowAppeared = opts.rowAppeared ?? new TimelineRowAppeared();
 	}
 
+	get ended(): boolean {
+		return this.view?.outcome != null;
+	}
+
 	get presentation(): TimelinePresentation {
 		return timelinePresentation(this.view?.status, this.showAll);
 	}
@@ -447,7 +451,8 @@ export class TimelineModel {
 		const focus = this.selection;
 		if (!focus) return null;
 		const addr = addressFromTimelineTask(this.stream, this.instance, focus);
-		if (this.addressVisible(addr)) return null;
+		// An ended instance mounts no form, so a Task without a card has nothing to show.
+		if (this.ended || this.addressVisible(addr)) return null;
 		return addr;
 	}
 

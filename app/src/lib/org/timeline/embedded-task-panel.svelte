@@ -43,6 +43,7 @@
 		seed?: Record<string, string>;
 		/** Optional id for the embed body region (aria-controls). */
 		bodyId?: string;
+		closed?: boolean;
 		onOpenChange?: (open: boolean) => void;
 		onCommitted?: (outcome: CommitOutcome) => void;
 		onFocus?: () => void;
@@ -62,6 +63,7 @@
 		previewLocked = false,
 		seed = {},
 		bodyId,
+		closed = false,
 		onOpenChange,
 		onCommitted,
 		onFocus,
@@ -222,7 +224,7 @@
 			{error}
 		</p>
 	{:else if entry?.status === 'ready' && bundle}
-		<HeldFormNotice {entry} {draftDirty} onAccept={acceptNewest} />
+		<HeldFormNotice {entry} {draftDirty} {closed} onAccept={acceptNewest} />
 		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
 		{#key taskFormOpeningKey(draftAddr, scopeKey)}
 			<TaskForm
@@ -307,7 +309,11 @@
 					</div>
 				{/if}
 			{:else if !composerVisible && !previewLocked}
-				<TimelineOnceRecap {address} data-testid="embed-once-recap" />
+				<TimelineOnceRecap
+					{address}
+					emptyText={closed ? m.recap_empty() : undefined}
+					data-testid="embed-once-recap"
+				/>
 			{:else}
 				<div
 					class="outline-none"

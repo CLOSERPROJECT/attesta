@@ -6,8 +6,8 @@ import * as m from '#lib/paraglide/messages.js';
 import SubmitContextFixture from '../form/submit-context-fixture.svelte';
 import HeldFormNotice from './held-form-notice.svelte';
 
-function notice(entry: Record<string, boolean>, draftDirty = false): string {
-	return render(HeldFormNotice, { props: { entry, draftDirty, onAccept: () => {} } }).body;
+function notice(entry: Record<string, boolean>, draftDirty = false, closed = false): string {
+	return render(HeldFormNotice, { props: { entry, draftDirty, closed, onAccept: () => {} } }).body;
 }
 
 /** Text of the live region, without markup or hydration comments. */
@@ -38,6 +38,12 @@ describe('held form notice', () => {
 			expect(notice(entry)).toContain(m.embed_stale_reload());
 		}
 	});
+});
+
+test('on closed work says so and offers no reload that would lose what was typed', () => {
+	const html = notice({ stale: true, unsubmittable: true }, true, true);
+	expect(announced(html)).toBe(m.refusal_closed());
+	expect(html).not.toContain('<button');
 });
 
 describe('Submit of a rendered form', () => {

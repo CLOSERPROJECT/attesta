@@ -7,10 +7,12 @@
 
 	type Props = {
 		address: TaskAddress;
+		/** Shown for a recap with no rows, which otherwise paints nothing. */
+		emptyText?: string;
 		'data-testid'?: string;
 	};
 
-	let { address, 'data-testid': testId }: Props = $props();
+	let { address, emptyText, 'data-testid': testId }: Props = $props();
 
 	const recapCache = getTimelineRecapCache();
 
@@ -33,4 +35,6 @@
 		fileScope={address}
 		data-testid={testId}
 	/>
+{:else if emptyText}
+	<p class="m-0 px-3 pb-3 text-sm text-muted-foreground">{emptyText}</p>
 {/if}

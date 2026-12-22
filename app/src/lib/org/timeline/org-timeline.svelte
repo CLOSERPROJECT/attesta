@@ -17,6 +17,7 @@
 	import { createHttpTimelinePort } from './http-timeline-port.js';
 	import { pageChromeAttrs } from './timeline-chrome.js';
 	import TimelineStep from './timeline-step.svelte';
+	import EndedNotice from './ended-notice.svelte';
 	import { navigateOrgTarget, orgMyStreamDashboardPath } from '../../router/navigate-target.js';
 	import { navigate } from '../../router/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -601,11 +602,11 @@
 				<span class="timeline-header-trail mr-0 shrink-0">
 					<span
 						class="status"
-						data-status="completed"
+						data-status={model.ended ? 'ended' : 'completed'}
 						data-testid="board-chrome-status"
-						aria-label={m.stream_status_done()}
+						aria-label={model.ended ? m.stream_status_ended() : m.stream_status_done()}
 					>
-						{m.stream_status_done()}
+						{model.ended ? m.stream_status_ended() : m.stream_status_done()}
 					</span>
 				</span>
 			{/if}
@@ -651,6 +652,13 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if view?.outcome}
+		<EndedNotice
+			outcome={view.outcome}
+			class={chrome.toolbarContentInset ? 'mx-4 sm:mx-0' : undefined}
+		/>
+	{/if}
 
 	{#if commitError}
 		<!-- It stands far above the button that was pressed, off a phone's screen. -->

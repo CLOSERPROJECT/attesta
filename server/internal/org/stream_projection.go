@@ -7,6 +7,8 @@ import (
 const (
 	StreamInstanceActive = "active"
 	StreamInstanceDone   = "done"
+	// StreamInstanceEnded is an instance closed with an Outcome before its work was finished.
+	StreamInstanceEnded = "ended"
 )
 
 // StreamInstanceSummary is one Org stream instance for catalog counts and
@@ -16,7 +18,7 @@ type StreamInstanceSummary struct {
 	ID        string
 	Label     string
 	CreatedAt string
-	Status    string // active | done
+	Status    string // active | done | ended
 }
 
 type StreamTimeline struct {
@@ -90,14 +92,8 @@ func ProjectStreamInstanceSummary(cfg OrgConfig, domain Domain, _ OperatorIdenti
 // (one ev): membership + jobInstanceFinished; Label from the anchor kind's One;
 // CreatedAt from the first submission.
 func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJob, id string) (StreamInstanceSummary, bool) {
-	found := false
-	for _, inst := range domain.JobInstances {
-		if inst.JobID == anchorJob && inst.ID == id {
-			found = true
-			break
-		}
-	}
-	if !found {
+	anchor, ok := jobInstanceByID(ev.jobInstancesFor(anchorJob), id)
+	if !ok {
 		return StreamInstanceSummary{}, false
 	}
 	members := resolveStreamMembers(cfg, ev, id)
@@ -105,7 +101,10 @@ func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJ
 	finished := func(jobID, jobInstanceID string) bool {
 		return jobInstanceFinished(cfg, ev, jobID, jobInstanceID)
 	}
-	if streamInstanceFinished(members, finished) {
+	switch {
+	case !anchor.Outcome.isZero():
+		status = StreamInstanceEnded
+	case streamInstanceFinished(members, finished):
 		status = StreamInstanceDone
 	}
 	return StreamInstanceSummary{

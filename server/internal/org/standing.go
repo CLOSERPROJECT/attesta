@@ -106,7 +106,7 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 	for _, taskID := range ordered {
 		statuses[taskID] = TaskStatusUpcoming
 	}
-	if len(ordered) == 0 {
+	if len(ordered) == 0 || wlJob.closed {
 		return statuses, nil
 	}
 	first := ordered[0]

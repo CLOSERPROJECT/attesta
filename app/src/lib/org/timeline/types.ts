@@ -52,6 +52,15 @@ export type TimelineStep = {
 	rows?: TimelineRow[];
 };
 
+/** How somebody ended the instance before its work was finished; label and reason as written. */
+export type TimelineOutcome = {
+	label: string;
+	reason: string;
+	by: string;
+	at: string;
+	atHuman: string;
+};
+
 export type TimelineMode = 'boot' | 'instance';
 
 export type TimelineView = {
@@ -63,4 +72,5 @@ export type TimelineView = {
 	steps: TimelineStep[];
 	/** Domain revision this view reflects (lower bound). */
 	revision?: number;
+	outcome?: TimelineOutcome;
 };

@@ -2,6 +2,8 @@ import * as m from '#lib/paraglide/messages.js';
 
 export type StreamStatusLabelOpts = {
 	doneByMe?: boolean;
+	/** The instance was ended early: what was not done never will be. */
+	ended?: boolean;
 };
 
 /** Paraglide label for Org Task status codes on timeline nests/substeps (ADR-0013, ADR-0018). */
@@ -15,7 +17,7 @@ export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts):
 		case 'active':
 			return m.stream_status_active();
 		case 'upcoming':
-			return m.stream_status_upcoming();
+			return opts?.ended ? m.stream_status_not_done() : m.stream_status_upcoming();
 		case 'idle':
 			return m.stream_status_idle();
 		case 'done':

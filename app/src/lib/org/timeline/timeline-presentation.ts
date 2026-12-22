@@ -41,8 +41,12 @@ const doneChrome: TimelineStatusChrome = {
 	archive: true
 };
 
+/** An archive too, but the nests still have to tell what was done from what was not. */
+const endedChrome: TimelineStatusChrome = { ...doneChrome, nestStatusChips: true };
+
 /** Archive vs active toolbar/nest chrome from stream status. */
 export function statusChrome(status: string | undefined | null): TimelineStatusChrome {
+	if (status === 'ended') return endedChrome;
 	return status === 'done' ? doneChrome : activeChrome;
 }
 
@@ -56,5 +60,5 @@ export function timelinePresentation(
 
 /** Product default for Show-all when a view first loads in a scope (model seeds once). */
 export function defaultShowAllForStatus(status: string | undefined | null): boolean {
-	return status === 'done';
+	return status === 'done' || status === 'ended';
 }

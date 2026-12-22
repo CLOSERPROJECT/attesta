@@ -774,6 +774,26 @@ describe('done stream chrome policy', () => {
 	});
 });
 
+describe('TimelineModel on an ended instance', () => {
+	test('a focused Task whose card lost its form is not fetched as an orphan', () => {
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		const view = multiLotView();
+		model.setView(view);
+		const addr = { stream, instance, jobId: 'gone', jobInstanceId: 'x', taskId: 't' };
+		model.select({ ...addr, provisionalJob: false });
+		expect(model.orphanFocus).not.toBeNull();
+
+		model.setView({
+			...view,
+			status: 'ended',
+			outcome: { label: 'Rejected', reason: 'wet', by: 'Olga', at: '', atHuman: '' }
+		});
+		expect(model.ended).toBe(true);
+		expect(model.orphanFocus).toBeNull();
+	});
+});
+
 describe('TimelineModel row appeared (SSE nest rows)', () => {
 	test('first setView seeds; later new row id flashes; scope change re-seeds', () => {
 		const rowAppeared = new TimelineRowAppeared();
