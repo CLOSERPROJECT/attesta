@@ -22,10 +22,10 @@ func newSubCategoryUseBench(t *testing.T) subCategoryUseBench {
 	t.Helper()
 	b := subCategoryUseBench{newAdminStreamsBench(t)}
 	for _, category := range []string{"energy", "metals"} {
-		if _, err := b.store.CreateCategory(t.Context(), taxonomy.Category{Slug: category, Names: english(category), Icon: "weee"}); err != nil {
+		if err := readTaxonomy(b.store).AddCategory(t.Context(), english(category), "weee"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.store.CreateSubCategory(t.Context(), taxonomy.SubCategory{CategorySlug: category, Slug: "solar", Names: english("Solar"), Icon: "weee"}); err != nil {
+		if err := readTaxonomy(b.store).AddSubCategory(t.Context(), category, english("Solar"), nil, "weee"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +77,7 @@ func (b subCategoryUseBench) delete(category string) string {
 }
 
 func (b subCategoryUseBench) kept(category string) bool {
-	_, err := b.store.GetSubCategoryBySlug(b.Context(), category, "solar")
+	_, err := readTaxonomy(b.store).SubCategory(b.Context(), category, "solar")
 	return err == nil
 }
 
@@ -116,8 +116,8 @@ func (b subCategoryUseBench) deletes(category string) {
 
 func wantInUse(t *testing.T, err error, want streams.Use) {
 	t.Helper()
-	var inUse subCategoryInUseError
-	if !errors.Is(err, ErrSubCategoryInUse) || !errors.As(err, &inUse) || inUse.use != want {
+	var inUse *taxonomy.InUseError
+	if !errors.As(err, &inUse) || inUse.Use != want {
 		t.Fatalf("err = %v, want in use %+v", err, want)
 	}
 }

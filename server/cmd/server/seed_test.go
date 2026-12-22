@@ -1193,8 +1193,8 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 		t.Fatalf("first Seed: %v", err)
 	}
 	edited := []taxonomy.Category{{Slug: "edited", Names: english("Edited"), Icon: "weee", SortOrder: 1}}
-	if err := store.ReplaceTaxonomy(t.Context(), edited, nil); err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
+	if err := store.Replace(t.Context(), edited, nil); err != nil {
+		t.Fatalf("Replace: %v", err)
 	}
 
 	// Empty-only must no-op.

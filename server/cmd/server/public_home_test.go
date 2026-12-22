@@ -301,7 +301,7 @@ func TestPublicPagesWhenAStoreIsDown(t *testing.T) {
 	configs.server.streams = streams.NewCatalog(brokenConfigStore{configs.server.orgConfigs}, streams.NewMemoryRecords())
 	taxonomy := newAdminStreamsBench(t, "a")
 	taxonomy.publish("a--s", procurement, english("Glass"))
-	taxonomy.server.store = &failingListCategoriesStore{MemoryStore: taxonomy.store, err: errors.New("mongo://secret down")}
+	taxonomy.server.store = &failingListCategoriesStore{Store: taxonomy.store, err: errors.New("mongo://secret down")}
 	for _, b := range []*adminStreamsBench{configs, taxonomy} {
 		for _, target := range []string{"/", "/streams/public", "/streams/glass"} {
 			rec := b.do(http.MethodGet, target, "", nil)

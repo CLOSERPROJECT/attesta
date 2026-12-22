@@ -49,7 +49,7 @@ func (s *Server) adminStageCatalog(ctx context.Context, locale string) ([]taxono
 	var categories []taxonomy.CategoryNode
 	if s.store != nil {
 		var err error
-		categories, err = taxonomy.LoadTree(ctx, s.store, locale)
+		categories, err = s.categories().Tree(ctx, locale)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -4,8 +4,6 @@ import (
 	"errors"
 	"log"
 
-	"go.mongodb.org/mongo-driver/mongo"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -147,11 +145,11 @@ func taxonomyGroupMutationErrorKey(err error) string {
 }
 
 func taxonomyLeafMutationErrorKey(err error) string {
-	var inUse subCategoryInUseError
+	var inUse *taxonomy.InUseError
 	switch {
 	case errors.As(err, &inUse):
-		return subCategoryInUseKey(inUse.use)
-	case errors.Is(err, errSubCategoryUseUnknown):
+		return subCategoryInUseKey(inUse.Use)
+	case errors.Is(err, taxonomy.ErrUseUnknown):
 		return adminTaxonomyUseUnknown
 	}
 	return taxonomyMutationErrorKey(err, adminTaxonomyErrorSubcategoryNotFound)
@@ -171,7 +169,7 @@ func taxonomyMutationErrorKey(err error, notFoundKey string) string {
 		return adminTaxonomyErrorInvalidIcon
 	case errors.Is(err, taxonomy.ErrReorderBoundary):
 		return adminTaxonomyErrorReorderBoundary
-	case errors.Is(err, mongo.ErrNoDocuments):
+	case errors.Is(err, taxonomy.ErrNotFound):
 		return notFoundKey
 	default:
 		log.Printf("taxonomy mutation failed: %v", err)

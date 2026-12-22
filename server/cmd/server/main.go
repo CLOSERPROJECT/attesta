@@ -402,7 +402,7 @@ func main() {
 		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 		turnstileClient:    http.DefaultClient,
 	}
-	if err := taxonomy.Bootstrap(ctx, server.store, workflowConfigDir(), supportedLocales); err != nil {
+	if err := server.categories().Bootstrap(ctx, workflowConfigDir()); err != nil {
 		log.Fatal(err)
 	}
 	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
@@ -989,7 +989,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
 			var categories []taxonomy.CategoryNode
 			if s.store != nil {
-				categories, err = taxonomy.LoadTree(r.Context(), s.store, localeFromRequest(r))
+				categories, err = s.categories().Tree(r.Context(), localeFromRequest(r))
 				if err != nil {
 					logRequestError(r, err, "load discovery taxonomy")
 					http.Error(w, "internal error", http.StatusInternalServerError)

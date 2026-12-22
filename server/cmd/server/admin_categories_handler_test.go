@@ -11,10 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-	"go.mongodb.org/mongo-driver/mongo"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
@@ -22,7 +20,7 @@ import (
 )
 
 type failingListCategoriesStore struct {
-	*taxonomy.MemoryStore
+	taxonomy.Store
 	err error
 }
 
@@ -31,7 +29,7 @@ func (s *failingListCategoriesStore) ListCategories(_ context.Context) ([]taxono
 }
 
 type failingListSubCategoriesStore struct {
-	*taxonomy.MemoryStore
+	taxonomy.Store
 	err error
 }
 
@@ -41,14 +39,14 @@ func (s *failingListSubCategoriesStore) ListSubCategories(_ context.Context, _ s
 
 func seedPlatformAdminTaxonomy(t *testing.T, store taxonomy.Store) {
 	t.Helper()
-	err := store.ReplaceTaxonomy(t.Context(), []taxonomy.Category{
+	err := store.Replace(t.Context(), []taxonomy.Category{
 		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []taxonomy.SubCategory{
 		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
 		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: english("Ship orders")},
 	})
 	if err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
+		t.Fatalf("Replace: %v", err)
 	}
 }
 
@@ -108,9 +106,9 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 	if !strings.Contains(body, "New Leaf") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
-	got, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "new-leaf")
+	got, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "new-leaf")
 	if err != nil {
-		t.Fatalf("GetSubCategoryBySlug: %v", err)
+		t.Fatalf("SubCategory: %v", err)
 	}
 	if got.Names["en"] != "New Leaf" || got.Icon != "weee" || got.Descriptions["en"] != "Leaf description" {
 		t.Fatalf("stored subcategory = %#v", got)
@@ -137,9 +135,9 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 	if !strings.Contains(body, "Updated Procurement") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
-	got, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement")
+	got, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "procurement")
 	if err != nil {
-		t.Fatalf("GetSubCategoryBySlug: %v", err)
+		t.Fatalf("SubCategory: %v", err)
 	}
 	if got.Names["en"] != "Updated Procurement" || got.Icon != "weee" || got.Descriptions["en"] != "Updated description" {
 		t.Fatalf("stored subcategory = %#v", got)
@@ -162,7 +160,7 @@ func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
-	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "order-fulfillment"); !errors.Is(err, mongo.ErrNoDocuments) {
+	if _, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "order-fulfillment"); !errors.Is(err, taxonomy.ErrNotFound) {
 		t.Fatalf("expected deleted subcategory, err = %v", err)
 	}
 }
@@ -296,7 +294,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 	if strings.Contains(delBody, testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete to be blocked, got success confirmation in body")
 	}
-	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement"); err != nil {
+	if _, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "procurement"); err != nil {
 		t.Fatalf("expected subcategory retained, get err = %v", err)
 	}
 }
@@ -319,9 +317,9 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 	if !strings.Contains(body, "New Group") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
-	got, err := store.GetCategoryBySlug(t.Context(), "new-group")
+	got, err := readTaxonomy(store).Category(t.Context(), "new-group")
 	if err != nil {
-		t.Fatalf("GetCategoryBySlug: %v", err)
+		t.Fatalf("Category: %v", err)
 	}
 	if got.Names["en"] != "New Group" || got.Icon != "weee" {
 		t.Fatalf("stored category = %#v", got)
@@ -347,9 +345,9 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 	if !strings.Contains(body, "Updated Chain") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
-	got, err := store.GetCategoryBySlug(t.Context(), "supply-chain")
+	got, err := readTaxonomy(store).Category(t.Context(), "supply-chain")
 	if err != nil {
-		t.Fatalf("GetCategoryBySlug: %v", err)
+		t.Fatalf("Category: %v", err)
 	}
 	if got.Names["en"] != "Updated Chain" || got.Icon != "weee" {
 		t.Fatalf("stored category = %#v", got)
@@ -359,10 +357,8 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	if _, err := store.CreateCategory(t.Context(), taxonomy.Category{
-		Slug: "empty-group", Names: english("Empty Group"), Icon: "weee",
-	}); err != nil {
-		t.Fatalf("CreateCategory: %v", err)
+	if err := readTaxonomy(store).AddCategory(t.Context(), english("Empty Group"), "weee"); err != nil {
+		t.Fatalf("AddCategory: %v", err)
 	}
 	server := newCategoriesAdminServer(t, store)
 
@@ -377,7 +373,7 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_category_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
-	if _, err := store.GetCategoryBySlug(t.Context(), "empty-group"); !errors.Is(err, mongo.ErrNoDocuments) {
+	if _, err := readTaxonomy(store).Category(t.Context(), "empty-group"); !errors.Is(err, taxonomy.ErrNotFound) {
 		t.Fatalf("expected deleted category, err = %v", err)
 	}
 }
@@ -385,10 +381,8 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	if _, err := store.CreateCategory(t.Context(), taxonomy.Category{
-		Slug: "second-group", Names: english("Second Group"), Icon: "weee",
-	}); err != nil {
-		t.Fatalf("CreateCategory: %v", err)
+	if err := readTaxonomy(store).AddCategory(t.Context(), english("Second Group"), "weee"); err != nil {
+		t.Fatalf("AddCategory: %v", err)
 	}
 	server := newCategoriesAdminServer(t, store)
 
@@ -566,8 +560,8 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store: &failingListCategoriesStore{
-			MemoryStore: taxonomy.NewMemoryStore(),
-			err:         errors.New("list categories failed"),
+			Store: taxonomy.NewMemoryStore(),
+			err:   errors.New("list categories failed"),
 		},
 		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
@@ -685,7 +679,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{taxonomy.ErrInvalidIcon, adminTaxonomyErrorInvalidIcon},
 		{taxonomy.ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren},
 		{taxonomy.ErrReorderBoundary, adminTaxonomyErrorReorderBoundary},
-		{mongo.ErrNoDocuments, adminTaxonomyErrorCategoryNotFound},
+		{taxonomy.ErrNotFound, adminTaxonomyErrorCategoryNotFound},
 		{errors.New("boom"), adminTaxonomyErrorSaveFailed},
 	}
 	for _, tc := range groupCases {
@@ -700,12 +694,12 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{nil, ""},
 		{taxonomy.ErrSlugExists, adminTaxonomyErrorSlugExists},
 		{taxonomy.ErrInvalidIcon, adminTaxonomyErrorInvalidIcon},
-		{subCategoryInUseError{use: streams.Use{Stage: true}}, adminTaxonomyInUseByStage},
-		{subCategoryInUseError{use: streams.Use{Record: true}}, adminTaxonomyInUseByStream},
-		{subCategoryInUseError{use: streams.Use{Stage: true, Record: true}}, adminTaxonomyInUseByBoth},
-		{fmt.Errorf("%w: down", errSubCategoryUseUnknown), adminTaxonomyUseUnknown},
+		{&taxonomy.InUseError{Use: streams.Use{Stage: true}}, adminTaxonomyInUseByStage},
+		{&taxonomy.InUseError{Use: streams.Use{Record: true}}, adminTaxonomyInUseByStream},
+		{&taxonomy.InUseError{Use: streams.Use{Stage: true, Record: true}}, adminTaxonomyInUseByBoth},
+		{fmt.Errorf("%w: down", taxonomy.ErrUseUnknown), adminTaxonomyUseUnknown},
 		{taxonomy.ErrReorderBoundary, adminTaxonomyErrorReorderBoundary},
-		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
+		{taxonomy.ErrNotFound, adminTaxonomyErrorSubcategoryNotFound},
 		{errors.New("leaf boom"), adminTaxonomyErrorSaveFailed},
 	}
 	for _, tc := range leafCases {
@@ -765,59 +759,45 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 }
 
 type failingTaxonomyMutationsStore struct {
-	*taxonomy.MemoryStore
+	taxonomy.Store
 	updateCategoryErr     error
-	deleteCategoryErr     error
-	reorderCategoryErr    error
 	updateSubCategoryErr  error
 	reorderSubCategoryErr error
 }
 
-func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (taxonomy.Category, error) {
+func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, category taxonomy.Category) error {
 	if s.updateCategoryErr != nil {
-		return taxonomy.Category{}, s.updateCategoryErr
+		return s.updateCategoryErr
 	}
-	return s.MemoryStore.UpdateCategory(ctx, slug, names, icon)
+	return s.Store.UpdateCategory(ctx, category)
 }
 
-func (s *failingTaxonomyMutationsStore) DeleteCategory(ctx context.Context, slug string) error {
-	if s.deleteCategoryErr != nil {
-		return s.deleteCategoryErr
-	}
-	return s.MemoryStore.DeleteCategory(ctx, slug)
-}
-
-func (s *failingTaxonomyMutationsStore) ReorderCategory(ctx context.Context, slug, direction string) error {
-	if s.reorderCategoryErr != nil {
-		return s.reorderCategoryErr
-	}
-	return s.MemoryStore.ReorderCategory(ctx, slug, direction)
-}
-
-func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (taxonomy.SubCategory, error) {
+func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, sub taxonomy.SubCategory) error {
 	if s.updateSubCategoryErr != nil {
-		return taxonomy.SubCategory{}, s.updateSubCategoryErr
+		return s.updateSubCategoryErr
 	}
-	return s.MemoryStore.UpdateSubCategory(ctx, categorySlug, slug, names, icon, descriptions)
+	return s.Store.UpdateSubCategory(ctx, sub)
 }
 
-func (s *failingTaxonomyMutationsStore) ReorderSubCategory(ctx context.Context, categorySlug, slug, direction string) error {
+func (s *failingTaxonomyMutationsStore) SetSubCategoryOrder(ctx context.Context, categorySlug, slug string, order int) error {
 	if s.reorderSubCategoryErr != nil {
 		return s.reorderSubCategoryErr
 	}
-	return s.MemoryStore.ReorderSubCategory(ctx, categorySlug, slug, direction)
+	return s.Store.SetSubCategoryOrder(ctx, categorySlug, slug, order)
+}
+
+func readTaxonomy(store taxonomy.Store) *taxonomy.Taxonomy {
+	return taxonomy.New(store, supportedLocales, nil)
 }
 
 func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	base := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, base)
 	store := &failingTaxonomyMutationsStore{
-		MemoryStore:           base,
+		Store:                 base,
 		updateCategoryErr:     taxonomy.ErrInvalidIcon,
-		deleteCategoryErr:     taxonomy.ErrCategoryHasSubCategories,
-		reorderCategoryErr:    taxonomy.ErrReorderBoundary,
-		updateSubCategoryErr:  subCategoryInUseError{use: streams.Use{Stage: true}},
-		reorderSubCategoryErr: mongo.ErrNoDocuments,
+		updateSubCategoryErr:  &taxonomy.InUseError{Use: streams.Use{Stage: true}},
+		reorderSubCategoryErr: taxonomy.ErrNotFound,
 	}
 	server := newCategoriesAdminServer(t, store)
 
@@ -846,7 +826,7 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
-		"intent": {"reorder"}, "slug": {"procurement"}, "direction": {"up"},
+		"intent": {"reorder"}, "slug": {"procurement"}, "direction": {"down"},
 	})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorSubcategoryNotFound)) {
 		t.Fatalf("leaf reorder err render: %d %s", rec.Code, rec.Body.String())

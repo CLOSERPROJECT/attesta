@@ -94,7 +94,7 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 		return PublicHomeStreamsView{}, err
 	}
 	locale := localeFromRequest(r)
-	tree, err := taxonomy.LoadTree(r.Context(), s.store, locale)
+	tree, err := s.categories().Tree(r.Context(), locale)
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}

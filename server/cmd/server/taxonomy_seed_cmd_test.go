@@ -1,27 +1,16 @@
 package main
 
-import (
-	"path/filepath"
-	"testing"
+import "testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-)
-
-func TestCategoriesSeedPathFromArgsResolved(t *testing.T) {
-	got := taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs(nil), workflowConfigDir())
-	want := filepath.Join("config", "categories.yaml")
-	if got != want {
-		t.Fatalf("default path = %q, want %q", got, want)
-	}
-
-	got = taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs([]string{"--file", "/tmp/custom.yaml"}), workflowConfigDir())
-	if got != "/tmp/custom.yaml" {
-		t.Fatalf("--file path = %q", got)
-	}
-
-	got = taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs([]string{"--file=/tmp/eq.yaml"}), workflowConfigDir())
-	if got != "/tmp/eq.yaml" {
-		t.Fatalf("--file= path = %q", got)
+func TestCategoriesSeedPathFromArgs(t *testing.T) {
+	for want, args := range map[string][]string{
+		"":                 nil,
+		"/tmp/custom.yaml": {"--file", "/tmp/custom.yaml"},
+		"/tmp/eq.yaml":     {"--file=/tmp/eq.yaml"},
+	} {
+		if got := categoriesSeedPathFromArgs(args); got != want {
+			t.Fatalf("%v gives %q, want %q", args, got, want)
+		}
 	}
 }
 

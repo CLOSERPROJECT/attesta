@@ -66,7 +66,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
 		return
 	}
-	tree, err := taxonomy.LoadTree(r.Context(), s.store, localeFromRequest(r))
+	tree, err := s.categories().Tree(r.Context(), localeFromRequest(r))
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
 		return

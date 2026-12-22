@@ -28,7 +28,7 @@ type adminStreamsBench struct {
 	*testing.T
 	server   *Server
 	mux      http.Handler
-	store    *taxonomy.MemoryStore
+	store    taxonomy.Store
 	cats     Catalogs
 	locale   string
 	versions int
@@ -566,7 +566,7 @@ func TestAdminStreamSubCategoryMustExist(t *testing.T) {
 	record := b.named("a--s", "Glass")
 	_, publish, _ := b.form(b.get(adminStreamPath(record.ID)), "intent", "publish")
 	publish.Set("agreed", "1")
-	if err := b.store.ReplaceTaxonomy(t.Context(), nil, nil); err != nil {
+	if err := b.store.Replace(t.Context(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if rec, page = b.post(record.ID, publish); rec.Code != http.StatusUnprocessableEntity {

@@ -1,335 +1,151 @@
-package taxonomy
+package taxonomy_test
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func TestLoadTaxonomySeedFileParsesNestedYAML(t *testing.T) {
-	categories, subs, err := loadSeedFile(filepath.Join("..", "..", "config", "categories.yaml"), testLanguages)
-	if err != nil {
-		t.Fatalf("loadTaxonomySeedFile: %v", err)
+const oneCategory = `
+categories:
+  - slug: supply-chain
+    name: {en: Supply Chain, it: Filiera}
+    icon: batch-traceability
+    sortOrder: 2
+    subCategories:
+      - slug: procurement
+        name: {en: Procurement}
+        icon: procurement-workflow
+        sortOrder: 1
+        description: {en: Orders, it: Ordini}
+  - {slug: recycling, name: {en: Recycling}, icon: weee, sortOrder: 1}
+`
+
+func seedDir(t *testing.T, contents string) string {
+	t.Helper()
+	dir := t.TempDir()
+	must(t, os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(contents), 0o644))
+	return dir
+}
+
+func newMemory() *taxonomy.Taxonomy {
+	return taxonomy.New(taxonomy.NewMemoryStore(), languages, nil)
+}
+
+func TestSeedReplacesEverything(t *testing.T) {
+	subject := newMemory()
+	must(t, subject.AddCategory(t.Context(), english("Old"), "weee"))
+	must(t, subject.AddSubCategory(t.Context(), "old", english("Old leaf"), nil, "weee"))
+
+	must(t, subject.Seed(t.Context(), "", seedDir(t, oneCategory)))
+	if got := outline(t, subject); got != "recycling[] supply-chain[procurement]" {
+		t.Fatalf("tree = %s", got)
 	}
-	if len(categories) != 4 {
-		t.Fatalf("categories = %d, want 4", len(categories))
+	sub, err := subject.SubCategory(t.Context(), "supply-chain", "procurement")
+	must(t, err)
+	if sub.ID.IsZero() || sub.Descriptions["it"] != "Ordini" {
+		t.Errorf("sub-category = %+v", sub)
 	}
-	if len(subs) != 20 {
-		t.Fatalf("sub-categories = %d, want 20", len(subs))
+
+	other := filepath.Join(seedDir(t, "categories: []\n"), "categories.yaml")
+	must(t, subject.Seed(t.Context(), " "+other+" ", "ignored"))
+	if got := outline(t, subject); got != "" {
+		t.Errorf("tree after an empty file = %s", got)
 	}
-	if categories[0].Slug != "recycling-and-recovery" || categories[0].Icon != "weee" {
-		t.Fatalf("first category = %#v", categories[0])
+}
+
+func TestSeedDefaultsToTheConfigDirectory(t *testing.T) {
+	t.Chdir("../..")
+	subject := newMemory()
+	must(t, subject.Seed(t.Context(), "", " "))
+	if got := outline(t, subject); !strings.HasPrefix(got, "recycling-and-recovery[photovoltaic-panels ") {
+		t.Errorf("tree = %s", got)
 	}
-	found := false
-	for _, sub := range subs {
-		if sub.CategorySlug == "recycling-and-recovery" && sub.Slug == "photovoltaic-panels" {
-			found = true
-			if sub.Icon != "photovoltaic-module" {
-				t.Fatalf("icon = %q", sub.Icon)
-			}
-			if !strings.Contains(sub.Descriptions["en"], "photovoltaic") {
-				t.Fatalf("description = %q", sub.Descriptions["en"])
+}
+
+func TestShippedTaxonomyIsInItalianToo(t *testing.T) {
+	subject := newMemory()
+	must(t, subject.Seed(t.Context(), "", "../../config"))
+	tree, err := subject.Tree(t.Context(), "en")
+	must(t, err)
+	subs := 0
+	for _, node := range tree {
+		category, err := subject.Category(t.Context(), node.Slug)
+		must(t, err)
+		if category.Names["it"] == "" {
+			t.Errorf("%s has no Italian name", category.Slug)
+		}
+		for _, leaf := range node.SubCategories {
+			subs++
+			sub, err := subject.SubCategory(t.Context(), node.Slug, leaf.Slug)
+			must(t, err)
+			if sub.Names["it"] == "" || sub.Descriptions["it"] == "" || sub.Descriptions["en"] == "" {
+				t.Errorf("%s: names %v, descriptions %v", sub.Slug, sub.Names, sub.Descriptions)
 			}
 		}
 	}
-	if !found {
-		t.Fatal("expected photovoltaic-panels sub-category")
+	if len(tree) != 4 || subs != 20 {
+		t.Errorf("%d categories, %d sub-categories", len(tree), subs)
 	}
 }
 
-func TestSeedTaxonomyFullReplaceAndRerun(t *testing.T) {
-	store := NewMemoryStore()
-	yamlPath := WriteTempTaxonomySeed(t, `
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-    subCategories:
-      - slug: procurement
-        name: {en: Procurement}
-        icon: procurement-workflow
-        sortOrder: 1
-        description: {en: Purchase orders}
-`)
-
-	if err := SeedFromFile(t.Context(), store, yamlPath, testLanguages); err != nil {
-		t.Fatalf("seedTaxonomyFromFile: %v", err)
+func TestSeedRefusesABadFileAndChangesNothing(t *testing.T) {
+	subject := newMemory()
+	must(t, subject.AddCategory(t.Context(), english("Kept"), "weee"))
+	category := func(rest string) string {
+		return "categories:\n  - slug: supply-chain\n    icon: weee\n    name: {en: S}\n" + rest
 	}
-	cats, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
+	sub := func(rest string) string { return category("    subCategories:\n" + rest) }
+	for name, tc := range map[string]struct{ yaml, want string }{
+		"not YAML":            {"categories: [", "parse taxonomy seed"},
+		"no slug":             {"categories:\n  - {name: {en: S}, icon: weee}\n", "category slug is required"},
+		"slug twice":          {category("  - {slug: supply-chain, name: {en: T}, icon: weee}\n"), "duplicate category slug"},
+		"unknown icon":        {"categories:\n  - {slug: s, name: {en: S}, icon: nope}\n", "invalid taxonomy icon"},
+		"flat name":           {"categories:\n  - {slug: s, name: S, icon: weee}\n", "as en: and it:"},
+		"no English":          {"categories:\n  - {slug: s, name: {it: S}, icon: weee}\n", "English name"},
+		"unknown language":    {"categories:\n  - {slug: s, name: {en: S, itt: S}, icon: weee}\n", `"itt"`},
+		"no sub slug":         {sub("      - {name: {en: P}, icon: weee}\n"), "sub-category slug is required"},
+		"sub slug twice":      {sub("      - {slug: p, name: {en: P}, icon: weee}\n      - {slug: p, name: {en: P}, icon: weee}\n"), "duplicate sub-category slug"},
+		"unknown sub icon":    {sub("      - {slug: p, name: {en: P}, icon: nope}\n"), "invalid taxonomy icon"},
+		"no English sub name": {sub("      - {slug: p, icon: weee}\n"), "English name"},
+		"flat description":    {sub("      - {slug: p, icon: weee, name: {en: P}, description: Orders}\n"), "as en: and it:"},
+	} {
+		err := subject.Seed(t.Context(), "", seedDir(t, tc.yaml))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want it to say %q", name, err, tc.want)
+		}
 	}
-	if len(cats) != 1 || cats[0].Slug != "supply-chain" {
-		t.Fatalf("categories = %#v", cats)
+	if err := subject.Seed(t.Context(), "", t.TempDir()); !os.IsNotExist(err) {
+		t.Errorf("missing file: %v", err)
 	}
-	subs, err := store.ListSubCategories(t.Context(), "supply-chain")
-	if err != nil {
-		t.Fatalf("ListSubCategories: %v", err)
-	}
-	if len(subs) != 1 || subs[0].Slug != "procurement" {
-		t.Fatalf("subs = %#v", subs)
-	}
-
-	replacement := WriteTempTaxonomySeed(t, `
-categories:
-  - slug: compliance-and-quality
-    name: {en: Compliance and Quality}
-    icon: quality-control
-    sortOrder: 1
-    subCategories:
-      - slug: inspection
-        name: {en: Inspection}
-        icon: inspection-workflow
-        sortOrder: 1
-`)
-	if err := SeedFromFile(t.Context(), store, replacement, testLanguages); err != nil {
-		t.Fatalf("re-seed: %v", err)
-	}
-	cats, err = store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories after replace: %v", err)
-	}
-	if len(cats) != 1 || cats[0].Slug != "compliance-and-quality" {
-		t.Fatalf("after replace categories = %#v", cats)
-	}
-	if _, err := store.GetCategoryBySlug(t.Context(), "supply-chain"); err == nil {
-		t.Fatal("expected prior category wiped by full replace")
-	}
-	subs, err = store.ListSubCategories(t.Context(), "")
-	if err != nil {
-		t.Fatalf("ListSubCategories all: %v", err)
-	}
-	if len(subs) != 1 || subs[0].Slug != "inspection" {
-		t.Fatalf("after replace subs = %#v", subs)
+	if got := outline(t, subject); got != "kept[]" {
+		t.Errorf("tree = %s", got)
 	}
 }
 
-func TestSeedTaxonomyRejectsUnknownIcon(t *testing.T) {
-	store := NewMemoryStore()
-	path := WriteTempTaxonomySeed(t, `
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: not-a-real-icon
-    sortOrder: 1
-`)
-	err := SeedFromFile(t.Context(), store, path, testLanguages)
-	if err == nil {
-		t.Fatal("expected icon allowlist error")
+func TestBootstrapFillsOnlyAnEmptyTaxonomy(t *testing.T) {
+	subject := newMemory()
+	must(t, subject.Bootstrap(t.Context(), t.TempDir()))
+	if got := outline(t, subject); got != "" {
+		t.Fatalf("tree without a seed file = %s", got)
 	}
-	if !strings.Contains(err.Error(), "invalid taxonomy icon") {
-		t.Fatalf("err = %v", err)
+	must(t, subject.Bootstrap(t.Context(), seedDir(t, oneCategory)))
+	if got := outline(t, subject); got != "recycling[] supply-chain[procurement]" {
+		t.Fatalf("tree = %s", got)
+	}
+	must(t, subject.Bootstrap(t.Context(), seedDir(t, "categories: []\n")))
+	if got := outline(t, subject); got != "recycling[] supply-chain[procurement]" {
+		t.Errorf("a second start changed the taxonomy: %s", got)
 	}
 }
 
-func TestParseTaxonomySeedYAMLValidationErrors(t *testing.T) {
-	if _, _, err := parseSeedYAML([]byte("categories: ["), testLanguages); err == nil {
-		t.Fatal("expected yaml parse error")
-	}
-	if _, _, err := parseSeedYAML([]byte(`
-categories:
-  - name: {en: Missing Slug}
-    icon: weee
-    sortOrder: 1
-`), testLanguages); err == nil || !strings.Contains(err.Error(), "slug is required") {
-		t.Fatalf("missing slug err = %v", err)
-	}
-	if _, _, err := parseSeedYAML([]byte(`
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-  - slug: supply-chain
-    name: {en: Dup}
-    icon: weee
-    sortOrder: 2
-`), testLanguages); err == nil || !strings.Contains(err.Error(), "duplicate category slug") {
-		t.Fatalf("dup category err = %v", err)
-	}
-	if _, _, err := parseSeedYAML([]byte(`
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-    subCategories:
-      - name: {en: Missing}
-        icon: procurement-workflow
-        sortOrder: 1
-`), testLanguages); err == nil || !strings.Contains(err.Error(), "sub-category slug is required") {
-		t.Fatalf("missing sub slug err = %v", err)
-	}
-	if _, _, err := parseSeedYAML([]byte(`
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-    subCategories:
-      - slug: procurement
-        name: {en: Procurement}
-        icon: procurement-workflow
-        sortOrder: 1
-      - slug: procurement
-        name: {en: Dup}
-        icon: order-fulfillment
-        sortOrder: 2
-`), testLanguages); err == nil || !strings.Contains(err.Error(), "duplicate sub-category slug") {
-		t.Fatalf("dup sub err = %v", err)
-	}
-	if err := SeedFromFile(t.Context(), nil, WriteTempTaxonomySeed(t, "categories: []\n"), testLanguages); err == nil {
-		t.Fatal("expected nil store error")
-	}
-	if err := SeedFromFile(t.Context(), NewMemoryStore(), filepath.Join(t.TempDir(), "missing.yaml"), testLanguages); err == nil {
-		t.Fatal("expected missing file error")
-	}
-}
-
-func TestSeedTaxonomyBypassesCategoryDeleteGuard(t *testing.T) {
-	store := NewMemoryStore()
-	first := WriteTempTaxonomySeed(t, `
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-    subCategories:
-      - slug: procurement
-        name: {en: Procurement}
-        icon: procurement-workflow
-        sortOrder: 1
-`)
-	if err := SeedFromFile(t.Context(), store, first, testLanguages); err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	if err := store.DeleteCategory(t.Context(), "supply-chain"); err == nil {
-		t.Fatal("expected delete guard before seed wipe")
-	}
-
-	empty := WriteTempTaxonomySeed(t, "categories: []\n")
-	if err := SeedFromFile(t.Context(), store, empty, testLanguages); err != nil {
-		t.Fatalf("seed empty: %v", err)
-	}
-	cats, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
-	}
-	if len(cats) != 0 {
-		t.Fatalf("expected empty after seed wipe, got %#v", cats)
-	}
-}
-
-func WriteTempTaxonomySeed(t *testing.T, contents string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "categories.yaml")
-	if err := os.WriteFile(path, []byte(strings.TrimSpace(contents)+"\n"), 0o644); err != nil {
-		t.Fatalf("write temp seed: %v", err)
-	}
-	return path
-}
-
-func TestBootstrapTaxonomySeedsWhenEmpty(t *testing.T) {
-	dir := t.TempDir()
-	seed := `
-categories:
-  - slug: supply-chain
-    name: {en: Supply Chain}
-    icon: batch-traceability
-    sortOrder: 1
-    subCategories:
-      - slug: procurement
-        name: {en: Procurement}
-        icon: procurement-workflow
-        sortOrder: 1
-`
-	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(strings.TrimSpace(seed)+"\n"), 0o644); err != nil {
-		t.Fatalf("write categories.yaml: %v", err)
-	}
-
-	store := NewMemoryStore()
-	if err := Bootstrap(t.Context(), store, dir, testLanguages); err != nil {
-		t.Fatalf("bootstrapTaxonomy: %v", err)
-	}
-	cats, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
-	}
-	if len(cats) != 1 || cats[0].Slug != "supply-chain" {
-		t.Fatalf("categories = %#v", cats)
-	}
-}
-
-func TestBootstrapTaxonomySkipsWhenTaxonomyExists(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(`
-categories:
-  - slug: from-file
-    name: {en: From File}
-    icon: weee
-    sortOrder: 1
-`), 0o644); err != nil {
-		t.Fatalf("write categories.yaml: %v", err)
-	}
-
-	store := NewMemoryStore()
-	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "existing", Names: english("Existing"), Icon: "weee", SortOrder: 1},
-	}, nil); err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
-
-	if err := Bootstrap(t.Context(), store, dir, testLanguages); err != nil {
-		t.Fatalf("bootstrapTaxonomy: %v", err)
-	}
-	cats, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
-	}
-	if len(cats) != 1 || cats[0].Slug != "existing" {
-		t.Fatalf("bootstrap must not replace existing taxonomy, got %#v", cats)
-	}
-}
-
-func TestBootstrapTaxonomyNoopWhenSeedFileMissing(t *testing.T) {
-	store := NewMemoryStore()
-	if err := Bootstrap(t.Context(), store, t.TempDir(), testLanguages); err != nil {
-		t.Fatalf("bootstrapTaxonomy missing file: %v", err)
-	}
-	cats, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
-	}
-	if len(cats) != 0 {
-		t.Fatalf("expected empty taxonomy, got %#v", cats)
-	}
-}
-
-func TestBootstrapTaxonomyNilStoreNoop(t *testing.T) {
-	if err := Bootstrap(t.Context(), nil, t.TempDir(), testLanguages); err != nil {
-		t.Fatalf("bootstrapTaxonomy nil store: %v", err)
-	}
-}
-
-func TestResolveCategoriesSeedPath(t *testing.T) {
-	if got := ResolveSeedPath("", ""); got != filepath.Join("config", "categories.yaml") {
-		t.Fatalf("empty configDir = %q", got)
-	}
-	if got := ResolveSeedPath("", "cfg"); got != filepath.Join("cfg", "categories.yaml") {
-		t.Fatalf("configDir = %q", got)
-	}
-	if got := ResolveSeedPath("/custom/categories.yaml", "ignored"); got != "/custom/categories.yaml" {
-		t.Fatalf("explicit = %q", got)
-	}
-}
-
-func TestBootstrapTaxonomyPropagatesListError(t *testing.T) {
-	listErr := errors.New("list categories failed")
-	store := &brokenListStore{MemoryStore: NewMemoryStore(), err: listErr}
-	if err := Bootstrap(t.Context(), store, t.TempDir(), testLanguages); !errors.Is(err, listErr) {
-		t.Fatalf("err = %v, want %v", err, listErr)
+func TestBootstrapReportsASeedFileItCannotReach(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	must(t, os.WriteFile(file, nil, 0o644))
+	if err := newMemory().Bootstrap(t.Context(), file); err == nil || !strings.Contains(err.Error(), "taxonomy bootstrap stat") {
+		t.Errorf("err = %v", err)
 	}
 }

@@ -3,63 +3,33 @@ package taxonomy
 import (
 	"context"
 	"fmt"
-	"sort"
-	"strings"
 )
 
+// CategoryNode has its texts in one language; IconURL is empty for an unknown icon.
 type CategoryNode struct {
-	Slug          string            `json:"slug"`
-	Name          string            `json:"name"`
-	Icon          string            `json:"icon"`
-	IconURL       string            `json:"iconURL"`
-	SortOrder     int               `json:"sortOrder"`
-	CanDelete     bool              `json:"canDelete"`
-	CanMoveUp     bool              `json:"canMoveUp"`
-	CanMoveDown   bool              `json:"canMoveDown"`
-	DeleteReason  string            `json:"deleteReason"`
-	SubCategories []SubCategoryNode `json:"subCategories"`
+	Slug          string
+	Name          string
+	IconURL       string
+	SubCategories []SubCategoryNode
 }
 
 type SubCategoryNode struct {
-	Slug         string `json:"slug"`
-	Name         string `json:"name"`
-	Icon         string `json:"icon"`
-	IconURL      string `json:"iconURL"`
-	SortOrder    int    `json:"sortOrder"`
-	Description  string `json:"description"`
-	CanDelete    bool   `json:"canDelete"`
-	CanMoveUp    bool   `json:"canMoveUp"`
-	CanMoveDown  bool   `json:"canMoveDown"`
-	DeleteReason string `json:"deleteReason"`
+	Slug        string
+	Name        string
+	IconURL     string
+	Description string
 }
 
-func iconURL(icon string) string {
-	key := strings.TrimSpace(icon)
-	if err := validateIcon(key); err != nil {
-		return ""
-	}
-	return fmt.Sprintf("/static/taxonomy/%s.svg", key)
-}
-
-func IconKeys() []string {
-	keys := make([]string, 0, len(iconAllowlist))
-	for key := range iconAllowlist {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// LoadTree gives the names and descriptions in the language of the reader.
-func LoadTree(ctx context.Context, store Store, locale string) ([]CategoryNode, error) {
-	categories, err := store.ListCategories(ctx)
+// Tree is every category with its sub-categories, in order, in the language of the reader.
+func (t *Taxonomy) Tree(ctx context.Context, locale string) ([]CategoryNode, error) {
+	categories, err := t.store.ListCategories(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	nodes := make([]CategoryNode, 0, len(categories))
 	for _, category := range categories {
-		subs, err := store.ListSubCategories(ctx, category.Slug)
+		subs, err := t.store.ListSubCategories(ctx, category.Slug)
 		if err != nil {
 			return nil, err
 		}
@@ -67,24 +37,28 @@ func LoadTree(ctx context.Context, store Store, locale string) ([]CategoryNode, 
 		subNodes := make([]SubCategoryNode, 0, len(subs))
 		for _, sub := range subs {
 			subNodes = append(subNodes, SubCategoryNode{
-				Name:        sub.Names.In(locale),
 				Slug:        sub.Slug,
-				Icon:        sub.Icon,
+				Name:        sub.Names.In(locale),
 				IconURL:     iconURL(sub.Icon),
-				SortOrder:   sub.SortOrder,
 				Description: sub.Descriptions.In(locale),
 			})
 		}
 
 		nodes = append(nodes, CategoryNode{
-			Name:          category.Names.In(locale),
 			Slug:          category.Slug,
-			Icon:          category.Icon,
+			Name:          category.Names.In(locale),
 			IconURL:       iconURL(category.Icon),
-			SortOrder:     category.SortOrder,
 			SubCategories: subNodes,
 		})
 	}
 
 	return nodes, nil
+}
+
+func iconURL(icon string) string {
+	key, err := cleanIcon(icon)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("/static/taxonomy/%s.svg", key)
 }

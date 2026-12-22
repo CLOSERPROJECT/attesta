@@ -5,8 +5,6 @@ import (
 	"html"
 	"strings"
 	"testing"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
@@ -90,17 +88,15 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []taxonomy.CategoryNode{
+			Categories: []editorCategory{
 				{
 					Name:    "Supply Chain",
 					Slug:    "supply-chain",
-					Icon:    "batch-traceability",
 					IconURL: "/static/taxonomy/batch-traceability.svg",
-					SubCategories: []taxonomy.SubCategoryNode{
+					SubCategories: []editorSubCategory{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
-							Icon:        "procurement-workflow",
 							IconURL:     "/static/taxonomy/procurement-workflow.svg",
 							Description: "PO management",
 						},
@@ -207,20 +203,18 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 			GroupCount: 1,
 			LeafCount:  1,
 			IconKeys:   []string{"weee", "batch-traceability"},
-			Categories: []taxonomy.CategoryNode{
+			Categories: []editorCategory{
 				{
 					Name:         "Supply Chain",
 					Slug:         "supply-chain",
-					Icon:         "batch-traceability",
 					IconURL:      "/static/taxonomy/batch-traceability.svg",
 					CanDelete:    false,
 					DeleteReason: adminTaxonomyReasonHasSubcategories,
 					CanMoveDown:  false,
-					SubCategories: []taxonomy.SubCategoryNode{
+					SubCategories: []editorSubCategory{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
-							Icon:        "procurement-workflow",
 							IconURL:     "/static/taxonomy/procurement-workflow.svg",
 							Description: "PO management",
 							CanDelete:   true,
@@ -271,18 +265,16 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []taxonomy.CategoryNode{
+			Categories: []editorCategory{
 				{
 					Name:      "Empty Group",
 					Slug:      "empty-group",
-					Icon:      "weee",
 					IconURL:   "/static/taxonomy/weee.svg",
 					CanDelete: true,
-					SubCategories: []taxonomy.SubCategoryNode{
+					SubCategories: []editorSubCategory{
 						{
 							Name:         "Leaf",
 							Slug:         "leaf",
-							Icon:         "weee",
 							IconURL:      "/static/taxonomy/weee.svg",
 							CanDelete:    false,
 							DeleteReason: adminTaxonomyInUseByStream,

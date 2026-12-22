@@ -127,7 +127,7 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 	configs := streamSeedBench(t, seedGlass)
 	configs.OrgConfigs = brokenConfigStore{configs.OrgConfigs}
 	broken := streamSeedBench(t, seedGlass)
-	broken.Store = &failingListCategoriesStore{MemoryStore: broken.Store.(*taxonomy.MemoryStore), err: errors.New("down")}
+	broken.Store = &failingListCategoriesStore{Store: broken.Store, err: errors.New("down")}
 	for name, deps := range map[string]SeedDeps{"file": missing, "configs": configs, "taxonomy": broken} {
 		if err := seedStreams(t.Context(), deps); err == nil {
 			t.Errorf("%s: no error", name)
@@ -138,7 +138,7 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 // The real files, against the Org Configs that the seed writes.
 func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	if err := taxonomy.SeedFromFile(t.Context(), store, "../../config/categories.yaml", supportedLocales); err != nil {
+	if err := readTaxonomy(store).Seed(t.Context(), "../../config/categories.yaml", ""); err != nil {
 		t.Fatal(err)
 	}
 	deps := SeedDeps{

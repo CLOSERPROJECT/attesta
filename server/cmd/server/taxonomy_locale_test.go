@@ -57,11 +57,11 @@ func TestAdminCategoriesLanguages(t *testing.T) {
 		return b
 	}
 	stored := func(b *adminStreamsBench, slug string) taxonomy.SubCategory {
-		sub, err := b.store.GetSubCategoryBySlug(b.Context(), "supply-chain", slug)
+		sub, err := readTaxonomy(b.store).SubCategory(b.Context(), "supply-chain", slug)
 		if err != nil {
 			b.Fatal(err)
 		}
-		return *sub
+		return sub
 	}
 
 	t.Run("edit opens in the reader's language, create in English", func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestAdminCategoriesLanguages(t *testing.T) {
 			t.Errorf("stored %v / %v", got.Names, got.Descriptions)
 		}
 		b.submit("/admin/categories", url.Values{"intent": {"update"}, "slug": {"supply-chain"}, "icon": {"weee"}, "locale": {"en"}, "name_en": {"Chain"}})
-		category, err := b.store.GetCategoryBySlug(b.Context(), "supply-chain")
+		category, err := readTaxonomy(b.store).Category(b.Context(), "supply-chain")
 		if err != nil || !maps.Equal(category.Names, localized.Text{"en": "Chain", "it": "Filiera"}) {
 			t.Errorf("category = %v, %v", category, err)
 		}
@@ -189,7 +189,7 @@ func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
 
 func seedBilingualTaxonomy(t *testing.T, store taxonomy.Store) {
 	t.Helper()
-	err := store.ReplaceTaxonomy(t.Context(), []taxonomy.Category{
+	err := store.Replace(t.Context(), []taxonomy.Category{
 		{Slug: "supply-chain", Names: localized.Text{"en": "Supply Chain", "it": "Filiera"}, Icon: "batch-traceability", SortOrder: 1},
 	}, []taxonomy.SubCategory{
 		{CategorySlug: "supply-chain", Slug: "procurement", Icon: "procurement-workflow", SortOrder: 1,
@@ -199,6 +199,6 @@ func seedBilingualTaxonomy(t *testing.T, store taxonomy.Store) {
 			Names: english("Order Fulfillment"), Descriptions: english("Ship orders")},
 	})
 	if err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
+		t.Fatalf("Replace: %v", err)
 	}
 }

@@ -1,135 +1,135 @@
-package taxonomy
+package taxonomy_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"os"
+	"reflect"
 	"testing"
+	"time"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func TestMemoryStoreListCategoriesOrderedBySortOrder(t *testing.T) {
-	store := NewMemoryStore()
-	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 2},
-		{Slug: "recycling-and-recovery", Names: english("Recycling"), Icon: "weee", SortOrder: 1},
-	}, nil)
-	if err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
+func TestMemoryStore(t *testing.T) {
+	contract(t, taxonomy.NewMemoryStore())
+	replaceContract(t, taxonomy.NewMemoryStore())
+}
 
-	got, err := store.ListCategories(t.Context())
-	if err != nil {
-		t.Fatalf("ListCategories: %v", err)
+func TestMongoStore(t *testing.T) {
+	db := mongoDatabase(t)
+	store := taxonomy.NewMongoStore(db)
+	// The unique slugs are indexes, which seeding makes.
+	must(t, store.Replace(t.Context(), nil, nil))
+	contract(t, store)
+	replaceContract(t, store)
+}
+
+// A replacement that fails leaves the old records.
+func replaceContract(t *testing.T, store taxonomy.Store) {
+	ctx := t.Context()
+	subject := taxonomy.New(store, languages, nil)
+	kept := []taxonomy.Category{{Slug: "kept", Names: english("Kept"), Icon: "weee", SortOrder: 1}}
+	must(t, store.Replace(ctx, kept, nil))
+	if !kept[0].ID.IsZero() {
+		t.Error("Replace changed the caller's records")
 	}
-	if len(got) != 2 {
-		t.Fatalf("len = %d, want 2", len(got))
+	twice := []taxonomy.Category{{Slug: "a"}, {Slug: "a"}}
+	subTwice := []taxonomy.SubCategory{{CategorySlug: "a", Slug: "s"}, {CategorySlug: "a", Slug: "s"}}
+	for range 2 {
+		refused(t, "category twice", store.Replace(ctx, twice, nil), taxonomy.ErrSlugExists)
+		refused(t, "sub-category twice", store.Replace(ctx, twice[:1], subTwice), taxonomy.ErrSlugExists)
 	}
-	if got[0].Slug != "recycling-and-recovery" || got[1].Slug != "supply-chain" {
-		t.Fatalf("order = %q, %q; want recycling then supply", got[0].Slug, got[1].Slug)
-	}
-	if got[0].ID.IsZero() || got[1].ID.IsZero() {
-		t.Fatal("expected ObjectId ids on listed categories")
+	if got := outline(t, subject); got != "kept[]" {
+		t.Errorf("tree = %s", got)
 	}
 }
 
-func TestMemoryStoreGetCategoryBySlug(t *testing.T) {
-	store := NewMemoryStore()
-	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-	}, nil); err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
+// The documents already stored have these names, whatever the fields are called in Go.
+func TestMongoStoreFieldNames(t *testing.T) {
+	db := mongoDatabase(t)
+	subject := taxonomy.New(taxonomy.NewMongoStore(db), languages, nil)
+	ctx := t.Context()
+	must(t, subject.AddCategory(ctx, english("Energy"), "weee"))
+	must(t, subject.AddSubCategory(ctx, "energy", english("Solar"), english("Panels"), "pcb"))
 
-	got, err := store.GetCategoryBySlug(t.Context(), "supply-chain")
-	if err != nil {
-		t.Fatalf("GetCategoryBySlug: %v", err)
+	document := func(collection string) map[string]any {
+		var found bson.M
+		must(t, db.Collection(collection).FindOne(ctx, bson.M{}).Decode(&found))
+		delete(found, "_id")
+		return found
 	}
-	if got.Names["en"] != "Supply Chain" || got.Icon != "batch-traceability" {
-		t.Fatalf("got %#v", got)
+	want := bson.M{"names": bson.M{"en": "Energy"}, "icon": "weee", "slug": "energy", "sortOrder": int32(1)}
+	if got := document("categories"); !reflect.DeepEqual(got, map[string]any(want)) {
+		t.Errorf("category = %v", got)
 	}
-
-	if _, err := store.GetCategoryBySlug(t.Context(), "missing"); !errors.Is(err, mongo.ErrNoDocuments) {
-		t.Fatalf("missing err = %v, want ErrNoDocuments", err)
+	want = bson.M{"names": bson.M{"en": "Solar"}, "descriptions": bson.M{"en": "Panels"}, "icon": "pcb", "slug": "solar", "categorySlug": "energy", "sortOrder": int32(1)}
+	if got := document("sub_categories"); !reflect.DeepEqual(got, map[string]any(want)) {
+		t.Errorf("sub-category = %v", got)
 	}
 }
 
-func TestMemoryStoreDeleteCategoryRefusedWhileSubCategoriesExist(t *testing.T) {
-	store := NewMemoryStore()
-	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
-	}); err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
-
-	if err := store.DeleteCategory(t.Context(), "supply-chain"); !errors.Is(err, ErrCategoryHasSubCategories) {
-		t.Fatalf("DeleteCategory err = %v, want ErrCategoryHasSubCategories", err)
-	}
-
-	if err := store.DeleteSubCategory(t.Context(), "supply-chain", "procurement"); err != nil {
-		t.Fatalf("DeleteSubCategory: %v", err)
-	}
-	if err := store.DeleteCategory(t.Context(), "supply-chain"); err != nil {
-		t.Fatalf("DeleteCategory after children removed: %v", err)
-	}
-	if _, err := store.GetCategoryBySlug(t.Context(), "supply-chain"); !errors.Is(err, mongo.ErrNoDocuments) {
-		t.Fatalf("expected category gone, err = %v", err)
+func TestMongoStoreRefusesUnreadableDocuments(t *testing.T) {
+	db := mongoDatabase(t)
+	_, err := db.Collection("categories").InsertOne(t.Context(), bson.M{"slug": "broken", "sortOrder": "first"})
+	must(t, err)
+	if _, err := taxonomy.New(taxonomy.NewMongoStore(db), languages, nil).Tree(t.Context(), "en"); err == nil {
+		t.Error("read a broken category")
 	}
 }
 
-func TestMemoryStoreListAndGetSubCategories(t *testing.T) {
-	store := NewMemoryStore()
-	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-		{Slug: "compliance-and-quality", Names: english("Compliance"), Icon: "quality-control", SortOrder: 2},
-	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2},
-		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
-		{CategorySlug: "compliance-and-quality", Slug: "audit-workflow", Names: english("Audit"), Icon: "audit-workflow", SortOrder: 1},
-	}); err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
+func TestMongoStoreReportsAnUnreachableServer(t *testing.T) {
+	client, err := mongo.Connect(t.Context(), options.Client().ApplyURI("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=20"))
+	must(t, err)
+	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
+	store := taxonomy.NewMongoStore(client.Database("none"))
+	subject := taxonomy.New(store, languages, nil)
+	ctx := t.Context()
 
-	subs, err := store.ListSubCategories(t.Context(), "supply-chain")
-	if err != nil {
-		t.Fatalf("ListSubCategories: %v", err)
-	}
-	if len(subs) != 2 {
-		t.Fatalf("len = %d, want 2", len(subs))
-	}
-	if subs[0].Slug != "procurement" || subs[1].Slug != "order-fulfillment" {
-		t.Fatalf("order = %q, %q", subs[0].Slug, subs[1].Slug)
-	}
-	if subs[0].Descriptions["en"] != "PO management" {
-		t.Fatalf("description = %q", subs[0].Descriptions["en"])
-	}
-	if subs[0].ID.IsZero() {
-		t.Fatal("expected ObjectId on sub-category")
-	}
-
-	got, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement")
-	if err != nil {
-		t.Fatalf("GetSubCategoryBySlug: %v", err)
-	}
-	if got.Names["en"] != "Procurement" {
-		t.Fatalf("name = %q", got.Names["en"])
-	}
-	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "missing"); !errors.Is(err, mongo.ErrNoDocuments) {
-		t.Fatalf("missing err = %v", err)
+	text := localized.Text{"en": "A"}
+	category := func(_ taxonomy.Category, err error) error { return err }
+	_, treeErr := subject.Tree(ctx, "en")
+	for what, err := range map[string]error{
+		"tree":               treeErr,
+		"category":           category(subject.Category(ctx, "a")),
+		"add":                subject.AddCategory(ctx, text, "weee"),
+		"add sub":            subject.AddSubCategory(ctx, "a", text, nil, "weee"),
+		"edit":               subject.EditCategory(ctx, "a", text, "weee"),
+		"edit sub":           subject.EditSubCategory(ctx, "a", "b", text, nil, "weee"),
+		"move":               subject.MoveCategory(ctx, "a", "up"),
+		"move sub":           subject.MoveSubCategory(ctx, "a", "b", "up"),
+		"delete":             subject.DeleteCategory(ctx, "a"),
+		"bootstrap":          subject.Bootstrap(ctx, "../../config"),
+		"seed":               subject.Seed(ctx, "", "../../config"),
+		"update":             store.UpdateCategory(ctx, taxonomy.Category{}),
+		"delete sub":         store.DeleteSubCategory(ctx, "a", "b"),
+		"delete in a delete": store.DeleteCategory(ctx, "a"),
+	} {
+		if err == nil || errors.Is(err, taxonomy.ErrNotFound) {
+			t.Errorf("%s: err = %v", what, err)
+		}
 	}
 }
 
-func TestMemoryStoreDeleteSubCategoryMissing(t *testing.T) {
-	store := NewMemoryStore()
-	if err := store.DeleteSubCategory(t.Context(), "supply-chain", "missing"); !errors.Is(err, mongo.ErrNoDocuments) {
-		t.Fatalf("err = %v, want ErrNoDocuments", err)
+// mongoDatabase is an empty database that the test drops, on the server of MONGODB_URI.
+func mongoDatabase(t *testing.T) *mongo.Database {
+	t.Helper()
+	if os.Getenv("MONGODB_URI") == "" {
+		t.Skip("MONGODB_URI not set")
 	}
-}
-
-func TestMemoryStoreEnsureTaxonomyIndexesNoop(t *testing.T) {
-	store := NewMemoryStore()
-	if err := store.EnsureTaxonomyIndexes(t.Context()); err != nil {
-		t.Fatalf("EnsureTaxonomyIndexes: %v", err)
-	}
+	client, err := mongo.Connect(t.Context(), options.Client().ApplyURI(mongoenv.URI()).SetServerSelectionTimeout(5*time.Second))
+	must(t, err)
+	db := client.Database(fmt.Sprintf("attesta_taxonomy_%d", time.Now().UnixNano()))
+	t.Cleanup(func() {
+		_ = db.Drop(context.Background())
+		_ = client.Disconnect(context.Background())
+	})
+	return db
 }

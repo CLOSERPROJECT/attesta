@@ -10,8 +10,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
@@ -39,7 +37,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	if err != nil {
 		return adminStreamPages{}, err
 	}
-	tree, err := taxonomy.LoadTree(r.Context(), s.store, localeFromRequest(r))
+	tree, err := s.categories().Tree(r.Context(), localeFromRequest(r))
 	if err != nil {
 		return adminStreamPages{}, err
 	}

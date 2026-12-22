@@ -151,12 +151,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 		return err
 	}
 
-	configDir := strings.TrimSpace(deps.ConfigDir)
-	if configDir == "" {
-		configDir = "config"
-	}
-	categoriesPath := taxonomy.ResolveSeedPath(deps.CategoriesPath, configDir)
-	if err := taxonomy.SeedFromFile(ctx, deps.Store, categoriesPath, supportedLocales); err != nil {
+	if err := taxonomy.New(deps.Store, supportedLocales, nil).Seed(ctx, deps.CategoriesPath, deps.ConfigDir); err != nil {
 		return fmt.Errorf("seed: taxonomy: %w", err)
 	}
 

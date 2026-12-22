@@ -68,9 +68,9 @@ type seedSubCategory struct {
 	Description seedText `yaml:"description,omitempty"`
 }
 
-// Empty explicit means categories.yaml in configDir.
-func ResolveSeedPath(explicit, configDir string) string {
-	if path := strings.TrimSpace(explicit); path != "" {
+// seedPath is file, or without one categories.yaml in configDir.
+func seedPath(file, configDir string) string {
+	if path := strings.TrimSpace(file); path != "" {
 		return path
 	}
 	dir := strings.TrimSpace(configDir)
@@ -110,7 +110,7 @@ func parseSeedYAML(data []byte, languages []string) ([]Category, []SubCategory, 
 			return nil, nil, fmt.Errorf("taxonomy seed: duplicate category slug %q", slug)
 		}
 		seenCategorySlugs[slug] = struct{}{}
-		if err := validateIcon(raw.Icon); err != nil {
+		if _, err := cleanIcon(raw.Icon); err != nil {
 			return nil, nil, fmt.Errorf("taxonomy seed category %q: %w", slug, err)
 		}
 		names, _, err := cleanText(raw.Name.text, nil)
@@ -134,7 +134,7 @@ func parseSeedYAML(data []byte, languages []string) ([]Category, []SubCategory, 
 				return nil, nil, fmt.Errorf("taxonomy seed category %q: duplicate sub-category slug %q", slug, subSlug)
 			}
 			seenSubSlugs[subSlug] = struct{}{}
-			if err := validateIcon(rawSub.Icon); err != nil {
+			if _, err := cleanIcon(rawSub.Icon); err != nil {
 				return nil, nil, fmt.Errorf("taxonomy seed sub-category %q/%q: %w", slug, subSlug, err)
 			}
 			subNames, descriptions, err := cleanText(rawSub.Name.text, rawSub.Description.text)
@@ -155,30 +155,23 @@ func parseSeedYAML(data []byte, languages []string) ([]Category, []SubCategory, 
 	return categories, subs, nil
 }
 
-func SeedFromFile(ctx context.Context, store Store, path string, languages []string) error {
-	if store == nil {
-		return fmt.Errorf("taxonomy seed: store is required")
-	}
-	categories, subs, err := loadSeedFile(path, languages)
+// Seed replaces everything with what the file says, whatever is in use. An empty
+// file means categories.yaml in configDir, and an empty configDir "config".
+func (t *Taxonomy) Seed(ctx context.Context, file, configDir string) error {
+	categories, subs, err := loadSeedFile(seedPath(file, configDir), t.languages)
 	if err != nil {
 		return err
 	}
-	if err := store.EnsureTaxonomyIndexes(ctx); err != nil {
-		return fmt.Errorf("taxonomy seed indexes: %w", err)
-	}
-	if err := store.ReplaceTaxonomy(ctx, categories, subs); err != nil {
+	if err := t.store.Replace(ctx, categories, subs); err != nil {
 		return fmt.Errorf("taxonomy seed replace: %w", err)
 	}
 	return nil
 }
 
-// Runs at server start, so a fresh instance has its categories. Fills an empty store only;
-// a missing seed file is a no-op. Full replace is Seed with Replace.
-func Bootstrap(ctx context.Context, store Store, configDir string, languages []string) error {
-	if store == nil {
-		return nil
-	}
-	existing, err := store.ListCategories(ctx)
+// Bootstrap seeds from configDir when there is no category yet, so that a fresh
+// instance has its categories. Without a seed file it does nothing.
+func (t *Taxonomy) Bootstrap(ctx context.Context, configDir string) error {
+	existing, err := t.store.ListCategories(ctx)
 	if err != nil {
 		return err
 	}
@@ -186,12 +179,12 @@ func Bootstrap(ctx context.Context, store Store, configDir string, languages []s
 		return nil
 	}
 
-	path := ResolveSeedPath("", configDir)
+	path := seedPath("", configDir)
 	if _, err := os.Stat(path); err != nil {
 		if os.IsNotExist(err) {
 			return nil
 		}
 		return fmt.Errorf("taxonomy bootstrap stat %s: %w", path, err)
 	}
-	return SeedFromFile(ctx, store, path, languages)
+	return t.Seed(ctx, path, "")
 }
