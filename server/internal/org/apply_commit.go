@@ -100,10 +100,6 @@ func applyConfigCommit(domain Domain, t taskCommit) (appliedCommit, error) {
 	if err != nil {
 		return appliedCommit{}, mapApplyCommitError(err)
 	}
-	next, err = closeAfterCommit(cfg, next, domain, jobID, resultInstanceID, t.at)
-	if err != nil {
-		return appliedCommit{}, mapApplyCommitError(err)
-	}
 	return appliedCommit{
 		Domain:        next,
 		JobInstanceID: resultInstanceID,

@@ -514,3 +514,66 @@ func TestCommitRefusesAnIssuedPassportBeforeItsInputs(t *testing.T) {
 	}
 	wantCommitErr(t, h.lock(chainDownstream, "sample/lock", "S1"), CodePassportExists, "")
 }
+
+func TestTheCommitThatClosesIssuesItsPassport(t *testing.T) {
+	testTheCommitThatClosesIssuesItsPassport(t, func(*testing.T) (DomainStore, DPPStore) {
+		return NewMemoryDomainStore(), NewMemoryDPPStore()
+	})
+}
+
+func testTheCommitThatClosesIssuesItsPassport(t *testing.T, stores func(*testing.T) (DomainStore, DPPStore)) {
+	h := newParcelHarnessOn(t, stores)
+	parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+	res, err := h.commit("lock", parcel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owned, err := h.domains.GetInstance(t.Context(), parcelScope, parcel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Closing{Instance: parcel, At: parcelClock}
+	for name, d := range map[string]Domain{"result": res.Domain, "stored": owned} {
+		if stamp, ok := jobClosing(d, "parcel", parcel); !ok || !stamp.equal(want) {
+			t.Errorf("%s job closing = %+v ok=%v, want %+v", name, stamp, ok, want)
+		}
+		if got := d.EntityMeta["parcel"][parcel].Closing; !got.equal(want) {
+			t.Errorf("%s entity closing = %+v, want %+v", name, got, want)
+		}
+	}
+	record, err := h.passports.Get(t.Context(), parcelScope, parcel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]any{"parcel": parcel, "locked": true}; !reflect.DeepEqual(record.Snapshot, want) {
+		t.Errorf("snapshot = %#v, want %#v", record.Snapshot, want)
+	}
+}
+
+func TestCommitRefusesToCloseBeforeItsPassport(t *testing.T) {
+	h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
+	parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+	if err := h.passports.Create(t.Context(), DPPRecord{Org: "acme", Stream: "parcels", SubjectID: parcel}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.commit("lock", parcel)
+	wantCommitErr(t, err, CodePassportExists, "")
+
+	cfg, err := LoadActiveConfig(t.Context(), h.committer.Configs, parcelScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := cfg.Domain.Entities["parcel"]
+	spec.OpenWhile = `$error("no answer")`
+	cfg.Domain.Entities["parcel"] = spec
+	configs := NewMemoryConfigStore()
+	if err := configs.Put(t.Context(), parcelScope, "2", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := configs.SetActiveVersion(t.Context(), parcelScope, "2"); err != nil {
+		t.Fatal(err)
+	}
+	h.committer.Configs = configs
+	_, err = h.commit("lock", parcel)
+	wantCommitErr(t, err, CodeConfigRule, "no answer")
+}

@@ -288,6 +288,10 @@ func TestMongoOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
 	testOfTwoCommitsIssuingTogetherOneIsStored(t, mongoParcelStores)
 }
 
+func TestMongoTheCommitThatClosesIssuesItsPassport(t *testing.T) {
+	testTheCommitThatClosesIssuesItsPassport(t, mongoParcelStores)
+}
+
 func TestMongoAttemptThatLostLeavesNoPassport(t *testing.T) {
 	domains, passports := mongoParcelStores(t)
 	attempts := 0

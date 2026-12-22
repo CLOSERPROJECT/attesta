@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -259,10 +260,11 @@ func TestClosingWithNoStream(t *testing.T) {
 		JobID: "shift", TaskID: "seal", JobInstanceID: "S1", UserID: "ada",
 		EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "shift", ID: "S1"}},
 	}}
-	got, err := closeAfterCommit(cfg, before, EmptyDomain(), "shift", "S1", closingAt)
+	closed, err := taskCommit{cfg: cfg, at: closingAt}.close(EmptyDomain(), appliedCommit{Domain: before, JobID: "shift", JobInstanceID: "S1"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := closed.Domain
 	if stamp, _ := jobClosing(got, "shift", "S1"); stamp != (Closing{}) {
 		t.Fatalf("job closing = %+v, want none", stamp)
 	}
@@ -407,4 +409,92 @@ func TestMintClosedID(t *testing.T) {
 	if getErr != nil || owned.Kind("ticket")["T-S1"] == nil {
 		t.Fatalf("closed ticket = %#v err=%v", owned.Kind("ticket"), getErr)
 	}
+}
+
+// racingDomainStore loses the first try of an Update to whatever race writes in between.
+type racingDomainStore struct {
+	*MemoryDomainStore
+	race func()
+}
+
+func (s racingDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+	open, err := s.GetOpen(ctx, scope)
+	if err != nil {
+		return Domain{}, 0, err
+	}
+	if _, err := fn(open); err != nil {
+		return Domain{}, 0, err
+	}
+	s.race()
+	return s.MemoryDomainStore.Update(ctx, scope, fn, alongside...)
+}
+
+func TestClosingAfterALostRaceStampsWhatTheWinnerAdded(t *testing.T) {
+	c, domains := closingCommitter(t, closingPlantConfig(""))
+	plantOutsideThenShift(t, c)
+	loser := *c
+	loser.Domains = racingDomainStore{domains, func() {
+		commitClosing(t, c, CommitRequest{
+			TaskPath: "row/start", Mint: startingNewMint(),
+			Value: map[string]any{"rowId": "R-late", "shiftId": "S1"},
+		})
+	}}
+	sealed := commitClosing(t, &loser, CommitRequest{
+		TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"},
+	})
+	owned, err := domains.GetInstance(t.Context(), closingScope(), "S1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Closing{Instance: "S1", At: closingAt}
+	for name, d := range map[string]Domain{"result": sealed.Domain, "stored": owned} {
+		for _, key := range []jobKey{{"shift", "S1"}, {"row", "R-in"}, {"row", "R-late"}} {
+			if stamp, ok := jobClosing(d, key.jobID, key.id); !ok || stamp != want {
+				t.Errorf("%s %s/%s closing = %+v ok=%v, want %+v", name, key.jobID, key.id, stamp, ok, want)
+			}
+		}
+		if got := d.EntityMeta["row"]["R-late"].Closing; got != want {
+			t.Errorf("%s row entity closing = %+v, want %+v", name, got, want)
+		}
+	}
+	if got := countSubs(owned, "shift", "S1"); got != 2 {
+		t.Errorf("shift submissions = %d, want the seal stored once", got)
+	}
+}
+
+// Closing comes after every rule on what the Commit writes.
+func TestClosingIsRefusedAfterTheWrite(t *testing.T) {
+	failsOnBad := `note = "bad" ? $error("no answer") : open`
+	seal := CommitRequest{TaskPath: "shift/seal", JobInstanceID: "S1", Value: map[string]any{"note": "seen"}}
+
+	t.Run("record missing", func(t *testing.T) {
+		c, _ := closingCommitter(t, closingPlantConfig("$substring($.open, 0, 1)"))
+		commitClosing(t, c, CommitRequest{TaskPath: "shift/open", Mint: startingNewMint(), Value: map[string]any{"code": "S1"}})
+		_, err := c.Commit(t.Context(), closingScope(), closingOp(), seal)
+		wantCommitErr(t, err, CodeRecordMissing, "B1")
+	})
+	t.Run("start in another stream instance", func(t *testing.T) {
+		cfg := closingPlantConfig(failsOnBad)
+		row := cfg.Jobs.Values["row"].(Job)
+		row.Tasks = []TaskConfig{closingTask("start", []any{
+			map[string]any{"op": "mint", "entity": "row", "id": "$.rowId", "set": map[string]any{"shiftId": "$.shiftId"}},
+			map[string]any{"op": "patch", "entity": "ticket", "id": `"T-S1"`, "set": map[string]any{"note": "$.note"}},
+		})}
+		cfg.Jobs.Values["row"] = row
+		c, _ := closingCommitter(t, cfg)
+		commitClosing(t, c, CommitRequest{TaskPath: "yard/drop", Mint: startingNewMint(), Value: map[string]any{"binId": "B1"}})
+		for _, code := range []string{"S1", "S2"} {
+			commitClosing(t, c, CommitRequest{TaskPath: "shift/open", Mint: startingNewMint(), Value: map[string]any{"code": code}})
+		}
+		commitClosing(t, c, seal)
+		start := CommitRequest{
+			TaskPath: "row/start", Mint: startingNewMint(), StreamInstanceID: "S2",
+			Value: map[string]any{"rowId": "R1", "shiftId": "other", "note": "bad"},
+		}
+		_, err := c.Commit(t.Context(), closingScope(), closingOp(), start)
+		wantCommitErr(t, err, CodeWrongInstance, "")
+		start.Value["shiftId"] = "S2"
+		_, err = c.Commit(t.Context(), closingScope(), closingOp(), start)
+		wantCommitErr(t, err, CodeConfigRule, "no answer")
+	})
 }

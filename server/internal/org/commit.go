@@ -179,6 +179,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if applied, err = asked.actingAs(role).applyTo(ctx, domain, inputs); err != nil {
 			return Domain{}, err
 		}
+		if applied, err = asked.close(domain, applied); err != nil {
+			return Domain{}, err
+		}
 		passport, err = effects.freezePassport(ctx, asked, applied, inputs)
 		return applied.Domain, err
 	}, func(ctx context.Context) error {
