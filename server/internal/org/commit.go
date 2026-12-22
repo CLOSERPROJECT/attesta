@@ -153,14 +153,17 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 
 	// The rules run again on each retry, so a concurrent Commit cannot slip past them.
 	var applied appliedCommit
+	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, asked.scope, func(domain Domain) (Domain, error) {
 		if err := c.authorize(ctx, asked, domain); err != nil {
 			return Domain{}, err
 		}
 		var err error
-		applied, err = c.apply(ctx, asked, domain, inputs)
-		return applied.Domain, err
+		if applied, err = asked.applyTo(ctx, domain, inputs); err != nil {
+			return Domain{}, err
+		}
+		return applied.Domain, effects.check(ctx, asked, &applied, inputs)
 	})
 	if err != nil {
 		return CommitResult{}, refuseStore(err)
@@ -176,9 +179,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		return CommitResult{}, err
 	}
 	result.Revision = revision
-	if err := c.runEffects(ctx, asked, applied, &result); err != nil {
+	caused, err := effects.run(ctx, asked, applied)
+	if err != nil {
 		return CommitResult{}, err
 	}
+	result.Links, result.HttpErrors = caused.links, caused.httpErrors
 	return result, nil
 }
 
@@ -284,33 +289,16 @@ func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Doma
 	return nil
 }
 
-// apply works out the Domain to write and refuses what may not be written.
-func (c *TaskCommitter) apply(ctx context.Context, t taskCommit, domain Domain, inputs *inputResolver) (appliedCommit, error) {
+// applyTo works out the Domain to write and refuses what may not be written.
+func (t taskCommit) applyTo(ctx context.Context, domain Domain, inputs *inputResolver) (appliedCommit, error) {
 	applied, err := applyConfigCommit(domain, t)
 	if err != nil {
 		return appliedCommit{}, err
 	}
-	after := t.on(applied.Domain)
-	if err := commitInstanceError(checkStartedInstance(t.cfg, after, t.act, applied.JobInstanceID)); err != nil {
+	if err := commitInstanceError(checkStartedInstance(t.cfg, t.on(applied.Domain), t.act, applied.JobInstanceID)); err != nil {
 		return appliedCommit{}, err
 	}
 	if err := checkInputWrites(ctx, t.cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
-		return appliedCommit{}, err
-	}
-	if !taskOnSubmitDPP(t.task) {
-		return applied, nil
-	}
-	if c.DPPs == nil {
-		return appliedCommit{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
-	}
-	// Fail closed before the Domain write so a second lock does not rewrite Domain then error.
-	if _, err := c.DPPs.Get(ctx, t.scope, applied.JobInstanceID); err == nil {
-		return appliedCommit{}, refusePassportExists()
-	} else if !errors.Is(err, ErrNotFound) {
-		return appliedCommit{}, err
-	}
-	applied.PassportInputs, err = gatherPassportInputs(ctx, t.cfg, after, applied.JobInstanceID, inputs, true)
-	if err != nil {
 		return appliedCommit{}, err
 	}
 	return applied, nil
@@ -356,30 +344,6 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 		ContinueNavigation: continueNav,
 		NextTaskFormBundle: nextBundle,
 	}, nil
-}
-
-func (c *TaskCommitter) runEffects(ctx context.Context, t taskCommit, applied appliedCommit, result *CommitResult) error {
-	if taskOnSubmitDPP(t.task) {
-		issued, err := issueDPP(ctx, c.DPPs, t.cfg, t.on(applied.Domain), applied.JobInstanceID, applied.Bindings, t.submissionID(), applied.PassportInputs)
-		if err != nil {
-			return err
-		}
-		result.Links = append(result.Links, issued.Links...)
-	}
-	if c.HttpPort != nil {
-		if effects := taskOnSubmitHTTP(t.task); len(effects) > 0 {
-			httpBindings := mergeBindings(applied.Bindings, c.SubmitBindings)
-			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(c.PublicOrigin, t.scope.Stream))
-			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, t.on(applied.Domain), applied.JobInstanceID, t.scope.Org)
-			result.Links = append(result.Links, httpResult.Links...)
-			result.HttpErrors = httpResult.Errors
-		}
-	}
-	if c.LinkStore != nil && len(result.Links) > 0 {
-		// Side record only — never roll back Domain or fail Commit on store error.
-		_ = c.LinkStore.Put(ctx, t.scope, applied.submissionAddress(), t.submissionID(), result.Links)
-	}
-	return nil
 }
 
 // commitInstanceError words an answer given over the Open Domain, where closed work and work that
