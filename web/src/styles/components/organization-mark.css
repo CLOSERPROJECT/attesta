@@ -28,7 +28,7 @@
   background: var(--muted);
   color: var(--primary);
   object-fit: cover;
-  font-size: 0.625rem;
+  font-size: var(--text-xs);
   line-height: var(--leading-none);
 }
 
