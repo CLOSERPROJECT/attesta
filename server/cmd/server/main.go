@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,25 +48,24 @@ type WorkflowDef struct {
 }
 
 type Server struct {
-	db                *mongo.Database // nil keeps the Org records in memory
-	store             taxonomy.Store
-	identity          identity.Store
-	affiliation       *affiliation.Affiliation
-	emailVerification *EmailVerification
-	site              *page.Site
-	authorizer        access.Authorizer
-	now               func() time.Time
-	appDevServer      string
-	turnstile         Turnstile
-	orgDomains        org.DomainStore
-	orgConfigs        org.ConfigStore
-	orgLinks          org.LinkStore
-	orgDPPs           org.DPPStore
-	orgFiles          org.FileStore
-	orgChanges        *org.DomainChangeHub
-	orgAuthorizer     org.Authorizer
-	orgHttpPort       org.HttpPort
-	streams           *streams.Catalog
+	db            *mongo.Database // nil keeps the Org records in memory
+	store         taxonomy.Store
+	identity      identity.Store
+	affiliation   *affiliation.Affiliation
+	site          *page.Site
+	authorizer    access.Authorizer
+	now           func() time.Time
+	appDevServer  string
+	turnstile     Turnstile
+	orgDomains    org.DomainStore
+	orgConfigs    org.ConfigStore
+	orgLinks      org.LinkStore
+	orgDPPs       org.DPPStore
+	orgFiles      org.FileStore
+	orgChanges    *org.DomainChangeHub
+	orgAuthorizer org.Authorizer
+	orgHttpPort   org.HttpPort
+	streams       *streams.Catalog
 }
 
 type RuntimeConfig struct {
@@ -198,11 +196,6 @@ func listenAddrFromEnv() string {
 	}
 	return ":" + port
 }
-
-const (
-	emailVerificationResendCookie   = "attesta_verify_resend"
-	emailVerificationResendCooldown = 60 * time.Second
-)
 
 func organizationLogoMaxBytes() int64 {
 	const defaultMaxBytes = int64(5 * 1024 * 1024)
@@ -498,431 +491,11 @@ func serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentT
 	_, _ = w.Write(data)
 }
 
-// sentInside answers the request of somebody who is signed in already.
-func (s accountPages) sentInside(w http.ResponseWriter, r *http.Request) bool {
-	visitor, err := s.guards().Visitor(r)
-	if err != nil {
-		return false
-	}
-	if visitor.MayUseApp() {
-		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
-	} else {
-		http.Redirect(w, r, page.VerifyEmailPath, http.StatusSeeOther)
-	}
-	return true
-}
-
-func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
-	if s.sentInside(w, r) {
-		return
-	}
-	view := LoginView{
-		Base:         s.site.Base(r, "login_body"),
-		Next:         page.NextPath(r, page.HomePath),
-		Confirmation: s.site.FlashCode(r, "notice"),
-		ShowSignup:   access.SignupIsOpen(),
-	}
-	if err := s.site.Render(w, r, "login.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse login form")
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-	password := strings.TrimSpace(r.FormValue("password"))
-	next := page.NextPath(r, page.HomePath)
-	if err := s.turnstile.Verify(r); err != nil {
-		page.LogError(r, err, "failed to verify login turnstile response")
-		view := LoginView{
-			Base:       s.site.Base(r, "login_body"),
-			Email:      email,
-			Next:       next,
-			ErrorKey:   "login_error_verification_failed",
-			ShowSignup: access.SignupIsOpen(),
-		}
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "login.html", view)
-		return
-	}
-
-	if adminEmail, adminPassword, ok := identity.PlatformAdmin(); ok && strings.EqualFold(email, adminEmail) {
-		if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
-			view := LoginView{
-				Base:       s.site.Base(r, "login_body"),
-				Email:      email,
-				Next:       next,
-				ErrorKey:   "login_error_invalid_credentials",
-				ShowSignup: access.SignupIsOpen(),
-			}
-			_ = s.site.RenderStatus(w, r, http.StatusUnauthorized, "login.html", view)
-			return
-		}
-		if err := s.guards().StartPlatformAdminSession(w, r); err != nil {
-			page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to write platform admin session cookie")
-			return
-		}
-		http.Redirect(w, r, next, http.StatusSeeOther)
-		return
-	}
-
-	if s.identity == nil {
-		http.Error(w, "login unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
-	if isLoginCredentialError(err) {
-		view := LoginView{
-			Base:       s.site.Base(r, "login_body"),
-			Email:      email,
-			Next:       next,
-			ErrorKey:   "login_error_invalid_credentials",
-			ShowSignup: access.SignupIsOpen(),
-		}
-		_ = s.site.RenderStatus(w, r, http.StatusUnauthorized, "login.html", view)
-		return
-	}
-	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to create email/password session for %s", email)
-		return
-	}
-	if err := s.guards().StartSession(w, r, session); err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to write session cookie for %s", email)
-		return
-	}
-	redirectTarget := next
-	if identityUser, userErr := s.identity.GetCurrentUser(r.Context(), session.Secret); userErr == nil {
-		redirectTarget = s.guards().Landing(access.FromIdentity(identityUser), next)
-	}
-	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
-}
-
-func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
-	if s.sentInside(w, r) {
-		return
-	}
-	view := SignupView{Base: s.site.Base(r, "signup_body")}
-	if err := s.site.Render(w, r, "signup.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse signup form")
-		return
-	}
-	if s.identity == nil {
-		http.Error(w, "signup unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-	name := strings.TrimSpace(r.FormValue("name"))
-	password := strings.TrimSpace(r.FormValue("password"))
-	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
-	if name == "" {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			Base:     s.site.Base(r, "signup_body"),
-			Email:    email,
-			Name:     name,
-			ErrorKey: "signup_error_name_required",
-		})
-		return
-	}
-	if len(name) > 128 {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			Base:     s.site.Base(r, "signup_body"),
-			Email:    email,
-			Name:     name,
-			ErrorKey: "signup_error_name_too_long",
-		})
-		return
-	}
-	if password != confirmPassword {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			Base:     s.site.Base(r, "signup_body"),
-			Email:    email,
-			Name:     name,
-			ErrorKey: "signup_error_password_mismatch",
-		})
-		return
-	}
-	if err := validatePassword(password); err != nil {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			Base:     s.site.Base(r, "signup_body"),
-			Email:    email,
-			Name:     name,
-			ErrorKey: passwordPolicyErrorKey(err),
-		})
-		return
-	}
-	if err := s.turnstile.Verify(r); err != nil {
-		page.LogError(r, err, "failed to verify signup turnstile response")
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			Base:     s.site.Base(r, "signup_body"),
-			Email:    email,
-			Name:     name,
-			ErrorKey: "signup_error_verification_failed",
-		})
-		return
-	}
-	if _, err := s.identity.CreateAccount(r.Context(), email, password, name); err != nil && !errors.Is(err, identity.ErrUnauthorized) {
-		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create account for %s", email)
-		return
-	}
-	session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
-	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create session after signup for %s", email)
-		return
-	}
-	if err := s.guards().StartSession(w, r, session); err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to write signup session cookie for %s", email)
-		return
-	}
-	if _, err := s.identity.GetCurrentUser(r.Context(), session.Secret); err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to load signed up user %s", email)
-		return
-	}
-	redirectTarget := page.VerifyEmailPath
-	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
-		page.LogError(r, err, "failed to start email verification after signup for %s", email)
-		redirectTarget = page.VerifyEmailPath + "?notice=" + url.QueryEscape("verify_notice_send_failed")
-	} else {
-		s.setEmailVerificationResendCookie(w, r)
-	}
-	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
-}
-
-func (s accountPages) Logout(w http.ResponseWriter, r *http.Request) {
-	s.guards().EndSession(w, r)
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
-}
-
-func validatePassword(value string) error {
-	password := strings.TrimSpace(value)
-	if len(password) < 12 {
-		return errors.New("password must be at least 12 characters")
-	}
-	return nil
-}
-
-func passwordPolicyErrorKey(err error) string {
-	if err == nil {
+func requestNotice(r *http.Request) string {
+	if r == nil || r.URL == nil {
 		return ""
 	}
-	if strings.Contains(strings.ToLower(err.Error()), "12 characters") {
-		return "auth_error_password_min_length"
-	}
-	return "auth_error_generic"
-}
-
-func inviteAcceptParams(r *http.Request) (string, string, string, string) {
-	query := r.URL.Query()
-	return strings.TrimSpace(query.Get("teamId")),
-		strings.TrimSpace(query.Get("membershipId")),
-		strings.TrimSpace(query.Get("userId")),
-		strings.TrimSpace(query.Get("secret"))
-}
-
-func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
-	if s.identity == nil {
-		http.NotFound(w, r)
-		return
-	}
-	teamID, membershipID, userID, secret := inviteAcceptParams(r)
-	if teamID == "" || membershipID == "" || userID == "" || secret == "" {
-		http.Error(w, "invalid invite link", http.StatusBadRequest)
-		return
-	}
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	session, needsPassword, err := s.affiliation.AcceptInvitationLink(r.Context(), affiliation.InvitationLink{
-		TeamID:       teamID,
-		MembershipID: membershipID,
-		UserID:       userID,
-		Secret:       secret,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, affiliation.ErrAlreadyAffiliated):
-			http.Error(w, "already belongs to another organization", http.StatusBadRequest)
-		case errors.Is(err, affiliation.ErrInviteAcceptFailed):
-			page.Fail(w, r, http.StatusBadRequest, "failed to accept invite", err, "failed to accept invite team=%s membership=%s user=%s", teamID, membershipID, userID)
-		default:
-			page.Fail(w, r, http.StatusInternalServerError, "failed to accept invite", err, "failed invite affiliation gate team=%s user=%s", teamID, userID)
-		}
-		return
-	}
-	established := s.establishMailboxProof(w, r, userID, mailboxProofInviteAccept, needsPassword)
-	if !established.OK {
-		return
-	}
-	if err := s.guards().StartSession(w, r, session); err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to login", err, "failed to write invite session cookie for user %s", userID)
-		return
-	}
-	http.Redirect(w, r, established.RedirectPath, http.StatusSeeOther)
-}
-
-func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
-	user := visitor.User
-	view := InviteView{
-		Base:  s.site.BaseFor(r, user.Person(), "invite_body"),
-		Token: "password",
-		Email: strings.TrimSpace(user.Email),
-		Org:   strings.TrimSpace(user.OrgSlug),
-		Roles: append([]string(nil), user.RoleSlugs...),
-	}
-	if err := s.site.Render(w, r, "invite.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
-	user, session := visitor.User, visitor.Session
-	if err := r.ParseForm(); err != nil {
-		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse invite password form")
-		return
-	}
-	password := strings.TrimSpace(r.FormValue("password"))
-	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
-	if password != confirmPassword {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			Base:     s.site.BaseFor(r, user.Person(), "invite_body"),
-			Token:    "password",
-			Email:    strings.TrimSpace(user.Email),
-			Org:      strings.TrimSpace(user.OrgSlug),
-			Roles:    append([]string(nil), user.RoleSlugs...),
-			ErrorKey: "invite_error_password_mismatch",
-		})
-		return
-	}
-	if err := validatePassword(password); err != nil {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			Base:     s.site.BaseFor(r, user.Person(), "invite_body"),
-			Token:    "password",
-			Email:    strings.TrimSpace(user.Email),
-			Org:      strings.TrimSpace(user.OrgSlug),
-			Roles:    append([]string(nil), user.RoleSlugs...),
-			ErrorKey: passwordPolicyErrorKey(err),
-		})
-		return
-	}
-	if err := s.identity.UpdateCurrentPassword(r.Context(), session.Secret, password); err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to update password", err, "failed to update invited user password for %s", user.Email)
-		return
-	}
-	http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
-}
-
-func (s *Server) resetRedirectURL(r *http.Request) string {
-	return s.site.Origin(r) + "/reset/confirm"
-}
-
-func (s *Server) verifyRedirectURL(r *http.Request) string {
-	return s.site.Origin(r) + emailVerificationConfirmPath()
-}
-
-func resetConfirmParams(r *http.Request) (string, string) {
-	query := r.URL.Query()
-	return strings.TrimSpace(query.Get("userId")), strings.TrimSpace(query.Get("secret"))
-}
-
-func (s accountPages) ResetForm(w http.ResponseWriter, r *http.Request) {
-	view := ResetRequestView{
-		Base:         s.site.Base(r, "reset_request_body"),
-		Confirmation: s.site.FlashCode(r, "notice"),
-	}
-	if err := s.site.Render(w, r, "reset_request.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s accountPages) AskReset(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse reset request form")
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-
-	if s.identity != nil {
-		if err := s.identity.CreateRecovery(r.Context(), email, s.resetRedirectURL(r)); err != nil {
-			if errors.Is(err, identity.ErrNotFound) {
-				http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
-				return
-			}
-			page.LogError(r, err, "failed to create password recovery for %s", email)
-			_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
-				Base:     s.site.Base(r, "reset_request_body"),
-				Email:    email,
-				ErrorKey: "reset_request_error_send_failed",
-			})
-			return
-		}
-	}
-	http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
-}
-
-func (s accountPages) SetPassword(w http.ResponseWriter, r *http.Request) {
-	if s.identity == nil {
-		http.NotFound(w, r)
-		return
-	}
-	userID, secret := resetConfirmParams(r)
-	if userID == "" || secret == "" {
-		http.Error(w, "invalid or expired reset link", http.StatusBadRequest)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		view := ResetSetView{
-			Base:  s.site.Base(r, "reset_set_body"),
-			Token: "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-		}
-		if err := s.site.Render(w, r, "reset_set.html", view); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse reset confirmation form")
-			return
-		}
-		password := strings.TrimSpace(r.FormValue("password"))
-		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
-		if password != confirmPassword {
-			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				Base:     s.site.Base(r, "reset_set_body"),
-				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				ErrorKey: "reset_set_error_password_mismatch",
-			})
-			return
-		}
-		if err := validatePassword(password); err != nil {
-			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				Base:     s.site.Base(r, "reset_set_body"),
-				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				ErrorKey: passwordPolicyErrorKey(err),
-			})
-			return
-		}
-		if err := s.identity.CompleteRecovery(r.Context(), userID, secret, password); err != nil {
-			page.Fail(w, r, http.StatusInternalServerError, "failed to reset password", err, "failed to complete password recovery for user %s", userID)
-			return
-		}
-		established := s.establishMailboxProof(w, r, userID, mailboxProofPasswordRecovery, false)
-		if !established.OK {
-			return
-		}
-		http.Redirect(w, r, established.RedirectPath, http.StatusSeeOther)
-		return
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
+	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
 
 func isDuplicateSlugError(err error) bool {
@@ -936,26 +509,6 @@ func isDuplicateSlugError(err error) bool {
 	return strings.Contains(message, "slug already exists") ||
 		strings.Contains(message, "role already exists") ||
 		strings.Contains(message, "duplicate key")
-}
-
-func isLoginCredentialError(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.Is(err, identity.ErrUnauthorized) || errors.Is(err, identity.ErrNotFound) {
-		return true
-	}
-	type statusCoder interface {
-		GetStatusCode() int
-	}
-	var appErr statusCoder
-	if errors.As(err, &appErr) {
-		switch appErr.GetStatusCode() {
-		case http.StatusBadRequest, http.StatusUnauthorized, http.StatusNotFound:
-			return true
-		}
-	}
-	return false
 }
 
 func requestedRoleSlugs(form url.Values) []string {
@@ -2949,12 +2502,4 @@ func (s *Server) nowUTC() time.Time {
 		return time.Now().UTC()
 	}
 	return s.now().UTC()
-}
-
-func (s *Server) emailVerificationService() *EmailVerification {
-	if s.emailVerification != nil {
-		return s.emailVerification
-	}
-	s.emailVerification = NewEmailVerification(s.identity)
-	return s.emailVerification
 }

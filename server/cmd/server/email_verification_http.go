@@ -30,7 +30,7 @@ func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, vis
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
 		return
 	}
-	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
+	if err := s.verification().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
 		page.LogError(r, err, "failed to resend email verification for %s", user.Email)
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
 		return
@@ -40,7 +40,7 @@ func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, vis
 }
 
 func (s accountPages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
-	if s.identity == nil {
+	if s.people == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -49,13 +49,18 @@ func (s accountPages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 		s.redirectEmailVerificationFailure(w, r)
 		return
 	}
-	if err := s.emailVerificationService().Complete(r.Context(), userID, secret); err != nil {
+	if err := s.verification().Complete(r.Context(), userID, secret); err != nil {
 		page.LogError(r, err, "failed to complete email verification for %s", userID)
 		s.redirectEmailVerificationFailure(w, r)
 		return
 	}
 	http.Redirect(w, r, s.mailboxProofSuccessPath(r, mailboxProofConfirm, userID, false), http.StatusSeeOther)
 }
+
+const (
+	emailVerificationResendCookie   = "attesta_verify_resend"
+	emailVerificationResendCooldown = 60 * time.Second
+)
 
 // mailboxProofKind selects the post-establish (or post-complete) success destination.
 // Only confirm attaches home_notice_email_verified; invite accept and recovery do not.
@@ -77,9 +82,9 @@ type mailboxProofEstablish struct {
 
 // establishMailboxProof calls EstablishFromMailboxProof and fail-closes on error
 // (HTTP 500). Soft-log-and-continue onto /my or login-as-verified is intentionally forbidden.
-func (s *Server) establishMailboxProof(w http.ResponseWriter, r *http.Request, userID string, kind mailboxProofKind, inviteNeedsPassword bool) mailboxProofEstablish {
+func (s accountPages) establishMailboxProof(w http.ResponseWriter, r *http.Request, userID string, kind mailboxProofKind, inviteNeedsPassword bool) mailboxProofEstablish {
 	action := mailboxProofAction(kind)
-	if err := s.emailVerificationService().EstablishFromMailboxProof(r.Context(), userID); err != nil {
+	if err := s.verification().EstablishFromMailboxProof(r.Context(), userID); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to verify email", err,
 			"failed to establish email verification after %s for %s", action, userID)
 		return mailboxProofEstablish{}
@@ -103,7 +108,7 @@ func mailboxProofAction(kind mailboxProofKind) string {
 
 // mailboxProofSuccessPath is the shared success destination after mailbox proof
 // establishes verification (invite/recovery) or after confirm Completes.
-func (s *Server) mailboxProofSuccessPath(r *http.Request, kind mailboxProofKind, userID string, inviteNeedsPassword bool) string {
+func (s accountPages) mailboxProofSuccessPath(r *http.Request, kind mailboxProofKind, userID string, inviteNeedsPassword bool) string {
 	switch kind {
 	case mailboxProofConfirm:
 		return page.WithNotice(s.postVerificationAppPathForUserID(r, userID), "home_notice_email_verified")
@@ -124,16 +129,16 @@ func emailVerificationConfirmParams(r *http.Request) (string, string) {
 	return strings.TrimSpace(query.Get("userId")), strings.TrimSpace(query.Get("secret"))
 }
 
-func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http.Request) {
+func (s accountPages) redirectEmailVerificationFailure(w http.ResponseWriter, r *http.Request) {
 	notice := url.QueryEscape("verify_notice_failed")
-	if _, err := s.guards().Visitor(r); err == nil {
+	if _, err := s.guards.Visitor(r); err == nil {
 		http.Redirect(w, r, page.VerifyEmailPath+"?notice="+notice, http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/login?notice="+notice, http.StatusSeeOther)
 }
 
-func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *access.User, confirmation, errorKey string) {
+func (s accountPages) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *access.User, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
 		Base:                   s.site.BaseFor(r, user.Person(), "verify_email_body"),
@@ -149,16 +154,16 @@ func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 	}
 }
 
-func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string) string {
-	if s.identity == nil {
+func (s accountPages) postVerificationAppPathForUserID(r *http.Request, userID string) string {
+	if s.people == nil {
 		return page.HomePath
 	}
-	user, err := s.identity.GetUserByID(r.Context(), userID)
+	user, err := s.people.GetUserByID(r.Context(), userID)
 	if err != nil {
 		return page.HomePath
 	}
 	user.EmailVerified = true // the link has just proven it
-	return s.guards().Landing(access.FromIdentity(user), "")
+	return s.guards.Landing(access.FromIdentity(user), "")
 }
 
 type emailVerificationResendState struct {
@@ -167,11 +172,11 @@ type emailVerificationResendState struct {
 	RemainingSeconds int
 }
 
-func (s *Server) emailVerificationResendTooSoon(r *http.Request) bool {
+func (s accountPages) emailVerificationResendTooSoon(r *http.Request) bool {
 	return s.emailVerificationResendState(r).Disabled
 }
 
-func (s *Server) emailVerificationResendState(r *http.Request) emailVerificationResendState {
+func (s accountPages) emailVerificationResendState(r *http.Request) emailVerificationResendState {
 	cookie, err := r.Cookie(emailVerificationResendCookie)
 	if err != nil || cookie == nil {
 		return emailVerificationResendState{}
@@ -181,7 +186,7 @@ func (s *Server) emailVerificationResendState(r *http.Request) emailVerification
 		return emailVerificationResendState{}
 	}
 	availableAt := time.Unix(unix, 0).Add(emailVerificationResendCooldown)
-	remaining := availableAt.Sub(s.nowUTC())
+	remaining := availableAt.Sub(s.now())
 	if remaining <= 0 {
 		return emailVerificationResendState{}
 	}
@@ -196,16 +201,20 @@ func (s *Server) emailVerificationResendState(r *http.Request) emailVerification
 	}
 }
 
-func (s *Server) setEmailVerificationResendCookie(w http.ResponseWriter, r *http.Request) {
+func (s accountPages) setEmailVerificationResendCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     emailVerificationResendCookie,
-		Value:    strconv.FormatInt(s.nowUTC().Unix(), 10),
+		Value:    strconv.FormatInt(s.now().Unix(), 10),
 		Path:     "/",
 		MaxAge:   int(emailVerificationResendCooldown.Seconds()),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   page.SecureCookie(r),
 	})
+}
+
+func (s accountPages) verifyRedirectURL(r *http.Request) string {
+	return s.site.Origin(r) + emailVerificationConfirmPath()
 }
 
 func emailVerificationConfirmPath() string {

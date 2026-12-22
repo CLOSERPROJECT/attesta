@@ -211,11 +211,11 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 func TestVerifyRedirectURL(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
 	req := httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
-	if got := (&Server{site: pagetest.SiteOf("")}).verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
+	if got := (&Server{site: pagetest.SiteOf("")}).accountPages().verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
 		t.Fatalf("verifyRedirectURL = %q", got)
 	}
 	t.Setenv("PUBLIC_BASE_URL", "https://app.example")
-	if got := (&Server{site: pagetest.SiteOf("")}).verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
+	if got := (&Server{site: pagetest.SiteOf("")}).accountPages().verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
 		t.Fatalf("configured verify redirect = %q", got)
 	}
 }
@@ -616,13 +616,13 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 	server := &Server{now: func() time.Time { return now }}
 
 	noCookie := httptest.NewRequest(http.MethodGet, "/", nil)
-	if server.emailVerificationResendTooSoon(noCookie) {
+	if server.accountPages().emailVerificationResendTooSoon(noCookie) {
 		t.Fatal("no cookie should not be too soon")
 	}
 
 	bad := httptest.NewRequest(http.MethodGet, "/", nil)
 	bad.AddCookie(&http.Cookie{Name: emailVerificationResendCookie, Value: "not-a-number"})
-	if server.emailVerificationResendTooSoon(bad) {
+	if server.accountPages().emailVerificationResendTooSoon(bad) {
 		t.Fatal("invalid cookie should not be too soon")
 	}
 
@@ -631,7 +631,7 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Add(-2*time.Minute).Unix(), 10),
 	})
-	if server.emailVerificationResendTooSoon(expired) {
+	if server.accountPages().emailVerificationResendTooSoon(expired) {
 		t.Fatal("expired cooldown should allow resend")
 	}
 
@@ -640,7 +640,7 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Add(-25*time.Second).Unix(), 10),
 	})
-	state := server.emailVerificationResendState(active)
+	state := server.accountPages().emailVerificationResendState(active)
 	if !state.Disabled || state.RemainingSeconds != 35 || state.AvailableAt != now.Add(35*time.Second).Unix() {
 		t.Fatalf("active cooldown state = %+v", state)
 	}
@@ -656,12 +656,12 @@ func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 		store: taxonomy.NewMemoryStore(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	if got := server.postVerificationAppPathForUserID(req, "missing"); got != page.HomePath {
+	if got := server.accountPages().postVerificationAppPathForUserID(req, "missing"); got != page.HomePath {
 		t.Fatalf("got %q, want %s", got, page.HomePath)
 	}
 
 	nilIdentity := &Server{store: taxonomy.NewMemoryStore()}
-	if got := nilIdentity.postVerificationAppPathForUserID(req, "any"); got != page.HomePath {
+	if got := nilIdentity.accountPages().postVerificationAppPathForUserID(req, "any"); got != page.HomePath {
 		t.Fatalf("nil identity got %q, want %s", got, page.HomePath)
 	}
 }
@@ -677,16 +677,16 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 
-	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != page.WithNotice(page.OnboardingPath, "home_notice_email_verified") {
+	if got := server.accountPages().mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != page.WithNotice(page.OnboardingPath, "home_notice_email_verified") {
 		t.Fatalf("confirm = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != page.HomePath {
+	if got := server.accountPages().mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != page.HomePath {
 		t.Fatalf("invite home = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", true); got != "/invite/password" {
+	if got := server.accountPages().mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", true); got != "/invite/password" {
 		t.Fatalf("invite password = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != page.WithNotice("/login", "login_notice_password_reset_success") {
+	if got := server.accountPages().mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != page.WithNotice("/login", "login_notice_password_reset_success") {
 		t.Fatalf("recovery = %q", got)
 	}
 }
@@ -755,7 +755,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 func TestRenderEmailVerificationWaitingTemplateError(t *testing.T) {
 	server := &Server{site: pagetest.SiteOf(""), now: time.Now}
 	rec := httptest.NewRecorder()
-	server.renderEmailVerificationWaiting(rec, httptest.NewRequest(http.MethodGet, "/", nil), &access.User{
+	server.accountPages().renderEmailVerificationWaiting(rec, httptest.NewRequest(http.MethodGet, "/", nil), &access.User{
 		Email: "waiting@example.com",
 	}, "", "")
 	if rec.Code != http.StatusInternalServerError {

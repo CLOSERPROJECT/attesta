@@ -1,11 +1,26 @@
 package main
 
 import (
-	"net/http"
-	"strings"
+	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
+
+type accountPages struct {
+	site        *page.Site
+	people      identity.Store
+	affiliation *affiliation.Affiliation
+	guards      access.Guards
+	turnstile   Turnstile
+	now         func() time.Time
+}
+
+func (s accountPages) verification() *EmailVerification {
+	return NewEmailVerification(s.people)
+}
 
 type LoginView struct {
 	page.Base
@@ -43,11 +58,4 @@ type ResetSetView struct {
 	page.Base
 	Token    string
 	ErrorKey string
-}
-
-func requestNotice(r *http.Request) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
