@@ -264,23 +264,16 @@ func orderChainDemos(set ConfigSet) ([]ChainDemo, error) {
 			writers[scope] = append(writers[scope], i)
 		}
 	}
-	configs := map[Scope]OrgConfig{}
-	for _, cfg := range set.Configs {
-		configs[configScope(cfg)] = cfg
-	}
 	deps := make([]map[int]bool, len(demos))
-	for i, d := range demos {
+	for i := range demos {
 		deps[i] = map[int]bool{}
-		for scope := range demoWrittenScopes(d) {
-			for _, kind := range configs[scope].Domain.sortedKinds() {
-				for _, in := range configs[scope].Domain.Entities[kind].Inputs {
-					for _, src := range in.From {
-						for _, w := range writers[Scope{Org: src.Org, Stream: src.Stream}] {
-							if w != i {
-								deps[i][w] = true
-							}
-						}
-					}
+	}
+	links, _ := PassportLinks(set.Configs)
+	for _, link := range links {
+		for _, i := range writers[link.To] {
+			for _, w := range writers[link.From] {
+				if w != i {
+					deps[i][w] = true
 				}
 			}
 		}
