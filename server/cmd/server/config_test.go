@@ -377,22 +377,6 @@ func TestWorkflowCatalogRejectsInvalidStream(t *testing.T) {
 	}
 }
 
-func TestCatalogTemplatePackInstallsBothYamlAndYml(t *testing.T) {
-	tempDir := t.TempDir()
-	writeWorkflowConfig(t, filepath.Join(tempDir, "alpha.yaml"), "Alpha", "string")
-	writeWorkflowConfig(t, filepath.Join(tempDir, "alpha.yml"), "Alpha duplicate", "string")
-
-	store := NewMemoryStore()
-	installPackIntoFormata(t, store, tempDir)
-	streams, err := store.ListFormataBuilderStreams(t.Context())
-	if err != nil {
-		t.Fatalf("ListFormataBuilderStreams: %v", err)
-	}
-	if len(streams) != 2 {
-		t.Fatalf("stream count = %d, want 2 (pack installs both; Formata keys are ids)", len(streams))
-	}
-}
-
 func TestWorkflowCatalogInvalidatesCacheWhenFormataStreamChanges(t *testing.T) {
 	tempDir := t.TempDir()
 	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "First", "string")

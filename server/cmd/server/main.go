@@ -769,7 +769,7 @@ func main() {
 		turnstileClient:    http.DefaultClient,
 	}
 	server.process = &ProcessService{store: server.store, now: server.now}
-	if err := ensureEmptyConfigFoundation(ctx, server.store, configDir, server.now); err != nil {
+	if err := bootstrapTaxonomy(ctx, server.store, configDir); err != nil {
 		log.Fatal(err)
 	}
 	if err := server.bootstrapPlatformAdminIdentity(ctx); err != nil {
@@ -7673,15 +7673,6 @@ func normalizeSubstepOverrideKeys(overrides map[string]SubstepOverride) map[stri
 		normalized[decoded] = value
 	}
 	return normalized
-}
-
-func normalizeInputTypeForCheck(value string) string {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "formata", "schema", "jsonschema":
-		return "formata"
-	default:
-		return strings.ToLower(strings.TrimSpace(value))
-	}
 }
 
 func effectiveSubstep(canonical WorkflowSub, override *SubstepOverride) WorkflowSub {

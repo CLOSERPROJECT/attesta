@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,8 +22,34 @@ func (s *failingListFormataStore) ListFormataBuilderStreams(_ context.Context) (
 // Formata is empty. Use this instead of relying on a runtime disk catalog.
 func installPackIntoFormata(t *testing.T, store Store, configDir string) {
 	t.Helper()
-	if err := ensureEmptyFormataBuilderStreams(t.Context(), store, configDir, time.Now); err != nil {
+	existing, err := store.ListFormataBuilderStreams(t.Context())
+	if err != nil {
 		t.Fatalf("installPackIntoFormata: %v", err)
+	}
+	if len(existing) > 0 {
+		return
+	}
+	paths, err := filepath.Glob(filepath.Join(configDir, "*.yaml"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("installPackIntoFormata: no stream YAML in %s: %v", configDir, err)
+	}
+	for _, path := range paths {
+		if filepath.Base(path) == "categories.yaml" {
+			continue
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("installPackIntoFormata: %v", err)
+		}
+		creatorID := platformAdminStreamUserID()
+		if _, err := store.SaveFormataBuilderStream(t.Context(), FormataBuilderStream{
+			Stream:          string(body),
+			UpdatedAt:       time.Now().UTC(),
+			CreatedByUserID: creatorID,
+			UpdatedByUserID: creatorID,
+		}); err != nil {
+			t.Fatalf("installPackIntoFormata: %v", err)
+		}
 	}
 }
 

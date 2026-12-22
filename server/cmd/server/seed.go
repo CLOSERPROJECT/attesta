@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 // Empty-only presence marker: when this org exists and Replace is false, Seed skips
-// identity/taxonomy/catalog rewrite but still applies org SeedDemo when OrgConfigs is set.
+// identity and taxonomy rewrite but still applies org SeedDemo when OrgConfigs is set.
 const demoFixtureMarkerOrgSlug = "organization-1"
 
 // Narrow IdentityStore surface for Seed; full IdentityStore remains the HTTP/session type.
@@ -35,13 +33,13 @@ var _ seedIdentity = (*appwriteIdentity)(nil)
 type SeedDeps struct {
 	Identity seedIdentity
 	Store    Store
-	// Workflow YAMLs and categories.yaml; empty defaults to "config".
+	// Holds categories.yaml and streams.yaml; empty defaults to "config".
 	ConfigDir string
 	// Empty uses ConfigDir/categories.yaml.
 	CategoriesPath string
 	// Rewrite even when the marker org exists (local only).
 	Replace bool
-	// Optional org stores. When set, SeedDemo runs after identity+catalog;
+	// Optional org stores. When set, SeedDemo runs after identity and taxonomy;
 	// Replace wipes Domain (+ DPPs when OrgDPPs is set). Only the
 	// seed command / mise run seed wires these — product boot (ensureOrgStores)
 	// must not call SeedDemo.
@@ -52,7 +50,7 @@ type SeedDeps struct {
 	// StreamRecords gets the names in ConfigDir/streams.yaml, when it is empty or with
 	// Replace. Nil leaves Streams unnamed. Feragame targets never touch it.
 	StreamRecords streams.Records
-	// Feragame targets skip Formata and bypass the empty-only marker; Domain wipe
+	// Feragame targets skip the taxonomy and bypass the empty-only marker; Domain wipe
 	// is default unless KeepDomain (config/identity only). Identity/full also
 	// hard-reset Feragame Appwrite (not orgs 1–3).
 	OrgTarget org.SeedTarget
@@ -63,10 +61,7 @@ type SeedDeps struct {
 	// ConfigSet is every Org Config to seed and the orgs to create identity for;
 	// nil uses the embedded set.
 	ConfigSet *org.ConfigSet
-	// Nil picks a time-based source in Seed.
-	RNG     catalogStreamRNG
-	Fixture *demoFixture
-	Now     func() time.Time
+	Fixture   *demoFixture
 }
 
 func (d SeedDeps) configSet() (org.ConfigSet, error) {
@@ -90,13 +85,12 @@ func seedTargetFeragameNeedsIdentity(target org.SeedTarget) bool {
 	return target == org.SeedTargetFeragameIdentity || target == org.SeedTargetFeragameFull
 }
 
-// Empty-only (default): if the marker org already exists, skip identity/taxonomy/catalog
+// Empty-only (default): if the marker org already exists, skip the identity and taxonomy
 // rewrite and still apply org SeedDemo (prune retired streams + fixture Active Config).
-// Pass Replace to rewrite identity/taxonomy/catalog and wipe Domain.
+// Pass Replace to rewrite identity and taxonomy and wipe Domain.
 //
-// Apply order is intentional: identity → taxonomy → catalog streams → instances → org →
-// names of the calculated Streams.
-// Feragame targets skip Formata; identity/full hard-reset Feragame Appwrite only.
+// Apply order is intentional: identity → taxonomy → org → names of the calculated Streams.
+// Feragame targets skip the taxonomy; identity/full hard-reset Feragame Appwrite only.
 //
 // Seed does not create the Appwrite project or API key (use prepare for that) and
 // does not read ATTESTA_SEED (hosts gate via PrepareDemoStack / ADR-0004).
@@ -119,7 +113,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 		_, err := deps.Identity.GetOrganizationBySlug(ctx, demoFixtureMarkerOrgSlug)
 		switch {
 		case err == nil:
-			// Empty-only: skip identity/taxonomy/catalog rewrite, but still apply
+			// Empty-only: skip the identity and taxonomy rewrite, but still apply
 			// org SeedDemo so retired stream keys are pruned and Active Config
 			// stays aligned with the fixture. Orgs new to the set still get an
 			// identity, or a re-seed would leave their Configs without members.
@@ -162,22 +156,6 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 	categoriesPath := resolveCategoriesSeedPath(deps.CategoriesPath, configDir)
 	if err := seedTaxonomyFromFile(ctx, deps.Store, categoriesPath); err != nil {
 		return fmt.Errorf("seed: taxonomy: %w", err)
-	}
-
-	rng := deps.RNG
-	if rng == nil {
-		rng = rand.New(rand.NewSource(time.Now().UnixNano()))
-	}
-	now := time.Now().UTC()
-	if deps.Now != nil {
-		now = deps.Now().UTC()
-	}
-	catalogResult, err := seedCatalogStreams(ctx, deps.Store, configDir, now, rng)
-	if err != nil {
-		return fmt.Errorf("seed: catalog streams: %w", err)
-	}
-	if _, err := seedDemoInstances(ctx, deps.Store, catalogResult.Catalog, now); err != nil {
-		return fmt.Errorf("seed: instances: %w", err)
 	}
 
 	return seedOrgsAndStreams(ctx, deps)

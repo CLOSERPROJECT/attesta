@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/mongo"
@@ -12,16 +11,6 @@ import (
 
 // Nil checker means taxonomy is unavailable (treat as uncategorized).
 type subCategoryPathExists func(ctx context.Context, categorySlug, subCategorySlug string) (bool, error)
-
-// Other seed files share the config directory but are not Stream blueprints.
-func isWorkflowCatalogConfigFile(name string) bool {
-	base := strings.ToLower(filepath.Base(strings.TrimSpace(name)))
-	switch base {
-	case "categories.yaml", "categories.yml", "streams.yaml":
-		return false
-	}
-	return strings.HasSuffix(base, ".yaml") || strings.HasSuffix(base, ".yml")
-}
 
 func (w WorkflowDef) IsCategorized() bool {
 	return strings.TrimSpace(w.CategorySlug) != "" && strings.TrimSpace(w.SubCategorySlug) != ""
