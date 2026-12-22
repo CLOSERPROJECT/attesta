@@ -135,7 +135,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire["org"] != "feragame" || wire["activeConfigVersion"] != fixtureVersion(t) {
+	if wire["org"] != "feragame" || wire["activeConfigVersion"] != feragameVersion(t) {
 		t.Fatalf("got = %#v", wire)
 	}
 	if wire["configId"] != "feragame-config" {
@@ -595,4 +595,13 @@ func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
+}
+
+func feragameVersion(t *testing.T) string {
+	t.Helper()
+	cfg, err := org.LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.Version
 }

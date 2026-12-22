@@ -105,7 +105,7 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 		Category: strings.TrimSpace(r.URL.Query().Get("category")),
 		Slug:     strings.TrimSpace(r.URL.Query().Get("subCategory")),
 	}
-	if !taxonomyHasPath(tree, selected.Category, selected.Slug) {
+	if !taxonomy.HasPath(tree, selected.Category, selected.Slug) {
 		selected = streams.SubCategory{}
 	}
 	sortForReader(published, tree, locale)
@@ -257,26 +257,6 @@ func publishedStreamFacts(p streams.PublicStream) PublishedStreamFactsView {
 
 func publicHomeStreamsHref(at streams.SubCategory) string {
 	return publicHomePath(at.Category, at.Slug) + "#streams"
-}
-
-func taxonomyHasPath(categories []taxonomy.CategoryNode, categorySlug, subCategorySlug string) bool {
-	cat := strings.TrimSpace(categorySlug)
-	sub := strings.TrimSpace(subCategorySlug)
-	if cat == "" || sub == "" {
-		return false
-	}
-	for _, category := range categories {
-		if category.Slug != cat {
-			continue
-		}
-		for _, leaf := range category.SubCategories {
-			if leaf.Slug == sub {
-				return true
-			}
-		}
-		return false
-	}
-	return false
 }
 
 // publicHomePath is the landing URL for a taxonomy leaf filter.

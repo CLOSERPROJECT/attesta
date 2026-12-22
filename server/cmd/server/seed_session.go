@@ -12,12 +12,14 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
+
+// Holds the taxonomy, the stream names and the Org Config inputs; the server reads the same directory.
+const defaultConfigDir = "config"
 
 type seedSession struct {
 	DB             *mongo.Database
@@ -25,10 +27,6 @@ type seedSession struct {
 	Cleanup        func()
 	ConfigDir      string
 	CategoriesPath string
-}
-
-func workflowConfigDir() string {
-	return "config"
 }
 
 // Empty means Seed should default to ConfigDir/categories.yaml.
@@ -57,7 +55,7 @@ func openSeedSession(
 		return seedSession{}, fmt.Errorf("seed: store opener is required")
 	}
 	if strings.TrimSpace(configDir) == "" {
-		configDir = workflowConfigDir()
+		configDir = defaultConfigDir
 	}
 	db, cleanup, err := openDB(ctx)
 	if err != nil {
@@ -120,7 +118,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 	if needIdentity {
 		openIdentity = func() (identity.Store, error) { return seedIdentityStore(creds) }
 	}
-	return withSeedSession(ctx, args, workflowConfigDir(), openMongo, openIdentity, func(sess seedSession) error {
+	return withSeedSession(ctx, args, defaultConfigDir, mongoenv.Open, openIdentity, func(sess seedSession) error {
 		deps := SeedDeps{
 			Identity:       sess.Identity,
 			Store:          taxonomy.NewMongoStore(sess.DB),
@@ -151,7 +149,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 			}
 			deps.StreamRecords = records
 		}
-		if err := Seed(ctx, deps); err != nil {
+		if err := seedFixtures(ctx, deps); err != nil {
 			return err
 		}
 		switch target {
@@ -193,18 +191,4 @@ func seedIdentityStore(creds *identity.Config) (identity.Store, error) {
 		return nil, fmt.Errorf("APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, and APPWRITE_API_KEY are required")
 	}
 	return identity.New(cfg, nil), nil
-}
-
-func openMongo(ctx context.Context) (*mongo.Database, func(), error) {
-	mongoURI := mongoenv.URI()
-	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
-	if err != nil {
-		return nil, nil, fmt.Errorf("mongo connect: %w", err)
-	}
-	if err := client.Ping(ctx, nil); err != nil {
-		_ = client.Disconnect(ctx)
-		return nil, nil, fmt.Errorf("mongo ping: %w", err)
-	}
-	dbName := envOr("MONGODB_DATABASE", "closer_demo")
-	return client.Database(dbName), func() { _ = client.Disconnect(ctx) }, nil
 }

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
+
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
@@ -208,7 +210,7 @@ func demoFixtureWithPlatformAdminFromEnv(base demoFixture) demoFixture {
 }
 
 func demoOrgSlug(name string) string {
-	return canonifySlug(strings.TrimSpace(name))
+	return slug.From(strings.TrimSpace(name))
 }
 
 const demoSetUserDomain = "demo.attesta.test"

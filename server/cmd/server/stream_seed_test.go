@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
@@ -27,13 +29,73 @@ const seedGlass = `streams:
 // streamSeedBench has the stages a and b of one Stream, and c alone.
 func streamSeedBench(t *testing.T, file string) SeedDeps {
 	t.Helper()
-	b := newAdminStreamsBench(t, "a", "b<a", "c")
-	b.server.ensureOrgStores()
 	deps := SeedDeps{
-		Store: b.store, OrgConfigs: b.server.orgConfigs, StreamRecords: streams.NewMemoryRecords(), ConfigDir: t.TempDir(),
+		Store: seedBenchTaxonomy(t), OrgConfigs: org.NewMemoryConfigStore(), StreamRecords: streams.NewMemoryRecords(), ConfigDir: t.TempDir(),
 	}
+	putSeedStage(t, deps.OrgConfigs, "a", "")
+	putSeedStage(t, deps.OrgConfigs, "b", "a")
+	putSeedStage(t, deps.OrgConfigs, "c", "")
 	writeStreamSeed(t, deps, file)
 	return deps
+}
+
+func seedBenchTaxonomy(t *testing.T) taxonomy.Store {
+	t.Helper()
+	store := taxonomy.NewMemoryStore()
+	name := func(en string) localized.Text { return localized.Text{"en": en} }
+	err := store.Replace(t.Context(), []taxonomy.Category{
+		{Slug: "supply-chain", Names: name("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
+	}, []taxonomy.SubCategory{
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: name("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: name("PO management")},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: name("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: name("Ship orders")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+// putSeedStage activates the Org's Stage "s", which takes the Passports of source when one is named.
+func putSeedStage(t *testing.T, configs org.ConfigStore, name, source string) {
+	t.Helper()
+	inputs := map[string]org.PassportInputSpec{}
+	if source != "" {
+		inputs[source] = org.PassportInputSpec{From: org.PassportSources{{Org: source, Stream: "s"}}}
+	}
+	cfg := org.OrgConfig{
+		Org:      name,
+		Timezone: "Europe/Rome",
+		Jobs:     org.OrderedObject{Keys: []string{"work"}, Values: map[string]any{"work": org.Job{Repeatable: true}}},
+		Stream: &org.StreamConfig{
+			Key: "s", Title: strings.ToUpper(name),
+			Instance: org.StreamInstance{Job: "work"}, Steps: []org.StreamStep{{Job: "work"}},
+		},
+		DPP: &org.DPPConfig{
+			Subject:  org.DPPSubjectConfig{Entity: "item"},
+			Identity: org.DPPIdentityConfig{GTIN: "09506000134352", Lot: "$.id", Serial: "$.id"},
+			Snapshot: org.DPPSnapshotConfig{Expr: "{}"},
+		},
+		Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: inputs}}},
+	}
+	at := org.Scope{Org: name, Stream: "s"}
+	if err := configs.Put(t.Context(), at, "1", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := configs.SetActiveVersion(t.Context(), at, "1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type brokenSeedConfigs struct{ org.ConfigStore }
+
+func (brokenSeedConfigs) ListActive(context.Context) ([]org.ActiveConfig, error) {
+	return nil, errors.New("down")
+}
+
+type unreadableTaxonomy struct{ taxonomy.Store }
+
+func (unreadableTaxonomy) ListCategories(context.Context) ([]taxonomy.Category, error) {
+	return nil, errors.New("down")
 }
 
 func writeStreamSeed(t *testing.T, deps SeedDeps, file string) {
@@ -125,9 +187,9 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 	missing := streamSeedBench(t, seedGlass)
 	missing.ConfigDir = t.TempDir()
 	configs := streamSeedBench(t, seedGlass)
-	configs.OrgConfigs = brokenConfigStore{configs.OrgConfigs}
+	configs.OrgConfigs = brokenSeedConfigs{configs.OrgConfigs}
 	broken := streamSeedBench(t, seedGlass)
-	broken.Store = &failingListCategoriesStore{Store: broken.Store, err: errors.New("down")}
+	broken.Store = unreadableTaxonomy{broken.Store}
 	for name, deps := range map[string]SeedDeps{"file": missing, "configs": configs, "taxonomy": broken} {
 		if err := seedStreams(t.Context(), deps); err == nil {
 			t.Errorf("%s: no error", name)
@@ -138,7 +200,7 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 // The real files, against the Org Configs that the seed writes.
 func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	if err := readTaxonomy(store).Seed(t.Context(), "../../config/categories.yaml", ""); err != nil {
+	if err := taxonomy.New(store, page.Languages, nil).Seed(t.Context(), "../../config/categories.yaml", ""); err != nil {
 		t.Fatal(err)
 	}
 	deps := SeedDeps{
@@ -171,7 +233,7 @@ func TestSeedFeragameLeavesStreamNamesAlone(t *testing.T) {
 	if _, err := deps.StreamRecords.Save(t.Context(), streams.Record{ID: "1", Slug: "mine", Text: streams.Text{Names: localized.Text{"it": "Mio"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Seed(t.Context(), deps); err != nil {
+	if err := seedFixtures(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
 	if got := seededStreams(t, deps); !strings.HasPrefix(got, "mine Mio") {

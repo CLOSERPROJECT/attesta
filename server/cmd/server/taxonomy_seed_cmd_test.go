@@ -13,11 +13,3 @@ func TestCategoriesSeedPathFromArgs(t *testing.T) {
 		}
 	}
 }
-
-func TestOpenMongoConnectError(t *testing.T) {
-	t.Setenv("MONGODB_URI", "mongodb://127.0.0.1:1/?connectTimeoutMS=1&serverSelectionTimeoutMS=1")
-	_, _, err := openMongo(t.Context())
-	if err == nil {
-		t.Fatal("expected openMongo error")
-	}
-}

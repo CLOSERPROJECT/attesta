@@ -30,7 +30,7 @@ func TestEmbeddedOrgsCanonifyToTheirSlug(t *testing.T) {
 	}
 	for _, o := range set.Orgs {
 		if got := demoOrgSlug(o.Name); got != o.Slug {
-			t.Errorf("orgs.yaml %q: canonifySlug(%q) = %q, want the slug", o.Slug, o.Name, got)
+			t.Errorf("orgs.yaml %q: slug.From(%q) = %q, want the slug", o.Slug, o.Name, got)
 		}
 	}
 }
@@ -81,7 +81,7 @@ func TestSeedCreatesIdentityAndConfigsForEverySetOrg(t *testing.T) {
 	identity := newSeedFakeIdentity()
 	configs := org.NewMemoryConfigStore()
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   identity,
 		Store:      taxonomy.NewMemoryStore(),
 		ConfigDir:  writeSeedTestConfigDir(t),

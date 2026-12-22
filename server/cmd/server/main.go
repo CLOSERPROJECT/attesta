@@ -32,6 +32,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
@@ -95,28 +96,39 @@ func roleSlugsKey(roleSlugs []string) string {
 }
 
 func main() {
-	ctx := context.Background()
-	if len(os.Args) > 1 && strings.TrimSpace(os.Args[1]) == "prepare" {
-		if err := runPrepareCommand(ctx, os.Args[2:]); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	if len(os.Args) > 1 && strings.TrimSpace(os.Args[1]) == "seed" {
-		if err := runSeedCommand(ctx, os.Args[2:]); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-
-	db, _, err := openMongo(ctx)
-	if err != nil {
+	if err := run(context.Background(), os.Args[1:]); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	switch command(args) {
+	case "prepare":
+		return runPrepareCommand(ctx, args[1:])
+	case "seed":
+		return runSeedCommand(ctx, args[1:])
+	default:
+		return serve(ctx)
+	}
+}
+
+// command is the first argument; with any other one, or none, the server starts.
+func command(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(args[0])
+}
+
+func serve(ctx context.Context) error {
+	db, _, err := mongoenv.Open(ctx)
+	if err != nil {
+		return err
 	}
 
 	// Prepare writes APPWRITE_* under ATTESTA_ROOT_DIR; file wins over stale injected keys.
 	if err := identity.LoadKeys(); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	turnstile := account.TurnstileFromEnv()
@@ -129,7 +141,7 @@ func main() {
 		PublicOrigin:     publicorigin.FromEnv(),
 	}, areaTemplateFuncs()...)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
@@ -145,10 +157,10 @@ func main() {
 		turnstile:    turnstile,
 	}
 	if err := server.categories().Bootstrap(ctx, workflowConfigDir()); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	site.Greet(server.greeting())
@@ -157,13 +169,15 @@ func main() {
 	addr := listenAddrFromEnv()
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	go server.cleanUpOrgFiles(ctx)
 	log.Printf("server listening on %s", addr)
-	if err := http.Serve(listener, logRequests(mux)); err != nil {
-		log.Fatal(err)
-	}
+	return http.Serve(listener, logRequests(mux))
+}
+
+func workflowConfigDir() string {
+	return "config"
 }
 
 func envOr(key, fallback string) string {

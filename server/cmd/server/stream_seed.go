@@ -74,7 +74,7 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 	}
 	configDir := strings.TrimSpace(deps.ConfigDir)
 	if configDir == "" {
-		configDir = workflowConfigDir()
+		configDir = defaultConfigDir
 	}
 	entries, err := loadStreamSeedFile(filepath.Join(configDir, "streams.yaml"))
 	if err != nil {
@@ -107,7 +107,7 @@ func checkStreamSeedEntry(e streamSeedEntry, overview streams.Overview, tree []t
 			return "", fmt.Errorf("%s: name and description are needed in %q", e.Final, locale)
 		}
 	}
-	if at := e.subCategory(); !taxonomyHasPath(tree, at.Category, at.Slug) {
+	if at := e.subCategory(); !taxonomy.HasPath(tree, at.Category, at.Slug) {
 		return "", fmt.Errorf("%s: unknown category %q", e.Final, e.Category)
 	}
 	for _, r := range overview.Reviews {

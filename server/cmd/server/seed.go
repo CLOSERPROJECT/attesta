@@ -96,9 +96,9 @@ func seedTargetFeragameNeedsIdentity(target org.SeedTarget) bool {
 // Apply order is intentional: identity → taxonomy → org → names of the calculated Streams.
 // Feragame targets skip the taxonomy; identity/full hard-reset Feragame Appwrite only.
 //
-// Seed does not create the Appwrite project or API key (use prepare for that) and
+// seedFixtures does not create the Appwrite project or API key (use prepare for that) and
 // does not read ATTESTA_SEED (hosts gate via PrepareDemoStack / ADR-0004).
-func Seed(ctx context.Context, deps SeedDeps) error {
+func seedFixtures(ctx context.Context, deps SeedDeps) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

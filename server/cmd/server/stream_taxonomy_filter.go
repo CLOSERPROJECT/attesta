@@ -92,7 +92,7 @@ func streamTaxonomyCategory(categories []taxonomy.CategoryNode, slug string) (ta
 }
 
 func streamTaxonomyCandidateIsUncategorized(candidate streamTaxonomyCandidate, categories []taxonomy.CategoryNode) bool {
-	return !taxonomyHasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
+	return !taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
 }
 
 func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, includeAll bool) []taxonomy.CategoryNode {
@@ -101,7 +101,7 @@ func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []s
 	}
 	used := make(map[string]struct{})
 	for _, candidate := range candidates {
-		if taxonomyHasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug) {
+		if taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug) {
 			used[strings.TrimSpace(candidate.CategorySlug)] = struct{}{}
 		}
 	}

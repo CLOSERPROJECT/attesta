@@ -3,6 +3,7 @@ package taxonomy
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // CategoryNode has its texts in one language; IconURL is empty for an unknown icon.
@@ -61,4 +62,25 @@ func iconURL(icon string) string {
 		return ""
 	}
 	return fmt.Sprintf("/static/taxonomy/%s.svg", key)
+}
+
+// HasPath is false when either slug is empty.
+func HasPath(categories []CategoryNode, categorySlug, subCategorySlug string) bool {
+	cat := strings.TrimSpace(categorySlug)
+	sub := strings.TrimSpace(subCategorySlug)
+	if cat == "" || sub == "" {
+		return false
+	}
+	for _, category := range categories {
+		if category.Slug != cat {
+			continue
+		}
+		for _, leaf := range category.SubCategories {
+			if leaf.Slug == sub {
+				return true
+			}
+		}
+		return false
+	}
+	return false
 }

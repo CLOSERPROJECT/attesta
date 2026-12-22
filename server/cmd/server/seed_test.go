@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
@@ -26,7 +29,7 @@ func TestSeedEmptyOnlyNoopsWhenMarkerOrgExists(t *testing.T) {
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 
-	err := Seed(t.Context(), SeedDeps{
+	err := seedFixtures(t.Context(), SeedDeps{
 		Identity: idp,
 		Store:    store,
 	})
@@ -50,7 +53,7 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 	identity := newSeedFakeIdentity()
 	dir := writeSeedTestConfigDir(t)
 
-	err := Seed(t.Context(), SeedDeps{
+	err := seedFixtures(t.Context(), SeedDeps{
 		Identity:  identity,
 		Store:     store,
 		ConfigDir: dir,
@@ -197,7 +200,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	}
 
 	dir := writeSeedTestConfigDir(t)
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
 		Store:      taxonomy.NewMemoryStore(),
 		ConfigDir:  dir,
@@ -252,7 +255,7 @@ func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 
 	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:  idp,
 		Store:     store,
 		ConfigDir: writeSeedTestConfigDir(t),
@@ -300,7 +303,7 @@ func TestSeedErrorsOnMissingTaxonomyFile(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
 	dir := writeSeedTestConfigDir(t)
-	err := Seed(t.Context(), SeedDeps{
+	err := seedFixtures(t.Context(), SeedDeps{
 		Identity:       newSeedFakeIdentity(),
 		Store:          taxonomy.NewMemoryStore(),
 		ConfigDir:      dir,
@@ -499,7 +502,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		OrgConfigs: configs,
 		OrgDomains: domains,
 		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
@@ -548,7 +551,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 		return nil
 	}
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
@@ -598,7 +601,7 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 		return nil
 	}
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
@@ -629,7 +632,7 @@ func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	domains := org.NewMemoryDomainStore()
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgDPPs:    org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
@@ -658,7 +661,7 @@ func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
 
 func TestSeedFeragameDomainDays0StagesMatrix(t *testing.T) {
 	domains := org.NewMemoryDomainStore()
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgDPPs:    org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
@@ -729,7 +732,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 		return nil
 	}
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
@@ -816,7 +819,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 		return nil
 	}
 
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:   idp,
 		Store:      store,
 		OrgDomains: domains,
@@ -874,7 +877,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 }
 
 func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
-	err := Seed(t.Context(), SeedDeps{
+	err := seedFixtures(t.Context(), SeedDeps{
 		OrgDomains: org.NewMemoryDomainStore(),
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgTarget:  org.SeedTargetFeragameIdentity,
@@ -882,7 +885,7 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "identity is required") {
 		t.Fatalf("err = %v, want identity required", err)
 	}
-	err = Seed(t.Context(), SeedDeps{
+	err = seedFixtures(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
 		OrgDomains: org.NewMemoryDomainStore(),
 		OrgTarget:  org.SeedTargetFeragameIdentity,
@@ -890,7 +893,7 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "org config store required") {
 		t.Fatalf("err = %v, want org config required", err)
 	}
-	err = Seed(t.Context(), SeedDeps{
+	err = seedFixtures(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgTarget:  org.SeedTargetFeragameIdentity,
@@ -925,10 +928,10 @@ func TestSeedIdentityStoreRequiresAllOfGivenCredentials(t *testing.T) {
 
 func TestSeedRequiresIdentityAndStore(t *testing.T) {
 	t.Parallel()
-	if err := Seed(t.Context(), SeedDeps{Store: taxonomy.NewMemoryStore()}); err == nil || !strings.Contains(err.Error(), "identity is required") {
+	if err := seedFixtures(t.Context(), SeedDeps{Store: taxonomy.NewMemoryStore()}); err == nil || !strings.Contains(err.Error(), "identity is required") {
 		t.Fatalf("err = %v, want identity required", err)
 	}
-	if err := Seed(t.Context(), SeedDeps{Identity: newSeedFakeIdentity()}); err == nil || !strings.Contains(err.Error(), "store is required") {
+	if err := seedFixtures(t.Context(), SeedDeps{Identity: newSeedFakeIdentity()}); err == nil || !strings.Contains(err.Error(), "store is required") {
 		t.Fatalf("err = %v, want store required", err)
 	}
 }
@@ -937,7 +940,7 @@ func TestSeedCanceledContext(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	err := Seed(ctx, SeedDeps{Identity: newSeedFakeIdentity(), Store: taxonomy.NewMemoryStore()})
+	err := seedFixtures(ctx, SeedDeps{Identity: newSeedFakeIdentity(), Store: taxonomy.NewMemoryStore()})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -951,7 +954,7 @@ func TestSeedMarkerLookupGenericError(t *testing.T) {
 			return nil, want
 		},
 	}
-	err := Seed(t.Context(), SeedDeps{Identity: identity, Store: taxonomy.NewMemoryStore()})
+	err := seedFixtures(t.Context(), SeedDeps{Identity: identity, Store: taxonomy.NewMemoryStore()})
 	if err == nil || !strings.Contains(err.Error(), "marker org lookup") {
 		t.Fatalf("err = %v, want marker org lookup wrap", err)
 	}
@@ -962,7 +965,7 @@ func TestSeedMarkerLookupGenericError(t *testing.T) {
 
 func TestSeedEmptyConfigDirUsesExplicitCategoriesPath(t *testing.T) {
 	dir := writeSeedTestConfigDir(t)
-	err := Seed(t.Context(), SeedDeps{
+	err := seedFixtures(t.Context(), SeedDeps{
 		Identity:       newSeedFakeIdentity(),
 		Store:          taxonomy.NewMemoryStore(),
 		ConfigDir:      "",
@@ -995,7 +998,7 @@ func TestSeedCustomFixtureSucceeds(t *testing.T) {
 			},
 		}},
 	}
-	if err := Seed(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), SeedDeps{
 		Identity:  newSeedFakeIdentity(),
 		Store:     store,
 		ConfigDir: dir,
@@ -1189,16 +1192,16 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 		Store:     store,
 		ConfigDir: dir,
 	}
-	if err := Seed(t.Context(), deps); err != nil {
+	if err := seedFixtures(t.Context(), deps); err != nil {
 		t.Fatalf("first Seed: %v", err)
 	}
-	edited := []taxonomy.Category{{Slug: "edited", Names: english("Edited"), Icon: "weee", SortOrder: 1}}
+	edited := []taxonomy.Category{{Slug: "edited", Names: localized.Text{"en": "Edited"}, Icon: "weee", SortOrder: 1}}
 	if err := store.Replace(t.Context(), edited, nil); err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
 
 	// Empty-only must no-op.
-	if err := Seed(t.Context(), deps); err != nil {
+	if err := seedFixtures(t.Context(), deps); err != nil {
 		t.Fatalf("empty-only Seed: %v", err)
 	}
 	kept, err := store.ListCategories(t.Context())
@@ -1207,7 +1210,7 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 	}
 
 	deps.Replace = true
-	if err := Seed(t.Context(), deps); err != nil {
+	if err := seedFixtures(t.Context(), deps); err != nil {
 		t.Fatalf("replace Seed: %v", err)
 	}
 	org, err := identity.GetOrganizationBySlug(t.Context(), demoFixtureMarkerOrgSlug)
@@ -1266,7 +1269,7 @@ func (s *seedFakeIdentity) CreateOrganizationAsAdmin(ctx context.Context, name s
 	if s.createOrgFn != nil {
 		return s.createOrgFn(ctx, name)
 	}
-	slug := canonifySlug(name)
+	slug := slug.From(name)
 	id := slug
 	org := identity.Org{ID: id, Slug: slug, Name: strings.TrimSpace(name), Roles: []identity.Role{{Slug: "operator", Name: "Operator", Palette: identity.DefaultPalette("Operator")}}}
 	s.orgs[slug] = org
@@ -1279,7 +1282,7 @@ func (s *seedFakeIdentity) UpdateOrganizationAsAdmin(_ context.Context, currentS
 		return identity.Org{}, identity.ErrNotFound
 	}
 	org.Name = strings.TrimSpace(name)
-	org.Slug = canonifySlug(name)
+	org.Slug = slug.From(name)
 	org.Roles = append([]identity.Role(nil), roles...)
 	delete(s.orgs, currentSlug)
 	s.orgs[org.Slug] = org

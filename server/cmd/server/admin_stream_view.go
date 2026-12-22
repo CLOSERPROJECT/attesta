@@ -624,7 +624,7 @@ func suggestedSubCategory(r streams.Review) streams.SubCategory {
 }
 
 func (p adminStreamPages) hasSubCategory(chosen streams.SubCategory) bool {
-	return taxonomyHasPath(p.taxonomy, chosen.Category, chosen.Slug)
+	return taxonomy.HasPath(p.taxonomy, chosen.Category, chosen.Slug)
 }
 
 // adminStreamPath takes a streams.Review Ref.
