@@ -482,3 +482,32 @@ func TestEmbeddedChainDemosSurviveAnotherReplayDay(t *testing.T) {
 	t.Cleanup(func() { replayClockBase = old })
 	TestEmbeddedChainDemos(t)
 }
+
+// A closed instance takes no uploads, so what a decision rests on is uploaded before it.
+func TestEmbeddedChainsUploadEvidenceBeforeTheDecision(t *testing.T) {
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ stream, evidence, decision string }{
+		{"ecosistem-raee-intake", "evidence", "accept"},
+		{"ecosistem-raee-output", "compliance", "release"},
+		{"pv-output", "evidence", "qualify"},
+	} {
+		var order []string
+		for _, cfg := range set.Configs {
+			if cfg.Stream.Key != tc.stream {
+				continue
+			}
+			job, _ := cfg.Jobs.Get(cfg.Stream.Instance.Job)
+			parsed, _ := AsJob(job)
+			for _, task := range parsed.Tasks {
+				order = append(order, task.ID())
+			}
+		}
+		evidence, decision := slices.Index(order, tc.evidence), slices.Index(order, tc.decision)
+		if evidence < 0 || decision < 0 || evidence > decision {
+			t.Errorf("%s: %q must come before %q in %v", tc.stream, tc.evidence, tc.decision, order)
+		}
+	}
+}

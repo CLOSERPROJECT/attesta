@@ -199,6 +199,44 @@ steps:
                             materialOrFraction: $.materialOrFraction
                             weightKg: $.weightKg
                             storageUnitId: $.storageUnitId
+            - id: compliance
+              roles: [responsabileambientale]
+              title: Caricare analisi e documenti di conformità
+              schema:
+                  type: object
+                  properties:
+                      laboratoryReports:
+                          type: array
+                          title: Rapporti di laboratorio
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      classificationDocuments:
+                          type: array
+                          title: Documenti di classificazione dei rifiuti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      endOfWasteDeclarations:
+                          type: array
+                          title: Dichiarazioni End of Waste o conformità prodotto
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      authorizationExtracts:
+                          type: array
+                          title: Estratti autorizzativi applicabili
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  complianceEvidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            laboratoryReports: $.laboratoryReports
+                            classificationDocuments: $.classificationDocuments
+                            endOfWasteDeclarations: $.endOfWasteDeclarations
+                            authorizationExtracts: $.authorizationExtracts
+                            complianceEvidenceNotes: $.complianceEvidenceNotes
             # submit: many so an ON_HOLD decision can be taken again.
             - id: release
               roles: [responsabileambientale]
@@ -275,44 +313,6 @@ steps:
                       outcome: rejected
                       when: '$.releaseDecision = "REJECTED"'
                       reason: releaseNotes
-            - id: compliance
-              roles: [responsabileambientale]
-              title: Caricare analisi e documenti di conformità
-              schema:
-                  type: object
-                  properties:
-                      laboratoryReports:
-                          type: array
-                          title: Rapporti di laboratorio
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      classificationDocuments:
-                          type: array
-                          title: Documenti di classificazione dei rifiuti
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      endOfWasteDeclarations:
-                          type: array
-                          title: Dichiarazioni End of Waste o conformità prodotto
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      authorizationExtracts:
-                          type: array
-                          title: Estratti autorizzativi applicabili
-                          items: {type: string, format: file, accept: [application/pdf, image/*]}
-                      complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
-              uiSchema:
-                  complianceEvidenceNotes:
-                      ui:components:
-                          textWidget: textareaWidget
-              onSubmit:
-                  transform:
-                      - op: patch
-                        entity: outputBatch
-                        id: $instance.id
-                        set:
-                            laboratoryReports: $.laboratoryReports
-                            classificationDocuments: $.classificationDocuments
-                            endOfWasteDeclarations: $.endOfWasteDeclarations
-                            authorizationExtracts: $.authorizationExtracts
-                            complianceEvidenceNotes: $.complianceEvidenceNotes
             - id: shipments
               roles: [operatorelogistica]
               title: Registrare le spedizioni in uscita
