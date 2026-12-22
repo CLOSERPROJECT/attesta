@@ -49,3 +49,16 @@ jobs:
         shell: bash
         env:
           MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
+      # Same image, policies and config as deployment/docker-compose.local.yaml.
+      - name: 🛂 Start Cerbos
+        run: |
+          docker run -d --name cerbos -p 3592:3592 -v "$PWD/cerbos/policies:/policies" -v "$PWD/cerbos/config:/config" ghcr.io/cerbos/cerbos:0.50.0 server --config=/config/config.yaml
+          for i in $(seq 1 30); do curl -fsS http://localhost:3592/_cerbos/health && exit 0; sleep 1; done
+          docker logs cerbos
+          exit 1
+        shell: bash
+      - name: 🛂 Go tests against the Cerbos policies
+        run: cd server && go test -tags=integration ./internal/org -run IntegrationCerbosPolicy -v
+        shell: bash
+        env:
+          CERBOS_URL: http://localhost:3592
