@@ -6,7 +6,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-type scopeSet map[org.Scope]bool
+type scopeSet = map[org.Scope]bool
 
 // sources lists, for each stage, the stages it takes Passports from.
 type sources map[org.Scope][]org.Scope
@@ -38,8 +38,9 @@ func (from sources) walkBack(start []org.Scope, enter func(org.Scope) bool) scop
 
 func anyStage(org.Scope) bool { return true }
 
-// upstream is, for each stage of among, itself and every stage it depends on.
-func upstream(links []org.PassportLink, among []org.Scope) map[org.Scope]scopeSet {
+// Upstream is, for each stage of among, itself and every stage it depends on, also
+// through stages outside among.
+func Upstream(links []org.PassportLink, among []org.Scope) map[org.Scope]scopeSet {
 	from := sourcesOf(links)
 	out := make(map[org.Scope]scopeSet, len(among))
 	for _, s := range among {
@@ -52,7 +53,7 @@ func upstream(links []org.PassportLink, among []org.Scope) map[org.Scope]scopeSe
 // stages outside among. Stages that depend on each other are one end together,
 // so a loop does not lose its end. Order follows among.
 func ends(links []org.PassportLink, among []org.Scope) [][]org.Scope {
-	up := upstream(links, among)
+	up := Upstream(links, among)
 	var out [][]org.Scope
 	grouped := scopeSet{}
 	for _, s := range among {

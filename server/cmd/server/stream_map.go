@@ -50,12 +50,14 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 		byScope[s.Scope] = s
 	}
 	sources := map[org.Scope][]org.Scope{}
+	var shown []org.PassportLink
 	for _, l := range links {
 		if _, ok := byScope[l.From]; ok {
 			sources[l.To] = append(sources[l.To], l.From)
+			shown = append(shown, l)
 		}
 	}
-	depths := stageDepths(stages, sources)
+	depths := stageDepths(stages, shown)
 	rows := make([][]streams.Stage, len(stages))
 	for _, s := range stages {
 		rows[depths[s.Scope]] = append(rows[depths[s.Scope]], s)
@@ -79,7 +81,7 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 			if len(from) > 0 && !toldByOrder {
 				var names []string
 				for _, source := range from {
-					names = append(names, stageTitle(byScope[source])+" ("+organizations.mark(source.Org).Name+")")
+					names = append(names, organizations.stageName(byScope[source]))
 				}
 				stageView.TakesFrom = catalogMessage("stream_map_takes_from", "sources", strings.Join(names, ", "))
 			}
@@ -91,18 +93,12 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 }
 
 // stageDepths is the longest way to each stage from one without sources.
-func stageDepths(stages []streams.Stage, sources map[org.Scope][]org.Scope) map[org.Scope]int {
-	upstream := map[org.Scope]map[org.Scope]bool{}
-	for _, s := range stages {
-		seen := map[org.Scope]bool{}
-		for queue := []org.Scope{s.Scope}; len(queue) > 0; queue = queue[1:] {
-			if !seen[queue[0]] {
-				seen[queue[0]] = true
-				queue = append(queue, sources[queue[0]]...)
-			}
-		}
-		upstream[s.Scope] = seen
+func stageDepths(stages []streams.Stage, links []org.PassportLink) map[org.Scope]int {
+	scopes := make([]org.Scope, len(stages))
+	for i, s := range stages {
+		scopes[i] = s.Scope
 	}
+	upstream := streams.Upstream(links, scopes)
 	depths := map[org.Scope]int{}
 	var depth func(org.Scope) int
 	depth = func(of org.Scope) int {
@@ -118,12 +114,17 @@ func stageDepths(stages []streams.Stage, sources map[org.Scope][]org.Scope) map[
 		depths[of] = d
 		return d
 	}
-	for _, s := range stages {
-		depth(s.Scope)
+	for _, s := range scopes {
+		depth(s)
 	}
 	return depths
 }
 
 func stageTitle(s streams.Stage) string {
 	return firstNonEmpty(strings.TrimSpace(s.Title), s.Scope.Stream)
+}
+
+// stageName tells apart stages that have the same title.
+func (d organizationDirectory) stageName(s streams.Stage) string {
+	return stageTitle(s) + " (" + d.mark(s.Scope.Org).Name + ")"
 }

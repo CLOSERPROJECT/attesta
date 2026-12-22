@@ -319,7 +319,7 @@ func catalogMany(key string, count int) Message {
 func (p adminStreamPages) stageNames(stages []streams.Stage) string {
 	var out []string
 	for _, s := range stages {
-		out = append(out, stageTitle(s)+" ("+p.organizations.mark(s.Scope.Org).Name+")")
+		out = append(out, p.organizations.stageName(s))
 	}
 	return strings.Join(out, ", ")
 }

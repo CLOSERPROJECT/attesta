@@ -134,7 +134,7 @@ func newFlow(configs []org.OrgConfig) flow {
 
 	// A stage depends on everything its sources depend on, and on them, so it
 	// always counts more stages than they do.
-	up := upstream(f.links, f.order)
+	up := Upstream(f.links, f.order)
 	slices.SortFunc(f.order, func(a, b org.Scope) int {
 		return cmp.Or(cmp.Compare(len(up[a]), len(up[b])), compareScopes(a, b))
 	})

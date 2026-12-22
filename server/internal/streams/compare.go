@@ -239,7 +239,7 @@ func (r *Review) showStream(stream Stream, tie claim) {
 	if len(products) == 0 {
 		// The final stage is hidden. What the confirmed stages became is the product, but
 		// not a stage that only supplies a hidden one. Links of hidden stages count here.
-		up := upstream(stream.Links, visible)
+		up := Upstream(stream.Links, visible)
 		products = keep(slices.Concat(ends(stream.Links, visible)...), func(s org.Scope) bool {
 			return slices.ContainsFunc(tie.through, func(t org.Scope) bool { return up[s][t] })
 		})
