@@ -1,36 +1,36 @@
 /*
- * Public stream card — stage tile on /my and /admin/stages (full component).
+ * Stage card — stage tile on /my and /admin/stages (full component).
  *
- * .public-stream-card-shell
- *   button.public-stream-card-start (optional Startable control)
- *   a.public-stream-card | article.public-stream-card
- *   .public-stream-card-header
- *     h3.public-stream-card-title
- *     p.public-stream-card-description
+ * .stage-card-shell
+ *   button.stage-card-start (optional Startable control)
+ *   a.stage-card | article.stage-card
+ *   .stage-card-header
+ *     h3.stage-card-title
+ *     p.stage-card-description
  *     span.stream-dpp-badge (+ icon-file-text)
- *   .public-stream-card-foot
- *     .public-stream-card-metrics
- *       .public-stream-card-metrics-row > span.stream-metric[.stream-metric-active]
- *     hr.public-stream-card-rule
- *     .public-stream-card-orgs
- *       .public-stream-card-orgs-head > strong + span.public-stream-card-orgs-count
- *       .public-stream-card-avatars > img | span.public-stream-card-avatar
+ *   .stage-card-foot
+ *     .stage-card-metrics
+ *       .stage-card-metrics-row > span.stream-metric[.stream-metric-active]
+ *     hr.stage-card-rule
+ *     .stage-card-orgs
+ *       .stage-card-orgs-head > strong + span.stage-card-orgs-count
+ *       .stage-card-avatars > img | span.stage-card-avatar
  *   start_stream_instance (optional Startable card trigger + dialog)
  *
  * Shared chips: stream-dpp-badge.css, stream-metric.css.
  */
 
-.public-stream-card-shell {
+.stage-card-shell {
   position: relative;
   height: 100%;
 }
 
 /* Fill the grid-stretched shell so absolute Start sits on the card, not below it. */
-.public-stream-card-shell .public-stream-card {
+.stage-card-shell .stage-card {
   height: 100%;
 }
 
-.public-stream-card-start {
+.stage-card-start {
   position: absolute;
   right: var(--space-3);
   bottom: var(--space-3);
@@ -38,20 +38,20 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .public-stream-card-start {
+  .stage-card-start {
     opacity: 0;
     pointer-events: none;
     transition: opacity 140ms ease;
   }
 
-  .public-stream-card-shell:hover .public-stream-card-start,
-  .public-stream-card-shell:focus-within .public-stream-card-start {
+  .stage-card-shell:hover .stage-card-start,
+  .stage-card-shell:focus-within .stage-card-start {
     opacity: 1;
     pointer-events: auto;
   }
 }
 
-.public-stream-card {
+.stage-card {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -68,30 +68,30 @@
   color: var(--secondary-foreground);
 }
 
-a.public-stream-card {
+a.stage-card {
   text-decoration: none;
   cursor: pointer;
 }
 
-a.public-stream-card:hover {
+a.stage-card:hover {
   border-color: var(--primary);
 }
 
-.public-stream-card-header {
+.stage-card-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
 }
 
-.public-stream-card-title {
+.stage-card-title {
   margin: 0;
   font-size: var(--text-lg);
   line-height: 1.5rem;
   color: var(--foreground);
 }
 
-.public-stream-card-description {
+.stage-card-description {
   margin: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -101,66 +101,66 @@ a.public-stream-card:hover {
   line-height: 1.25rem;
 }
 
-.public-stream-card-foot {
+.stage-card-foot {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 100%;
 }
 
-.public-stream-card-metrics {
+.stage-card-metrics {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
 }
 
-.public-stream-card-metrics-row {
+.stage-card-metrics-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
 }
 
-.public-stream-card-rule {
+.stage-card-rule {
   width: 100%;
   margin: 0;
   border: 0;
   border-top: 1px solid var(--border);
 }
 
-.public-stream-card-orgs {
+.stage-card-orgs {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
 }
 
-.public-stream-card-orgs-head {
+.stage-card-orgs-head {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
 }
 
-.public-stream-card-orgs-head strong {
+.stage-card-orgs-head strong {
   font-weight: var(--font-normal);
 }
 
-.public-stream-card-orgs-count {
+.stage-card-orgs-count {
   font-size: inherit;
   font-weight: var(--font-medium);
   line-height: inherit;
 }
 
-.public-stream-card-avatars {
+.stage-card-avatars {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.public-stream-card-avatars img,
-.public-stream-card-avatar {
+.stage-card-avatars img,
+.stage-card-avatar {
   width: 32px;
   height: 32px;
   border: 1.5px solid var(--border);
@@ -168,7 +168,7 @@ a.public-stream-card:hover {
   object-fit: cover;
 }
 
-.public-stream-card-avatar {
+.stage-card-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;

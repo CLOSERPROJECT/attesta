@@ -212,7 +212,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		"Startable stage",
 		"What alpha is for",
 		`href="/my/streams/alpha/"`,
-		"public-stream-card-start",
+		"stage-card-start",
 		`action="/my/streams/alpha/instance/start"`,
 		"Later stage",
 		`href="/my/streams/beta/"`,
@@ -350,7 +350,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			`class="my-home-discovery"`,
 			chrome.T("my_home_choose_stream_heading"),
 			"Startable stage",
-			"public-stream-card-start",
+			"stage-card-start",
 		} {
 			if strings.Contains(paBody, gone) {
 				t.Fatalf("PA home must not present stream catalog, got %q in: %s", gone, paBody)

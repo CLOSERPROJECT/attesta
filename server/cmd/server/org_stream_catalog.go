@@ -130,13 +130,13 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 			}
 			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
 			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
-			card, err := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, runtime)
+			card, err := s.buildOrgStageCardView(ctx, orgSlug, nil, runtime)
 			if err != nil {
 				return nil, err
 			}
 			card.Href = adminOrgStreamPath(orgSlug, streamKey)
 			stages = append(stages, streamTaxonomyCandidate{
-				Card:            ManagedPublicStreamCardView{Card: card},
+				Card:            ManagedStageCardView{Card: card},
 				CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
 				SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
 			})
@@ -145,14 +145,14 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 	return stages, nil
 }
 
-// buildOrgPublicStreamCardView leaves Href to the caller: a member and Platform Admin
+// buildOrgStageCardView leaves Href to the caller: a member and Platform Admin
 // open a stage at different addresses.
-func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, cfg RuntimeConfig) (PublicStreamCardView, error) {
-	view := PublicStreamCardView{
+func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, roles []string, cfg RuntimeConfig) (StageCardView, error) {
+	view := StageCardView{
 		Name:              cfg.Workflow.Name,
 		Description:       normalizeOptionalText(cfg.Workflow.Description),
 		OrganizationCount: len(cfg.Organizations),
-		Organizations:     publicStreamCardOrgViews(cfg.Organizations),
+		Organizations:     stageCardOrgViews(cfg.Organizations),
 	}
 	owningOrg = strings.TrimSpace(owningOrg)
 	if owningOrg == "" || cfg.OrgStreamKey == "" || s.orgConfigs == nil {
@@ -174,7 +174,7 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg str
 		return view, nil
 	}
 	if err != nil {
-		return PublicStreamCardView{}, err
+		return StageCardView{}, err
 	}
 	for _, instance := range org.ListStreamInstances(orgCfg, domain, org.OperatorIdentity{Org: scope.Org, Roles: roles}) {
 		view.InstanceCount++
@@ -185,15 +185,15 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg str
 	// A limit of 0 counts the closed instances without loading their records.
 	_, closed, err := s.orgDomains.ListClosedJobInstances(ctx, scope, orgCfg.Stream.Instance.Job, 0, 0)
 	if err != nil {
-		return PublicStreamCardView{}, err
+		return StageCardView{}, err
 	}
 	view.InstanceCount += closed
 	view.AllCompleted = view.InstanceCount > 0 && view.ActiveCount == 0
 	return view, nil
 }
 
-func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrgView {
-	out := make([]PublicStreamCardOrgView, 0, len(orgs))
+func stageCardOrgViews(orgs []WorkflowOrganization) []StageCardOrgView {
+	out := make([]StageCardOrgView, 0, len(orgs))
 	for _, o := range orgs {
 		name := strings.TrimSpace(o.Name)
 		if name == "" {
@@ -202,7 +202,7 @@ func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrg
 		if name == "" {
 			continue
 		}
-		out = append(out, PublicStreamCardOrgView{
+		out = append(out, StageCardOrgView{
 			Name:     name,
 			Initials: organizationInitials(name),
 		})

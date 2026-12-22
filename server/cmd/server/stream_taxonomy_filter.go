@@ -12,7 +12,7 @@ const (
 )
 
 type streamTaxonomyCandidate struct {
-	Card            ManagedPublicStreamCardView
+	Card            ManagedStageCardView
 	CategorySlug    string
 	SubCategorySlug string
 }
@@ -166,7 +166,7 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		}
 	}
 
-	streams := make([]ManagedPublicStreamCardView, 0, len(candidates))
+	streams := make([]ManagedStageCardView, 0, len(candidates))
 	for _, candidate := range candidates {
 		switch categorySlug {
 		case "":
@@ -208,7 +208,7 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 	}
 }
 
-func streamTaxonomyCandidatesFromDiscovery(items []StreamDiscoveryItem, cards []ManagedPublicStreamCardView) []streamTaxonomyCandidate {
+func streamTaxonomyCandidatesFromDiscovery(items []StreamDiscoveryItem, cards []ManagedStageCardView) []streamTaxonomyCandidate {
 	taxonomyByKey := make(map[string]StreamDiscoveryItem, len(items))
 	for _, item := range items {
 		taxonomyByKey[item.WorkflowKey] = item
@@ -229,7 +229,7 @@ func streamTaxonomyCandidatesFromDiscovery(items []StreamDiscoveryItem, cards []
 }
 
 // prepareDiscoveryTaxonomyCandidates returns candidates for a non-empty discovery set.
-func prepareDiscoveryTaxonomyCandidates(items []StreamDiscoveryItem, cards []ManagedPublicStreamCardView) (candidates []streamTaxonomyCandidate, ok bool) {
+func prepareDiscoveryTaxonomyCandidates(items []StreamDiscoveryItem, cards []ManagedStageCardView) (candidates []streamTaxonomyCandidate, ok bool) {
 	if len(cards) == 0 {
 		return nil, false
 	}

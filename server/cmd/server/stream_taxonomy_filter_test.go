@@ -31,8 +31,8 @@ func streamTaxonomyTestCategories() []TaxonomyCategoryNode {
 }
 
 func streamTaxonomyTestCandidates() []streamTaxonomyCandidate {
-	card := func(name string) ManagedPublicStreamCardView {
-		return ManagedPublicStreamCardView{Key: name, Card: PublicStreamCardView{Name: name}}
+	card := func(name string) ManagedStageCardView {
+		return ManagedStageCardView{Key: name, Card: StageCardView{Name: name}}
 	}
 	return []streamTaxonomyCandidate{
 		{Card: card("Procurement Stream"), CategorySlug: "supply-chain", SubCategorySlug: "procurement"},
@@ -53,7 +53,7 @@ func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) St
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
-func streamTaxonomyStreamNames(streams []ManagedPublicStreamCardView) string {
+func streamTaxonomyStreamNames(streams []ManagedStageCardView) string {
 	names := make([]string, 0, len(streams))
 	for _, stream := range streams {
 		names = append(names, stream.Card.Name)
@@ -172,14 +172,14 @@ func TestPrepareDiscoveryTaxonomyCandidatesEmpty(t *testing.T) {
 	if _, ok := prepareDiscoveryTaxonomyCandidates(items, nil); ok {
 		t.Fatal("empty cards must return ok=false")
 	}
-	if _, ok := prepareDiscoveryTaxonomyCandidates(items, []ManagedPublicStreamCardView{}); ok {
+	if _, ok := prepareDiscoveryTaxonomyCandidates(items, []ManagedStageCardView{}); ok {
 		t.Fatal("zero-length cards must return ok=false")
 	}
 }
 
 func TestPrepareDiscoveryTaxonomyCandidatesNonEmpty(t *testing.T) {
 	items := []StreamDiscoveryItem{{WorkflowKey: "procurement", CategorySlug: "supply-chain", SubCategorySlug: "procurement"}}
-	cards := []ManagedPublicStreamCardView{{Key: "procurement", Card: PublicStreamCardView{Name: "Procurement Stream"}}}
+	cards := []ManagedStageCardView{{Key: "procurement", Card: StageCardView{Name: "Procurement Stream"}}}
 	candidates, ok := prepareDiscoveryTaxonomyCandidates(items, cards)
 	if !ok {
 		t.Fatal("expected ok=true for non-empty cards")

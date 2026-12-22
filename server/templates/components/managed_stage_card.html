@@ -1,0 +1,10 @@
+{{/* /my catalog card shell: the start button sits outside the stage_card link. */}}
+
+{{ define "managed_stage_card" }}
+  <div class="stage-card-shell">
+    {{ if .Startable }}
+      {{ template "start_stream_instance" (dict "StartAction" .StartAction "CardTrigger" true) }}
+    {{ end }}
+    {{ template "stage_card" .Card }}
+  </div>
+{{ end }}

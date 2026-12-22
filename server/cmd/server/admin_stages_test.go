@@ -300,7 +300,7 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	if strings.Contains(body, `href="/my/streams/`) {
 		t.Fatalf("Org cards must not use /my/streams/… hrefs, got: %s", body)
 	}
-	if strings.Contains(body, "public-stream-card-start") {
+	if strings.Contains(body, "stage-card-start") {
 		t.Fatalf("Platform Admin only reads: no card may offer Start, got: %s", body)
 	}
 }
@@ -390,7 +390,7 @@ func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
 	}}
 	stage := func(name, category, sub string) streamTaxonomyCandidate {
 		return streamTaxonomyCandidate{
-			Card:            ManagedPublicStreamCardView{Card: PublicStreamCardView{Name: name}},
+			Card:            ManagedStageCardView{Card: StageCardView{Name: name}},
 			CategorySlug:    category,
 			SubCategorySlug: sub,
 		}

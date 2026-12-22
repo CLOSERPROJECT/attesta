@@ -1,7 +1,7 @@
 package main
 
-// PublicStreamCardOrgView is one participating organization avatar on a public stream card.
-type PublicStreamCardOrgView struct {
+// StageCardOrgView is one participating organization avatar on a stage card.
+type StageCardOrgView struct {
 	Name     string
 	Initials string
 }
@@ -12,9 +12,9 @@ type StartStreamInstanceView struct {
 	CardTrigger bool
 }
 
-// ManagedPublicStreamCardView wraps a public stream card with its start button.
-type ManagedPublicStreamCardView struct {
-	Card        PublicStreamCardView
+// ManagedStageCardView wraps a stage card with its start button.
+type ManagedStageCardView struct {
+	Card        StageCardView
 	Key         string
 	Startable   bool
 	StartAction string
@@ -46,7 +46,7 @@ type StreamTaxonomyFilterView struct {
 // StreamTaxonomyResultsView is the independently swappable card-grid region.
 type StreamTaxonomyResultsView struct {
 	ID           string
-	Streams      []ManagedPublicStreamCardView
+	Streams      []ManagedStageCardView
 	EmptyHintKey string
 }
 
@@ -57,8 +57,8 @@ type StreamTaxonomyCatalogView struct {
 	Results StreamTaxonomyResultsView
 }
 
-// PublicStreamCardView is the view model for templates/components/public_stream_card.html.
-type PublicStreamCardView struct {
+// StageCardView is the view model for templates/components/stage_card.html.
+type StageCardView struct {
 	Name              string
 	Description       string
 	Href              string // empty keeps a non-link article
@@ -68,7 +68,7 @@ type PublicStreamCardView struct {
 	StepCount         int
 	RoleCount         int
 	OrganizationCount int
-	Organizations     []PublicStreamCardOrgView
+	Organizations     []StageCardOrgView
 }
 
 // CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps

@@ -1,0 +1,46 @@
+{{/* Stream card on /my and /admin/stages: title, description, run/step/role metrics, org avatars. Link when Href set. */}}
+
+{{ define "stage_card" }}
+  {{ if .Href }}
+    <a class="stage-card" href="{{ .Href }}">
+  {{ else }}
+    <article class="stage-card">
+  {{ end }}
+    <div class="stage-card-header">
+      <h3 class="stage-card-title">{{ .Name }}</h3>
+      {{ if .Description }}
+        <p class="stage-card-description">{{ .Description }}</p>
+      {{ end }}
+    </div>
+    <div class="stage-card-foot">
+      <div class="stage-card-metrics">
+        {{ template "stage_card_metrics" (dict
+          "iconCtx" .
+          "instanceCount" .InstanceCount
+          "activeCount" .ActiveCount
+          "allCompleted" .AllCompleted
+          "stepCount" .StepCount
+          "roleCount" .RoleCount
+        ) }}
+      </div>
+      {{ if .Organizations }}
+        <hr class="stage-card-rule" />
+        <div class="stage-card-orgs">
+          <div class="stage-card-orgs-head">
+            <strong>{{ t "public_marketing_orgs_heading" }}</strong>
+            <span class="stage-card-orgs-count">{{ .OrganizationCount }}</span>
+          </div>
+          <div class="stage-card-avatars">
+            {{ range .Organizations }}
+              <span class="stage-card-avatar" role="img" aria-label="{{ .Name }}">{{ .Initials }}</span>
+            {{ end }}
+          </div>
+        </div>
+      {{ end }}
+    </div>
+    {{ if .Href }}
+      </a>
+    {{ else }}
+      </article>
+    {{ end }}
+{{ end }}

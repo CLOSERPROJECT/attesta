@@ -14,16 +14,16 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 		PageBase: PageBase{Body: "home_picker_body"},
 		DiscoveryCatalog: &StreamTaxonomyCatalogView{
 			ID: homeDiscoveryCatalogTargetID,
-			Results: StreamTaxonomyResultsView{Streams: []ManagedPublicStreamCardView{
+			Results: StreamTaxonomyResultsView{Streams: []ManagedStageCardView{
 				{
 					Key:         "wf-start",
 					Startable:   true,
 					StartAction: "/my/streams/wf-start/instance/start",
-					Card:        PublicStreamCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
+					Card:        StageCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
 				},
 				{
 					Key:  "wf-watch",
-					Card: PublicStreamCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
+					Card: StageCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
 				},
 			}},
 		},
@@ -38,7 +38,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 		`class="public-home-stream-grid"`,
 		"Startable Stream",
 		"Watch Stream",
-		"public-stream-card-start",
+		"stage-card-start",
 		`action="/my/streams/wf-start/instance/start"`,
 	} {
 		if !strings.Contains(body, want) {

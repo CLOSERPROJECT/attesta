@@ -6,51 +6,51 @@ import (
 	"testing"
 )
 
-func TestManagedPublicStreamCardRendersShellAndMyHref(t *testing.T) {
+func TestManagedStageCardRendersShellAndMyHref(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedPublicStreamCardView{
+	view := ManagedStageCardView{
 		Key: "wf-a",
-		Card: PublicStreamCardView{
+		Card: StageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},
 	}
-	if err := tmpl.ExecuteTemplate(&out, "managed_public_stream_card", view); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
 	for _, want := range []string{
 		`href="/my/streams/wf-a/"`,
-		`class="public-stream-card-shell"`,
+		`class="stage-card-shell"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
 	}
-	if strings.Contains(body, "public-stream-card-start") {
+	if strings.Contains(body, "stage-card-start") {
 		t.Fatalf("Start must be absent without Startable, got %s", body)
 	}
 }
 
-func TestManagedPublicStreamCardRendersStartWhenStartable(t *testing.T) {
+func TestManagedStageCardRendersStartWhenStartable(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedPublicStreamCardView{
+	view := ManagedStageCardView{
 		Key:         "wf-a",
 		Startable:   true,
 		StartAction: "/my/streams/wf-a/instance/start",
-		Card: PublicStreamCardView{
+		Card: StageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},
 	}
-	if err := tmpl.ExecuteTemplate(&out, "managed_public_stream_card", view); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
 	for _, want := range []string{
-		"public-stream-card-start",
+		"stage-card-start",
 		testCatalogT(t, "stream_chrome_start"),
 		`action="/my/streams/wf-a/instance/start"`,
 	} {
@@ -60,22 +60,22 @@ func TestManagedPublicStreamCardRendersStartWhenStartable(t *testing.T) {
 	}
 }
 
-func TestManagedPublicStreamCardOmitsStartWhenNotStartable(t *testing.T) {
+func TestManagedStageCardOmitsStartWhenNotStartable(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedPublicStreamCardView{
+	view := ManagedStageCardView{
 		Key: "wf-a",
-		Card: PublicStreamCardView{
+		Card: StageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},
 	}
-	if err := tmpl.ExecuteTemplate(&out, "managed_public_stream_card", view); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
 	for _, gone := range []string{
-		"public-stream-card-start",
+		"stage-card-start",
 		`id="start-instance-`,
 		`instance/start`,
 	} {

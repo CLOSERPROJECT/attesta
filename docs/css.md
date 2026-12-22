@@ -29,7 +29,7 @@ Load order from `web/src/styles.css`:
 
 Primary CSS for a template is the same **stem** under `components/` or `pages/` (underscore → kebab):
 
-- `components/public_stream_card.html` → `components/public-stream-card.css` (classes `.public-stream-card-*`)
+- `components/stage_card.html` → `components/stage-card.css` (classes `.stage-card-*`)
 - `pages/process.html` → `pages/process.css` (classes `.process-*`)
 
 If there is no matching CSS file, the markup is **CSS-only** (inline in the page; contract in the CSS file header) or a **cluster** (`shared.css`, `forms.css`, `org-admin.css`, `stream.css`).

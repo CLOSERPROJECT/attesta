@@ -1,12 +1,12 @@
-{{/* Run, step and role chips of public_stream_card. */}}
-{{ define "public_stream_metrics" }}
+{{/* Run, step and role chips of stage_card. */}}
+{{ define "stage_card_metrics" }}
   {{ $iconCtx := index . "iconCtx" }}
   {{ $instanceCount := index . "instanceCount" }}
   {{ $activeCount := index . "activeCount" }}
   {{ $allCompleted := index . "allCompleted" }}
   {{ $stepCount := index . "stepCount" }}
   {{ $roleCount := index . "roleCount" }}
-  <div class="public-stream-card-metrics-row">
+  <div class="stage-card-metrics-row">
     {{ if eq $instanceCount 0 }}
       <span class="stream-metric">
         {{ template "icon-layers-2" $iconCtx }}
@@ -32,7 +32,7 @@
       </span>
     {{ end }}
   </div>
-  <div class="public-stream-card-metrics-row">
+  <div class="stage-card-metrics-row">
     <span class="stream-metric">
       {{ template "icon-list" $iconCtx }}
       {{ if eq $stepCount 1 }}{{ t "public_marketing_metric_step_one" }}{{ else }}{{ t "public_marketing_metric_steps_other" "count" $stepCount }}{{ end }}

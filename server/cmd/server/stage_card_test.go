@@ -6,69 +6,69 @@ import (
 	"testing"
 )
 
-func TestPublicStreamCardTemplateRendersCoreFields(t *testing.T) {
+func TestStageCardTemplateRendersCoreFields(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:        "PV Module Tracing",
 		Description: "End-to-end tracing of photovoltaic modules",
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
 	for _, want := range []string{
-		`class="public-stream-card"`,
+		`class="stage-card"`,
 		"PV Module Tracing",
 		"End-to-end tracing of photovoltaic modules",
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered public stream card, got: %s", want, body)
+			t.Fatalf("expected %q in rendered stage card, got: %s", want, body)
 		}
 	}
 	for _, mustNot := range []string{
-		"public-stream-card-badge",
+		"stage-card-badge",
 		">Stream<",
 	} {
 		if strings.Contains(body, mustNot) {
-			t.Fatalf("public stream card must not contain %q, got: %s", mustNot, body)
+			t.Fatalf("stage card must not contain %q, got: %s", mustNot, body)
 		}
 	}
 }
 
-func TestPublicStreamCardTemplateLinksWhenHrefSet(t *testing.T) {
+func TestStageCardTemplateLinksWhenHrefSet(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name: "Linked Stream",
 		Href: "/streams/linked",
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
 	if !strings.Contains(body, `href="/streams/linked"`) {
 		t.Fatalf("expected href, got: %s", body)
 	}
-	if !strings.Contains(body, `class="public-stream-card"`) {
-		t.Fatalf("expected public-stream-card class, got: %s", body)
+	if !strings.Contains(body, `class="stage-card"`) {
+		t.Fatalf("expected stage-card class, got: %s", body)
 	}
 	if strings.Contains(body, "<article") {
 		t.Fatalf("linked card must not use article shell, got: %s", body)
 	}
 }
 
-func TestPublicStreamCardTemplateStaysArticleWithoutHref(t *testing.T) {
+func TestStageCardTemplateStaysArticleWithoutHref(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := PublicStreamCardView{Name: "Static"}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
+	card := StageCardView{Name: "Static"}
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, `<article class="public-stream-card"`) {
+	if !strings.Contains(body, `<article class="stage-card"`) {
 		t.Fatalf("expected article shell, got: %s", body)
 	}
 	if strings.Contains(body, `href=`) {
@@ -76,16 +76,16 @@ func TestPublicStreamCardTemplateStaysArticleWithoutHref(t *testing.T) {
 	}
 }
 
-func TestPublicStreamCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
+func TestStageCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := PublicStreamCardView{Name: "PV", StepCount: 3, RoleCount: 4}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
+	card := StageCardView{Name: "PV", StepCount: 3, RoleCount: 4}
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
 	for _, want := range []string{
-		`class="public-stream-card-metrics-row"`,
+		`class="stage-card-metrics-row"`,
 		testCatalogT(t, "public_marketing_metric_steps_other", "count", 3),
 		testCatalogT(t, "public_marketing_metric_roles_other", "count", 4),
 	} {
@@ -93,53 +93,53 @@ func TestPublicStreamCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 			t.Fatalf("expected %q, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "public-stream-card-steps") {
+	if strings.Contains(body, "stage-card-steps") {
 		t.Fatalf("must not render steps list, got: %s", body)
 	}
 }
 
-func TestPublicStreamCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
+func TestStageCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name: "PV Module Tracing",
-		Organizations: []PublicStreamCardOrgView{
+		Organizations: []StageCardOrgView{
 			{Name: "Acme Corp", Initials: "AC"},
 		},
 		OrganizationCount: 1,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
 	for _, want := range []string{
-		`class="public-stream-card-avatar"`,
+		`class="stage-card-avatar"`,
 		`aria-label="Acme Corp"`,
 		">AC<",
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered public stream card, got: %s", want, body)
+			t.Fatalf("expected %q in rendered stage card, got: %s", want, body)
 		}
 	}
 }
 
-func TestPublicStreamCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
+func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:          "Empty Stream",
 		InstanceCount: 0,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
 	for _, want := range []string{
-		`class="public-stream-card-metrics"`,
+		`class="stage-card-metrics"`,
 		`class="stream-metric"`,
 		testCatalogT(t, "public_marketing_metric_no_runs_yet"),
 		// icon-layers-2 path
@@ -162,17 +162,17 @@ func TestPublicStreamCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testin
 	}
 }
 
-func TestPublicStreamCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
+func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:          "Settled Stream",
 		InstanceCount: 1,
 		AllCompleted:  true,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
@@ -201,17 +201,17 @@ func TestPublicStreamCardTemplateRendersOneInstanceAllCompletedMetrics(t *testin
 	}
 }
 
-func TestPublicStreamCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T) {
+func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:          "Settled Stream",
 		InstanceCount: 2,
 		AllCompleted:  true,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
@@ -230,17 +230,17 @@ func TestPublicStreamCardTemplateRendersPluralInstancesAllCompletedMetrics(t *te
 	}
 }
 
-func TestPublicStreamCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
+func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:          "Active Stream",
 		InstanceCount: 1,
 		ActiveCount:   1,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
@@ -268,17 +268,17 @@ func TestPublicStreamCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	}
 }
 
-func TestPublicStreamCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
+func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:          "Active Stream",
 		InstanceCount: 3,
 		ActiveCount:   2,
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
@@ -303,36 +303,36 @@ func TestPublicStreamCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 	}
 }
 
-func TestPublicStreamCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
+func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := PublicStreamCardView{
+	card := StageCardView{
 		Name:              "PV Module Tracing",
 		InstanceCount:     28,
 		AllCompleted:      true,
 		OrganizationCount: 5,
-		Organizations: []PublicStreamCardOrgView{
+		Organizations: []StageCardOrgView{
 			{Name: "Acme Corp", Initials: "AC"},
 		},
 	}
-	if err := tmpl.ExecuteTemplate(&out, "public_stream_card", card); err != nil {
-		t.Fatalf("render public_stream_card template: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
 
 	for _, want := range []string{
-		`class="public-stream-card-metrics"`,
+		`class="stage-card-metrics"`,
 		testCatalogT(t, "public_marketing_metric_runs_other", "count", 28),
 		testCatalogT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 		"<strong>" + testCatalogT(t, "public_marketing_orgs_heading") + "</strong>",
-		`class="public-stream-card-orgs-count"`,
+		`class="stage-card-orgs-count"`,
 		">5<",
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered public stream card, got: %s", want, body)
+			t.Fatalf("expected %q in rendered stage card, got: %s", want, body)
 		}
 	}
 	if strings.Contains(body, "Stream Instances") {

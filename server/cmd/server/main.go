@@ -1193,7 +1193,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	r = r.WithContext(withActNowMemo(r.Context()))
-	var discoveryStreams []ManagedPublicStreamCardView
+	var discoveryStreams []ManagedStageCardView
 	var discoveryCatalog *StreamTaxonomyCatalogView
 	if !user.IsPlatformAdmin {
 		items, err := s.listDiscoveryStreams(r.Context(), user)

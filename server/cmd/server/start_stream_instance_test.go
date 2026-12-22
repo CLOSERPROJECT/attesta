@@ -12,7 +12,7 @@ func TestStartStreamInstanceTemplatePostsToTheStartAddress(t *testing.T) {
 		cardTrigger bool
 		wantClass   string
 	}{
-		"card":   {cardTrigger: true, wantClass: `class="btn btn-primary btn-lg public-stream-card-start"`},
+		"card":   {cardTrigger: true, wantClass: `class="btn btn-primary btn-lg stage-card-start"`},
 		"header": {cardTrigger: false, wantClass: `class="btn btn-primary"`},
 	} {
 		t.Run(name, func(t *testing.T) {
