@@ -43,6 +43,7 @@ Import new component/page modules from the matching barrel (`components.css` / `
 - `components/site_footer.html` → `components/site-footer.css` (shared chrome footer on all layout pages)
 - `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
 - `components/role_pill_row.html` → `components/role-pill-row.css` (`.role-pill-row*`; pill primitives stay in `shared.css`)
+- `pages/platform_admin_streams.html` → `pages/platform-admin.css` (`.admin-stream-*`)
 - `pages/org-admin-page.css` ↔ `pages/org_admin.html` (page shell); widgets/pickers stay in `components/org-admin.css`
 - `components/stream.css` is a cluster (sort toolbar, `.status-tag*` via `status_tag`) — not paired 1:1 with a `stream_*.html` component
 - `components/org_stream_page.html` (view tabs and History range form) has no same-named CSS file; its classes live in `pages/stream.css`

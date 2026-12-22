@@ -177,8 +177,12 @@
         {{ end }}
         {{ template "home_error_banner" . }}
         <div class="my-home-quick-actions-list">
-          <a class="btn btn-lg btn-secondary" href="/admin/stages">
+          <a class="btn btn-lg btn-secondary" href="/admin/streams">
             {{ template "icon-layers-2" . }}
+            <span>{{ t `my_home_manage_streams` }}</span>
+          </a>
+          <a class="btn btn-lg btn-secondary" href="/admin/stages">
+            {{ template "icon-list" . }}
             <span>{{ t `my_home_manage_stages` }}</span>
           </a>
           <a class="btn btn-lg btn-secondary" href="/admin/organizations">

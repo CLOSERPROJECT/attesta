@@ -81,7 +81,11 @@ func newBench(t *testing.T, configs ...org.OrgConfig) *bench {
 
 func (b *bench) review(ref string) Review {
 	b.t.Helper()
-	r, err := b.Review(b.t.Context(), ref)
+	overview, err := b.Overview(b.t.Context())
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	r, err := overview.Find(ref)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -443,11 +447,10 @@ func TestCatalogReportsFailures(t *testing.T) {
 	fails := func(want error) {
 		t.Helper()
 		_, overview := b.Overview(ctx)
-		_, review := b.Review(ctx, "a--s")
 		_, published := b.Published(ctx)
 		_, bySlug := b.PublishedBySlug(ctx, "glass")
 		_, saved := b.SaveText(ctx, "a--s", 0, english("Glass"))
-		for _, err := range []error{overview, review, published, bySlug, saved} {
+		for _, err := range []error{overview, published, bySlug, saved} {
 			wantErr(t, err, want)
 		}
 	}

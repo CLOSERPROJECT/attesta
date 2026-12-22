@@ -5,7 +5,13 @@
 {{ end }}
 
 {{ define "platform_admin_main" }}
-  {{ if eq .ActivePanel "categories" }}
+  {{ if .StreamVanished }}
+    {{ template "platform_admin_stream_vanished_panel" . }}
+  {{ else if .Stream }}
+    {{ template "platform_admin_stream_panel" . }}
+  {{ else if eq .ActivePanel "streams" }}
+    {{ template "platform_admin_streams_panel" . }}
+  {{ else if eq .ActivePanel "categories" }}
     {{ template "platform_admin_categories_panel" . }}
   {{ else if eq .ActivePanel "stages" }}
     {{ template "platform_admin_stages_panel" . }}

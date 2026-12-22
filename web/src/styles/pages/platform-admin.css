@@ -506,3 +506,162 @@ summary.platform-admin-taxonomy-category-head::marker {
   height: 24px;
   object-fit: contain;
 }
+
+/* Streams (/admin/streams) */
+.admin-stream-head {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-stream-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.admin-stream-name .pill {
+  font-weight: var(--font-normal);
+}
+
+.pill.admin-stream-published {
+  border-color: transparent;
+  background: var(--success-muted);
+  color: var(--success-muted-foreground);
+}
+
+.admin-stream-facts,
+.admin-stream-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.list-row-main .admin-stream-facts,
+.list-row-main .admin-stream-note {
+  line-height: var(--leading-normal);
+}
+
+.list-row-main .admin-stream-name {
+  line-height: var(--leading-tight);
+}
+
+.admin-stream-facts,
+.admin-stream-hint {
+  color: var(--secondary-foreground);
+}
+
+.admin-stream-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.admin-stream-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  color: var(--foreground);
+  white-space: normal;
+}
+
+.admin-stream-state:not(.warning) {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+}
+
+.admin-stream-state-text {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-stream-state-title {
+  font-weight: var(--font-semibold);
+}
+
+.admin-stream-state-text p,
+.admin-stream-dialog-text :is(h3, p) {
+  margin: 0;
+}
+
+.admin-stream-dialog-text {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-stream-choices {
+  margin-top: 0;
+}
+
+/* The dialogs in the actions would inherit nowrap. */
+.admin-stream-choices .list-row-actions {
+  white-space: normal;
+}
+
+.admin-stream-organizations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-stream-missing {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.admin-stream-form {
+  max-width: 40rem;
+}
+
+.admin-stream-locale {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-stream-locale-switch {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.admin-stream-locale-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-stream-form-actions {
+  justify-content: flex-start;
+}
+
+@media (--sm-down) {
+  .admin-stream-choices .list-row-actions,
+  .admin-stream-state > :is(.btn, form),
+  .admin-stream-state > form .btn {
+    width: 100%;
+    margin: 0;
+  }
+
+  .admin-stream-choices .list-row-main {
+    flex-basis: 100%;
+  }
+}

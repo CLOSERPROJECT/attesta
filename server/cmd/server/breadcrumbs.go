@@ -38,6 +38,13 @@ func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	}}
 }
 
+func buildAdminStreamBreadcrumbs(ref, name string) BreadcrumbsView {
+	trail := buildPlatformAdminBreadcrumbs("streams")
+	trail.Items[len(trail.Items)-1].Current = false
+	trail.Items = append(trail.Items, BreadcrumbItem{Label: literalMessage(name), Href: adminStreamPath(ref), Current: true})
+	return trail
+}
+
 func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) BreadcrumbsView {
 	streamHref = strings.TrimSuffix(streamHref, "/")
 	items := []BreadcrumbItem{
@@ -60,6 +67,8 @@ func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref
 
 func platformAdminSectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
+	case "streams":
+		return "admin_console_nav_streams"
 	case "stages":
 		return "admin_console_nav_stages"
 	case "categories":
@@ -71,6 +80,8 @@ func platformAdminSectionLabelKey(activePanel string) string {
 
 func platformAdminSectionHref(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
+	case "streams":
+		return adminPath("streams")
 	case "stages":
 		return adminPath("stages")
 	case "categories":

@@ -10,6 +10,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -28,6 +29,9 @@ func (s *Server) ensureOrgStores() {
 	}
 	if s.orgChanges == nil {
 		s.orgChanges = org.NewDomainChangeHub()
+	}
+	if s.streams == nil {
+		s.streams = streams.NewCatalog(s.orgConfigs, s.newStreamRecords())
 	}
 }
 
@@ -74,6 +78,19 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 		return store
 	}
 	return org.NewMemoryDPPStore()
+}
+
+func (s *Server) newStreamRecords() streams.Records {
+	if db := s.orgMongoDB(); db != nil {
+		records := streams.NewMongoRecords(db)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := records.EnsureIndexes(ctx); err != nil {
+			log.Printf("streams: %v", err)
+		}
+		return records
+	}
+	return streams.NewMemoryRecords()
 }
 
 func (s *Server) orgProductAuthorizer() org.Authorizer {

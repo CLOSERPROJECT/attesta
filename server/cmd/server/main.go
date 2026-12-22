@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
@@ -180,6 +181,7 @@ type Server struct {
 	orgChanges         *org.DomainChangeHub
 	orgAuthorizer      org.Authorizer
 	orgHttpPort        org.HttpPort
+	streams            *streams.Catalog
 }
 
 type SSEHub struct {
@@ -461,6 +463,9 @@ type PlatformAdminView struct {
 	Groups                     []MyHomeStreamGroupView
 	Sidebar                    CategorySidebarView
 	StreamCatalog              StreamTaxonomyCatalogView
+	Streams                    AdminStreamsView
+	Stream                     *AdminStreamView
+	StreamVanished             *AdminStreamVanishedView
 	ShowCreateStream           bool
 	Breadcrumbs                BreadcrumbsView
 	Console                    AdminConsoleView
@@ -2486,6 +2491,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/stages", s.handleAdminStages)
+	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
 	mux.HandleFunc("/admin/streams/", s.handleAdminStreamRoutes)
 	mux.HandleFunc("/admin/categories", s.handleAdminCategories)
 	mux.HandleFunc("/admin/categories/", s.handleAdminCategoriesPath)

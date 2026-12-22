@@ -83,17 +83,9 @@ func (c *Catalog) Overview(ctx context.Context) (Overview, error) {
 	return Overview{Reviews: Compare(result, records), Unplaced: result.Unplaced, Missing: result.Missing}, nil
 }
 
-// Review takes a record ID or the key of a Stream. A Stream that a record
-// continues gives the review of that record.
-func (c *Catalog) Review(ctx context.Context, ref string) (Review, error) {
-	overview, err := c.Overview(ctx)
-	if err != nil {
-		return Review{}, err
-	}
-	return overview.find(ref)
-}
-
-func (o Overview) find(ref string) (Review, error) {
+// Find takes a record ID or the key of a Stream. A Stream that a record continues
+// gives the review of that record.
+func (o Overview) Find(ref string) (Review, error) {
 	for _, r := range o.Reviews {
 		if r.Ref() == ref || slices.ContainsFunc(r.Streams, func(s Stream) bool { return s.Key() == ref }) {
 			return r, nil
@@ -275,7 +267,7 @@ func (c *Catalog) at(ctx context.Context, ref string, revision int64) (Overview,
 	if err != nil {
 		return Overview{}, Review{}, err
 	}
-	review, err := overview.find(ref)
+	review, err := overview.Find(ref)
 	if err == nil && review.Record.Revision != revision {
 		err = ErrRecordChanged
 	}

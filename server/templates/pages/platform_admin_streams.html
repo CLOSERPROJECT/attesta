@@ -1,0 +1,350 @@
+{{/* Used on /admin/streams and /admin/streams/calculated/.Ref inside the admin console. */}}
+
+{{ define "platform_admin_streams_panel" }}
+  <section class="panel-section" id="platform-admin-streams">
+    <div class="panel-heading u-m-0">
+      <h2>{{ t `admin_streams_heading` }}</h2>
+      <p>{{ t `admin_streams_lead` }}</p>
+    </div>
+
+    {{ range .Streams.Groups }}
+      <div class="panel-block">
+        <div class="panel-heading u-m-0">
+          <h3 class="u-text-base">{{ t .HeadingKey }}</h3>
+          {{ if .HintKey }}
+            <p>{{ t .HintKey }}</p>
+          {{ end }}
+        </div>
+        <ul class="list-rows">
+          {{ range .Rows }}
+            <li>
+              <a class="list-row" href="{{ .Href }}">
+                <div class="list-row-main list-row-main-stack">
+                  {{ template "admin_stream_summary" .Summary }}
+                  {{ if not .Note.IsZero }}
+                    <p class="admin-stream-note">{{ tm .Note }}</p>
+                  {{ end }}
+                </div>
+                {{ template "icon-chevron-right" . }}
+              </a>
+            </li>
+          {{ end }}
+        </ul>
+      </div>
+    {{ else }}
+      <div class="empty-state">
+        <p class="empty-state-title">{{ t `admin_streams_empty_title` }}</p>
+        <p class="empty-state-hint">{{ t `admin_streams_empty_hint` }}</p>
+      </div>
+    {{ end }}
+
+    {{ if .Streams.Unplaced }}
+      <div class="panel-block">
+        <div class="panel-heading u-m-0">
+          <h3 class="u-text-base">{{ t `admin_streams_unplaced_heading` }}</h3>
+          <p>{{ t `admin_streams_unplaced_hint` }}</p>
+        </div>
+        <ul class="list-rows">
+          {{ range .Streams.Unplaced }}
+            <li>
+              <a class="list-row" href="{{ .Href }}">
+                <div class="list-row-main list-row-main-stack">
+                  <p class="platform-admin-item-name">{{ .Title }}</p>
+                  <p class="admin-stream-facts">{{ .Organization }}</p>
+                </div>
+                {{ template "icon-chevron-right" . }}
+              </a>
+            </li>
+          {{ end }}
+        </ul>
+      </div>
+    {{ end }}
+
+    {{ template "admin_stream_missing" .Streams.Missing }}
+  </section>
+{{ end }}
+
+{{ define "admin_stream_summary" }}
+  <p class="platform-admin-item-name admin-stream-name">
+    <span {{ if .Unnamed }}class="muted"{{ end }}>{{ .Name }}</span>
+    {{ template "admin_stream_status" .Status }}
+  </p>
+  {{ template "admin_stream_facts" . }}
+{{ end }}
+
+{{ define "admin_stream_status" }}
+  {{ if eq . "published" }}
+    <span class="pill admin-stream-published">{{ t `admin_stream_status_published` }}</span>
+  {{ else if eq . "draft" }}
+    <span class="pill">{{ t `admin_stream_status_draft` }}</span>
+  {{ end }}
+{{ end }}
+
+{{ define "admin_stream_facts" }}
+  {{ if or (not .Stages.IsZero) .Material }}
+    <p class="admin-stream-facts">
+      {{ if not .Stages.IsZero }}
+        {{ tm .Stages }} · {{ tm .Organizations }}
+      {{ end }}
+      {{ if .Material }}· {{ t `admin_stream_material` "material" .Material }}{{ end }}
+    </p>
+  {{ end }}
+{{ end }}
+
+{{ define "admin_stream_missing" }}
+  {{ if . }}
+    <div class="panel-block">
+      <div class="panel-heading u-m-0">
+        <h3 class="u-text-base">{{ t `admin_streams_missing_heading` }}</h3>
+        <p>{{ t `admin_streams_missing_hint` }}</p>
+      </div>
+      <ul class="admin-stream-missing">
+        {{ range . }}
+          <li>{{ tm . }}</li>
+        {{ end }}
+      </ul>
+    </div>
+  {{ end }}
+{{ end }}
+
+{{ define "platform_admin_stream_panel" }}
+  {{ $console := . }}
+  {{ with .Stream }}
+    <section class="panel-section" id="platform-admin-stream">
+      {{ if $console.Confirmation }}
+        <p class="confirmation" data-toast>{{ t $console.Confirmation }}</p>
+      {{ end }}
+      <div class="admin-stream-head">
+        {{ template "breadcrumbs" .Breadcrumbs }}
+        <div class="panel-heading u-m-0">
+          <h2 class="admin-stream-name">
+            <span {{ if .Summary.Unnamed }}class="muted"{{ end }}>{{ .Summary.Name }}</span>
+            {{ template "admin_stream_status" .Summary.Status }}
+          </h2>
+          {{ template "admin_stream_facts" .Summary }}
+        </div>
+        {{ if not .Error.IsZero }}
+          <p class="error" role="alert">{{ tm .Error }}</p>
+        {{ end }}
+        <div class="admin-stream-state{{ if .Changed }} warning{{ end }}">
+          <div class="admin-stream-state-text">
+            {{ range $i, $sentence := .State }}
+              {{ if and $console.Stream.Changed (eq $i 0) }}
+                <p class="admin-stream-state-title">{{ tm $sentence }}</p>
+              {{ else }}
+                <p>{{ tm $sentence }}</p>
+              {{ end }}
+            {{ end }}
+          </div>
+          {{ with .Link }}<a class="btn btn-secondary" href="{{ .Href }}">{{ tm .Label }}</a>{{ end }}
+          {{ range .Actions }}{{ template "admin_stream_action" . }}{{ end }}
+        </div>
+        {{ if .Choices }}
+          <ul class="list-rows admin-stream-choices">
+            {{ range .Choices }}
+              <li class="list-row">
+                <div class="list-row-main list-row-main-stack">{{ template "admin_stream_summary" .Summary }}</div>
+                <div class="list-row-actions">{{ template "admin_stream_action" .Action }}</div>
+              </li>
+            {{ end }}
+          </ul>
+        {{ end }}
+      </div>
+
+      {{ range .Maps }}
+        <div class="panel-block">
+          <div class="panel-heading">
+            <h3 class="u-text-base">
+              {{ if .Heading.IsZero }}
+                {{ t `admin_stream_map_heading` }}
+              {{ else }}
+                {{ tm .Heading }}
+              {{ end }}
+            </h3>
+            <p>{{ t `admin_stream_map_hint` }}</p>
+          </div>
+          {{ template "stream_map" .Map }}
+        </div>
+      {{ end }}
+
+      {{ template "admin_stream_missing" .Missing }}
+      {{ template "admin_stream_form" .Form }}
+    </section>
+  {{ end }}
+{{ end }}
+
+{{ define "admin_stream_action" }}
+  {{ if .Title.IsZero }}
+    <form method="post" action="{{ .Href }}">
+      {{ template "admin_stream_action_inputs" . }}
+      <button class="btn {{ if .Primary }}btn-primary{{ else }}btn-secondary{{ end }}"
+              type="submit">{{ t .LabelKey }}</button>
+    </form>
+  {{ else }}
+    <button class="btn {{ if .Primary }}btn-primary{{ else }}btn-secondary{{ end }}"
+            type="button"
+            onclick="document.getElementById('{{ .DialogID }}').showModal()">{{ t .LabelKey }}</button>
+    <dialog id="{{ .DialogID }}"
+            class="dialog"
+            aria-labelledby="{{ .DialogID }}-title">
+      <div class="dialog-card">
+        <header class="dialog-head">
+          <div>
+            <h3 class="dialog-title" id="{{ .DialogID }}-title">{{ tm .Title }}</h3>
+          </div>
+          <button type="button"
+                  class="btn btn-ghost btn-icon dialog-close"
+                  aria-label="{{ t `chrome_close` }}"
+                  onclick="document.getElementById('{{ .DialogID }}').close()">{{ template "icon-close" . }}</button>
+        </header>
+        <form method="post" action="{{ .Href }}" class="input-form">
+          {{ template "admin_stream_action_inputs" . }}
+          {{ if .Body }}
+            <div class="admin-stream-dialog-text">
+              {{ range .Body }}
+                <p>{{ tm . }}</p>
+              {{ end }}
+            </div>
+          {{ end }}
+          {{ if .Organizations }}
+            <div class="admin-stream-dialog-text">
+              <p>{{ t `admin_stream_consent_body` }}</p>
+              <ul class="admin-stream-organizations">
+                {{ range .Organizations }}
+                  <li>{{ template "organization_mark" . }}</li>
+                {{ end }}
+              </ul>
+            </div>
+            {{ if .ShowsProducts }}
+              <div class="admin-stream-dialog-text">
+                <p>{{ t `admin_stream_consent_products` }}</p>
+              </div>
+            {{ end }}
+            <div>
+              <label class="form-check">
+                <input type="checkbox" name="agreed" value="1" required />
+                {{ t `admin_stream_consent_tick` }}
+              </label>
+            </div>
+          {{ end }}
+          <div class="dialog-actions">
+            <button class="btn btn-secondary"
+                    type="button"
+                    onclick="document.getElementById('{{ .DialogID }}').close()">{{ t `chrome_cancel` }}</button>
+            <button class="btn btn-primary" type="submit">{{ t .LabelKey }}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  {{ end }}
+{{ end }}
+
+{{ define "admin_stream_action_inputs" }}
+  <input type="hidden" name="intent" value="{{ .Intent }}" />
+  <input type="hidden" name="revision" value="{{ .Seen.Revision }}" />
+  <input type="hidden" name="seen" value="{{ .Seen.Fingerprint }}" />
+  {{ if .StreamKey }}<input type="hidden" name="stream" value="{{ .StreamKey }}" />{{ end }}
+{{ end }}
+
+{{ define "admin_stream_form" }}
+  <div class="panel-block" id="stream-text">
+    <div class="panel-heading">
+      <h3 class="u-text-base">{{ t `admin_stream_form_heading` }}</h3>
+      <p>{{ t `admin_stream_form_lead` }}</p>
+    </div>
+    <form method="post"
+          action="{{ .Href }}"
+          class="input-form admin-stream-form">
+      {{/* The Enter key presses the first submit button, which must not be a language. */}}
+      <button type="submit" name="intent" value="save" hidden></button>
+      <input type="hidden" name="revision" value="{{ .Revision }}" />
+      <input type="hidden" name="locale" value="{{ .Locale }}" />
+      {{ range .Typed }}<input type="hidden" name="{{ .Field }}" value="{{ .Value }}" />{{ end }}
+
+      <fieldset class="admin-stream-locale">
+        <legend class="admin-stream-locale-switch">
+          {{ t `admin_stream_form_language` }}
+          {{ range .Locales }}
+            {{ if .Current }}
+              <strong aria-current="true">{{ t .LabelKey }}</strong>
+            {{ else }}
+              <button class="admin-stream-locale-link"
+                      type="submit"
+                      name="intent"
+                      value="switch-{{ .Code }}"
+                      formnovalidate>{{ t .LabelKey }}</button>
+            {{ end }}
+          {{ end }}
+        </legend>
+        {{ if .HintKey }}
+          <p class="admin-stream-hint">{{ t .HintKey }}</p>
+        {{ end }}
+        <div class="form-field">
+          <label for="stream-name">{{ t `platform_admin_form_name_label` }}</label>
+          <input id="stream-name"
+                 name="name_{{ .Locale }}"
+                 type="text"
+                 lang="{{ .Locale }}"
+                 value="{{ .Name }}"
+                 autocomplete="off"
+                 {{ if .Required }}required{{ end }} />
+        </div>
+        <div class="form-field">
+          <label for="stream-description">{{ t `platform_admin_form_description_label` }}</label>
+          <textarea id="stream-description"
+                    name="description_{{ .Locale }}"
+                    rows="4"
+                    lang="{{ .Locale }}">{{ .Description }}</textarea>
+        </div>
+      </fieldset>
+
+      <div class="form-field">
+        <label for="stream-sub-category">{{ t `admin_stream_sub_category_label` }}</label>
+        <select id="stream-sub-category"
+                name="sub_category"
+                {{ if .SubCategoryRequired }}required{{ end }}>
+          <option value="">{{ t `admin_stream_sub_category_none` }}</option>
+          {{ range .SubCategories }}
+            <optgroup label="{{ .Name }}">
+              {{ range .Options }}
+                <option value="{{ .Value }}" {{ if .Selected }}selected{{ end }}>{{ .Label }}</option>
+              {{ end }}
+            </optgroup>
+          {{ end }}
+        </select>
+        {{ if .SubCategoryHintKey }}
+          <p class="admin-stream-hint">{{ t .SubCategoryHintKey }}</p>
+        {{ end }}
+      </div>
+      <div class="panel-actions admin-stream-form-actions">
+        <button class="btn {{ if .Primary }}btn-primary{{ else }}btn-secondary{{ end }}"
+                type="submit"
+                name="intent"
+                value="save">{{ t .SaveKey }}</button>
+      </div>
+    </form>
+  </div>
+{{ end }}
+
+{{ define "platform_admin_stream_vanished_panel" }}
+  <section class="panel-section">
+    <div class="panel-heading u-m-0">
+      <h2>{{ t `admin_stream_vanished_title` }}</h2>
+      <p>{{ t `admin_stream_vanished_body` }}</p>
+    </div>
+    {{ range .StreamVanished.Texts }}
+      <div class="panel-block admin-stream-dialog-text">
+        <h3 class="u-text-base">{{ t .LocaleKey }}</h3>
+        {{ if .Name }}
+          <p>{{ .Name }}</p>
+        {{ end }}
+        {{ if .Description }}
+          <p class="u-pre-line">{{ .Description }}</p>
+        {{ end }}
+      </div>
+    {{ end }}
+    <div>
+      <a class="btn btn-primary" href="/admin/streams">{{ t `admin_stream_vanished_back` }}</a>
+    </div>
+  </section>
+{{ end }}
