@@ -123,14 +123,25 @@ func validateSubmitClose(cfg OrgConfig, jobID string, task map[string]any) error
 	return nil
 }
 
+// withoutCloseReason keeps initialData from answering for the person who closes the work.
+func withoutCloseReason(task, initial map[string]any) error {
+	declared, err := taskOnSubmitClose(task)
+	if err != nil || declared == nil {
+		return err
+	}
+	delete(initial, declared.Reason)
+	return nil
+}
+
 func validateReasonField(task map[string]any, name string) error {
 	schema, _ := task["schema"].(map[string]any)
 	node := schemaProperty(schema, name)
 	if node == nil {
 		return fmt.Errorf("is not a property of the schema")
 	}
+	// The keywords that point elsewhere could bring in a choice or a default.
 	plain := node["type"] == "string" && node["format"] != fileFormat &&
-		!slices.ContainsFunc([]string{"enum", "const", "oneOf", "anyOf"}, func(keyword string) bool { return hasKey(node, keyword) })
+		!slices.ContainsFunc([]string{"enum", "const", "oneOf", "anyOf", "allOf", "if", "$ref"}, func(keyword string) bool { return hasKey(node, keyword) })
 	for _, choices := range []string{"enumCatalogs", "enumReads", "inputFields"} {
 		byProperty, _ := task[choices].(map[string]any)
 		plain = plain && !hasKey(byProperty, name)
@@ -140,6 +151,9 @@ func validateReasonField(task map[string]any, name string) error {
 	}
 	if hasKey(node, "default") {
 		return fmt.Errorf("must have no default: the person who closes the work says why")
+	}
+	if derived, _ := task["derived"].(map[string]any); hasKey(derived, name) {
+		return fmt.Errorf("must not be derived: the person who closes the work says why")
 	}
 	if len(stripNonFactFields(task, map[string]any{name: true})) == 0 {
 		return fmt.Errorf("is left out of the facts")

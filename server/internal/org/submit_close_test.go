@@ -1,6 +1,7 @@
 package org
 
 import (
+	"maps"
 	"net/http"
 	"os"
 	"reflect"
@@ -358,6 +359,20 @@ func TestUploadToAnInstanceEndedEarlyIsClosed(t *testing.T) {
 	}
 }
 
+func TestFormLeavesTheReasonForEndingWorkToThePerson(t *testing.T) {
+	cfg := earlyCloseConfig(t)
+	earlyCloseTask(t, cfg, "load", "decide")["initialData"] = `{"decision": "rejected", "rejectionReason": "as before"}`
+	h := newLoadHarness(t, NewMemoryDomainStore(), cfg)
+	h.must(h.register(map[string]any{"code": "L1"}))
+	bundle, err := BuildTaskFormBundle(cfg, h.open(), ActionableTaskRef{JobID: "load", TaskID: "decide", JobInstanceID: "L1", StreamInstanceID: "L1"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]any{"decision": "rejected"}; !maps.Equal(bundle.InitialData, want) {
+		t.Errorf("initial data = %v, want %v", bundle.InitialData, want)
+	}
+}
+
 func TestOutcomeLabel(t *testing.T) {
 	stream := earlyCloseConfig(t).Stream
 	for key, want := range map[string]string{"rejected": "Respinto", "gone": "gone"} {
@@ -415,11 +430,17 @@ func TestValidateSubmitClose(t *testing.T) {
 			from := earlyCloseTask(t, *cfg, "load", "decide")["onSubmit"].(map[string]any)["close"]
 			earlyCloseTask(t, *cfg, "pallet", "weigh")["onSubmit"].(map[string]any)["close"] = from
 		}, `only allowed on a Task of stream.instance.job "load"`},
-		"reason unknown":        {set("reason", "why"), `reason "why" is not a property of the schema`},
-		"reason a number":       {reasonSchema(map[string]any{"type": "number"}), "must be plain text"},
-		"reason a file":         {set("reason", "photo"), "must be plain text"},
-		"reason a choice":       {reasonSchema(map[string]any{"type": "string", "enum": []any{"a"}}), "must be plain text"},
-		"reason a oneOf":        {reasonSchema(map[string]any{"type": "string", "oneOf": []any{map[string]any{"const": "a"}}}), "must be plain text"},
+		"reason unknown":     {set("reason", "why"), `reason "why" is not a property of the schema`},
+		"reason a number":    {reasonSchema(map[string]any{"type": "number"}), "must be plain text"},
+		"reason a file":      {set("reason", "photo"), "must be plain text"},
+		"reason a choice":    {reasonSchema(map[string]any{"type": "string", "enum": []any{"a"}}), "must be plain text"},
+		"reason a oneOf":     {reasonSchema(map[string]any{"type": "string", "oneOf": []any{map[string]any{"const": "a"}}}), "must be plain text"},
+		"reason a reference": {reasonSchema(map[string]any{"type": "string", "$ref": "#/properties/decision"}), "must be plain text"},
+		"reason an allOf":    {reasonSchema(map[string]any{"type": "string", "allOf": []any{map[string]any{"enum": []any{"a"}}}}), "must be plain text"},
+		"reason an if":       {reasonSchema(map[string]any{"type": "string", "if": true, "then": map[string]any{"enum": []any{"a"}}}), "must be plain text"},
+		"reason derived": {decide(func(task, _, _ map[string]any) {
+			task["derived"] = map[string]any{"rejectionReason": map[string]any{"expr": "$.decision"}}
+		}), "must not be derived"},
 		"reason with a default": {reasonSchema(map[string]any{"type": "string", "default": "x"}), "must have no default"},
 		"dynamicProperties": {decide(func(task, _, _ map[string]any) {
 			delete(task["schema"].(map[string]any)["properties"].(map[string]any), "photo")

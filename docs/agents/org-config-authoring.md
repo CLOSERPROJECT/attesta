@@ -430,7 +430,7 @@ Validation refuses:
 - `close` on a Task outside `stream.instance.job`, or on a Task with `onSubmit.passport`;
 - an `outcome` that `stream.outcomes` does not declare, or a declared outcome without a `label`;
 - a `when` that does not parse or reads `$domain.submissions`;
-- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), or is left out of the facts (chrome, `submit: false`), or has a `default`;
+- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), uses `allOf`, `if` or `$ref`, is left out of the facts (chrome, `submit: false`), has a `default`, or is listed under `derived`;
 - `close` on a Task with `dynamicProperties`;
 - an unknown key under `onSubmit` (known: `transform`, `http`, `passport`, `close`), with or without `close`.
 
@@ -438,7 +438,7 @@ How to use it:
 
 - **Only for a final decision.** A decision that can be taken again, such as "on hold" or "request changes", is not an outcome. Keep the work open and gate it with `readyWhen` / `doneWhen`.
 - **Evidence first.** A closed instance takes no uploads, so a Task that uploads evidence for the decision comes before the deciding Task.
-- **Say it on the form.** The reason field's `title` or `description` says that it is needed for this decision and that the work then ends. It is not `required` in the schema, because other decisions need no reason.
+- **Say it on the form.** The reason field's `title` or `description` says that it is needed for this decision and that the work then ends. It is not `required` in the schema, because other decisions need no reason. `initialData` cannot fill it: the form leaves it empty, so that the person who closes the work says why.
 - **No guards downstream.** Later Tasks need no `readyWhen` against the rejected value.
 - **A second try is a new instance.** The id of the ended one is not used again.
 - **Keys are kept.** The stored value is the outcome key, and the label comes from the Active Config. A removed key is shown as it is.

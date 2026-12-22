@@ -145,6 +145,9 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 		return nil, err
 	}
 	initial = withoutFiles(files, initial).(map[string]any)
+	if err := withoutCloseReason(payload, initial); err != nil {
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
+	}
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
