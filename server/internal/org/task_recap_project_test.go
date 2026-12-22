@@ -750,3 +750,34 @@ func TestSubmissionsShowTheRoleActedIn(t *testing.T) {
 		t.Errorf("timeline submissions = %+v", subs)
 	}
 }
+
+// A rejected load accepts no batch, and still has to show what was decided.
+func TestProjectTaskRecapShowsTheSubmissionWhenItTouchedNoRowOfTheEntity(t *testing.T) {
+	cfg := OrgConfig{
+		Jobs: OrderedObject{
+			Keys: []string{"j"},
+			Values: map[string]any{
+				"j": Job{Tasks: []TaskConfig{{
+					"id":     "t",
+					"recap":  map[string]any{"entity": "batch", "columns": []any{map[string]any{"field": "id"}}},
+					"schema": map[string]any{"type": "object", "properties": map[string]any{"outcome": map[string]any{"type": "string", "title": "Outcome"}}},
+				}}},
+			},
+		},
+	}
+	domain := domainFromKinds(map[string]EntityMap{"load": {"i1": {}}})
+	domain.Submissions = []Submission{{
+		JobID: "j", TaskID: "t", JobInstanceID: "i1",
+		Timestamp: "2026-01-01T10:00:00Z", UserID: "ada",
+		Facts:           map[string]any{"outcome": "REJECTED"},
+		EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "load", ID: "i1"}},
+	}}
+
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if table.Mode != taskRecapModeSubmission || len(table.Rows) != 1 || table.Rows[0].Cells["outcome"] != "REJECTED" {
+		t.Fatalf("table = %#v", table)
+	}
+}

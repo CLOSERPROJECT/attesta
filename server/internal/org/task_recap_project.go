@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -113,6 +114,11 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress, page
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
 	var table TaskRecapTable
+	// What the person sent is all there is to show when it made no row, as a rejected load
+	// accepts no batch. The Scope counts entity rows, so it does not apply then.
+	if spec != nil && !touchesKind(matched, spec.Entity) {
+		spec, scope = nil, nil
+	}
 	if spec != nil {
 		table = projectEntityRecap(*spec, scope, domain, matched, cfg.Catalogs)
 	} else {
@@ -128,6 +134,14 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress, page
 		table.Rows[i].RoleName = roleName(cfg, table.Rows[i].Role)
 	}
 	return table, nil
+}
+
+func touchesKind(subs []Submission, kind string) bool {
+	return slices.ContainsFunc(subs, func(sub Submission) bool {
+		return slices.ContainsFunc(sub.EntitiesTouched, func(touch EntityTouch) bool {
+			return touch.Entity == kind && strings.TrimSpace(touch.ID) != ""
+		})
+	})
 }
 
 func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
