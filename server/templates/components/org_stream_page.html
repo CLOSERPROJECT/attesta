@@ -171,8 +171,18 @@
     {{ end }}
     <span class="stream-past-instance-meta">
       {{ template "local_datetime" (dict "ISO" .Row.ClosedAtISO "Human" .Row.ClosedAt) }}
-      <span class="status-tag status-tag-compact"
-            data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+      {{ if .Row.Outcome }}
+        <span class="status-tag status-tag-compact" data-stream-status="ended">{{ .Row.Outcome.Label }}</span>
+      {{ else }}
+        <span class="status-tag status-tag-compact"
+              data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+      {{ end }}
     </span>
   </div>
+  {{ with .Row.Outcome }}
+    <div class="stream-past-instance-end">
+      <p class="ended-notice-reason">{{ .Reason }}</p>
+      <p class="muted u-text-xs">{{ t "ended_by" "name" .By }}</p>
+    </div>
+  {{ end }}
 {{ end }}

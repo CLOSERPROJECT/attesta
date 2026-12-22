@@ -1,5 +1,7 @@
 package main
 
+import "github.com/CLOSERPROJECT/attesta/server/internal/org"
+
 type StageCardOrgView struct {
 	Name     string
 	Initials string
@@ -250,6 +252,8 @@ type StreamPastInstanceRowView struct {
 	DetailHref  string
 	ClosedAt    string
 	ClosedAtISO string
+	// Outcome is nil unless the instance was ended early.
+	Outcome *org.TimelineOutcomeDTO
 }
 
 // StepSummaryView is the view model for templates/components/stream_step_summary.html.
@@ -275,6 +279,8 @@ type TimelineSubstep struct {
 	Status        string // an Org Task status (ADR-0018)
 	BlockedReason string
 	Submissions   []TimelineSubmissionView
+	// NotDone marks a Task of an instance ended early that nobody will do any more.
+	NotDone bool
 }
 
 type TimelineStep struct {

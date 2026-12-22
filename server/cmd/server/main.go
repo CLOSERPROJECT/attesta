@@ -334,7 +334,9 @@ type ProcessPageView struct {
 	Breadcrumbs  BreadcrumbsView
 	ProcessID    string
 	InstanceName string
-	Timeline     []TimelineStep
+	// Outcome is nil unless the instance was ended early.
+	Outcome  *org.TimelineOutcomeDTO
+	Timeline []TimelineStep
 }
 
 func defaultRolePaletteFromInput(raw string) string {

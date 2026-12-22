@@ -149,7 +149,7 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 			t.Fatalf("expected %q in empty metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("empty metrics must not show all-completed chip, got: %s", body)
 	}
 	activeOne := testCatalogT(t, "public_marketing_metric_active_one")
@@ -180,7 +180,7 @@ func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stream-metric"`,
 		testCatalogT(t, "public_marketing_metric_run_one"),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		testCatalogT(t, "public_marketing_metric_all_closed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -217,7 +217,7 @@ func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T
 
 	for _, want := range []string{
 		testCatalogT(t, "public_marketing_metric_runs_other", "count", 2),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		testCatalogT(t, "public_marketing_metric_all_closed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -256,7 +256,7 @@ func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in active-now metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
 	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_runs_other", "count", 1)) {
@@ -292,7 +292,7 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in plural active-now metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
 	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_active_one")) {
@@ -324,7 +324,7 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stage-card-metrics"`,
 		testCatalogT(t, "public_marketing_metric_runs_other", "count", 28),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		testCatalogT(t, "public_marketing_metric_all_closed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 		"<strong>" + testCatalogT(t, "public_marketing_orgs_heading") + "</strong>",

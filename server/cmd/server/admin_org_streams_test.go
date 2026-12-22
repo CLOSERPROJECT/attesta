@@ -400,9 +400,9 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 		},
 	}
 	tmpl := parseTestTemplates(t)
-	render := func(openAll bool) string {
+	render := func(status string) string {
 		var out strings.Builder
-		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", timelineStepsFromDTO(steps, openAll)); err != nil {
+		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", timelineStepsFromDTO(steps, status)); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -421,14 +421,14 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 		return total, open
 	}
 
-	body := render(true)
+	body := render(org.StreamInstanceDone)
 	if total, open := count(body, "stream-timeline-step"); total != 2 || open != total {
 		t.Fatalf("steps open %d of %d, want all\n%s", open, total, body)
 	}
 	if total, open := count(body, "stream-timeline-row-accordion"); total != 1 || open != total {
 		t.Fatalf("rows open %d of %d, want all\n%s", open, total, body)
 	}
-	if _, open := count(render(false), "stream-timeline-step"); open != 0 {
+	if _, open := count(render(org.StreamInstanceActive), "stream-timeline-step"); open != 0 {
 		t.Fatalf("active board must keep only act-now nests open, got %d open", open)
 	}
 }
@@ -481,5 +481,57 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 		if head := step[:strings.Index(step, ">")]; !strings.Contains(head, "open") {
 			t.Fatalf("done board step is collapsed: %q", head)
 		}
+	}
+}
+
+// An instance somebody ended early is not finished: the page says who ended it and why.
+func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, orgCfg, scope, org.SeedTruckID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, inst := range domain.JobInstances {
+		if inst.JobID == orgCfg.Stream.Instance.Job && inst.ID == org.SeedTruckID {
+			domain.JobInstances[i].Closing = org.Closing{Instance: inst.ID, At: time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)}
+			domain.JobInstances[i].Outcome = org.Outcome{Key: "rejected", Reason: "wet\ncardboard", UserName: "Olga B."}
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
+	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	var out strings.Builder
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "process_body", view); err != nil {
+		t.Fatal(err)
+	}
+	body := out.String()
+	for _, want := range []string{
+		">rejected<",
+		">wet\ncardboard<",
+		testCatalogT(t, "ended_by", "name", "Olga B."),
+		`datetime="2026-11-02T18:00:00Z"`,
+		testCatalogT(t, "ended_notice_no_passport"),
+		testCatalogT(t, "stream_status_not_done"),
+		testCatalogT(t, "substep_not_done"),
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page missing %q", want)
+		}
+	}
+	if strings.Contains(body, ">"+testCatalogT(t, "stream_status_upcoming")+"<") {
+		t.Error("a Task never done must not read as upcoming")
+	}
+	for _, step := range strings.Split(body, `<details class="stream-timeline-step"`)[1:] {
+		if head := step[:strings.Index(step, ">")]; !strings.Contains(head, "open") {
+			t.Errorf("step is collapsed: %q", head)
+		}
+	}
+	if t.Failed() {
+		t.Log(body)
 	}
 }

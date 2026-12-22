@@ -153,3 +153,26 @@ func TestPresentPastInstancesProjectsLeanRowsFromPager(t *testing.T) {
 		t.Fatalf("lean row = %+v", got.Rows)
 	}
 }
+
+func TestPresentPastInstancesCarriesHowWorkWasEndedEarly(t *testing.T) {
+	closedAt := time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)
+	pager := stubClosedJobInstancePager{
+		page: []JobInstance{
+			{JobID: "intake", ID: "T9", Closing: Closing{Instance: "T9", At: closedAt}, Outcome: Outcome{Key: "rejected", Reason: "wet", UserName: "Olga B."}},
+			{JobID: "intake", ID: "T8", Closing: Closing{Instance: "T8", At: closedAt}},
+		},
+		total: 2,
+	}
+	cfg := OrgConfig{Stream: &StreamConfig{Key: "main", Instance: StreamInstance{Job: "intake"}, Outcomes: map[string]StreamOutcome{"rejected": {Label: "Respinto"}}}}
+	got, err := PresentPastInstances(context.Background(), pager, cfg, Scope{Org: "acme", Stream: "main"}, PastInstancesQuery{Page: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := TimelineOutcomeDTO{Label: "Respinto", Reason: "wet", By: "Olga B.", At: "2026-11-02T18:00:00Z", AtHuman: "2 Nov 2026 at 18:00 UTC"}
+	if got.Rows[0].Outcome == nil || *got.Rows[0].Outcome != want {
+		t.Errorf("ended row outcome = %+v", got.Rows[0].Outcome)
+	}
+	if got.Rows[1].Outcome != nil {
+		t.Errorf("finished row outcome = %+v", got.Rows[1].Outcome)
+	}
+}

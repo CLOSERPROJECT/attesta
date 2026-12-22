@@ -99,7 +99,7 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 		Rows: []org.TimelineRowDTO{{ID: "L-1", Label: "Lot L-1", Substeps: []org.TimelineSubstepDTO{{SubstepID: "lots.weigh"}}}},
 	}}
 
-	got := timelineStepsFromDTO(steps, false)
+	got := timelineStepsFromDTO(steps, org.StreamInstanceActive)
 	sub := got[0].Substeps[0]
 	if got[0].Summary != (StepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
 		sub.SubstepID != "intake.check" || sub.Title != "Check" || sub.Status != "todo" || sub.BlockedReason != "wait" ||
@@ -113,7 +113,7 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 		t.Fatalf("row = %#v", row)
 	}
 
-	opened := timelineStepsFromDTO(steps, true)
+	opened := timelineStepsFromDTO(steps, org.StreamInstanceDone)
 	if !opened[0].Expanded || !opened[1].Rows[0].Expanded {
 		t.Fatalf("openAll must open every nest: %#v", opened)
 	}

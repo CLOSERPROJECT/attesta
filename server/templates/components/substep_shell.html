@@ -1,6 +1,7 @@
 {{ define "substep_shell" }}
   {{ $substepDomID := replace .SubstepID "." "-" }}
   {{ $statusLabel := taskStatus .Status }}
+  {{ if .NotDone }}{{ $statusLabel = t "stream_status_not_done" }}{{ end }}
   <li class="substep" data-task-status="{{ .Status }}">
     <details class="substep-accordion"
              aria-labelledby="substep-{{ $substepDomID }}-heading">
@@ -30,7 +31,13 @@
             {{ end }}
           </div>
         {{ else }}
-          <p class="muted">{{ t "stream_chrome_no_substep_form" }}</p>
+          <p class="muted">
+            {{ if .NotDone }}
+              {{ t "substep_not_done" }}
+            {{ else }}
+              {{ t "stream_chrome_no_substep_form" }}
+            {{ end }}
+          </p>
         {{ end }}
       </div>
     </details>

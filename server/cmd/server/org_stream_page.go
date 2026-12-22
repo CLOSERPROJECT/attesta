@@ -169,8 +169,7 @@ func orgPastInstancesPaths(workflowPath string) func(page int) string {
 	}
 }
 
-// mapOrgPastInstancesView maps closed-only Past instances; every row gets the
-// closed chip and Closing datetime (no open branch).
+// mapOrgPastInstancesView maps closed-only Past instances (no open branch).
 func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *StreamPastInstancesView {
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
@@ -186,6 +185,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 			Label:       pastInstanceRowLabel(row),
 			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
 			ClosedAtISO: rfc3339UTC(row.ClosedAt),
+			Outcome:     row.Outcome,
 		}
 		if paths.DetailHref != nil {
 			view.DetailHref = paths.DetailHref(row.ID)

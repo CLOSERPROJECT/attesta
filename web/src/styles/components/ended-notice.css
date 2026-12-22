@@ -1,0 +1,31 @@
+/*
+ * Ended notice — why work was closed before it was finished (CSS-only component).
+ *
+ * section.ended-notice
+ *   h2                        outcome label
+ *   p.ended-notice-reason     as typed, line breaks kept (also used alone in a list row)
+ *   p …
+ */
+
+.ended-notice {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--muted);
+  overflow-wrap: anywhere;
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.ended-notice-reason {
+  white-space: pre-wrap;
+}
