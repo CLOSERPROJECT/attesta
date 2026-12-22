@@ -251,7 +251,7 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	if !user.IsPlatformAdmin {
-		if landing := s.guards().Landing(user, ""); landing != page.HomePath {
+		if landing := s.guards.Landing(user, ""); landing != page.HomePath {
 			http.Redirect(w, r, page.WithNotice(landing, requestNotice(r)), http.StatusSeeOther)
 			return
 		}
@@ -268,14 +268,11 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 		}
 		discoveryStreams = s.buildDiscoveryManagedCards(r.Context(), user, items)
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
-			var categories []taxonomy.CategoryNode
-			if s.store != nil {
-				categories, err = s.categories().Tree(r.Context(), page.Language(r))
-				if err != nil {
-					page.LogError(r, err, "load discovery taxonomy")
-					http.Error(w, "internal error", http.StatusInternalServerError)
-					return
-				}
+			categories, err := s.categories.Tree(r.Context(), page.Language(r))
+			if err != nil {
+				page.LogError(r, err, "load discovery taxonomy")
+				http.Error(w, "internal error", http.StatusInternalServerError)
+				return
 			}
 			catalog, wrotePartial := s.buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
 				ID:              homeDiscoveryCatalogTargetID,
@@ -1369,7 +1366,7 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 	return pending
 }
 
-func (s *Server) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
+func (s stagePages) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
 	visitor := access.ForAffiliation(user)
 	pending, err := s.affiliation.JoinRequests(ctx, visitor)
 	if err != nil {
@@ -1379,7 +1376,7 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *access.User) ([]pa
 		return nil, nil
 	}
 	var roles []identity.Role
-	if org, orgErr := s.identity.GetOrganizationBySlug(ctx, visitor.OrgSlug); orgErr == nil && org != nil {
+	if org, orgErr := s.people.GetOrganizationBySlug(ctx, visitor.OrgSlug); orgErr == nil && org != nil {
 		roles = identity.PickableRoles(org.Roles)
 	}
 	return page.JoinRequestRows(pending, roles), nil
@@ -1395,8 +1392,8 @@ func (s stagePages) organizationRequestRows(ctx context.Context) []page.Organiza
 	return page.OrganizationRequestRows(requests)
 }
 
-func (s *Server) upcomingStreamRows(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
+func (s stagePages) upcomingStreamRows(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
+	if user == nil || user.IsPlatformAdmin {
 		return nil, nil
 	}
 	return s.listUpcomingStreamInstances(ctx, user)
@@ -2112,7 +2109,7 @@ func failStageLookup(w http.ResponseWriter, r *http.Request, err error, streamKe
 	http.Error(w, "failed to load stream", http.StatusInternalServerError)
 }
 
-func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, orgCfg *org.OrgConfig) HomeView {
+func (s stagePages) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, orgCfg *org.OrgConfig) HomeView {
 	path := streamPath(workflowKey)
 	streamKey := strings.TrimSpace(cfg.OrgStreamKey)
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, orgWorkflowHomeOptions{
@@ -2126,7 +2123,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	})
 }
 
-func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, opts orgWorkflowHomeOptions) HomeView {
+func (s stagePages) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, opts orgWorkflowHomeOptions) HomeView {
 	scope := opts.Scope
 	var orgCfg org.OrgConfig
 	if opts.OrgConfig != nil {
@@ -2164,13 +2161,13 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	return view
 }
 
-func (s *Server) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
+func (s stagePages) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
 	if err := s.site.Render(w, r, "stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
+func (s stagePages) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
 	if err := s.site.Render(w, r, "stream_dashboard_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -2200,11 +2197,7 @@ func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, visitor
 	}
 	instanceID := r.PathValue("instance")
 	scope := org.Scope{Org: strings.TrimSpace(visitor.User.OrgSlug), Stream: stage.Runtime.OrgStreamKey}
-	if s.orgDomains == nil {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	_, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, stage.Config, scope, instanceID)
+	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, scope, instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return

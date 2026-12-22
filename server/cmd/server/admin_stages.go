@@ -26,7 +26,7 @@ func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, adm
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
 		return
 	}
-	streamCatalog, wrotePartial := s.buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
+	streamCatalog, wrotePartial := s.stagePages().buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
 		ID:                      platformStagesCatalogTargetID,
 		FormID:                  "platform-admin-stage-filter",
 		Action:                  "/admin/stages",
@@ -58,7 +58,7 @@ func (s *Server) adminStageCatalog(ctx context.Context, locale string) ([]taxono
 			return nil, nil, err
 		}
 	}
-	stages, err := s.adminStages(ctx)
+	stages, err := s.stagePages().adminStages(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -29,7 +29,6 @@ type pages struct {
 
 type (
 	publicPages       struct{ *Server }
-	stagePages        struct{ *Server }
 	organizationPages struct{ *Server }
 	onboardingPages   struct{ *Server }
 	adminPages        struct{ *Server }
@@ -41,7 +40,7 @@ func (s *Server) newMux() http.Handler {
 
 func (s *Server) routes() []router.Route {
 	return routeTable(s.guards(), pages{
-		site: s.site, public: publicPages{s}, account: s.accountPages(), stages: stagePages{s},
+		site: s.site, public: publicPages{s}, account: s.accountPages(), stages: s.stagePages(),
 		organization: organizationPages{s}, onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
 	})
 }
@@ -50,13 +49,19 @@ func (s *Server) accountPages() account.Pages {
 	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
+func (s *Server) stagePages() stagePages {
+	s.ensureOrgStores()
+	records := stageRecords{Configs: s.orgConfigs, Domains: s.orgDomains, Passports: s.orgDPPs}
+	return newStagePages(s.site, records, s.categories(), s.identity, s.affiliation, s.guards(), s.nowUTC)
+}
+
 func (s *Server) guards() access.Guards {
 	return access.New(s.identity, s.affiliation, s.authorizer, s.nowUTC)
 }
 
 // greeting is who the site asks about a visitor.
 func (s *Server) greeting() (page.Members, page.Worklist) {
-	return s.accountPages(), stagePages{s}
+	return s.accountPages(), s.stagePages()
 }
 
 func areaTemplateFuncs() []template.FuncMap {

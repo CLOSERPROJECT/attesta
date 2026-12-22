@@ -12,7 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *access.User, items []StreamDiscoveryItem) []ManagedStageCardView {
+func (s stagePages) buildDiscoveryManagedCards(ctx context.Context, user *access.User, items []StreamDiscoveryItem) []ManagedStageCardView {
 	cards := make([]ManagedStageCardView, 0, len(items))
 	for _, item := range items {
 		cfg, _, err := s.resolveWorkflowForUser(ctx, item.WorkflowKey, user)

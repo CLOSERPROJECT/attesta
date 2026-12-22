@@ -61,7 +61,7 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView {
 	t.Helper()
 	scope := org.FeragameScope()
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
-	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, nil)
+	return server.stagePages().buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, nil)
 }
 
 func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {
@@ -331,7 +331,7 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 	scope := org.FeragameScope()
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, err := server.presentOrgStreamPage(t.Context(), orgCfg, scope, []string{"administration"}, mode, qv, "en")
+		page, err := server.stagePages().presentOrgStreamPage(t.Context(), orgCfg, scope, []string{"administration"}, mode, qv, "en")
 		if err != nil {
 			t.Fatalf("%q: %v", tc.raw, err)
 		}

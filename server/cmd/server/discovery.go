@@ -20,19 +20,15 @@ type StreamDiscoveryItem struct {
 	StartAction     string
 }
 
-func (s *Server) listDiscoveryStreams(ctx context.Context, user *access.User) ([]StreamDiscoveryItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
+func (s stagePages) listDiscoveryStreams(ctx context.Context, user *access.User) ([]StreamDiscoveryItem, error) {
+	if user == nil || user.IsPlatformAdmin {
 		return nil, nil
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
 	if orgSlug == "" {
 		return nil, nil
 	}
-	s.ensureOrgStores()
-	if s.orgConfigs == nil {
-		return nil, nil
-	}
-	streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
+	streams, err := s.records.Configs.ListStreams(ctx, orgSlug)
 	if err != nil {
 		return nil, err
 	}

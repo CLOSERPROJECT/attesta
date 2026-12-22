@@ -51,11 +51,7 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 		failStageLookup(w, r, err, streamKey)
 		return
 	}
-	if s.orgDomains == nil {
-		http.NotFound(w, r)
-		return
-	}
-	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID)
+	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, orgCfg, scope, instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
 		return
@@ -71,7 +67,7 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 	}
 }
 
-func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *access.User, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
+func (s stagePages) buildAdminOrgInstancePageView(r *http.Request, admin *access.User, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
 	op := org.OperatorIdentity{Org: orgSlug}
 	focus, err := org.TimelineInstance(instanceID)
 	if err != nil {

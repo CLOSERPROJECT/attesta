@@ -21,7 +21,7 @@ type StreamAttentionItem struct {
 }
 
 // ListYourTurn lists the stream instances in the Now group of each stage's Act now.
-func (s *Server) ListYourTurn(ctx context.Context, user *access.User) ([]StreamAttentionItem, error) {
+func (s stagePages) ListYourTurn(ctx context.Context, user *access.User) ([]StreamAttentionItem, error) {
 	if !s.hasStreamRows(user) {
 		return nil, nil
 	}
@@ -56,6 +56,6 @@ func (s stagePages) HasWork(ctx context.Context, visitor identity.User) (bool, e
 }
 
 // hasStreamRows excludes Platform Admin and people without an Organization.
-func (s *Server) hasStreamRows(user *access.User) bool {
-	return s != nil && s.store != nil && user != nil && !user.IsPlatformAdmin && strings.TrimSpace(user.OrgSlug) != ""
+func (s stagePages) hasStreamRows(user *access.User) bool {
+	return user != nil && !user.IsPlatformAdmin && strings.TrimSpace(user.OrgSlug) != ""
 }

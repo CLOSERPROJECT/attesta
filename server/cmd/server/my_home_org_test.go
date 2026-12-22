@@ -154,7 +154,7 @@ func TestMyHomeProjectsActNowOncePerStage(t *testing.T) {
 func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	server := newMyOrgServer(t)
 	arriveIntakeTruck(t, server, myOrgAdminSession)
-	cfg, err := server.loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	counted := &countingOpenDomainStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
 
-	has, err := stagePages{server}.HasWork(t.Context(), identity.User{ID: "member-1", OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
+	has, err := server.stagePages().HasWork(t.Context(), identity.User{ID: "member-1", OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
 	if err != nil || !has {
 		t.Fatalf("HasWork = %v, %v", has, err)
 	}
@@ -199,7 +199,7 @@ func TestMyHomeKeepsOtherStagesWhenOneFailsToLoad(t *testing.T) {
 	server := newMyOrgServer(t)
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	broken := org.Scope{Org: "feragame", Stream: "a-broken"}
-	cfg, err := server.loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,11 +247,11 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "feragame", RoleSlugs: []string{"administration"}},
 		"unaffiliated":   {RoleSlugs: []string{"administration"}},
 	} {
-		yourTurn, err := server.ListYourTurn(t.Context(), user)
+		yourTurn, err := server.stagePages().ListYourTurn(t.Context(), user)
 		if err != nil || len(yourTurn) != 0 {
 			t.Fatalf("%s your turn = %v, %v", name, yourTurn, err)
 		}
-		upcoming, err := server.listUpcomingStreamInstances(t.Context(), user)
+		upcoming, err := server.stagePages().listUpcomingStreamInstances(t.Context(), user)
 		if err != nil || len(upcoming) != 0 {
 			t.Fatalf("%s upcoming = %v, %v", name, upcoming, err)
 		}
@@ -261,13 +261,13 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 	server := newMyOrgServer(t)
 	scope := org.FeragameScope()
-	cfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	card := func() StageCardView {
 		t.Helper()
-		view, err := server.buildOrgStageCardView(t.Context(), scope.Org, nil, runtimeConfigFromOrgStream(cfg, scope.Org))
+		view, err := server.stagePages().buildOrgStageCardView(t.Context(), scope.Org, nil, runtimeConfigFromOrgStream(cfg, scope.Org))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -321,7 +321,7 @@ func TestOrgStreamCardLoadsConfigOnce(t *testing.T) {
 	counted := &countingConfigStore{ConfigStore: server.orgConfigs}
 	server.orgConfigs = counted
 
-	if _, err := server.buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
+	if _, err := server.stagePages().buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
 		t.Fatal(err)
 	}
 	if counted.gets != 1 {
@@ -333,7 +333,7 @@ func TestOrgStreamCardLogsAConfigThatCannotBeLoaded(t *testing.T) {
 	server := newMyOrgServer(t)
 	logs := captureLog(t)
 	card := func(stream string) {
-		if _, err := server.buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: stream}); err != nil {
+		if _, err := server.stagePages().buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: stream}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -406,13 +406,13 @@ func TestListDiscoveryStreams(t *testing.T) {
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},
 	} {
-		if items, err := server.listDiscoveryStreams(t.Context(), user); err != nil || len(items) != 0 {
+		if items, err := server.stagePages().listDiscoveryStreams(t.Context(), user); err != nil || len(items) != 0 {
 			t.Fatalf("%s discovers %+v, %v; want nothing", name, items, err)
 		}
 	}
 
 	reviewer := &access.User{OrgSlug: "acme", RoleSlugs: []string{"somebody-else"}, Status: "active"}
-	items, err := server.listDiscoveryStreams(t.Context(), reviewer)
+	items, err := server.stagePages().listDiscoveryStreams(t.Context(), reviewer)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
 	}
@@ -429,14 +429,14 @@ func TestListDiscoveryStreamsReportsAStoreError(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
 	server.orgConfigs = unlistableStagesStore{server.orgConfigs}
 	user := &access.User{OrgSlug: "acme", Status: "active"}
-	if items, err := server.listDiscoveryStreams(t.Context(), user); err == nil {
+	if items, err := server.stagePages().listDiscoveryStreams(t.Context(), user); err == nil {
 		t.Fatalf("discovery = %+v, nil; want the store error", items)
 	}
 }
 
 func TestOrgStreamIsStartable(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
-	cfg, err := server.loadOrgActiveConfig(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
+	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
 	if err != nil {
 		t.Fatal(err)
 	}

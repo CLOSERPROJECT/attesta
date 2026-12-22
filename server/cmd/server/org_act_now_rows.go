@@ -33,14 +33,13 @@ func withActNowMemo(ctx context.Context) context.Context {
 
 // viewerActNow skips, and logs, a stage that fails to load. A non-nil enough ends
 // the walk at the first stage it accepts.
-func (s *Server) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]orgStageActNow, error) {
+func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]orgStageActNow, error) {
 	memo, _ := ctx.Value(actNowMemoKey{}).(*actNowMemo)
 	if memo != nil && memo.loaded {
 		return memo.stages, nil
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
-	s.ensureOrgStores()
-	streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
+	streams, err := s.records.Configs.ListStreams(ctx, orgSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +53,7 @@ func (s *Server) viewerActNow(ctx context.Context, user *access.User, enough fun
 		}
 		var actNow org.ActNow
 		if err == nil {
-			actNow, err = org.PresentActNow(ctx, s.orgDomains, cfg, scope, op)
+			actNow, err = org.PresentActNow(ctx, s.records.Domains, cfg, scope, op)
 		}
 		if err != nil {
 			log.Printf("act now for stage %s/%s: %v", orgSlug, streamKey, err)
@@ -77,7 +76,7 @@ func hasActNowGroup(actNow org.ActNow, kind org.ActNowGroupKind) bool {
 
 // hasOrgActNow reports whether any stage has a group of kind, projecting no further
 // than the first that does: the attention dot is on every page.
-func (s *Server) hasOrgActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
+func (s stagePages) hasOrgActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
 	has := func(actNow org.ActNow) bool { return hasActNowGroup(actNow, kind) }
 	stages, err := s.viewerActNow(ctx, user, has)
 	return slices.ContainsFunc(stages, func(stage orgStageActNow) bool { return has(stage.actNow) }), err
@@ -90,7 +89,7 @@ type orgActNowRow struct {
 	href       string
 }
 
-func (s *Server) orgActNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
+func (s stagePages) orgActNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
 	stages, err := s.viewerActNow(ctx, user, nil)
 	if err != nil {
 		return nil, err

@@ -204,7 +204,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 
 	fullReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	fullRec := httptest.NewRecorder()
-	catalog, wrote := server.buildAndWriteStreamTaxonomyCatalog(
+	catalog, wrote := server.stagePages().buildAndWriteStreamTaxonomyCatalog(
 		fullRec, fullReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if wrote {
@@ -221,7 +221,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	filterReq.Header.Set("HX-Request", "true")
 	filterReq.Header.Set("HX-Target", homeDiscoveryResultsTargetID)
 	filterRec := httptest.NewRecorder()
-	catalog, wrote = server.buildAndWriteStreamTaxonomyCatalog(
+	catalog, wrote = server.stagePages().buildAndWriteStreamTaxonomyCatalog(
 		filterRec, filterReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if !wrote {
@@ -242,7 +242,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	catalogReq.Header.Set("HX-Request", "true")
 	catalogReq.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
 	catalogRec := httptest.NewRecorder()
-	_, wrote = server.buildAndWriteStreamTaxonomyCatalog(
+	_, wrote = server.stagePages().buildAndWriteStreamTaxonomyCatalog(
 		catalogRec, catalogReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if !wrote {

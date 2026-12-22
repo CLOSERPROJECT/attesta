@@ -219,7 +219,7 @@ func TestHandleAdminOrgStreamListLoadsActiveConfigOnce(t *testing.T) {
 func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	scope := org.FeragameScope()
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatalf("loadOrgActiveConfig: %v", err)
 	}
@@ -230,7 +230,7 @@ func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
 	admin := &access.User{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
 	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
-	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
+	_ = server.stagePages().buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
 		Scope:     scope,
 		PathBase:  pathBase,
 		Present:   adminOrgStreamPageMode(scope.Org, scope.Stream, pathBase),
@@ -439,7 +439,7 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +467,7 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.stagePages().buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
 	if len(view.Timeline) == 0 {
 		t.Fatal("want a done board with steps")
 	}
@@ -490,7 +490,7 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +506,7 @@ func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.stagePages().buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
 	var out strings.Builder
 	if err := parseTestTemplates(t).ExecuteTemplate(&out, "process_body", view); err != nil {
 		t.Fatal(err)

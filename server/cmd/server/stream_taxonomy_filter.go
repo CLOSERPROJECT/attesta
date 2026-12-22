@@ -51,7 +51,7 @@ func streamTaxonomySelectionFromRequest(r *http.Request, catalogTargetID, result
 
 // buildAndWriteStreamTaxonomyCatalog builds the catalog and writes an HTMX
 // partial when HX-Target matches. wrotePartial true means the caller should return.
-func (s *Server) buildAndWriteStreamTaxonomyCatalog(
+func (s stagePages) buildAndWriteStreamTaxonomyCatalog(
 	w http.ResponseWriter,
 	r *http.Request,
 	spec streamTaxonomyCatalogSpec,
@@ -65,7 +65,7 @@ func (s *Server) buildAndWriteStreamTaxonomyCatalog(
 
 // writeStreamTaxonomyHTMXPartial writes the catalog or results fragment when
 // HX-Target matches. Returns true when a partial response was written.
-func (s *Server) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StreamTaxonomyCatalogView) bool {
+func (s stagePages) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StreamTaxonomyCatalogView) bool {
 	switch streamTaxonomyTarget(r, catalog.ID, catalog.Results.ID) {
 	case catalog.ID:
 		if err := s.site.Render(w, r, catalogTemplate, catalog); err != nil {

@@ -89,7 +89,7 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 		},
 	})
 
-	items, err := server.listDiscoveryStreams(t.Context(), &access.User{
+	items, err := server.stagePages().listDiscoveryStreams(t.Context(), &access.User{
 		OrgSlug: "feragame", RoleSlugs: []string{"administration"}, Status: "active",
 	})
 	if err != nil {
@@ -320,14 +320,14 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 
 	// The presenter is asked directly: a full page also reads the Open Domain for
 	// the attention dot, whatever the tab.
-	orgCfg, err := server.loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
 	present := func(query url.Values) {
 		t.Helper()
 		mode := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
-		if _, err := server.presentOrgStreamPage(t.Context(), orgCfg, org.FeragameScope(), []string{"administration"}, mode, query, "en"); err != nil {
+		if _, err := server.stagePages().presentOrgStreamPage(t.Context(), orgCfg, org.FeragameScope(), []string{"administration"}, mode, query, "en"); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -326,7 +326,7 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 		},
 	}
 
-	stages, err := server.adminStages(t.Context())
+	stages, err := server.stagePages().adminStages(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

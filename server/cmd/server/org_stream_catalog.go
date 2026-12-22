@@ -39,16 +39,12 @@ func runtimeConfigFromOrgStream(cfg org.OrgConfig, owningOrg string) RuntimeConf
 	return out
 }
 
-func (s *Server) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.OrgConfig, error) {
-	s.ensureOrgStores()
-	if s.orgConfigs == nil {
-		return org.OrgConfig{}, org.ErrNotFound
-	}
-	return org.LoadActiveConfig(ctx, s.orgConfigs, scope)
+func (s stagePages) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.OrgConfig, error) {
+	return org.LoadActiveConfig(ctx, s.records.Configs, scope)
 }
 
 // resolveWorkflowForUser finds a stage of the user's own Organization.
-func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *access.User) (RuntimeConfig, org.OrgConfig, error) {
+func (s stagePages) resolveWorkflowForUser(ctx context.Context, streamKey string, user *access.User) (RuntimeConfig, org.OrgConfig, error) {
 	streamKey = strings.TrimSpace(streamKey)
 	notFound := fmt.Errorf("workflow %q: %w", streamKey, org.ErrNotFound)
 	if user == nil || user.IsPlatformAdmin || streamKey == "" || strings.Contains(streamKey, "/") {
@@ -84,15 +80,8 @@ func orgStreamIsStartable(user *access.User, cfg org.OrgConfig) bool {
 
 // adminStages lists the stages of every Organization, in the order of the
 // Organizations. Platform Admin only reads, so no card can start work.
-func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, error) {
-	if s == nil || s.identity == nil {
-		return nil, nil
-	}
-	s.ensureOrgStores()
-	if s.orgConfigs == nil {
-		return nil, nil
-	}
-	orgs, err := s.identity.ListOrganizations(ctx)
+func (s stagePages) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, error) {
+	orgs, err := s.people.ListOrganizations(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +91,7 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 		if orgSlug == "" {
 			continue
 		}
-		streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
+		streams, err := s.records.Configs.ListStreams(ctx, orgSlug)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +129,7 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 
 // buildOrgStageCardView leaves Href to the caller: a member and Platform Admin
 // open a stage at different addresses.
-func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, roles []string, cfg RuntimeConfig) (StageCardView, error) {
+func (s stagePages) buildOrgStageCardView(ctx context.Context, owningOrg string, roles []string, cfg RuntimeConfig) (StageCardView, error) {
 	view := StageCardView{
 		Name:              cfg.Workflow.Name,
 		Description:       normalizeOptionalText(cfg.Workflow.Description),
@@ -148,7 +137,7 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 		Organizations:     stageCardOrganizations(cfg.Organizations),
 	}
 	owningOrg = strings.TrimSpace(owningOrg)
-	if owningOrg == "" || cfg.OrgStreamKey == "" || s.orgConfigs == nil {
+	if owningOrg == "" || cfg.OrgStreamKey == "" {
 		return view, nil
 	}
 	scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
@@ -161,11 +150,8 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 	}
 	view.StepCount = len(orgCfg.Stream.Steps)
 	view.RoleCount = len(orgCfg.Roles)
-	if s.orgDomains == nil {
-		return view, nil
-	}
 
-	domain, err := s.orgDomains.GetOpen(ctx, scope)
+	domain, err := s.records.Domains.GetOpen(ctx, scope)
 	if errors.Is(err, org.ErrNotFound) {
 		return view, nil
 	}
@@ -179,14 +165,14 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 		}
 	}
 	// A limit of 0 counts the closed instances without loading their records.
-	_, closed, err := s.orgDomains.ListClosedJobInstances(ctx, scope, orgCfg.Stream.Instance.Job, 0, 0)
+	_, closed, err := s.records.Domains.ListClosedJobInstances(ctx, scope, orgCfg.Stream.Instance.Job, 0, 0)
 	if err != nil {
 		return StageCardView{}, err
 	}
 	view.InstanceCount += closed
 	view.AllCompleted = view.InstanceCount > 0 && view.ActiveCount == 0
 	if view.AllCompleted {
-		if view.AnyEndedEarly, err = s.orgDomains.AnyOutcome(ctx, scope); err != nil {
+		if view.AnyEndedEarly, err = s.records.Domains.AnyOutcome(ctx, scope); err != nil {
 			return StageCardView{}, err
 		}
 	}

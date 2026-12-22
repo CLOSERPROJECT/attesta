@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
@@ -70,13 +69,9 @@ func orgViewer(orgSlug string, roles []string, observer bool) org.OperatorIdenti
 
 // presentOrgStreamPage computes only the tab the request shows: Act now reads the
 // Open Domain, History and Past instances read closed records, never more than one.
-func (s *Server) presentOrgStreamPage(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, roles []string, mode orgStreamPageMode, qv url.Values, locale string) (OrgStreamPageView, error) {
+func (s stagePages) presentOrgStreamPage(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, roles []string, mode orgStreamPageMode, qv url.Values, locale string) (OrgStreamPageView, error) {
 	paths := mode.Paths
 	op := orgViewer(scope.Org, roles, mode.Observer)
-	now := time.Now()
-	if s.now != nil {
-		now = s.now()
-	}
 	tab := orgStreamTab(orgCfg, paths, qv)
 	// History keeps its range form state across Domain revisions, so only the other
 	// tabs refresh; the refresh re-fetches the URL and lands on the same tab.
@@ -87,17 +82,17 @@ func (s *Server) presentOrgStreamPage(ctx context.Context, orgCfg org.OrgConfig,
 	}
 	switch tab {
 	case orgStreamTabPastInstances:
-		past, err := org.PresentPastInstances(ctx, s.orgDomains, orgCfg, scope, org.PastInstancesQuery{
+		past, err := org.PresentPastInstances(ctx, s.records.Domains, orgCfg, scope, org.PastInstancesQuery{
 			Page: parsePositiveInt(qv.Get("page"), 1),
 		})
 		out.PastInstances = mapOrgPastInstancesView(past, paths)
 		return out, err
 	case orgStreamTabHistory:
-		hist, err := org.PresentHistory(ctx, s.orgDomains, s.orgDPPs, orgCfg, scope, historyQueryFromURL(qv), now)
+		hist, err := org.PresentHistory(ctx, s.records.Domains, s.records.Passports, orgCfg, scope, historyQueryFromURL(qv), s.now())
 		out.History = mapOrgHistoryView(orgCfg, hist, paths, locale)
 		return out, err
 	}
-	act, err := org.PresentActNow(ctx, s.orgDomains, orgCfg, scope, op)
+	act, err := org.PresentActNow(ctx, s.records.Domains, orgCfg, scope, op)
 	out.ActNow = mapOrgActNowView(act, paths, op.RoleBlind, locale)
 	return out, err
 }
