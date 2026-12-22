@@ -23,14 +23,12 @@ type seedIdentity interface {
 	UpdateOrganizationAsAdmin(ctx context.Context, currentSlug, name, logoFileID string, roles []identity.Role) (identity.Org, error)
 	CreateOrganizationAsAdmin(ctx context.Context, name string) (identity.Org, error)
 	UpdateEmailVerification(ctx context.Context, userID string, verified bool) error
-	UpdateUserLabels(ctx context.Context, userID string, labels []string) (identity.User, error)
+	SetUserRoles(ctx context.Context, user identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error)
 	EnsureUserAccount(ctx context.Context, email, password, name string) (identity.User, error)
 	GetUserByEmail(ctx context.Context, email string) (identity.User, error)
 	ListOrganizationMemberships(ctx context.Context, orgSlug string) ([]identity.Membership, error)
 	AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
 }
-
-var _ seedIdentity = identity.Store(nil)
 
 type SeedDeps struct {
 	Identity seedIdentity
@@ -262,7 +260,7 @@ func seedDemoIdentity(ctx context.Context, idp seedIdentity, fixture demoFixture
 		}
 		user.EmailVerified = true
 
-		labels := make([]string, 0, 8)
+		var allRoles []string
 		adminOrgs := make(map[string]struct{}, len(userDef.OrgAdminSlugs))
 		for _, orgSlug := range userDef.OrgAdminSlugs {
 			orgSlug = strings.TrimSpace(orgSlug)
@@ -271,11 +269,8 @@ func seedDemoIdentity(ctx context.Context, idp seedIdentity, fixture demoFixture
 			}
 			adminOrgs[orgSlug] = struct{}{}
 		}
-		if len(adminOrgs) > 0 {
-			labels = append(labels, identity.IdentityOrgAdminLabel)
-		}
 		// MembershipRoles alone must still create org membership; OrgAdminSlugs
-		// only gates isOrgAdmin + the org-admin identity label.
+		// only gates isOrgAdmin.
 		membershipOrgs := make(map[string]struct{}, len(adminOrgs)+len(userDef.MembershipRoles))
 		for orgSlug := range adminOrgs {
 			membershipOrgs[orgSlug] = struct{}{}
@@ -296,14 +291,10 @@ func seedDemoIdentity(ctx context.Context, idp seedIdentity, fixture demoFixture
 			if err := ensureDemoOrgMembership(ctx, idp, orgSlug, user, roleSlugs, isOrgAdmin); err != nil {
 				return err
 			}
-			for _, roleSlug := range roleSlugs {
-				if encoded := identity.EncodeIdentityRoleLabel(roleSlug); encoded != "" {
-					labels = append(labels, encoded)
-				}
-			}
+			allRoles = append(allRoles, roleSlugs...)
 		}
-		if len(labels) > 0 {
-			if _, err := idp.UpdateUserLabels(ctx, user.ID, identity.UniqueIdentityStrings(labels)); err != nil {
+		if len(allRoles) > 0 || len(adminOrgs) > 0 {
+			if _, err := idp.SetUserRoles(ctx, identity.User{ID: user.ID}, allRoles, len(adminOrgs) > 0); err != nil {
 				return fmt.Errorf("seed identity: labels %s: %w", userDef.Email, err)
 			}
 		}

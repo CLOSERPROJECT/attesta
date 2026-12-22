@@ -16,18 +16,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
-func TestIdentityMappingEmptySlugEdges(t *testing.T) {
-	if got := identity.DecodeIdentityRoleLabels([]string{identity.IdentityRoleLabelPrefix, identity.IdentityRoleLabelPrefix + "viewer"}); len(got) != 1 || got[0] != "viewer" {
-		t.Fatalf("decodeIdentityRoleLabels = %#v", got)
-	}
-	if got := identity.EncodeInviteMembershipRoles([]string{"", "viewer"}, false); len(got) != 2 || got[1] != identity.IdentityInviteRolePrefix+"viewer" {
-		t.Fatalf("encodeInviteMembershipRoles = %#v", got)
-	}
-	if got := identity.UniqueIdentityStrings([]string{"", "a", "a", " b "}); len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Fatalf("uniqueIdentityStrings = %#v", got)
-	}
-}
-
 func TestAffiliationAcceptInvitationAndPendingInviteEdges(t *testing.T) {
 	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, nil, nil)
 	if _, err := aff.AcceptInvitation(context.Background(), InvitationAccept{}); !errors.Is(err, ErrAffiliationNotFound) {

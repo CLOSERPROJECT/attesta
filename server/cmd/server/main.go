@@ -373,18 +373,13 @@ func main() {
 	}
 
 	// Prepare writes APPWRITE_* under ATTESTA_ROOT_DIR; file wins over stale injected keys.
-	if err := identity.ApplyAppwriteRuntimeEnvFile(identity.ResolveAppwriteRuntimeEnvFile()); err != nil {
-		log.Fatal(err)
-	}
-
-	identity, err := identity.AppwriteIdentityFromEnv(identity.AppwriteIdentityFromEnvOptions{HTTPClient: http.DefaultClient})
-	if err != nil {
+	if err := identity.LoadKeys(); err != nil {
 		log.Fatal(err)
 	}
 
 	server := &Server{
 		store:              store,
-		identity:           identity,
+		identity:           identity.New(identity.ConfigFromEnv(), http.DefaultClient),
 		tmpl:               tmpl,
 		tmplByLocale:       tmplByLocale,
 		catalogs:           catalogs,
@@ -402,7 +397,7 @@ func main() {
 	if err := bootstrapTaxonomy(ctx, server.store, configDir); err != nil {
 		log.Fatal(err)
 	}
-	if err := server.bootstrapPlatformAdminIdentity(ctx); err != nil {
+	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
 		log.Fatal(err)
 	}
 
@@ -578,33 +573,8 @@ func anyoneCanCreateAccount() bool {
 
 const platformAdminSessionPrefix = "platform-admin:"
 
-func platformAdminCredentials() (string, string, bool) {
-	email := strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_EMAIL")))
-	password := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD"))
-	if email == "" || password == "" {
-		return "", "", false
-	}
-	return email, password, true
-}
-
-func isPlatformAdminEmail(email string) bool {
-	adminEmail, _, ok := platformAdminCredentials()
-	if !ok {
-		return false
-	}
-	return strings.EqualFold(strings.TrimSpace(email), adminEmail)
-}
-
-func isPlatformAdminIdentityUser(user identity.User) bool {
-	return isPlatformAdminEmail(user.Email)
-}
-
-func isPlatformAdminMembership(membership identity.Membership) bool {
-	return isPlatformAdminEmail(membership.Email)
-}
-
 func platformAdminSessionValue() string {
-	email, password, ok := platformAdminCredentials()
+	email, password, ok := identity.PlatformAdmin()
 	if !ok {
 		return ""
 	}
@@ -622,7 +592,7 @@ func isPlatformAdminSessionValue(value string) bool {
 }
 
 func platformAdminAccountUser() *AccountUser {
-	email, _, ok := platformAdminCredentials()
+	email, _, ok := identity.PlatformAdmin()
 	if !ok {
 		return nil
 	}
@@ -655,162 +625,6 @@ func (s *Server) platformAdminSession() (*identity.Session, *AccountUser, bool) 
 		ExpiresAt: s.nowUTC().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
 	}
 	return session, user, true
-}
-
-func (s *Server) platformAdminIdentitySession(ctx context.Context) (*identity.Session, error) {
-	if s.identity == nil {
-		return nil, identity.ErrUnauthorized
-	}
-	email, password, ok := platformAdminCredentials()
-	if !ok {
-		return nil, identity.ErrUnauthorized
-	}
-	session, err := s.identity.CreateEmailPasswordSession(ctx, email, password)
-	if err != nil {
-		return nil, err
-	}
-	return &session, nil
-}
-
-// Overridable in tests so deadline / cancel paths do not sleep for a minute.
-var (
-	platformAdminIdentityBootstrapTimeout = 60 * time.Second
-	platformAdminIdentityBootstrapRetry   = 500 * time.Millisecond
-)
-
-func (s *Server) bootstrapPlatformAdminIdentity(ctx context.Context) error {
-	if s.identity == nil {
-		return nil
-	}
-	email, password, ok := platformAdminCredentials()
-	if !ok {
-		return nil
-	}
-	deadline := time.Now().Add(platformAdminIdentityBootstrapTimeout)
-	var err error
-	for {
-		err = s.identity.EnsurePlatformAdminAccount(ctx, email, password)
-		if err == nil {
-			return nil
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		// EnsurePlatformAdminAccount only surfaces ErrIdentityNotFound when
-		// Appwrite answered 404 on create/update (user-missing is handled
-		// inside Ensure). During early Appwrite boot the Users API can still
-		// return 404/5xx even though the container is reachable.
-		if !errors.Is(err, identity.ErrNotFound) && !isRetriableIdentityBootstrapError(err) {
-			return err
-		}
-		if !time.Now().Before(deadline) {
-			return err
-		}
-		log.Printf("platform admin identity bootstrap: retrying after %v", err)
-		timer := time.NewTimer(platformAdminIdentityBootstrapRetry)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return ctx.Err()
-		case <-timer.C:
-		}
-	}
-}
-
-func isRetriableIdentityBootstrapError(err error) bool {
-	if err == nil {
-		return false
-	}
-	type statusCoder interface {
-		GetStatusCode() int
-	}
-	var sc statusCoder
-	if errors.As(err, &sc) {
-		switch sc.GetStatusCode() {
-		case http.StatusInternalServerError, http.StatusBadGateway,
-			http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-			return true
-		default:
-			return false
-		}
-	}
-	// *url.Error implements net.Error; unwrap so malformed endpoints fail fast.
-	for {
-		var urlErr *url.Error
-		if !errors.As(err, &urlErr) || urlErr.Err == nil || urlErr.Err == err {
-			break
-		}
-		err = urlErr.Err
-	}
-	var opErr *net.OpError
-	if errors.As(err, &opErr) {
-		return true
-	}
-	var dnsErr *net.DNSError
-	if errors.As(err, &dnsErr) {
-		return true
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "connection refused") ||
-		strings.Contains(msg, "connection reset") ||
-		strings.Contains(msg, "i/o timeout") ||
-		strings.Contains(msg, "no such host") ||
-		strings.Contains(msg, "temporary failure")
-}
-
-func (s *Server) ensurePlatformAdminOwnsOrganization(ctx context.Context, orgSlug, redirectURL string) (*identity.Session, error) {
-	session, err := s.platformAdminIdentitySession(ctx)
-	if err != nil {
-		return nil, err
-	}
-	currentUser, err := s.identity.GetCurrentUser(ctx, session.Secret)
-	if err != nil {
-		_ = s.identity.DeleteSession(ctx, session.Secret)
-		return nil, err
-	}
-	memberships, err := s.identity.ListOrganizationMemberships(ctx, orgSlug)
-	if err != nil {
-		_ = s.identity.DeleteSession(ctx, session.Secret)
-		return nil, err
-	}
-	for _, membership := range memberships {
-		if currentUser.ID != "" && strings.TrimSpace(membership.UserID) == strings.TrimSpace(currentUser.ID) {
-			if membership.IsOrgAdmin {
-				return session, nil
-			}
-			if _, err := s.identity.UpdateOrganizationMembershipAsAdmin(ctx, orgSlug, membership.ID, membership.RoleSlugs, true); err != nil {
-				_ = s.identity.DeleteSession(ctx, session.Secret)
-				return nil, err
-			}
-			return session, nil
-		}
-		if strings.EqualFold(strings.TrimSpace(membership.Email), strings.TrimSpace(currentUser.Email)) {
-			if membership.IsOrgAdmin {
-				return session, nil
-			}
-			if _, err := s.identity.UpdateOrganizationMembershipAsAdmin(ctx, orgSlug, membership.ID, membership.RoleSlugs, true); err != nil {
-				_ = s.identity.DeleteSession(ctx, session.Secret)
-				return nil, err
-			}
-			return session, nil
-		}
-	}
-	switch {
-	case strings.TrimSpace(currentUser.ID) != "":
-		if _, err := s.identity.AddOrganizationUserByIDAsAdmin(ctx, orgSlug, currentUser.ID, nil, true); err != nil {
-			_ = s.identity.DeleteSession(ctx, session.Secret)
-			return nil, err
-		}
-	case strings.TrimSpace(currentUser.Email) != "":
-		if _, err := s.identity.InviteOrganizationUserAsAdmin(ctx, orgSlug, currentUser.Email, redirectURL, nil, true); err != nil {
-			_ = s.identity.DeleteSession(ctx, session.Secret)
-			return nil, err
-		}
-	default:
-		_ = s.identity.DeleteSession(ctx, session.Secret)
-		return nil, identity.ErrUnauthorized
-	}
-	return session, nil
 }
 
 func (s *Server) readSession(r *http.Request) (*identity.Session, error) {
@@ -951,7 +765,7 @@ func (s *Server) requireVerifiedPost(w http.ResponseWriter, r *http.Request) (*A
 
 func (s *Server) accountUserFromIdentity(ctx context.Context, identityUser identity.User) *AccountUser {
 	_ = ctx
-	roleSlugs := identity.DecodeIdentityRoleLabels(identityUser.Labels)
+	roleSlugs := append([]string{}, identityUser.RoleSlugs...)
 	if identityUser.IsOrgAdmin {
 		roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
 	}
@@ -1456,7 +1270,7 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
+	if adminEmail, adminPassword, ok := identity.PlatformAdmin(); ok && strings.EqualFold(email, adminEmail) {
 		if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 			view := LoginView{
 				PageBase:   s.pageBase(r, "login_body", ""),
@@ -1982,7 +1796,7 @@ func rolesFromIdentityOrg(org identity.Org) []Role {
 			OrgSlug: strings.TrimSpace(org.Slug),
 			Slug:    strings.TrimSpace(role.Slug),
 			Name:    strings.TrimSpace(role.Name),
-			Palette: identity.ResolveRolePalette(role),
+			Palette: role.PaletteKey(),
 		})
 	}
 	return roles
@@ -2197,7 +2011,7 @@ func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]
 	accepted := map[string]struct{}{}
 	pending := map[string]struct{}{}
 	for _, membership := range memberships {
-		if !membership.IsOrgAdmin || isPlatformAdminMembership(membership) {
+		if !membership.IsOrgAdmin || identity.IsPlatformAdmin(membership.Email) {
 			continue
 		}
 		email := strings.TrimSpace(membership.Email)
@@ -2470,7 +2284,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		platformSession, err := s.ensurePlatformAdminOwnsOrganization(r.Context(), org.Slug, redirectURL)
+		platformSession, err := identity.JoinPlatformAdmin(r.Context(), s.identity, org.Slug, redirectURL)
 		if err != nil {
 			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
 			return
@@ -2545,7 +2359,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		platformSession, err := s.platformAdminIdentitySession(r.Context())
+		platformSession, err := identity.SignInPlatformAdmin(r.Context(), s.identity)
 		if err != nil {
 			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create platform admin session for organization creation")
 			return
@@ -2814,7 +2628,7 @@ func buildOrgAdminRoleRows(roles []Role, users []OrgAdminUserRow, invites []OrgA
 func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []identity.User) []OrgAdminUserRow {
 	eligible := make([]identity.User, 0, len(users))
 	for _, orgUser := range users {
-		if isPlatformAdminIdentityUser(orgUser) {
+		if identity.IsPlatformAdmin(orgUser.Email) {
 			continue
 		}
 		eligible = append(eligible, orgUser)
@@ -2823,7 +2637,7 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []i
 
 	orgUsers := make([]OrgAdminUserRow, 0, len(eligible))
 	for _, orgUser := range eligible {
-		roleSlugs := identity.DecodeIdentityRoleLabels(orgUser.Labels)
+		roleSlugs := orgUser.RoleSlugs
 		roleOptions := make([]OrgAdminRoleOption, 0, len(rolePills))
 		for _, role := range rolePills {
 			if isOrgAdminRoleSlug(role.Slug) {
@@ -3234,7 +3048,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			return
 		}
 		if palette == "" {
-			palette = identity.DefaultRolePaletteFromInput(name)
+			palette = identity.DefaultPalette(name)
 		}
 		for _, existingRole := range ensureOrgAdminRoleOption(rolesFromIdentityOrg(*org)) {
 			if strings.EqualFold(canonifyIdentityRoleSlug(existingRole.Slug), roleSlug) {
@@ -3283,7 +3097,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			return
 		}
 		if palette == "" {
-			palette = identity.DefaultRolePaletteFromInput(name)
+			palette = identity.DefaultPalette(name)
 		}
 		updatedRoles := append([]identity.Role(nil), org.Roles...)
 		found := false
@@ -3429,14 +3243,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				continue
 			}
 			if membership.Confirmed {
-				labels := make([]string, 0, len(businessRoles)+1)
-				for _, roleSlug := range businessRoles {
-					labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
-				}
-				if isOrgAdmin {
-					labels = append(labels, identity.IdentityOrgAdminLabel)
-				}
-				if _, err := s.identity.UpdateUserLabels(r.Context(), membership.UserID, labels); err != nil {
+				if _, err := s.identity.SetUserRoles(r.Context(), identity.User{ID: membership.UserID}, businessRoles, isOrgAdmin); err != nil {
 					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
 					return
 				}
@@ -3463,14 +3270,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		switch {
 		case err == nil:
 			if strings.EqualFold(strings.TrimSpace(existingUser.OrgSlug), strings.TrimSpace(admin.OrgSlug)) {
-				labels := make([]string, 0, len(businessRoles)+1)
-				for _, roleSlug := range businessRoles {
-					labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
-				}
-				if isOrgAdmin {
-					labels = append(labels, identity.IdentityOrgAdminLabel)
-				}
-				if _, err := s.identity.UpdateUserLabels(r.Context(), existingUser.ID, labels); err != nil {
+				if _, err := s.identity.SetUserRoles(r.Context(), identity.User{ID: existingUser.ID}, businessRoles, isOrgAdmin); err != nil {
 					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
 					return
 				}
@@ -3597,7 +3397,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
-		if isPlatformAdminIdentityUser(*target) {
+		if identity.IsPlatformAdmin(target.Email) {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
@@ -3621,7 +3421,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		if target.IsOrgAdmin && !isOrgAdmin {
 			otherAdmins := 0
 			for _, orgUser := range targetUsers {
-				if isPlatformAdminIdentityUser(orgUser) {
+				if identity.IsPlatformAdmin(orgUser.Email) {
 					continue
 				}
 				if !orgUser.IsOrgAdmin {
@@ -3637,20 +3437,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				return
 			}
 		}
-		labels := make([]string, 0, len(target.Labels)+len(selectedRoles)+1)
-		for _, label := range target.Labels {
-			if identity.IsManagedIdentityLabel(label) {
-				continue
-			}
-			labels = append(labels, strings.TrimSpace(label))
-		}
-		for _, roleSlug := range selectedRoles {
-			labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
-		}
-		if isOrgAdmin {
-			labels = append(labels, identity.IdentityOrgAdminLabel)
-		}
-		if _, err := s.identity.UpdateUserLabels(r.Context(), target.ID, labels); err != nil {
+		if _, err := s.identity.SetUserRoles(r.Context(), *target, selectedRoles, isOrgAdmin); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
@@ -3678,7 +3465,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
-		if isPlatformAdminMembership(*target) {
+		if identity.IsPlatformAdmin(target.Email) {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
@@ -4022,7 +3809,7 @@ func (s *Server) affiliationService() *Affiliation {
 		affStore = NewMemoryStore()
 	}
 	var notifyEmails []string
-	if email, _, ok := platformAdminCredentials(); ok {
+	if email, _, ok := identity.PlatformAdmin(); ok {
 		notifyEmails = []string{email}
 	}
 	s.affiliation = NewAffiliation(s.identity, affStore, mailer, s.now, notifyEmails)

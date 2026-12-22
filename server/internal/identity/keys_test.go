@@ -23,7 +23,7 @@ func TestWaitAppwriteReadyAccepts200And401(t *testing.T) {
 				w.WriteHeader(code)
 			}))
 			t.Cleanup(srv.Close)
-			err := WaitAppwriteReady(t.Context(), srv.Client(), srv.URL+"/v1/health", 5)
+			err := WaitReady(t.Context(), srv.Client(), srv.URL+"/v1/health", 5)
 			if err != nil {
 				t.Fatalf("waitAppwriteReady: %v", err)
 			}
@@ -39,7 +39,7 @@ func TestWaitAppwriteReadyTimesOut(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	err := WaitAppwriteReady(ctx, srv.Client(), srv.URL+"/v1/health", 1)
+	err := WaitReady(ctx, srv.Client(), srv.URL+"/v1/health", 1)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}
@@ -49,20 +49,20 @@ func TestResolveAppwriteRuntimeEnvFile(t *testing.T) {
 	rootA := t.TempDir()
 	rootB := t.TempDir()
 	t.Setenv("ATTESTA_ROOT_DIR", rootA)
-	if got := ResolveAppwriteRuntimeEnvFile(); got != filepath.Join(rootA, ".env.appwrite") {
+	if got := keysFile(); got != filepath.Join(rootA, ".env.appwrite") {
 		t.Fatalf("root A path = %q", got)
 	}
 	t.Setenv("ATTESTA_ROOT_DIR", rootB)
-	if got := ResolveAppwriteRuntimeEnvFile(); got != filepath.Join(rootB, ".env.appwrite") {
+	if got := keysFile(); got != filepath.Join(rootB, ".env.appwrite") {
 		t.Fatalf("root B path = %q", got)
 	}
 }
 
-func TestApplyAppwriteRuntimeEnvFile(t *testing.T) {
+func TestLoadKeysFile(t *testing.T) {
 	t.Setenv("APPWRITE_API_KEY", "stale")
 	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
 
-	if err := ApplyAppwriteRuntimeEnvFile(filepath.Join(t.TempDir(), "missing.env")); err != nil {
+	if err := loadKeysFile(filepath.Join(t.TempDir(), "missing.env")); err != nil {
 		t.Fatalf("missing file: %v", err)
 	}
 	if got := os.Getenv("APPWRITE_API_KEY"); got != "stale" {
@@ -71,12 +71,12 @@ func TestApplyAppwriteRuntimeEnvFile(t *testing.T) {
 
 	root := t.TempDir()
 	t.Setenv("ATTESTA_ROOT_DIR", root)
-	path := ResolveAppwriteRuntimeEnvFile()
+	path := keysFile()
 	content := "# comment\n\nAPPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=fresh\n"
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := ApplyAppwriteRuntimeEnvFile(path); err != nil {
+	if err := loadKeysFile(path); err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 	if got := os.Getenv("APPWRITE_API_KEY"); got != "fresh" {

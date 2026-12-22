@@ -325,7 +325,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
 			return identity.User{
 				ID: "admin-1", Email: "admin@acme.example", OrgSlug: "acme",
-				Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active",
+				IsOrgAdmin: true, Status: "active",
 			}, nil
 		},
 		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -351,8 +351,9 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 			return identity.Membership{ID: "mem-joiner", UserID: userID, OrgSlug: orgSlug, RoleSlugs: roleSlugs, Confirmed: true}, nil
 		},
-		UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-			return identity.User{ID: userID, Labels: labels, Status: "active"}, nil
+		SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
+			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin, Status: "active"}, nil
 		},
 	}
 
@@ -612,7 +613,7 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
 				return identity.User{
 					ID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
-					Labels: []string{identity.EncodeIdentityRoleLabel("viewer")}, Status: "active",
+					RoleSlugs: []string{"viewer"}, Status: "active",
 				}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -678,8 +679,9 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 				return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-				return identity.User{ID: userID, Labels: labels, IsOrgAdmin: true}, nil
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, _ bool) (identity.User, error) {
+				userID := target.ID
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
 		tmpl:        parseTestTemplates(t),

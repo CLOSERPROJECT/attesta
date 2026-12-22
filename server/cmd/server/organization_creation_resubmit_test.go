@@ -91,8 +91,8 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 
 	// After team delete, founder must be able to use onboarding again.
 	if idp.userAffiliated("user-founder") {
-		t.Fatalf("founder still affiliated after org delete (OrgSlug=%q Labels=%v) — delete_org left membership/labels unclean",
-			idp.snapshot("user-founder").OrgSlug, idp.snapshot("user-founder").Labels)
+		t.Fatalf("founder still affiliated after org delete (OrgSlug=%q RoleSlugs=%v) — delete_org left membership/roles unclean",
+			idp.snapshot("user-founder").OrgSlug, idp.snapshot("user-founder").RoleSlugs)
 	}
 
 	// 4) Founder requests again — same name (slug reuse after delete) is the common case.
@@ -134,8 +134,8 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 
 	// Residual managed labels must be stripped by DeleteOrganization.
 	snap := idp.snapshot("user-founder")
-	if identity.HasIdentityLabel(snap.Labels, identity.IdentityOrgAdminLabel) {
-		t.Fatalf("expected org-admin label stripped after delete_org, labels=%v", snap.Labels)
+	if snap.IsOrgAdmin {
+		t.Fatalf("expected org-admin standing stripped after delete_org, user=%#v", snap)
 	}
 }
 
@@ -203,7 +203,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	if idp.userAffiliated("user-founder") {
 		t.Fatal("founder still affiliated after delete with ghost membership")
 	}
-	if identity.HasIdentityLabel(idp.snapshot("user-founder").Labels, identity.IdentityOrgAdminLabel) {
+	if idp.snapshot("user-founder").IsOrgAdmin {
 		t.Fatal("expected labels stripped even when memberships were not cascaded")
 	}
 
@@ -281,17 +281,15 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 			if _, orgOK := s.orgs[m.OrgSlug]; orgOK {
 				out.OrgSlug = m.OrgSlug
 				out.MembershipID = m.ID
-				out.IsOrgAdmin = m.IsOrgAdmin || identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
+				out.IsOrgAdmin = m.IsOrgAdmin || u.IsOrgAdmin
 			} else {
 				// Mirrors appwriteIdentity: unresolved team → not affiliated.
 				out.OrgSlug = ""
 				out.MembershipID = ""
-				out.IsOrgAdmin = identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
 			}
 		} else {
 			out.OrgSlug = ""
 			out.MembershipID = ""
-			out.IsOrgAdmin = identity.HasIdentityLabel(out.Labels, identity.IdentityOrgAdminLabel)
 		}
 		return out, nil
 	}
@@ -385,15 +383,16 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 		s.memberships[userID] = []identity.Membership{m}
 		return m, nil
 	}
-	s.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
+	s.SetUserRolesFunc = func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		u, ok := s.users[userID]
 		if !ok {
 			return identity.User{}, identity.ErrNotFound
 		}
-		u.Labels = append([]string(nil), labels...)
-		u.IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
+		u.RoleSlugs = append([]string(nil), roleSlugs...)
+		u.IsOrgAdmin = isOrgAdmin
 		s.users[userID] = u
 		return u, nil
 	}
@@ -408,7 +407,7 @@ func newLifecycleIdentityStore(founder AccountUser) *lifecycleIdentityStore {
 				}
 				u := s.users[userID]
 				u.OrgSlug = orgSlug
-				u.IsOrgAdmin = m.IsOrgAdmin || identity.HasIdentityLabel(u.Labels, identity.IdentityOrgAdminLabel)
+				u.IsOrgAdmin = m.IsOrgAdmin || u.IsOrgAdmin
 				out = append(out, u)
 			}
 		}

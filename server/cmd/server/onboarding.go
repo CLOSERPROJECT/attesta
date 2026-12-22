@@ -487,21 +487,19 @@ func identityUserForAffiliation(user *AccountUser) identity.User {
 	if user == nil {
 		return identity.User{}
 	}
-	labels := make([]string, 0, len(user.RoleSlugs))
+	roleSlugs := make([]string, 0, len(user.RoleSlugs))
 	for _, slug := range user.RoleSlugs {
 		slug = strings.TrimSpace(slug)
 		if slug == "" || slug == "org-admin" || slug == "org_admin" {
 			continue
 		}
-		if encoded := identity.EncodeIdentityRoleLabel(slug); encoded != "" {
-			labels = append(labels, encoded)
-		}
+		roleSlugs = append(roleSlugs, slug)
 	}
 	return identity.User{
 		ID:              firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)),
 		Email:           strings.TrimSpace(user.Email),
 		OrgSlug:         strings.TrimSpace(user.OrgSlug),
-		Labels:          labels,
+		RoleSlugs:       roleSlugs,
 		IsOrgAdmin:      userIsOrgAdmin(user),
 		IsPlatformAdmin: user.IsPlatformAdmin,
 		Status:          strings.TrimSpace(user.Status),

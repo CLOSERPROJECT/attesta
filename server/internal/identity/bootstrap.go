@@ -41,7 +41,7 @@ var appwriteBootstrapKeyScopes = []string{
 	"buckets.write",
 }
 
-type BootstrapAppwriteDeps struct {
+type bootstrapOptions struct {
 	Endpoint        string
 	ProjectID       string
 	APIKey          string
@@ -56,40 +56,55 @@ type BootstrapAppwriteDeps struct {
 	Sleep func(ctx context.Context, d time.Duration) error
 }
 
-type BootstrapResult struct {
+type bootstrapResult struct {
 	ProjectID string
 	APIKey    string
 	Skipped   bool
 	Created   bool
 }
 
+// Bootstrap makes the Appwrite project of the environment usable: project, API
+// key and logo bucket. It writes the key to keysFile (empty: the file LoadKeys
+// reads) for the server to pick up, and returns it for the caller's own use.
+func Bootstrap(ctx context.Context, keysFile string) (Config, error) {
+	opts := bootstrapOptionsFromEnv()
+	if strings.TrimSpace(keysFile) != "" {
+		opts.EnvFilePath = keysFile
+	}
+	result, err := bootstrap(ctx, opts)
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{Endpoint: opts.Endpoint, ProjectID: result.ProjectID, APIKey: result.APIKey}, nil
+}
+
 // Usable APPWRITE_API_KEY → skip console bootstrap (still ensure bucket + write
 // EnvFilePath). EnvFilePath always receives runtime credentials so Coolify
 // Preview can overwrite a stale injected API key.
-func BootstrapAppwriteProject(ctx context.Context, deps BootstrapAppwriteDeps) (BootstrapResult, error) {
+func bootstrap(ctx context.Context, deps bootstrapOptions) (bootstrapResult, error) {
 	if err := ctx.Err(); err != nil {
-		return BootstrapResult{}, err
+		return bootstrapResult{}, err
 	}
-	deps = normalizeBootstrapAppwriteDeps(deps)
+	deps = normalizeBootstrapOptions(deps)
 	if deps.ProjectID == "" {
-		return BootstrapResult{}, fmt.Errorf("APPWRITE_PROJECT_ID is required")
+		return bootstrapResult{}, fmt.Errorf("APPWRITE_PROJECT_ID is required")
 	}
 	if deps.Endpoint == "" {
-		return BootstrapResult{}, fmt.Errorf("APPWRITE_ENDPOINT is required")
+		return bootstrapResult{}, fmt.Errorf("APPWRITE_ENDPOINT is required")
 	}
 
 	client := deps.HTTPClient
 	if client == nil {
 		jar, err := cookiejar.New(nil)
 		if err != nil {
-			return BootstrapResult{}, fmt.Errorf("appwrite bootstrap cookie jar: %w", err)
+			return bootstrapResult{}, fmt.Errorf("appwrite bootstrap cookie jar: %w", err)
 		}
 		client = &http.Client{Jar: jar}
 	} else if client.Jar == nil {
 		cloned := *client
 		jar, err := cookiejar.New(nil)
 		if err != nil {
-			return BootstrapResult{}, fmt.Errorf("appwrite bootstrap cookie jar: %w", err)
+			return bootstrapResult{}, fmt.Errorf("appwrite bootstrap cookie jar: %w", err)
 		}
 		cloned.Jar = jar
 		client = &cloned
@@ -105,19 +120,19 @@ func BootstrapAppwriteProject(ctx context.Context, deps BootstrapAppwriteDeps) (
 	} else {
 		secret, err := bootstrapAppwriteViaConsole(ctx, client, sleep, deps)
 		if err != nil {
-			return BootstrapResult{}, err
+			return bootstrapResult{}, err
 		}
 		apiKey = secret
 		created = true
 	}
 
 	if err := ensureAppwriteBucket(ctx, client, sleep, deps.Endpoint, deps.ProjectID, apiKey, deps.OrgAssetsBucket); err != nil {
-		return BootstrapResult{}, err
+		return bootstrapResult{}, err
 	}
 	if err := writeAppwriteBootstrapEnvFile(deps.EnvFilePath, deps.ProjectID, apiKey); err != nil {
-		return BootstrapResult{}, err
+		return bootstrapResult{}, err
 	}
-	return BootstrapResult{
+	return bootstrapResult{
 		ProjectID: deps.ProjectID,
 		APIKey:    apiKey,
 		Skipped:   skipped,
@@ -125,7 +140,7 @@ func BootstrapAppwriteProject(ctx context.Context, deps BootstrapAppwriteDeps) (
 	}, nil
 }
 
-func normalizeBootstrapAppwriteDeps(deps BootstrapAppwriteDeps) BootstrapAppwriteDeps {
+func normalizeBootstrapOptions(deps bootstrapOptions) bootstrapOptions {
 	deps.Endpoint = strings.TrimRight(strings.TrimSpace(deps.Endpoint), "/")
 	deps.ProjectID = strings.TrimSpace(deps.ProjectID)
 	deps.APIKey = strings.TrimSpace(deps.APIKey)
@@ -145,13 +160,13 @@ func normalizeBootstrapAppwriteDeps(deps BootstrapAppwriteDeps) BootstrapAppwrit
 		deps.ProjectName = deps.ProjectID
 	}
 	if deps.EnvFilePath == "" {
-		deps.EnvFilePath = ResolveAppwriteRuntimeEnvFile()
+		deps.EnvFilePath = keysFile()
 	}
 	return deps
 }
 
 // Coolify/local must set ATTESTA_ROOT_DIR (e.g. /app). Empty root → cwd-relative .env.appwrite.
-func ResolveAppwriteRuntimeEnvFile() string {
+func keysFile() string {
 	return filepath.Join(strings.TrimSpace(os.Getenv("ATTESTA_ROOT_DIR")), ".env.appwrite")
 }
 
@@ -174,8 +189,8 @@ func resolveBootstrapSleep(sleep func(context.Context, time.Duration) error) fun
 	}
 }
 
-func BootstrapAppwriteDepsFromEnv() BootstrapAppwriteDeps {
-	return BootstrapAppwriteDeps{
+func bootstrapOptionsFromEnv() bootstrapOptions {
+	return bootstrapOptions{
 		Endpoint:        envOr("APPWRITE_ENDPOINT", "http://appwrite/v1"),
 		ProjectID:       strings.TrimSpace(os.Getenv("APPWRITE_PROJECT_ID")),
 		APIKey:          strings.TrimSpace(os.Getenv("APPWRITE_API_KEY")),
@@ -183,7 +198,7 @@ func BootstrapAppwriteDepsFromEnv() BootstrapAppwriteDeps {
 		ConsolePassword: envOr("APPWRITE_CONSOLE_PASSWORD", defaultAppwriteConsolePassword),
 		OrgAssetsBucket: envOr("APPWRITE_ORG_ASSETS_BUCKET", "org-assets"),
 		ConsoleTeamID:   envOr("APPWRITE_CONSOLE_TEAM_ID", defaultAppwriteConsoleTeamID),
-		EnvFilePath:     ResolveAppwriteRuntimeEnvFile(),
+		EnvFilePath:     keysFile(),
 	}
 }
 
@@ -197,7 +212,7 @@ func probeAppwriteAdmin(ctx context.Context, client *http.Client, sleep func(con
 	return resp.StatusCode >= 200 && resp.StatusCode < 300
 }
 
-func bootstrapAppwriteViaConsole(ctx context.Context, client *http.Client, sleep func(context.Context, time.Duration) error, deps BootstrapAppwriteDeps) (string, error) {
+func bootstrapAppwriteViaConsole(ctx context.Context, client *http.Client, sleep func(context.Context, time.Duration) error, deps bootstrapOptions) (string, error) {
 	if deps.ConsoleEmail == "" || deps.ConsolePassword == "" {
 		return "", fmt.Errorf("appwrite bootstrap: APPWRITE_CONSOLE_EMAIL and APPWRITE_CONSOLE_PASSWORD are required when admin probe fails")
 	}

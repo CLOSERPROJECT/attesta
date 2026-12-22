@@ -190,7 +190,7 @@ func defaultDemoFixture() demoFixture {
 }
 
 func demoFixtureWithPlatformAdminFromEnv(base demoFixture) demoFixture {
-	email, password, ok := platformAdminCredentials()
+	email, password, ok := identity.PlatformAdmin()
 	if !ok {
 		return base
 	}

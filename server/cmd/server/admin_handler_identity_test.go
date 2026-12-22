@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"mime/multipart"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,282 +18,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
-
-func TestPlatformAdminIdentitySession(t *testing.T) {
-	t.Run("missing identity", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		server := &Server{
-			authorizer: fakeAuthorizer{}}
-		if _, err := server.platformAdminIdentitySession(context.Background()); !errors.Is(err, identity.ErrUnauthorized) {
-			t.Fatalf("error = %v", err)
-		}
-	})
-
-	t.Run("login failure", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identity.Session{}, identity.ErrUnauthorized
-				},
-			},
-		}
-		if _, err := server.platformAdminIdentitySession(context.Background()); !errors.Is(err, identity.ErrUnauthorized) {
-			t.Fatalf("error = %v", err)
-		}
-	})
-}
-
-func TestBootstrapPlatformAdminIdentity(t *testing.T) {
-	t.Run("no identity or creds is a no-op", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{}}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err != nil {
-			t.Fatalf("error = %v", err)
-		}
-
-		t.Setenv("ADMIN_EMAIL", "")
-		t.Setenv("ADMIN_PASSWORD", "")
-		server = &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					t.Fatal("did not expect bootstrap call")
-					return nil
-				},
-			}}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err != nil {
-			t.Fatalf("error = %v", err)
-		}
-	})
-
-	t.Run("delegates to identity store", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "ADMIN@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		var gotEmail string
-		var gotPassword string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					gotEmail = email
-					gotPassword = password
-					return nil
-				},
-			},
-		}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err != nil {
-			t.Fatalf("error = %v", err)
-		}
-		if gotEmail != "admin@example.com" || gotPassword != "change-me" {
-			t.Fatalf("bootstrap args = %q %q", gotEmail, gotPassword)
-		}
-	})
-
-	t.Run("returns identity bootstrap error", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					return errors.New("boom")
-				},
-			},
-		}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err == nil || err.Error() != "boom" {
-			t.Fatalf("error = %v, want boom", err)
-		}
-	})
-
-	t.Run("retries identity-not-found while Appwrite boots", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		prevTimeout := platformAdminIdentityBootstrapTimeout
-		prevRetry := platformAdminIdentityBootstrapRetry
-		platformAdminIdentityBootstrapTimeout = time.Second
-		platformAdminIdentityBootstrapRetry = time.Millisecond
-		t.Cleanup(func() {
-			platformAdminIdentityBootstrapTimeout = prevTimeout
-			platformAdminIdentityBootstrapRetry = prevRetry
-		})
-		calls := 0
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					calls++
-					if calls < 3 {
-						return identity.ErrNotFound
-					}
-					return nil
-				},
-			},
-		}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err != nil {
-			t.Fatalf("error = %v", err)
-		}
-		if calls != 3 {
-			t.Fatalf("calls = %d, want 3", calls)
-		}
-	})
-
-	t.Run("retries connection refused then succeeds", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		prevTimeout := platformAdminIdentityBootstrapTimeout
-		prevRetry := platformAdminIdentityBootstrapRetry
-		platformAdminIdentityBootstrapTimeout = time.Second
-		platformAdminIdentityBootstrapRetry = time.Millisecond
-		t.Cleanup(func() {
-			platformAdminIdentityBootstrapTimeout = prevTimeout
-			platformAdminIdentityBootstrapRetry = prevRetry
-		})
-		calls := 0
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					calls++
-					if calls == 1 {
-						return errors.New("dial tcp 127.0.0.1:80: connection refused")
-					}
-					return nil
-				},
-			},
-		}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); err != nil {
-			t.Fatalf("error = %v", err)
-		}
-		if calls != 2 {
-			t.Fatalf("calls = %d, want 2", calls)
-		}
-	})
-
-	t.Run("returns last retriable error after deadline", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		prevTimeout := platformAdminIdentityBootstrapTimeout
-		prevRetry := platformAdminIdentityBootstrapRetry
-		platformAdminIdentityBootstrapTimeout = 0
-		platformAdminIdentityBootstrapRetry = time.Millisecond
-		t.Cleanup(func() {
-			platformAdminIdentityBootstrapTimeout = prevTimeout
-			platformAdminIdentityBootstrapRetry = prevRetry
-		})
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					return identity.ErrNotFound
-				},
-			},
-		}
-		if err := server.bootstrapPlatformAdminIdentity(context.Background()); !errors.Is(err, identity.ErrNotFound) {
-			t.Fatalf("error = %v, want %v", err, identity.ErrNotFound)
-		}
-	})
-
-	t.Run("returns context error when canceled during retry wait", func(t *testing.T) {
-		t.Setenv("ADMIN_EMAIL", "admin@example.com")
-		t.Setenv("ADMIN_PASSWORD", "change-me")
-		prevTimeout := platformAdminIdentityBootstrapTimeout
-		prevRetry := platformAdminIdentityBootstrapRetry
-		platformAdminIdentityBootstrapTimeout = time.Second
-		platformAdminIdentityBootstrapRetry = time.Hour
-		t.Cleanup(func() {
-			platformAdminIdentityBootstrapTimeout = prevTimeout
-			platformAdminIdentityBootstrapRetry = prevRetry
-		})
-		ctx, cancel := context.WithCancel(context.Background())
-		calls := 0
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				EnsurePlatformAdminAccountFunc: func(ctx context.Context, email, password string) error {
-					calls++
-					return identity.ErrNotFound
-				},
-			},
-		}
-		time.AfterFunc(10*time.Millisecond, cancel)
-		if err := server.bootstrapPlatformAdminIdentity(ctx); !errors.Is(err, context.Canceled) {
-			t.Fatalf("error = %v, want %v", err, context.Canceled)
-		}
-		if calls != 1 {
-			t.Fatalf("calls = %d, want 1", calls)
-		}
-	})
-}
-
-type identityBootstrapStatusError struct {
-	code int
-	msg  string
-}
-
-func (e identityBootstrapStatusError) Error() string      { return e.msg }
-func (e identityBootstrapStatusError) GetStatusCode() int { return e.code }
-
-func TestIsRetriableIdentityBootstrapError(t *testing.T) {
-	if isRetriableIdentityBootstrapError(nil) {
-		t.Fatal("nil should not be retriable")
-	}
-	if isRetriableIdentityBootstrapError(identity.ErrNotFound) {
-		t.Fatal("ErrIdentityNotFound is handled separately, not via isRetriable")
-	}
-	if isRetriableIdentityBootstrapError(errors.New("boom")) {
-		t.Fatal("unknown errors should not be retriable")
-	}
-	if isRetriableIdentityBootstrapError(identityBootstrapStatusError{code: http.StatusUnauthorized, msg: "unauthorized"}) {
-		t.Fatal("non-5xx Appwrite errors should not be retriable")
-	}
-	for _, code := range []int{
-		http.StatusInternalServerError,
-		http.StatusBadGateway,
-		http.StatusServiceUnavailable,
-		http.StatusGatewayTimeout,
-	} {
-		err := identityBootstrapStatusError{code: code, msg: http.StatusText(code)}
-		if !isRetriableIdentityBootstrapError(err) {
-			t.Fatalf("status %d should be retriable", code)
-		}
-	}
-
-	dnsErr := &net.DNSError{Err: "temporary failure", Name: "appwrite", IsTemporary: true}
-	if !isRetriableIdentityBootstrapError(dnsErr) {
-		t.Fatal("DNSError should be retriable")
-	}
-	if !isRetriableIdentityBootstrapError(fmt.Errorf("wrap: %w", dnsErr)) {
-		t.Fatal("wrapped DNSError should be retriable")
-	}
-
-	opErr := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
-	if !isRetriableIdentityBootstrapError(opErr) {
-		t.Fatal("OpError should be retriable")
-	}
-	urlErr := &url.Error{Op: "Get", URL: "http://appwrite/v1", Err: opErr}
-	if !isRetriableIdentityBootstrapError(urlErr) {
-		t.Fatal("url.Error wrapping OpError should be retriable")
-	}
-	badURL := &url.Error{Op: "Get", URL: "ftp://appwrite/v1", Err: errors.New("unsupported protocol scheme")}
-	if isRetriableIdentityBootstrapError(badURL) {
-		t.Fatal("malformed endpoint url.Error should not be retriable")
-	}
-
-	for _, msg := range []string{
-		"connection refused",
-		"Connection Reset by peer",
-		"i/o timeout",
-		"no such host",
-		"temporary failure in name resolution",
-	} {
-		if !isRetriableIdentityBootstrapError(errors.New(msg)) {
-			t.Fatalf("%q should be retriable", msg)
-		}
-	}
-}
 
 func TestRenderPlatformAdmin(t *testing.T) {
 	now := time.Now().UTC()
@@ -504,186 +226,6 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
-		}
-	})
-}
-
-func TestEnsurePlatformAdminOwnsOrganizationErrorBranches(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	now := time.Now().UTC()
-
-	t.Run("current user lookup failure closes session", func(t *testing.T) {
-		var deletedSecret string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{}, errors.New("boom")
-				},
-				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
-					deletedSecret = sessionSecret
-					return nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		if _, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept"); err == nil {
-			t.Fatal("expected error")
-		}
-		if deletedSecret != "platform-session" {
-			t.Fatalf("deletedSecret = %q", deletedSecret)
-		}
-	})
-
-	t.Run("membership listing failure closes session", func(t *testing.T) {
-		var deletedSecret string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-				},
-				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-					return nil, errors.New("boom")
-				},
-				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
-					deletedSecret = sessionSecret
-					return nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		if _, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept"); err == nil {
-			t.Fatal("expected error")
-		}
-		if deletedSecret != "platform-session" {
-			t.Fatalf("deletedSecret = %q", deletedSecret)
-		}
-	})
-
-	t.Run("promotion failure closes session", func(t *testing.T) {
-		var deletedSecret string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-				},
-				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-					return []identity.Membership{{ID: "membership-admin", Email: "admin@example.com", Confirmed: true, IsOrgAdmin: false}}, nil
-				},
-				UpdateOrganizationMembershipAsAdminFunc: func(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-					return identity.Membership{}, errors.New("boom")
-				},
-				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
-					deletedSecret = sessionSecret
-					return nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		if _, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept"); err == nil {
-			t.Fatal("expected error")
-		}
-		if deletedSecret != "platform-session" {
-			t.Fatalf("deletedSecret = %q", deletedSecret)
-		}
-	})
-
-	t.Run("owner match by email returns session", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-				},
-				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-					return []identity.Membership{{ID: "membership-admin", Email: "admin@example.com", Confirmed: true, IsOrgAdmin: true}}, nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		session, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept")
-		if err != nil {
-			t.Fatalf("error = %v", err)
-		}
-		if session == nil || session.Secret != "platform-session" {
-			t.Fatalf("session = %#v", session)
-		}
-	})
-
-	t.Run("add membership by user id failure closes session", func(t *testing.T) {
-		var deletedSecret string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-				},
-				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-					return nil, nil
-				},
-				AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-					return identity.Membership{}, errors.New("boom")
-				},
-				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
-					deletedSecret = sessionSecret
-					return nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		if _, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept"); err == nil {
-			t.Fatal("expected error")
-		}
-		if deletedSecret != "platform-session" {
-			t.Fatalf("deletedSecret = %q", deletedSecret)
-		}
-	})
-
-	t.Run("missing appwrite identity on current user closes session", func(t *testing.T) {
-		var deletedSecret string
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &identitytest.Store{
-				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-				},
-				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{Status: "active"}, nil
-				},
-				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-					return nil, nil
-				},
-				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error {
-					deletedSecret = sessionSecret
-					return nil
-				},
-			},
-			now: func() time.Time { return now },
-		}
-		if _, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept"); !errors.Is(err, identity.ErrUnauthorized) {
-			t.Fatalf("error = %v", err)
-		}
-		if deletedSecret != "platform-session" {
-			t.Fatalf("deletedSecret = %q", deletedSecret)
 		}
 	})
 }
@@ -1931,116 +1473,6 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 	})
 }
 
-func TestEnsurePlatformAdminOwnsOrganizationAddsMembershipWhenMissing(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	now := time.Now().UTC()
-	var addedOrgSlug string
-	var addedUserID string
-	server := &Server{
-		authorizer: fakeAuthorizer{},
-		identity: &identitytest.Store{
-			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-				return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-			},
-			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-			},
-			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-				return nil, nil
-			},
-			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-				addedOrgSlug = orgSlug
-				addedUserID = userID
-				return identity.Membership{ID: "membership-admin", UserID: userID, Email: "admin@example.com", Confirmed: true, IsOrgAdmin: true}, nil
-			},
-		},
-		now: func() time.Time { return now },
-	}
-
-	session, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept")
-
-	if err != nil {
-		t.Fatalf("ensurePlatformAdminOwnsOrganization error: %v", err)
-	}
-	if session == nil || session.Secret != "platform-session" || addedOrgSlug != "acme" || addedUserID != "platform-user" {
-		t.Fatalf("session=%#v addedOrgSlug=%q addedUserID=%q", session, addedOrgSlug, addedUserID)
-	}
-}
-
-func TestEnsurePlatformAdminOwnsOrganizationFallsBackToEmailInviteWithoutUserID(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	now := time.Now().UTC()
-	var invitedEmail string
-	server := &Server{
-		authorizer: fakeAuthorizer{},
-		identity: &identitytest.Store{
-			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-				return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-			},
-			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{Email: "admin@example.com", Status: "active"}, nil
-			},
-			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-				return nil, nil
-			},
-			InviteOrganizationUserAsAdminFunc: func(ctx context.Context, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-				invitedEmail = email
-				return identity.Membership{ID: "membership-admin", Email: email, Confirmed: true, IsOrgAdmin: true}, nil
-			},
-		},
-		now: func() time.Time { return now },
-	}
-
-	session, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept")
-
-	if err != nil {
-		t.Fatalf("ensurePlatformAdminOwnsOrganization error: %v", err)
-	}
-	if session == nil || session.Secret != "platform-session" || invitedEmail != "admin@example.com" {
-		t.Fatalf("session=%#v invitedEmail=%q", session, invitedEmail)
-	}
-}
-
-func TestEnsurePlatformAdminOwnsOrganizationPromotesMembershipWhenNeeded(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	now := time.Now().UTC()
-	var updatedMembershipID string
-	server := &Server{
-		authorizer: fakeAuthorizer{},
-		identity: &identitytest.Store{
-			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
-				return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
-			},
-			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "platform-user", Email: "admin@example.com", Status: "active"}, nil
-			},
-			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
-				return []identity.Membership{{ID: "membership-admin", UserID: "platform-user", Email: "admin@example.com", Confirmed: true, IsOrgAdmin: false}}, nil
-			},
-			UpdateOrganizationMembershipAsAdminFunc: func(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-				updatedMembershipID = membershipID
-				return identity.Membership{ID: membershipID, UserID: "platform-user", Email: "admin@example.com", Confirmed: true, IsOrgAdmin: true}, nil
-			},
-		},
-		now: func() time.Time { return now },
-	}
-
-	session, err := server.ensurePlatformAdminOwnsOrganization(context.Background(), "acme", "http://attesta.local/invite/accept")
-
-	if err != nil {
-		t.Fatalf("ensurePlatformAdminOwnsOrganization error: %v", err)
-	}
-	if session == nil || session.Secret != "platform-session" || updatedMembershipID != "membership-admin" {
-		t.Fatalf("session=%#v updatedMembershipID=%q", session, updatedMembershipID)
-	}
-}
-
 func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 	now := time.Now().UTC()
 	currentUser := identity.User{
@@ -2048,7 +1480,6 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 		Email:      "owner@example.com",
 		OrgSlug:    "acme",
 		OrgName:    "Acme Org",
-		Labels:     []string{identity.IdentityOrgAdminLabel},
 		IsOrgAdmin: true,
 		Status:     "active",
 	}
@@ -2180,7 +1611,6 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
 					OrgName:    "Acme Org",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -2244,7 +1674,6 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
 					OrgName:    "Acme Org",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -2300,7 +1729,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				current := org
@@ -2339,16 +1768,16 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 			ID:         "user-1",
 			Email:      "owner@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel, identity.EncodeIdentityRoleLabel("qa-reviewer")},
+			RoleSlugs:  []string{"qa-reviewer"},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
 		{
-			ID:      "user-2",
-			Email:   "member@example.com",
-			OrgSlug: "acme",
-			Labels:  []string{identity.EncodeIdentityRoleLabel("qa-reviewer")},
-			Status:  "active",
+			ID:        "user-2",
+			Email:     "member@example.com",
+			OrgSlug:   "acme",
+			RoleSlugs: []string{"qa-reviewer"},
+			Status:    "active",
 		},
 	}
 	server := &Server{
@@ -2376,13 +1805,14 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return append([]identity.User(nil), users...), nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
 				for idx := range users {
 					if users[idx].ID != userID {
 						continue
 					}
-					users[idx].Labels = append([]string(nil), labels...)
-					users[idx].IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
+					users[idx].RoleSlugs = append([]string(nil), roleSlugs...)
+					users[idx].IsOrgAdmin = isOrgAdmin
 					return users[idx], nil
 				}
 				return identity.User{}, identity.ErrNotFound
@@ -2407,8 +1837,8 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 	if rec.Header().Get("Location") != "/my/organization/members" {
 		t.Fatalf("location = %q, want /my/organization/members", rec.Header().Get("Location"))
 	}
-	if !identity.HasIdentityLabel(users[1].Labels, identity.IdentityOrgAdminLabel) || !containsRole(identity.DecodeIdentityRoleLabels(users[1].Labels), "approver") {
-		t.Fatalf("updated user labels = %#v", users[1].Labels)
+	if !users[1].IsOrgAdmin || !containsRole(users[1].RoleSlugs, "approver") {
+		t.Fatalf("updated user = %#v", users[1])
 	}
 
 	selfID := "user-1"
@@ -2422,8 +1852,8 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 	if selfRec.Code != http.StatusSeeOther {
 		t.Fatalf("self status = %d, want %d body=%q", selfRec.Code, http.StatusSeeOther, selfRec.Body.String())
 	}
-	if identity.HasIdentityLabel(users[0].Labels, identity.IdentityOrgAdminLabel) {
-		t.Fatalf("expected self demotion after peer admin exists, labels=%#v", users[0].Labels)
+	if users[0].IsOrgAdmin {
+		t.Fatalf("expected self demotion after peer admin exists, user=%#v", users[0])
 	}
 }
 
@@ -2434,16 +1864,16 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 			ID:         "user-1",
 			Email:      "owner@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel, identity.EncodeIdentityRoleLabel("qa-reviewer")},
+			RoleSlugs:  []string{"qa-reviewer"},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
 		{
-			ID:      "user-2",
-			Email:   "member@example.com",
-			OrgSlug: "acme",
-			Labels:  []string{identity.EncodeIdentityRoleLabel("qa-reviewer")},
-			Status:  "active",
+			ID:        "user-2",
+			Email:     "member@example.com",
+			OrgSlug:   "acme",
+			RoleSlugs: []string{"qa-reviewer"},
+			Status:    "active",
 		},
 	}
 	server := &Server{
@@ -2485,8 +1915,8 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), reasonSoleOrgAdminDemote) {
 		t.Fatalf("expected sole Org admin message, got %q", rec.Body.String())
 	}
-	if !identity.HasIdentityLabel(users[0].Labels, identity.IdentityOrgAdminLabel) {
-		t.Fatal("sole admin labels must remain unchanged")
+	if !users[0].IsOrgAdmin {
+		t.Fatal("sole admin roles must remain unchanged")
 	}
 }
 
@@ -2497,7 +1927,7 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 			ID:         "user-1",
 			Email:      "owner@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel, identity.EncodeIdentityRoleLabel("qa-reviewer")},
+			RoleSlugs:  []string{"qa-reviewer"},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
@@ -2505,7 +1935,6 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 			ID:         "user-2",
 			Email:      "co@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
@@ -2534,13 +1963,14 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return append([]identity.User(nil), users...), nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
 				for idx := range users {
 					if users[idx].ID != userID {
 						continue
 					}
-					users[idx].Labels = append([]string(nil), labels...)
-					users[idx].IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
+					users[idx].RoleSlugs = append([]string(nil), roleSlugs...)
+					users[idx].IsOrgAdmin = isOrgAdmin
 					return users[idx], nil
 				}
 				return identity.User{}, identity.ErrNotFound
@@ -2560,11 +1990,11 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
-	if identity.HasIdentityLabel(users[0].Labels, identity.IdentityOrgAdminLabel) {
-		t.Fatalf("expected self demotion, labels=%#v", users[0].Labels)
+	if users[0].IsOrgAdmin {
+		t.Fatalf("expected self demotion, user=%#v", users[0])
 	}
-	if !identity.HasIdentityLabel(users[1].Labels, identity.IdentityOrgAdminLabel) {
-		t.Fatalf("peer admin must remain, labels=%#v", users[1].Labels)
+	if !users[1].IsOrgAdmin {
+		t.Fatalf("peer admin must remain, user=%#v", users[1])
 	}
 }
 
@@ -2578,7 +2008,6 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 			ID:         "user-1",
 			Email:      "owner@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
@@ -2586,7 +2015,6 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 			ID:         "user-2",
 			Email:      "platform@example.com",
 			OrgSlug:    "acme",
-			Labels:     []string{identity.IdentityOrgAdminLabel},
 			IsOrgAdmin: true,
 			Status:     "active",
 		},
@@ -2616,7 +2044,7 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return append([]identity.User(nil), users...), nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+			SetUserRolesFunc: func(ctx context.Context, _ identity.User, _ []string, _ bool) (identity.User, error) {
 				updateCalls++
 				return identity.User{}, nil
 			},
@@ -2663,7 +2091,6 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
 					OrgName:    "Acme Org",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -2691,7 +2118,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 				return identity.Membership{ID: "membership-1", Email: email}, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -2731,7 +2158,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "approver", Name: "Approver"}}}
@@ -2782,7 +2209,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "approver", Name: "Approver"}}}
@@ -2794,19 +2221,20 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 			GetUserByEmailFunc: func(ctx context.Context, email string) (identity.User, error) {
 				switch email {
 				case "member@example.com":
-					return identity.User{ID: "user-2", Email: email, OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("approver")}, Status: "active"}, nil
+					return identity.User{ID: "user-2", Email: email, OrgSlug: "acme", RoleSlugs: []string{"approver"}, Status: "active"}, nil
 				case "other@example.com":
-					return identity.User{ID: "user-3", Email: email, OrgSlug: "other-org", Labels: []string{identity.EncodeIdentityRoleLabel("approver")}, Status: "active"}, nil
+					return identity.User{ID: "user-3", Email: email, OrgSlug: "other-org", RoleSlugs: []string{"approver"}, Status: "active"}, nil
 				default:
 					return identity.User{}, identity.ErrNotFound
 				}
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-				updatedUsers[userID] = append([]string(nil), labels...)
-				return identity.User{ID: userID, Labels: labels}, nil
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
+				updatedUsers[userID] = append([]string(nil), roleSlugs...)
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -2825,8 +2253,8 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	if rec.Header().Get("Location") != "/my/organization/members" {
 		t.Fatalf("location = %q, want /my/organization/members", rec.Header().Get("Location"))
 	}
-	if len(updatedUsers["user-2"]) != 1 || updatedUsers["user-2"][0] != identity.EncodeIdentityRoleLabel("approver") {
-		t.Fatalf("updated user labels = %#v", updatedUsers)
+	if len(updatedUsers["user-2"]) != 1 || updatedUsers["user-2"][0] != "approver" {
+		t.Fatalf("updated user roles = %#v", updatedUsers)
 	}
 
 	reqOther := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=other%40example.com&roles=approver"))
@@ -2854,7 +2282,7 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return []identity.Membership{
@@ -2867,18 +2295,19 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 				return nil
 			},
 			GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
-				return identity.User{ID: userID, Email: "member@example.com", Labels: []string{"custom:keep", identity.EncodeIdentityRoleLabel("approver"), identity.IdentityOrgAdminLabel}, Status: "active"}, nil
+				return identity.User{ID: userID, Email: "member@example.com", RoleSlugs: []string{"approver"}, IsOrgAdmin: true, Status: "active"}, nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-				updatedUsers[userID] = append([]string(nil), labels...)
-				return identity.User{ID: userID, Labels: labels}, nil
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
+				updatedUsers[userID] = append([]string(nil), roleSlugs...)
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}
 				return &org, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -2901,8 +2330,8 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 	if len(deletedMemberships) != 1 || deletedMemberships[0] != "membership-2" {
 		t.Fatalf("deleted memberships = %#v", deletedMemberships)
 	}
-	if labels := updatedUsers["user-2"]; len(labels) != 1 || labels[0] != "custom:keep" {
-		t.Fatalf("updated user labels = %#v", updatedUsers)
+	if roles, ok := updatedUsers["user-2"]; !ok || len(roles) != 0 {
+		t.Fatalf("updated user roles = %#v", updatedUsers)
 	}
 }
 
@@ -2918,7 +2347,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return []identity.Membership{
@@ -2932,18 +2361,19 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 				return nil
 			},
 			GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
-				return identity.User{ID: userID, Email: "pending@example.com", Labels: []string{"custom:keep", identity.EncodeIdentityRoleLabel("approver")}, Status: "pending"}, nil
+				return identity.User{ID: userID, Email: "pending@example.com", RoleSlugs: []string{"approver"}, Status: "pending"}, nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-				updatedUsers[userID] = append([]string(nil), labels...)
-				return identity.User{ID: userID, Labels: labels}, nil
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
+				updatedUsers[userID] = append([]string(nil), roleSlugs...)
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}
 				return &org, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
 		tmpl:        testTemplates(),
@@ -2965,8 +2395,8 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 	if len(deletedMemberships) != 1 || deletedMemberships[0] != "membership-pending" {
 		t.Fatalf("deleted memberships = %#v", deletedMemberships)
 	}
-	if labels := updatedUsers["user-pending"]; len(labels) != 1 || labels[0] != "custom:keep" {
-		t.Fatalf("updated user labels = %#v", updatedUsers)
+	if roles, ok := updatedUsers["user-pending"]; !ok || len(roles) != 0 {
+		t.Fatalf("updated user roles = %#v", updatedUsers)
 	}
 
 	t.Run("rejects accepted membership", func(t *testing.T) {
@@ -3053,7 +2483,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return []identity.Membership{
@@ -3065,7 +2495,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 				return nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}
@@ -3106,7 +2536,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 				},
 				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 				},
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					current := org
@@ -3154,7 +2584,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			},
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				org := identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "approver", Name: "Approver"}}}
@@ -3256,9 +2686,9 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 	t.Run("set roles handles update failure", func(t *testing.T) {
 		fake := baseIdentity()
 		fake.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("approver")}, Status: "active"}}, nil
+			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"approver"}, Status: "active"}}, nil
 		}
-		fake.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+		fake.SetUserRolesFunc = func(ctx context.Context, _ identity.User, _ []string, _ bool) (identity.User, error) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
@@ -3347,9 +2777,9 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		}
 		fake.DeleteOrganizationMembershipFunc = func(ctx context.Context, sessionSecret, orgSlug, membershipID string) error { return nil }
 		fake.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
-			return identity.User{ID: userID, Labels: []string{identity.EncodeIdentityRoleLabel("approver"), identity.IdentityOrgAdminLabel}}, nil
+			return identity.User{ID: userID, RoleSlugs: []string{"approver"}, IsOrgAdmin: true}, nil
 		}
-		fake.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+		fake.SetUserRolesFunc = func(ctx context.Context, _ identity.User, _ []string, _ bool) (identity.User, error) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
@@ -3406,7 +2836,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		fake.ListOrganizationMembershipsFunc = func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 			return []identity.Membership{{ID: "membership-1", UserID: "user-2", Email: "member@example.com", Confirmed: true}}, nil
 		}
-		fake.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+		fake.SetUserRolesFunc = func(ctx context.Context, _ identity.User, _ []string, _ bool) (identity.User, error) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
@@ -3488,7 +2918,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 	t.Run("set roles rejects unknown role", func(t *testing.T) {
 		fake := baseIdentity()
 		fake.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("approver")}, Status: "active"}}, nil
+			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"approver"}, Status: "active"}}, nil
 		}
 		server := &Server{
 			authorizer: fakeAuthorizer{}, store: NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
@@ -3558,7 +2988,7 @@ func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 				}, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-				return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme-org", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}}, nil
+				return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}}, nil
 			},
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 				return nil, errors.New("boom")
@@ -3587,7 +3017,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 		}
 		if idp.GetCurrentUserFunc == nil {
 			idp.GetCurrentUserFunc = func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 			}
 		}
 		if idp.ListOrganizationUsersFunc == nil {
@@ -3726,7 +3156,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 
 	t.Run("get renders org admin", func(t *testing.T) {
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			&identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"},
 			nil,
 		)
@@ -3741,7 +3171,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 
 	t.Run("no organization context", func(t *testing.T) {
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"},
 			nil,
 			nil,
 		)
@@ -3757,7 +3187,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 
 	t.Run("missing name and missing org", func(t *testing.T) {
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			&identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"},
 			nil,
 		)
@@ -3771,7 +3201,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		}
 
 		notFound := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			nil,
 			nil,
 		)
@@ -3787,7 +3217,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 
 	t.Run("invalid role name", func(t *testing.T) {
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			&identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"},
 			nil,
 		)
@@ -3804,7 +3234,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 	t.Run("missing palette derives default style", func(t *testing.T) {
 		org := &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			org,
 			nil,
 		)
@@ -3834,7 +3264,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 				},
 				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 				},
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					current := *org
@@ -3864,7 +3294,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		if len(updatedRoles) != 1 || updatedRoles[0].Slug != canonifyIdentityRoleSlug("Lead Reviewer") || updatedRoles[0].Name != "Lead Reviewer" {
 			t.Fatalf("updated roles = %#v", updatedRoles)
 		}
-		if updatedRoles[0].Palette != identity.DefaultRolePaletteFromInput("Lead Reviewer") {
+		if updatedRoles[0].Palette != identity.DefaultPalette("Lead Reviewer") {
 			t.Fatalf("expected palette to be persisted, got %#v", updatedRoles[0])
 		}
 	})
@@ -3888,7 +3318,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 				},
 				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 				},
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					current := *org
@@ -3938,7 +3368,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 				},
 				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 				},
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					current := *org
@@ -3985,14 +3415,14 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 				},
 				GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"}, nil
+					return identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}, nil
 				},
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					current := *org
 					return &current, nil
 				},
 				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-					return []identity.User{{ID: "member-1", Email: "member@example.com", Status: "active", Labels: []string{identity.EncodeIdentityRoleLabel("approver")}}}, nil
+					return []identity.User{{ID: "member-1", Email: "member@example.com", Status: "active", RoleSlugs: []string{"approver"}}}, nil
 				},
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 					return nil, nil
@@ -4024,7 +3454,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		server := baseServer(
-			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+			identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 			&identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"},
 			nil,
 		)
@@ -4065,7 +3495,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 	}
 
 	t.Run("get and unsupported action", func(t *testing.T) {
-		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"})
+		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"})
 		getReq := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
 		getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		getRec := httptest.NewRecorder()
@@ -4088,7 +3518,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("default invite validation and missing user ids", func(t *testing.T) {
-		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"})
+		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"})
 		tests := []struct {
 			body string
 			want string
@@ -4111,7 +3541,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("actions without org context redirect to onboarding", func(t *testing.T) {
-		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"})
+		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"})
 
 		reqInvite := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com"))
 		reqInvite.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -4124,7 +3554,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("create org intent unsupported when org already exists", func(t *testing.T) {
-		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"})
+		server := baseServer(identity.User{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"})
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=create_org&name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -4150,7 +3580,6 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 					ID:         "user-1",
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil

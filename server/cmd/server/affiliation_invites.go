@@ -180,7 +180,7 @@ func (a *Affiliation) CancelPendingInvite(ctx context.Context, sessionSecret, or
 	if target == nil || target.Confirmed {
 		return ErrAffiliationNotFound
 	}
-	if isPlatformAdminMembership(*target) {
+	if identity.IsPlatformAdmin(target.Email) {
 		return ErrAffiliationNotFound
 	}
 	if err := a.identity.DeleteOrganizationMembership(ctx, sessionSecret, orgSlug, target.ID); err != nil {

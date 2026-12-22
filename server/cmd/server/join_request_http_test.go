@@ -542,7 +542,6 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 					ID:         "admin-1",
 					Email:      "admin@acme.example",
 					OrgSlug:    "acme",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -626,7 +625,8 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 
 	var addedUserID string
 	var stampedUserID string
-	var stampedLabels []string
+	var stampedRoles []string
+	stampedAdmin := false
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store:      store,
@@ -639,7 +639,6 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 					ID:         "admin-1",
 					Email:      "admin@acme.example",
 					OrgSlug:    "acme",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -672,10 +671,11 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 				}
 				return identity.Membership{ID: "membership-" + userID, UserID: userID, RoleSlugs: append([]string(nil), roleSlugs...)}, nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+				userID := target.ID
 				stampedUserID = userID
-				stampedLabels = append([]string(nil), labels...)
-				return identity.User{ID: userID, Labels: labels}, nil
+				stampedRoles, stampedAdmin = append([]string(nil), roleSlugs...), isOrgAdmin
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return nil, nil
@@ -704,8 +704,8 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	if addedUserID != "user-approve" || stampedUserID != "user-approve" {
 		t.Fatalf("approve wiring addedUserID=%q stampedUserID=%q", addedUserID, stampedUserID)
 	}
-	if !containsRole(identity.DecodeIdentityRoleLabels(stampedLabels), "viewer") || identity.HasIdentityLabel(stampedLabels, identity.IdentityOrgAdminLabel) {
-		t.Fatalf("approve labels = %#v", stampedLabels)
+	if !containsRole(stampedRoles, "viewer") || stampedAdmin {
+		t.Fatalf("approve roles = %#v admin = %v", stampedRoles, stampedAdmin)
 	}
 	loadedApprove, err := store.LoadJoinRequestByID(context.Background(), approveReq.ID)
 	if err != nil || loadedApprove == nil || loadedApprove.Status != AffiliationStatusApproved {

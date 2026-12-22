@@ -235,9 +235,10 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 				return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
 			},
-			UpdateUserLabelsFunc: func(ctx context.Context, userID string, labels []string) (identity.User, error) {
+			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, _ bool) (identity.User, error) {
+				userID := target.ID
 				stampedUserID = userID
-				return identity.User{ID: userID, Labels: labels, IsOrgAdmin: true}, nil
+				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
 		tmpl:        parseTestTemplates(t),

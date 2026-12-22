@@ -110,7 +110,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 					}, nil
 				},
 				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-					return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}}, nil
+					return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}}, nil
 				},
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 					return []identity.Membership{{Email: "invitee@example.com", Confirmed: false, InvitedAt: now}}, nil
@@ -150,8 +150,8 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 				},
 				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 					return []identity.User{
-						{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"},
-						{ID: "user-2", Email: "platform@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+						{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"},
+						{ID: "user-2", Email: "platform@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 					}, nil
 				},
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {

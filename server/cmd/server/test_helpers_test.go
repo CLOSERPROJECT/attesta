@@ -46,23 +46,20 @@ func testTemplates() *template.Template {
 func identityUserFromAccountUser(user AccountUser) identity.User {
 	orgSlug := strings.TrimSpace(user.OrgSlug)
 	identityUserID := firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email))
-	labels := make([]string, 0, len(user.RoleSlugs))
+	roleSlugs := make([]string, 0, len(user.RoleSlugs))
 	isOrgAdmin := false
 	for _, roleSlug := range canonifyRoleSlugs(user.RoleSlugs) {
 		if containsRole([]string{roleSlug}, "org-admin") || containsRole([]string{roleSlug}, "org_admin") {
 			isOrgAdmin = true
 			continue
 		}
-		labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
-	}
-	if isOrgAdmin {
-		labels = append(labels, identity.IdentityOrgAdminLabel)
+		roleSlugs = append(roleSlugs, roleSlug)
 	}
 	return identity.User{
 		ID:            identityUserID,
 		Email:         strings.TrimSpace(user.Email),
 		OrgSlug:       orgSlug,
-		Labels:        labels,
+		RoleSlugs:     roleSlugs,
 		IsOrgAdmin:    isOrgAdmin,
 		Status:        strings.TrimSpace(user.Status),
 		EmailVerified: user.EmailVerified,

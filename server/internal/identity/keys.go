@@ -12,8 +12,13 @@ import (
 	"time"
 )
 
-// Missing files are ignored (bootstrap soft-skip may leave no file).
-func ApplyAppwriteRuntimeEnvFile(path string) error {
+// LoadKeys puts into the environment what Bootstrap wrote down, over any stale
+// value already there. No file is no error: a soft-skipped bootstrap leaves none.
+func LoadKeys() error {
+	return loadKeysFile(keysFile())
+}
+
+func loadKeysFile(path string) error {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return nil
@@ -50,7 +55,7 @@ func ApplyAppwriteRuntimeEnvFile(path string) error {
 
 // Treats HTTP 200 or 401 as ready (Appwrite may answer 401 before auth is configured).
 // timeoutSec 0 is a no-op success.
-func WaitAppwriteReady(ctx context.Context, client *http.Client, healthURL string, timeoutSec int) error {
+func WaitReady(ctx context.Context, client *http.Client, healthURL string, timeoutSec int) error {
 	healthURL = strings.TrimSpace(healthURL)
 	if healthURL == "" {
 		return fmt.Errorf("prepare: wait for Appwrite requires a health URL")

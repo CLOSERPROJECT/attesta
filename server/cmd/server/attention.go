@@ -135,7 +135,7 @@ func (a *Attention) PendingStreamActions(ctx context.Context, user identity.User
 }
 
 func accountUserForStreamAttention(user identity.User) *AccountUser {
-	roleSlugs := identity.DecodeIdentityRoleLabels(user.Labels)
+	roleSlugs := append([]string{}, user.RoleSlugs...)
 	if user.IsOrgAdmin {
 		roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
 	}

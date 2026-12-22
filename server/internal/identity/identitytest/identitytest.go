@@ -20,7 +20,7 @@ type Store struct {
 	CreateOrganizationFunc                  func(ctx context.Context, sessionSecret, name string) (identity.Org, error)
 	CreateOrganizationAsAdminFunc           func(ctx context.Context, name string) (identity.Org, error)
 	EnsurePlatformAdminAccountFunc          func(ctx context.Context, email, password string) error
-	ensureUserAccountFunc                   func(ctx context.Context, email, password, name string) (identity.User, error)
+	EnsureUserAccountFunc                   func(ctx context.Context, email, password, name string) (identity.User, error)
 	AcceptInviteFunc                        func(ctx context.Context, teamID, membershipID, userID, secret string) (identity.Session, error)
 	CreateEmailPasswordSessionFunc          func(ctx context.Context, email, password string) (identity.Session, error)
 	CreateRecoveryFunc                      func(ctx context.Context, email, redirectURL string) error
@@ -48,7 +48,7 @@ type Store struct {
 	DeleteOrganizationAsAdminFunc           func(ctx context.Context, orgSlug string) error
 	UpdateOrganizationMembershipFunc        func(ctx context.Context, sessionSecret, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
 	UpdateOrganizationMembershipAsAdminFunc func(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
-	UpdateUserLabelsFunc                    func(ctx context.Context, userID string, labels []string) (identity.User, error)
+	SetUserRolesFunc                        func(ctx context.Context, user identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error)
 	DeleteOrganizationMembershipFunc        func(ctx context.Context, sessionSecret, orgSlug, membershipID string) error
 	DeleteOrganizationMembershipAsAdminFunc func(ctx context.Context, orgSlug, membershipID string) error
 	InviteOrganizationUserAsAdminFunc       func(ctx context.Context, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
@@ -82,16 +82,16 @@ func (f *Store) EnsurePlatformAdminAccount(ctx context.Context, email, password 
 	if f.EnsurePlatformAdminAccountFunc != nil {
 		return f.EnsurePlatformAdminAccountFunc(ctx, email, password)
 	}
-	if f.ensureUserAccountFunc != nil {
-		_, err := f.ensureUserAccountFunc(ctx, email, password, "Platform Admin")
+	if f.EnsureUserAccountFunc != nil {
+		_, err := f.EnsureUserAccountFunc(ctx, email, password, "Platform Admin")
 		return err
 	}
 	return nil
 }
 
 func (f *Store) EnsureUserAccount(ctx context.Context, email, password, name string) (identity.User, error) {
-	if f.ensureUserAccountFunc != nil {
-		return f.ensureUserAccountFunc(ctx, email, password, name)
+	if f.EnsureUserAccountFunc != nil {
+		return f.EnsureUserAccountFunc(ctx, email, password, name)
 	}
 	if f.EnsurePlatformAdminAccountFunc != nil {
 		if err := f.EnsurePlatformAdminAccountFunc(ctx, email, password); err != nil {
@@ -336,9 +336,9 @@ func (f *Store) UpdateOrganizationMembershipAsAdmin(ctx context.Context, orgSlug
 	return identity.Membership{}, identity.ErrUnauthorized
 }
 
-func (f *Store) UpdateUserLabels(ctx context.Context, userID string, labels []string) (identity.User, error) {
-	if f.UpdateUserLabelsFunc != nil {
-		return f.UpdateUserLabelsFunc(ctx, userID, labels)
+func (f *Store) SetUserRoles(ctx context.Context, user identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+	if f.SetUserRolesFunc != nil {
+		return f.SetUserRolesFunc(ctx, user, roleSlugs, isOrgAdmin)
 	}
 	return identity.User{}, identity.ErrUnauthorized
 }

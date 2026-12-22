@@ -214,14 +214,15 @@ func TestAffiliationCancelPendingInvite(t *testing.T) {
 			return nil
 		},
 		GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
-			return identity.User{ID: userID, Labels: []string{identity.EncodeIdentityRoleLabel("viewer"), "keep-me"}}, nil
+			return identity.User{ID: userID, RoleSlugs: []string{"viewer"}}, nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
 			strippedUser = userID
-			if len(labels) != 1 || labels[0] != "keep-me" {
-				t.Fatalf("labels=%v", labels)
+			if len(roleSlugs) != 0 || isOrgAdmin {
+				t.Fatalf("roles=%v admin=%v", roleSlugs, isOrgAdmin)
 			}
-			return identity.User{ID: userID, Labels: labels}, nil
+			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 		},
 	}
 	aff := NewAffiliation(identity, NewMemoryStore(), &recordingMailer{}, time.Now, nil)
@@ -636,9 +637,10 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 	var createdName string
 	var addedSlug, addedUserID string
 	var addedAsAdmin bool
-	var updatedLabels []string
+	var updatedRoles []string
+	updatedAdmin := true
 	users := map[string]identity.User{
-		"user-1": {ID: "user-1", Email: "founder@example.com", Labels: []string{"customKeep"}},
+		"user-1": {ID: "user-1", Email: "founder@example.com"},
 	}
 	idp := &identitytest.Store{
 		GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
@@ -662,10 +664,12 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 			}
 			return identity.Membership{ID: "mem-1", UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
-			updatedLabels = append([]string(nil), labels...)
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
+			updatedRoles, updatedAdmin = append([]string(nil), roleSlugs...), isOrgAdmin
 			user := users[userID]
-			user.Labels = append([]string(nil), labels...)
+			user.RoleSlugs = append([]string(nil), roleSlugs...)
+			user.IsOrgAdmin = isOrgAdmin
 			users[userID] = user
 			return user, nil
 		},
@@ -699,8 +703,8 @@ func TestApproveOrganizationCreationRequestHappyPath(t *testing.T) {
 	if addedSlug != "new-org" || addedUserID != "user-1" || !addedAsAdmin {
 		t.Fatalf("add membership slug=%q user=%q admin=%v", addedSlug, addedUserID, addedAsAdmin)
 	}
-	if len(updatedLabels) != 2 || updatedLabels[0] != "customKeep" || updatedLabels[1] != identity.IdentityOrgAdminLabel {
-		t.Fatalf("labels=%v", updatedLabels)
+	if len(updatedRoles) != 0 || !updatedAdmin {
+		t.Fatalf("roles=%v admin=%v", updatedRoles, updatedAdmin)
 	}
 
 	msgs := mailer.Messages()
@@ -828,9 +832,11 @@ func TestApproveOrganizationCreationRequestMailFailureDoesNotFailCommand(t *test
 		AddOrganizationUserByIDAsAdminFunc: func(_ context.Context, orgSlug, userID string, _ []string, isOrgAdmin bool) (identity.Membership, error) {
 			return identity.Membership{ID: "mem-1", UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
 			user := users[userID]
-			user.Labels = append([]string(nil), labels...)
+			user.RoleSlugs = append([]string(nil), roleSlugs...)
+			user.IsOrgAdmin = isOrgAdmin
 			users[userID] = user
 			return user, nil
 		},
@@ -1163,9 +1169,10 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 	var addedSlug, addedUserID string
 	var addedRoles []string
 	var addedAsAdmin bool
-	var updatedLabels []string
+	var updatedRoles []string
+	updatedAdmin := true
 	users := map[string]identity.User{
-		"user-1": {ID: "user-1", Email: "joiner@example.com", Labels: []string{"customKeep", identity.EncodeIdentityRoleLabel("stale")}},
+		"user-1": {ID: "user-1", Email: "joiner@example.com", RoleSlugs: []string{"stale"}},
 	}
 	idp := joinRequestTestIdentity(users)
 	idp.AddOrganizationUserByIDAsAdminFunc = func(_ context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
@@ -1173,10 +1180,12 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 		addedRoles = append([]string(nil), roleSlugs...)
 		return identity.Membership{ID: "mem-1", UserID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin, Confirmed: true}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
-		updatedLabels = append([]string(nil), labels...)
+	idp.SetUserRolesFunc = func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
+		updatedRoles, updatedAdmin = append([]string(nil), roleSlugs...), isOrgAdmin
 		user := users[userID]
-		user.Labels = append([]string(nil), labels...)
+		user.RoleSlugs = append([]string(nil), roleSlugs...)
+		user.IsOrgAdmin = isOrgAdmin
 		users[userID] = user
 		return user, nil
 	}
@@ -1209,19 +1218,8 @@ func TestApproveJoinRequestHappyPath(t *testing.T) {
 	if len(addedRoles) != 2 || addedRoles[0] != "viewer" || addedRoles[1] != "editor" {
 		t.Fatalf("addedRoles=%v", addedRoles)
 	}
-	if len(updatedLabels) != 3 || updatedLabels[0] != "customKeep" {
-		t.Fatalf("labels=%v", updatedLabels)
-	}
-	if updatedLabels[1] != identity.EncodeIdentityRoleLabel("viewer") || updatedLabels[2] != identity.EncodeIdentityRoleLabel("editor") {
-		t.Fatalf("role labels=%v", updatedLabels)
-	}
-	for _, label := range updatedLabels {
-		if label == identity.IdentityOrgAdminLabel {
-			t.Fatal("must not stamp org-admin label")
-		}
-		if label == identity.EncodeIdentityRoleLabel("stale") {
-			t.Fatal("managed stale role label should be replaced")
-		}
+	if len(updatedRoles) != 2 || updatedRoles[0] != "viewer" || updatedRoles[1] != "editor" || updatedAdmin {
+		t.Fatalf("roles=%v admin=%v", updatedRoles, updatedAdmin)
 	}
 
 	msgs := mailer.Messages()
@@ -1371,9 +1369,11 @@ func TestApproveJoinRequestMailFailureDoesNotFailCommand(t *testing.T) {
 	idp.AddOrganizationUserByIDAsAdminFunc = func(_ context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
 		return identity.Membership{ID: "mem-1", UserID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
+	idp.SetUserRolesFunc = func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
 		user := users[userID]
-		user.Labels = append([]string(nil), labels...)
+		user.RoleSlugs = append([]string(nil), roleSlugs...)
+		user.IsOrgAdmin = isOrgAdmin
 		users[userID] = user
 		return user, nil
 	}
@@ -1618,7 +1618,8 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 		orgSlug       string
 		membershipID  string
 	}
-	var updatedLabels []string
+	var updatedRoles []string
+	updatedAdmin := true
 	var updatedUserID string
 	usersByID := map[string]identity.User{
 		"member-1": {
@@ -1626,7 +1627,7 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 			Email:        "member@example.com",
 			OrgSlug:      "acme",
 			MembershipID: "mem-member",
-			Labels:       []string{"custom:keep", identity.EncodeIdentityRoleLabel("viewer"), identity.IdentityOrgAdminLabel},
+			RoleSlugs:    []string{"viewer"},
 			IsOrgAdmin:   false,
 		},
 	}
@@ -1669,11 +1670,13 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 			}
 			return user, nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
 			updatedUserID = userID
-			updatedLabels = append([]string(nil), labels...)
+			updatedRoles, updatedAdmin = append([]string(nil), roleSlugs...), isOrgAdmin
 			user := usersByID[userID]
-			user.Labels = append([]string(nil), labels...)
+			user.RoleSlugs = append([]string(nil), roleSlugs...)
+			user.IsOrgAdmin = isOrgAdmin
 			usersByID[userID] = user
 			return user, nil
 		},
@@ -1693,8 +1696,8 @@ func TestAffiliationLeaveOrganizationMemberAllowed(t *testing.T) {
 	if updatedUserID != "member-1" {
 		t.Fatalf("updated user id = %q", updatedUserID)
 	}
-	if len(updatedLabels) != 1 || updatedLabels[0] != "custom:keep" {
-		t.Fatalf("updated labels = %#v, want [custom:keep]", updatedLabels)
+	if len(updatedRoles) != 0 || updatedAdmin {
+		t.Fatalf("roles = %#v admin = %v, want none", updatedRoles, updatedAdmin)
 	}
 	msgs := mailer.Messages()
 	if len(msgs) != 1 {
@@ -1718,13 +1721,14 @@ func TestAffiliationRemoveOrganizationMemberDeletesMembershipAndClearsLabels(t *
 		orgSlug       string
 		membershipID  string
 	}
-	var updatedLabels []string
+	var updatedRoles []string
+	updatedAdmin := true
 	var updatedUserID string
 	usersByID := map[string]identity.User{
 		"member-2": {
-			ID:     "member-2",
-			Email:  "member2@example.com",
-			Labels: []string{"custom:keep", identity.EncodeIdentityRoleLabel("viewer"), identity.IdentityOrgAdminLabel},
+			ID:        "member-2",
+			Email:     "member2@example.com",
+			RoleSlugs: []string{"viewer"}, IsOrgAdmin: true,
 		},
 	}
 	identity := &identitytest.Store{
@@ -1741,11 +1745,13 @@ func TestAffiliationRemoveOrganizationMemberDeletesMembershipAndClearsLabels(t *
 			}
 			return user, nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
 			updatedUserID = userID
-			updatedLabels = append([]string(nil), labels...)
+			updatedRoles, updatedAdmin = append([]string(nil), roleSlugs...), isOrgAdmin
 			user := usersByID[userID]
-			user.Labels = append([]string(nil), labels...)
+			user.RoleSlugs = append([]string(nil), roleSlugs...)
+			user.IsOrgAdmin = isOrgAdmin
 			usersByID[userID] = user
 			return user, nil
 		},
@@ -1762,8 +1768,8 @@ func TestAffiliationRemoveOrganizationMemberDeletesMembershipAndClearsLabels(t *
 	if updatedUserID != "member-2" {
 		t.Fatalf("updated user id = %q", updatedUserID)
 	}
-	if len(updatedLabels) != 1 || updatedLabels[0] != "custom:keep" {
-		t.Fatalf("updated labels = %#v, want [custom:keep]", updatedLabels)
+	if len(updatedRoles) != 0 || updatedAdmin {
+		t.Fatalf("roles = %#v admin = %v, want none", updatedRoles, updatedAdmin)
 	}
 }
 
@@ -1777,7 +1783,6 @@ func TestAffiliationLeaveOrganizationOrgAdminWithPeerAllowed(t *testing.T) {
 			Email:        "owner@example.com",
 			OrgSlug:      "acme",
 			MembershipID: "mem-admin-1",
-			Labels:       []string{identity.IdentityOrgAdminLabel, "custom:keep"},
 			IsOrgAdmin:   true,
 		},
 	}
@@ -1804,9 +1809,11 @@ func TestAffiliationLeaveOrganizationOrgAdminWithPeerAllowed(t *testing.T) {
 		GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
 			return usersByID[userID], nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, userID string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
 			user := usersByID[userID]
-			user.Labels = append([]string(nil), labels...)
+			user.RoleSlugs = append([]string(nil), roleSlugs...)
+			user.IsOrgAdmin = isOrgAdmin
 			usersByID[userID] = user
 			return user, nil
 		},
@@ -1819,8 +1826,8 @@ func TestAffiliationLeaveOrganizationOrgAdminWithPeerAllowed(t *testing.T) {
 	if deletedMembershipID != "mem-admin-1" {
 		t.Fatalf("membership id = %q", deletedMembershipID)
 	}
-	if got := usersByID["admin-1"].Labels; len(got) != 1 || got[0] != "custom:keep" {
-		t.Fatalf("labels after leave = %#v", got)
+	if got := usersByID["admin-1"]; len(got.RoleSlugs) != 0 || got.IsOrgAdmin {
+		t.Fatalf("roles after leave = %#v", got)
 	}
 	msgs := mailer.Messages()
 	if len(msgs) != 1 {
@@ -1842,7 +1849,6 @@ func TestAffiliationLeaveOrganizationSoleOrgAdminDenied(t *testing.T) {
 				OrgSlug:      "acme",
 				MembershipID: "mem-admin-1",
 				IsOrgAdmin:   true,
-				Labels:       []string{identity.IdentityOrgAdminLabel},
 			}, nil
 		},
 		ListOrganizationUsersFunc: func(_ context.Context, _ string) ([]identity.User, error) {
@@ -1855,9 +1861,9 @@ func TestAffiliationLeaveOrganizationSoleOrgAdminDenied(t *testing.T) {
 			deleteCalled = true
 			return nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, _ string, labels []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, _ identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
 			labelsCalled = true
-			return identity.User{Labels: labels}, nil
+			return identity.User{RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 		},
 	}
 	aff := NewAffiliation(idp, NewMemoryStore(), &recordingMailer{}, fixedNow, nil)
@@ -1867,7 +1873,7 @@ func TestAffiliationLeaveOrganizationSoleOrgAdminDenied(t *testing.T) {
 		t.Fatalf("LeaveOrganization error = %v, want %v", err, ErrAffiliationSoleOrgAdmin)
 	}
 	if deleteCalled || labelsCalled {
-		t.Fatalf("sole admin leave must not mutate: delete=%v labels=%v", deleteCalled, labelsCalled)
+		t.Fatalf("sole admin leave must not mutate: delete=%v roles=%v", deleteCalled, labelsCalled)
 	}
 }
 
@@ -1901,25 +1907,26 @@ func TestAffiliationLeaveOrganizationThenJoinAllowed(t *testing.T) {
 			OrgSlug:      "acme",
 			MembershipID: "mem-1",
 			IsOrgAdmin:   false,
-			Labels:       []string{identity.EncodeIdentityRoleLabel("viewer")},
+			RoleSlugs:    []string{"viewer"},
 		}, nil
 	}
 	idp.DeleteOrganizationMembershipFunc = func(_ context.Context, _, _, _ string) error {
 		left = true
 		return nil
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
-		return identity.User{ID: userID, Labels: labels}, nil
+	idp.SetUserRolesFunc = func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
+		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
 	idp.GetUserByIDFunc = func(_ context.Context, userID string) (identity.User, error) {
 		if left {
-			return identity.User{ID: userID, Email: "member@example.com", Labels: []string{"custom:keep"}}, nil
+			return identity.User{ID: userID, Email: "member@example.com"}, nil
 		}
 		return identity.User{
-			ID:      userID,
-			Email:   "member@example.com",
-			OrgSlug: "acme",
-			Labels:  []string{"custom:keep", identity.EncodeIdentityRoleLabel("viewer")},
+			ID:        userID,
+			Email:     "member@example.com",
+			OrgSlug:   "acme",
+			RoleSlugs: []string{"viewer"},
 		}, nil
 	}
 	aff := NewAffiliation(idp, store, &recordingMailer{}, fixedNow, nil)
@@ -1941,7 +1948,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 	store := NewMemoryStore()
 	mailer := &recordingMailer{}
 	users := map[string]identity.User{
-		"user-1": {ID: "user-1", Email: "joiner@example.com", Labels: []string{"customKeep"}},
+		"user-1": {ID: "user-1", Email: "joiner@example.com"},
 	}
 	idp := joinRequestTestIdentity(users)
 	var savedID primitive.ObjectID
@@ -1954,7 +1961,7 @@ func TestApproveJoinRequestCompensatesWhenIdentityFails(t *testing.T) {
 		calls = append(calls, "add")
 		return identity.Membership{}, errors.New("add membership failed")
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, _ string, _ []string) (identity.User, error) {
+	idp.SetUserRolesFunc = func(_ context.Context, _ identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
 		calls = append(calls, "labels")
 		return identity.User{}, nil
 	}
@@ -1995,7 +2002,7 @@ func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 	store := NewMemoryStore()
 	mailer := &recordingMailer{}
 	users := map[string]identity.User{
-		"user-1": {ID: "user-1", Email: "joiner@example.com", Labels: []string{"customKeep"}},
+		"user-1": {ID: "user-1", Email: "joiner@example.com"},
 	}
 	idp := joinRequestTestIdentity(users)
 	var calls []string
@@ -2004,7 +2011,7 @@ func TestApproveJoinRequestCompensatesWhenStampLabelsFails(t *testing.T) {
 		calls = append(calls, "add")
 		return identity.Membership{ID: "mem-1", UserID: userID, RoleSlugs: roleSlugs}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, _ string, _ []string) (identity.User, error) {
+	idp.SetUserRolesFunc = func(_ context.Context, _ identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
 		calls = append(calls, "labels")
 		return identity.User{}, errors.New("stamp labels failed")
 	}
@@ -2138,7 +2145,7 @@ func TestApproveOrganizationCreationRequestCompensatesWhenAddMembershipFails(t *
 			deletedSlug = orgSlug
 			return nil
 		},
-		UpdateUserLabelsFunc: func(_ context.Context, _ string, _ []string) (identity.User, error) {
+		SetUserRolesFunc: func(_ context.Context, _ identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
 			calls = append(calls, "labels")
 			return identity.User{}, nil
 		},

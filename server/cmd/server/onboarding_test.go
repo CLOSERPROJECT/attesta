@@ -433,7 +433,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	}
 	var deletedMembershipID string
 	var grantedUserID string
-	var stampedLabels []string
+	var stampedRoles []string
 	idp.DeleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
 		if orgSlug != "acme" {
 			t.Fatalf("delete orgSlug=%q", orgSlug)
@@ -446,9 +446,10 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		grantedUserID = userID
 		return identity.Membership{ID: "membership-confirmed", OrgSlug: orgSlug, UserID: userID, RoleSlugs: roleSlugs, Confirmed: true, IsOrgAdmin: isOrgAdmin}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-		stampedLabels = append([]string(nil), labels...)
-		return identity.User{ID: userID, Email: "invitee@example.com", Labels: labels, OrgSlug: "acme"}, nil
+	idp.SetUserRolesFunc = func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
+		stampedRoles = append([]string(nil), roleSlugs...)
+		return identity.User{ID: userID, Email: "invitee@example.com", RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin, OrgSlug: "acme"}, nil
 	}
 	idp.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
 		return identity.User{ID: userID, Email: "invitee@example.com"}, nil
@@ -504,8 +505,8 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	if deletedMembershipID != "membership-invite-1" || grantedUserID != "user-invitee" {
 		t.Fatalf("deleted=%q granted=%q", deletedMembershipID, grantedUserID)
 	}
-	if len(stampedLabels) == 0 || stampedLabels[0] != identity.EncodeIdentityRoleLabel("viewer") {
-		t.Fatalf("labels=%#v", stampedLabels)
+	if len(stampedRoles) == 0 || stampedRoles[0] != "viewer" {
+		t.Fatalf("roles=%#v", stampedRoles)
 	}
 
 	pendingMemberships = []identity.Membership{{
@@ -548,8 +549,9 @@ func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
 		}
 		return identity.Membership{ID: "m2", Confirmed: true}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(ctx context.Context, userID string, labels []string) (identity.User, error) {
-		return identity.User{ID: userID, Labels: labels}, nil
+	idp.SetUserRolesFunc = func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
+		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
 	idp.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
 		return identity.User{ID: userID, Email: "a@example.com"}, nil

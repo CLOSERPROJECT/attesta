@@ -3,9 +3,9 @@ package identity
 import "strings"
 
 const (
-	IdentityOrgAdminLabel          = "attestaOrgAdmin"
-	IdentityRoleLabelPrefix        = "r"
-	IdentityInviteRolePrefix       = "i"
+	orgAdminLabel                  = "attestaOrgAdmin"
+	roleLabelPrefix                = "r"
+	inviteRolePrefix               = "i"
 	identityMembershipOwnerRole    = "owner"
 	identityMembershipMemberRole   = "member"
 	identityTeamPrefsSchemaVersion = 1
@@ -34,28 +34,28 @@ func identityAccountDisplayName(email, name string) string {
 	return name
 }
 
-func EncodeIdentityRoleLabel(slug string) string {
+func encodeRoleLabel(slug string) string {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
 		return ""
 	}
-	return IdentityRoleLabelPrefix + slug
+	return roleLabelPrefix + slug
 }
 
-func DecodeIdentityRoleLabels(labels []string) []string {
+func decodeRoleLabels(labels []string) []string {
 	roleSlugs := make([]string, 0, len(labels))
 	for _, label := range labels {
 		label = strings.TrimSpace(label)
-		if !strings.HasPrefix(label, IdentityRoleLabelPrefix) {
+		if !strings.HasPrefix(label, roleLabelPrefix) {
 			continue
 		}
-		slug := strings.TrimSpace(strings.TrimPrefix(label, IdentityRoleLabelPrefix))
+		slug := strings.TrimSpace(strings.TrimPrefix(label, roleLabelPrefix))
 		if slug == "" {
 			continue
 		}
 		roleSlugs = append(roleSlugs, slug)
 	}
-	return UniqueIdentityStrings(roleSlugs)
+	return uniqueStrings(roleSlugs)
 }
 
 func encodeIdentityOrgPrefs(org Org) appwriteTeamPrefs {
@@ -81,26 +81,47 @@ func decodeIdentityOrgFromTeam(id, name string, prefs appwriteTeamPrefs) Org {
 	}
 }
 
-func EncodeInviteMembershipRoles(roleSlugs []string, isOrgAdmin bool) []string {
+func encodeInviteMembershipRoles(roleSlugs []string, isOrgAdmin bool) []string {
 	roles := []string{identityMembershipMemberRole}
 	if isOrgAdmin {
 		roles[0] = identityMembershipOwnerRole
 	}
-	for _, slug := range UniqueIdentityStrings(roleSlugs) {
+	for _, slug := range uniqueStrings(roleSlugs) {
 		if slug == "" {
 			continue
 		}
-		roles = append(roles, IdentityInviteRolePrefix+slug)
+		roles = append(roles, inviteRolePrefix+slug)
 	}
 	return roles
 }
 
-func IsManagedIdentityLabel(label string) bool {
+func foreignLabels(labels []string) []string {
+	out := make([]string, 0, len(labels))
+	for _, label := range labels {
+		if !isManagedLabel(label) {
+			out = append(out, strings.TrimSpace(label))
+		}
+	}
+	return out
+}
+
+func userLabels(foreign, roleSlugs []string, isOrgAdmin bool) []string {
+	labels := append([]string(nil), foreign...)
+	for _, roleSlug := range roleSlugs {
+		labels = append(labels, encodeRoleLabel(roleSlug))
+	}
+	if isOrgAdmin {
+		labels = append(labels, orgAdminLabel)
+	}
+	return uniqueStrings(labels)
+}
+
+func isManagedLabel(label string) bool {
 	label = strings.TrimSpace(label)
-	if strings.EqualFold(label, IdentityOrgAdminLabel) {
+	if strings.EqualFold(label, orgAdminLabel) {
 		return true
 	}
-	return strings.HasPrefix(label, IdentityRoleLabelPrefix)
+	return strings.HasPrefix(label, roleLabelPrefix)
 }
 
 func decodeInviteMembershipRoles(roles []string) identityInviteRoles {
@@ -114,18 +135,18 @@ func decodeInviteMembershipRoles(roles []string) identityInviteRoles {
 			decoded.IsOrgAdmin = true
 			decoded.MembershipRoles = []string{identityMembershipOwnerRole}
 		case strings.EqualFold(role, identityMembershipMemberRole):
-		case strings.HasPrefix(role, IdentityInviteRolePrefix):
-			slug := strings.TrimSpace(strings.TrimPrefix(role, IdentityInviteRolePrefix))
+		case strings.HasPrefix(role, inviteRolePrefix):
+			slug := strings.TrimSpace(strings.TrimPrefix(role, inviteRolePrefix))
 			if slug != "" {
 				decoded.BusinessRoles = append(decoded.BusinessRoles, slug)
 			}
 		}
 	}
-	decoded.BusinessRoles = UniqueIdentityStrings(decoded.BusinessRoles)
+	decoded.BusinessRoles = uniqueStrings(decoded.BusinessRoles)
 	return decoded
 }
 
-func UniqueIdentityStrings(values []string) []string {
+func uniqueStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
 	for _, value := range values {

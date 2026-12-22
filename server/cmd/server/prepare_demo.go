@@ -40,15 +40,13 @@ type PrepareDeps struct {
 	HTTPClient *http.Client
 
 	// Nil → return after bootstrap (env file may still be written for Server restart).
-	Seed func(ctx context.Context, creds identity.AppwriteRuntimeCredentials) error
-
-	BootstrapDeps identity.BootstrapAppwriteDeps
+	Seed func(ctx context.Context, creds identity.Config) error
 }
 
 // Unexported wait/bootstrap doubles for same-package tests; Seed stays on PrepareDeps.
 type prepareHooks struct {
 	Wait      func(ctx context.Context, healthURL string, timeoutSec int) error
-	Bootstrap func(ctx context.Context, deps identity.BootstrapAppwriteDeps) (identity.BootstrapResult, error)
+	Bootstrap func(ctx context.Context, keysFile string) (identity.Config, error)
 }
 
 func defaultPrepareHooks(client *http.Client) prepareHooks {
@@ -57,9 +55,9 @@ func defaultPrepareHooks(client *http.Client) prepareHooks {
 	}
 	return prepareHooks{
 		Wait: func(ctx context.Context, healthURL string, timeoutSec int) error {
-			return identity.WaitAppwriteReady(ctx, client, healthURL, timeoutSec)
+			return identity.WaitReady(ctx, client, healthURL, timeoutSec)
 		},
-		Bootstrap: identity.BootstrapAppwriteProject,
+		Bootstrap: identity.Bootstrap,
 	}
 }
 
@@ -98,13 +96,13 @@ func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks)
 
 	bootstrapFn := hooks.Bootstrap
 	if bootstrapFn == nil {
-		bootstrapFn = identity.BootstrapAppwriteProject
+		bootstrapFn = identity.Bootstrap
 	}
-	bootstrapDeps := mergeBootstrapDeps(deps.BootstrapDeps, deps.EnvFilePath)
-	result, bootstrapErr := bootstrapFn(ctx, bootstrapDeps)
+	fromBootstrap, bootstrapErr := bootstrapFn(ctx, deps.EnvFilePath)
+	// Prepare's own endpoint wins over the one bootstrap read.
+	fromBootstrap.Endpoint = deps.Endpoint
 
-	fromBootstrap := runtimeCredsFromBootstrap(deps.Endpoint, result)
-	ambient := ambientAppwriteRuntimeCredentials()
+	ambient := identity.ConfigFromEnv()
 	creds, usedAmbient, err := prepareCredentialsAfterBootstrap(soft, bootstrapErr, fromBootstrap, ambient)
 	if err != nil {
 		return err
@@ -118,7 +116,7 @@ func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks)
 		return err
 	}
 	if skip {
-		missing := missingAppwriteCredentials(creds)
+		missing := creds.Missing()
 		log.Printf("skipping attesta seed: prepare: missing %s (or run mise run seed later)", strings.Join(missing, ", "))
 		return nil
 	}
@@ -172,13 +170,10 @@ func normalizePrepareDeps(deps PrepareDeps) PrepareDeps {
 	deps.HealthURL = strings.TrimSpace(deps.HealthURL)
 	deps.EnvFilePath = strings.TrimSpace(deps.EnvFilePath)
 	if deps.Endpoint == "" {
-		deps.Endpoint = strings.TrimRight(strings.TrimSpace(envOr("APPWRITE_ENDPOINT", "http://appwrite/v1")), "/")
+		deps.Endpoint = strings.TrimRight(strings.TrimSpace(identity.ConfigFromEnv().EndpointOrDefault()), "/")
 	}
 	if deps.HealthURL == "" {
 		deps.HealthURL = deps.Endpoint + "/health"
-	}
-	if deps.EnvFilePath == "" {
-		deps.EnvFilePath = identity.ResolveAppwriteRuntimeEnvFile()
 	}
 	return deps
 }
@@ -198,65 +193,16 @@ func prepareReadyTimeout(deps PrepareDeps) int {
 	return n
 }
 
-func mergeBootstrapDeps(deps identity.BootstrapAppwriteDeps, envFilePath string) identity.BootstrapAppwriteDeps {
-	fromEnv := identity.BootstrapAppwriteDepsFromEnv()
-	if strings.TrimSpace(deps.Endpoint) == "" {
-		deps.Endpoint = fromEnv.Endpoint
-	}
-	if strings.TrimSpace(deps.ProjectID) == "" {
-		deps.ProjectID = fromEnv.ProjectID
-	}
-	if strings.TrimSpace(deps.APIKey) == "" {
-		deps.APIKey = fromEnv.APIKey
-	}
-	if strings.TrimSpace(deps.ConsoleEmail) == "" {
-		deps.ConsoleEmail = fromEnv.ConsoleEmail
-	}
-	if strings.TrimSpace(deps.ConsolePassword) == "" {
-		deps.ConsolePassword = fromEnv.ConsolePassword
-	}
-	if strings.TrimSpace(deps.OrgAssetsBucket) == "" {
-		deps.OrgAssetsBucket = fromEnv.OrgAssetsBucket
-	}
-	if strings.TrimSpace(deps.ConsoleTeamID) == "" {
-		deps.ConsoleTeamID = fromEnv.ConsoleTeamID
-	}
-	if strings.TrimSpace(deps.EnvFilePath) == "" {
-		deps.EnvFilePath = envFilePath
-	}
-	if strings.TrimSpace(deps.EnvFilePath) == "" {
-		deps.EnvFilePath = fromEnv.EnvFilePath
-	}
-	return deps
-}
-
-// Endpoint comes from prepare; bootstrap does not return it.
-func runtimeCredsFromBootstrap(endpoint string, result identity.BootstrapResult) identity.AppwriteRuntimeCredentials {
-	return identity.AppwriteRuntimeCredentials{
-		Endpoint:  endpoint,
-		ProjectID: result.ProjectID,
-		APIKey:    result.APIKey,
-	}
-}
-
-func ambientAppwriteRuntimeCredentials() identity.AppwriteRuntimeCredentials {
-	return identity.AppwriteRuntimeCredentials{
-		Endpoint:  os.Getenv("APPWRITE_ENDPOINT"),
-		ProjectID: os.Getenv("APPWRITE_PROJECT_ID"),
-		APIKey:    os.Getenv("APPWRITE_API_KEY"),
-	}
-}
-
 // Soft policy falls back to ambient on bootstrap error; hard returns the error.
 // usedAmbient is true when soft fallback was taken (caller may log).
 func prepareCredentialsAfterBootstrap(
 	soft bool,
 	bootstrapErr error,
-	fromBootstrap, ambient identity.AppwriteRuntimeCredentials,
-) (creds identity.AppwriteRuntimeCredentials, usedAmbient bool, err error) {
+	fromBootstrap, ambient identity.Config,
+) (creds identity.Config, usedAmbient bool, err error) {
 	if bootstrapErr != nil {
 		if !soft {
-			return identity.AppwriteRuntimeCredentials{}, false, fmt.Errorf("prepare: bootstrap: %w", bootstrapErr)
+			return identity.Config{}, false, fmt.Errorf("prepare: bootstrap: %w", bootstrapErr)
 		}
 		return ambient, true, nil
 	}
@@ -264,8 +210,8 @@ func prepareCredentialsAfterBootstrap(
 }
 
 // Soft + missing → skip seed (no error). Hard + missing → error.
-func prepareSeedCredentialGate(soft bool, creds identity.AppwriteRuntimeCredentials) (skip bool, err error) {
-	missing := missingAppwriteCredentials(creds)
+func prepareSeedCredentialGate(soft bool, creds identity.Config) (skip bool, err error) {
+	missing := creds.Missing()
 	if len(missing) == 0 {
 		return false, nil
 	}
@@ -274,18 +220,4 @@ func prepareSeedCredentialGate(soft bool, creds identity.AppwriteRuntimeCredenti
 		return true, nil
 	}
 	return false, fmt.Errorf("%s", msg)
-}
-
-func missingAppwriteCredentials(creds identity.AppwriteRuntimeCredentials) []string {
-	var missing []string
-	if strings.TrimSpace(creds.Endpoint) == "" {
-		missing = append(missing, "APPWRITE_ENDPOINT")
-	}
-	if strings.TrimSpace(creds.ProjectID) == "" {
-		missing = append(missing, "APPWRITE_PROJECT_ID")
-	}
-	if strings.TrimSpace(creds.APIKey) == "" {
-		missing = append(missing, "APPWRITE_API_KEY")
-	}
-	return missing
 }

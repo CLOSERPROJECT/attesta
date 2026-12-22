@@ -28,7 +28,6 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 					ID:         "user-1",
 					Email:      "owner@example.com",
 					OrgSlug:    "acme",
-					Labels:     []string{identity.IdentityOrgAdminLabel},
 					IsOrgAdmin: true,
 					Status:     "active",
 				}, nil
@@ -44,7 +43,7 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 			},
 			ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
 				return []identity.User{
-					{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", Labels: []string{identity.IdentityOrgAdminLabel}, IsOrgAdmin: true, Status: "active"},
+					{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
 				}, nil
 			},
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {

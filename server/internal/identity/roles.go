@@ -7,7 +7,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
-func DefaultRolePaletteFromInput(raw string) string {
+func DefaultPalette(raw string) string {
 	normalized := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(raw)), " "))
 	if normalized == "" || len(palette.Keys) == 0 {
 		return "red"
@@ -24,10 +24,12 @@ func rolePaletteKeyFromStyle(color, fallbackName string) string {
 			return key
 		}
 	}
-	return DefaultRolePaletteFromInput(fallbackName)
+	return DefaultPalette(fallbackName)
 }
 
-func ResolveRolePalette(role Role) string {
+// PaletteKey is the colour a role is shown in. Roles stored before palettes
+// hold only a CSS colour.
+func (role Role) PaletteKey() string {
 	if key := canonifySlug(role.Palette); key != "" {
 		if palette.Valid(key) || key == palette.Fallback {
 			return key

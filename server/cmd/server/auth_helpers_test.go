@@ -40,7 +40,7 @@ func TestAccountUserFromIdentity(t *testing.T) {
 		ID:            "user-1",
 		Email:         "legacy@example.com",
 		OrgSlug:       "acme",
-		Labels:        []string{identity.EncodeIdentityRoleLabel("qa-reviewer")},
+		RoleSlugs:     []string{"qa-reviewer"},
 		IsOrgAdmin:    false,
 		Status:        "pending",
 		EmailVerified: true,
@@ -77,7 +77,7 @@ func TestReadSessionAndCurrentUserIdentityOnly(t *testing.T) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
 			},
 			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "user@example.com", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("qa-reviewer")}, Status: "active"}, nil
+				return identity.User{ID: "user-1", Email: "user@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}, nil
 			},
 		},
 		now: func() time.Time { return now },

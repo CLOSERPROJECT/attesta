@@ -118,7 +118,7 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 			t.Fatalf("user %s: %v", email, err)
 		}
 		if user.IsOrgAdmin != wantAdmin {
-			t.Fatalf("%s IsOrgAdmin = %v, want %v (labels=%v)", email, user.IsOrgAdmin, wantAdmin, user.Labels)
+			t.Fatalf("%s IsOrgAdmin = %v, want %v (roles=%v)", email, user.IsOrgAdmin, wantAdmin, user.RoleSlugs)
 		}
 	}
 	for _, m := range feragameMemberships {
@@ -158,7 +158,7 @@ func TestSeedDemoIdentityMemberWithoutOrgAdmin(t *testing.T) {
 		t.Fatalf("GetUserByEmail: %v", err)
 	}
 	if user.IsOrgAdmin {
-		t.Fatalf("operator must not be org-admin, labels=%v", user.Labels)
+		t.Fatalf("operator must not be org-admin, roles=%v", user.RoleSlugs)
 	}
 	memberships, err := idp.ListOrganizationMemberships(ctx, demoFeragameOrgSlug)
 	if err != nil {
@@ -898,29 +898,25 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	}
 }
 
-func TestAppwriteIdentityFromEnvRequiresEnv(t *testing.T) {
+func TestSeedIdentityStoreRequiresEnv(t *testing.T) {
 	t.Setenv("APPWRITE_ENDPOINT", "")
 	t.Setenv("APPWRITE_PROJECT_ID", "")
 	t.Setenv("APPWRITE_API_KEY", "")
-	if _, err := identity.AppwriteIdentityFromEnv(identity.AppwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
+	if _, err := seedIdentityStore(nil); err == nil {
 		t.Fatal("expected missing env error")
 	}
 }
 
-func TestAppwriteIdentityFromCredentialsRequiresAll(t *testing.T) {
+func TestSeedIdentityStoreRequiresAllOfGivenCredentials(t *testing.T) {
 	t.Parallel()
-	if _, err := identity.AppwriteIdentityFromCredentials(identity.AppwriteRuntimeCredentials{}, identity.AppwriteIdentityFromEnvOptions{RequireAll: true}); err == nil {
+	if _, err := seedIdentityStore(&identity.Config{}); err == nil {
 		t.Fatal("expected missing credentials error")
 	}
-	identity, err := identity.AppwriteIdentityFromCredentials(identity.AppwriteRuntimeCredentials{
-		Endpoint:  "http://appwrite/v1",
-		ProjectID: "attesta",
-		APIKey:    "key",
-	}, identity.AppwriteIdentityFromEnvOptions{RequireAll: true})
+	store, err := seedIdentityStore(&identity.Config{Endpoint: "http://appwrite/v1", ProjectID: "attesta", APIKey: "key"})
 	if err != nil {
-		t.Fatalf("appwriteIdentityFromCredentials: %v", err)
+		t.Fatalf("seedIdentityStore: %v", err)
 	}
-	if identity == nil {
+	if store == nil {
 		t.Fatal("expected identity")
 	}
 }
@@ -1269,8 +1265,8 @@ func (s *seedFakeIdentity) CreateOrganizationAsAdmin(ctx context.Context, name s
 		return s.createOrgFn(ctx, name)
 	}
 	slug := canonifySlug(name)
-	id := identity.AppwriteTeamIDFromSlug(slug)
-	org := identity.Org{ID: id, Slug: slug, Name: strings.TrimSpace(name), Roles: []identity.Role{identity.DefaultOperatorCatalogRole()}}
+	id := slug
+	org := identity.Org{ID: id, Slug: slug, Name: strings.TrimSpace(name), Roles: []identity.Role{{Slug: "operator", Name: "Operator", Palette: identity.DefaultPalette("Operator")}}}
 	s.orgs[slug] = org
 	return org, nil
 }
@@ -1372,13 +1368,13 @@ func (s *seedFakeIdentity) ListOrganizationMemberships(ctx context.Context, orgS
 	return append([]identity.Membership(nil), s.memberships[orgSlug]...), nil
 }
 
-func (s *seedFakeIdentity) UpdateUserLabels(_ context.Context, userID string, labels []string) (identity.User, error) {
-	user, ok := s.usersByID[userID]
+func (s *seedFakeIdentity) SetUserRoles(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+	user, ok := s.usersByID[target.ID]
 	if !ok {
 		return identity.User{}, identity.ErrNotFound
 	}
-	user.Labels = append([]string(nil), labels...)
-	user.IsOrgAdmin = identity.HasIdentityLabel(labels, identity.IdentityOrgAdminLabel)
+	user.RoleSlugs = append([]string(nil), roleSlugs...)
+	user.IsOrgAdmin = isOrgAdmin
 	s.putUser(user)
 	return user, nil
 }

@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/appwrite/sdk-for-go/models"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
@@ -17,16 +15,8 @@ import (
 // Feedback loop for: invitee with only an unconfirmed Appwrite membership
 // visits /my and must be sent to onboarding (not treated as affiliated).
 func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
-	pendingIdentity := identity.ToIdentityUser(
-		&models.User{Id: "user-pending", Email: "pending@example.com", Status: true},
-		[]models.Membership{{
-			Id:       "membership-pending",
-			TeamId:   "acme-team",
-			TeamName: "Acme Org",
-			Confirm:  false,
-			Roles:    []string{"owner", "imember"},
-		}},
-	)
+	// How the identity client reads an unconfirmed membership is tested there.
+	pendingIdentity := identity.User{ID: "user-pending", Email: "pending@example.com", Status: "active"}
 
 	server := &Server{
 		store: NewMemoryStore(),

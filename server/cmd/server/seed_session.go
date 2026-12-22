@@ -115,26 +115,20 @@ func withSeedSession(
 // non-nil → prepare→seed by value (skip file apply; main is the Server restart adapter).
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
 // still opens for org stores.
-func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *identity.AppwriteRuntimeCredentials) error {
+func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *identity.Config) error {
 	staging, err := seedStagingFromArgs(args, target, replace, time.Now())
 	if err != nil {
 		return err
 	}
 	needIdentity := !seedTargetFeragame(target) || seedTargetFeragameNeedsIdentity(target)
 	if needIdentity && creds == nil {
-		if err := identity.ApplyAppwriteRuntimeEnvFile(identity.ResolveAppwriteRuntimeEnvFile()); err != nil {
+		if err := identity.LoadKeys(); err != nil {
 			return err
 		}
 	}
 	var openIdentity func() (identity.Store, error)
 	if needIdentity {
-		openIdentity = func() (identity.Store, error) {
-			opts := identity.AppwriteIdentityFromEnvOptions{RequireAll: true}
-			if creds == nil {
-				return identity.AppwriteIdentityFromEnv(opts)
-			}
-			return identity.AppwriteIdentityFromCredentials(*creds, opts)
-		}
+		openIdentity = func() (identity.Store, error) { return seedIdentityStore(creds) }
 	}
 	return withSeedSession(ctx, args, workflowConfigDir(), openMongoTaxonomyStore, openIdentity, func(sess seedSession) error {
 		deps := SeedDeps{
@@ -196,6 +190,19 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 		}
 		return nil
 	})
+}
+
+// Seeding writes to Appwrite, so unlike the server it takes no default for any
+// of the three.
+func seedIdentityStore(creds *identity.Config) (identity.Store, error) {
+	cfg := identity.ConfigFromEnv()
+	if creds != nil {
+		cfg = *creds
+	}
+	if len(cfg.Missing()) > 0 {
+		return nil, fmt.Errorf("APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, and APPWRITE_API_KEY are required")
+	}
+	return identity.New(cfg, nil), nil
 }
 
 func openMongoStore(ctx context.Context) (Store, string, func(), error) {

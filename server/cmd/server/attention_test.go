@@ -386,7 +386,7 @@ func TestAttentionHasAttentionPropagatesQueueErrors(t *testing.T) {
 	t.Run("your-turn streams", func(t *testing.T) {
 		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)
 		has, err := NewAttention(aff).WithYourTurnStreams(&stubYourTurnStreams{err: wantErr}).HasAttention(
-			ctx, identity.User{ID: "member-1", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("dep1")}},
+			ctx, identity.User{ID: "member-1", OrgSlug: "acme", RoleSlugs: []string{"dep1"}},
 		)
 		if !errors.Is(err, wantErr) || has {
 			t.Fatalf("err=%v has=%v", err, has)
@@ -425,7 +425,7 @@ func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 	}
 	attention := NewAttention(aff).WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{item}})
 
-	member := identity.User{ID: "member-1", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("dep1")}}
+	member := identity.User{ID: "member-1", OrgSlug: "acme", RoleSlugs: []string{"dep1"}}
 	items, err := attention.PendingStreamActions(ctx, member)
 	if err != nil {
 		t.Fatalf("PendingStreamActions: %v", err)
@@ -471,7 +471,7 @@ func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
 
 	attention = NewAttention(NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)).
 		WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{{Href: "/x"}}})
-	has, err = attention.HasAttention(ctx, identity.User{ID: "member-1", OrgSlug: "acme", Labels: []string{identity.EncodeIdentityRoleLabel("dep1")}})
+	has, err = attention.HasAttention(ctx, identity.User{ID: "member-1", OrgSlug: "acme", RoleSlugs: []string{"dep1"}})
 	if err != nil || !has {
 		t.Fatalf("stream-only Attention: has=%v err=%v", has, err)
 	}
@@ -487,7 +487,7 @@ func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
 	t.Run("platform admin", func(t *testing.T) {
 		items, err := attention.PendingStreamActions(ctx, identity.User{
 			ID: "pa-1", Email: "admin@example.com", IsPlatformAdmin: true, OrgSlug: "acme",
-			Labels: []string{identity.EncodeIdentityRoleLabel("dep1")},
+			RoleSlugs: []string{"dep1"},
 		})
 		if err != nil || len(items) != 0 {
 			t.Fatalf("PA must not get stream Attention: items=%+v err=%v", items, err)
@@ -499,7 +499,7 @@ func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
 	})
 
 	t.Run("unaffiliated", func(t *testing.T) {
-		items, err := attention.PendingStreamActions(ctx, identity.User{ID: "orphan-1", Labels: []string{identity.EncodeIdentityRoleLabel("dep1")}})
+		items, err := attention.PendingStreamActions(ctx, identity.User{ID: "orphan-1", RoleSlugs: []string{"dep1"}})
 		if err != nil || len(items) != 0 {
 			t.Fatalf("unaffiliated must not get stream Attention: items=%+v err=%v", items, err)
 		}

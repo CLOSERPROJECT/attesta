@@ -804,20 +804,7 @@ func (a *Affiliation) stampManagedMembershipLabels(ctx context.Context, userID s
 	if err != nil {
 		return err
 	}
-	labels := make([]string, 0, len(user.Labels)+len(roleSlugs)+1)
-	for _, label := range user.Labels {
-		if identity.IsManagedIdentityLabel(label) {
-			continue
-		}
-		labels = append(labels, strings.TrimSpace(label))
-	}
-	for _, roleSlug := range roleSlugs {
-		labels = append(labels, identity.EncodeIdentityRoleLabel(roleSlug))
-	}
-	if isOrgAdmin {
-		labels = append(labels, identity.IdentityOrgAdminLabel)
-	}
-	_, err = a.identity.UpdateUserLabels(ctx, userID, identity.UniqueIdentityStrings(labels))
+	_, err = a.identity.SetUserRoles(ctx, user, roleSlugs, isOrgAdmin)
 	return err
 }
 
@@ -835,14 +822,7 @@ func (a *Affiliation) stripManagedIdentityLabels(ctx context.Context, userID str
 		}
 		return getErr
 	}
-	labels := make([]string, 0, len(targetUser.Labels))
-	for _, label := range targetUser.Labels {
-		if identity.IsManagedIdentityLabel(label) {
-			continue
-		}
-		labels = append(labels, strings.TrimSpace(label))
-	}
-	_, err := a.identity.UpdateUserLabels(ctx, userID, labels)
+	_, err := a.identity.SetUserRoles(ctx, targetUser, nil, false)
 	return err
 }
 

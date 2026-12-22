@@ -9,7 +9,6 @@ import (
 var ErrNotFound = errors.New("identity not found")
 var ErrUnauthorized = errors.New("identity unauthorized")
 
-// IdentityStore isolates auth and organization data from the Mongo workflow store.
 type Store interface {
 	CreateAccount(ctx context.Context, email, password, name string) (User, error)
 	CreateOrganization(ctx context.Context, sessionSecret, name string) (Org, error)
@@ -46,7 +45,10 @@ type Store interface {
 	DeleteOrganizationAsAdmin(ctx context.Context, orgSlug string) error
 	UpdateOrganizationMembership(ctx context.Context, sessionSecret, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (Membership, error)
 	UpdateOrganizationMembershipAsAdmin(ctx context.Context, orgSlug, membershipID string, roleSlugs []string, isOrgAdmin bool) (Membership, error)
-	UpdateUserLabels(ctx context.Context, userID string, labels []string) (User, error)
+	// SetUserRoles replaces the roles held by user.ID. A user that was read from
+	// the Store keeps what Appwrite holds on it besides roles; a User built with
+	// only an ID keeps nothing.
+	SetUserRoles(ctx context.Context, user User, roleSlugs []string, isOrgAdmin bool) (User, error)
 	DeleteOrganizationMembership(ctx context.Context, sessionSecret, orgSlug, membershipID string) error
 	DeleteOrganizationMembershipAsAdmin(ctx context.Context, orgSlug, membershipID string) error
 	InviteOrganizationUserAsAdmin(ctx context.Context, orgSlug, email, redirectURL string, roleSlugs []string, isOrgAdmin bool) (Membership, error)
@@ -56,18 +58,20 @@ type Store interface {
 }
 
 type User struct {
-	ID              string
-	Email           string
-	OrgSlug         string
-	OrgName         string
-	Labels          []string
-	IsOrgAdmin      bool
+	ID         string
+	Email      string
+	OrgSlug    string
+	OrgName    string
+	RoleSlugs  []string
+	IsOrgAdmin bool
+	// Never set by the Store: it is for callers that describe the Platform Admin.
 	IsPlatformAdmin bool
 	MembershipID    string
-	MembershipRoles []string
 	Status          string
 	PasswordSet     bool
 	EmailVerified   bool
+	// Kept so that SetUserRoles can write back what is not a role.
+	otherLabels []string
 }
 
 type Org struct {
@@ -111,15 +115,14 @@ type File struct {
 }
 
 type Membership struct {
-	ID              string
-	TeamID          string
-	OrgSlug         string
-	OrgName         string
-	UserID          string
-	Email           string
-	MembershipRoles []string
-	RoleSlugs       []string
-	IsOrgAdmin      bool
-	Confirmed       bool
-	InvitedAt       time.Time
+	ID         string
+	TeamID     string
+	OrgSlug    string
+	OrgName    string
+	UserID     string
+	Email      string
+	RoleSlugs  []string
+	IsOrgAdmin bool
+	Confirmed  bool
+	InvitedAt  time.Time
 }

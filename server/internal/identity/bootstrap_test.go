@@ -38,7 +38,7 @@ func TestBootstrapAppwriteProjectNoopWhenAdminProbeSucceeds(t *testing.T) {
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "attesta-appwrite.env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		APIKey:          "working-key",
@@ -47,7 +47,7 @@ func TestBootstrapAppwriteProjectNoopWhenAdminProbeSucceeds(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if !result.Skipped {
 		t.Fatalf("result = %#v, want Skipped", result)
@@ -157,7 +157,7 @@ func TestBootstrapAppwriteProjectCreatesProjectKeyAndBucketWhenProbeFails(t *tes
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "attesta-appwrite.env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		APIKey:          "stale-coolify-key",
@@ -169,7 +169,7 @@ func TestBootstrapAppwriteProjectCreatesProjectKeyAndBucketWhenProbeFails(t *tes
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if result.Skipped || !result.Created {
 		t.Fatalf("result = %#v, want Created", result)
@@ -226,7 +226,7 @@ func TestBootstrapAppwriteProjectLoginFirstSkipsSignup(t *testing.T) {
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -237,7 +237,7 @@ func TestBootstrapAppwriteProjectLoginFirstSkipsSignup(t *testing.T) {
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if accountCreates != 0 {
 		t.Fatalf("signup called %d times; want 0 when login succeeds", accountCreates)
@@ -282,7 +282,7 @@ func TestBootstrapAppwriteProjectLogin401Signup501ThenLoginSucceeds(t *testing.T
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -293,7 +293,7 @@ func TestBootstrapAppwriteProjectLogin401Signup501ThenLoginSucceeds(t *testing.T
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if accountCreates != 1 || signupStatus != http.StatusNotImplemented {
 		t.Fatalf("accountCreates=%d signupStatus=%d", accountCreates, signupStatus)
@@ -336,7 +336,7 @@ func TestBootstrapAppwriteProjectFallsBackToLegacyDefaultConsoleEmail(t *testing
 	})
 	defer srv.Close()
 
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    defaultAppwriteConsoleEmail,
@@ -347,7 +347,7 @@ func TestBootstrapAppwriteProjectFallsBackToLegacyDefaultConsoleEmail(t *testing
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	want := []string{defaultAppwriteConsoleEmail, defaultAppwriteConsoleEmail, legacyAppwriteConsoleEmail}
 	if strings.Join(loginEmails, ",") != strings.Join(want, ",") {
@@ -396,7 +396,7 @@ func testBootstrapIgnoresConsoleSignupStatus(t *testing.T, signupStatus int, sig
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -407,7 +407,7 @@ func testBootstrapIgnoresConsoleSignupStatus(t *testing.T, signupStatus int, sig
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if result.APIKey != "new-key" || !result.Created {
 		t.Fatalf("result = %#v", result)
@@ -439,7 +439,7 @@ func TestBootstrapAppwriteProjectReusesExistingBootstrapKeySecret(t *testing.T) 
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -450,7 +450,7 @@ func TestBootstrapAppwriteProjectReusesExistingBootstrapKeySecret(t *testing.T) 
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if keyCreates != 0 || keyDeletes != 0 {
 		t.Fatalf("keyCreates=%d keyDeletes=%d; want reuse without create/delete", keyCreates, keyDeletes)
@@ -495,7 +495,7 @@ func TestBootstrapAppwriteProjectRotatesBootstrapKeyWhenSecretMissing(t *testing
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -506,7 +506,7 @@ func TestBootstrapAppwriteProjectRotatesBootstrapKeyWhenSecretMissing(t *testing
 		HTTPClient:      srv.Client(),
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if keyDeletes != 1 || keyCreates != 1 {
 		t.Fatalf("keyDeletes=%d keyCreates=%d; want delete+create once", keyDeletes, keyCreates)
@@ -571,7 +571,7 @@ func TestBootstrapAppwriteProjectRetries429OnLoginAndKey(t *testing.T) {
 	defer srv.Close()
 
 	envPath := filepath.Join(t.TempDir(), "env")
-	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	result, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		ConsoleEmail:    "admin@appwrite.example.com",
@@ -588,7 +588,7 @@ func TestBootstrapAppwriteProjectRetries429OnLoginAndKey(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("BootstrapAppwriteProject: %v", err)
+		t.Fatalf("bootstrap: %v", err)
 	}
 	if loginAttempts != 2 || keyListAttempts != 2 || keyCreateAttempts != 2 {
 		t.Fatalf("login=%d keyList=%d keyCreate=%d; want 2 each (429 then success)", loginAttempts, keyListAttempts, keyCreateAttempts)
@@ -608,7 +608,7 @@ func TestBootstrapAppwriteProjectRetries429OnLoginAndKey(t *testing.T) {
 }
 
 func TestBootstrapAppwriteProjectRequiresProjectID(t *testing.T) {
-	_, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+	_, err := bootstrap(t.Context(), bootstrapOptions{
 		Endpoint: "http://example.invalid/v1",
 	})
 	if err == nil || !strings.Contains(err.Error(), "APPWRITE_PROJECT_ID") {
@@ -626,7 +626,7 @@ func TestBootstrapDepsFromEnvDefaults(t *testing.T) {
 	t.Setenv("APPWRITE_CONSOLE_PASSWORD", "")
 	t.Setenv("APPWRITE_ORG_ASSETS_BUCKET", "")
 
-	deps := BootstrapAppwriteDepsFromEnv()
+	deps := bootstrapOptionsFromEnv()
 	if deps.ConsoleEmail != defaultAppwriteConsoleEmail {
 		t.Fatalf("email = %q", deps.ConsoleEmail)
 	}

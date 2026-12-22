@@ -48,10 +48,11 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		return nil
 	}
 	idp.GetUserByIDFunc = func(_ context.Context, userID string) (identity.User, error) {
-		return identity.User{ID: userID, Email: "member@example.com", Labels: []string{identity.EncodeIdentityRoleLabel("viewer")}}, nil
+		return identity.User{ID: userID, Email: "member@example.com", RoleSlugs: []string{"viewer"}}, nil
 	}
-	idp.UpdateUserLabelsFunc = func(_ context.Context, userID string, labels []string) (identity.User, error) {
-		return identity.User{ID: userID, Labels: labels}, nil
+	idp.SetUserRolesFunc = func(_ context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+		userID := target.ID
+		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
 
 	server := &Server{

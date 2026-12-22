@@ -22,7 +22,7 @@ const (
 func CountOrgAdmins(users []identity.User) int {
 	n := 0
 	for _, user := range users {
-		if isPlatformAdminIdentityUser(user) {
+		if identity.IsPlatformAdmin(user.Email) {
 			continue
 		}
 		if user.IsOrgAdmin {
