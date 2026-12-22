@@ -47,7 +47,7 @@ export class FormUploads {
 	readonly #deps: FormUploadsDeps;
 	readonly #fields = new SvelteSet<FieldUploads>();
 	#parked: readonly ParkedUpload[];
-	#closed = false;
+	#leaving: ParkedUpload[] = [];
 
 	constructor(deps: FormUploadsDeps) {
 		this.#deps = deps;
@@ -62,10 +62,11 @@ export class FormUploads {
 		const mine = this.#parked.filter((upload) => upload.path === path);
 		this.#parked = this.#parked.filter((upload) => upload.path !== path);
 		const field = new FieldUploads({ ...this.#deps, ...deps }, path, mine, () => {
-			// The fields of a closed form leave after it: their uploads are parked already.
-			if (this.#closed) return;
-			field.stopAll();
+			// A form and its fields go in one stroke, fields first, while a removed list row
+			// goes alone: only what is still here right after was left by a closing form.
+			this.#leaving.push(...field.park());
 			this.#fields.delete(field);
+			queueMicrotask(() => (this.#leaving = []));
 		});
 		this.#fields.add(field);
 		return field;
@@ -73,8 +74,11 @@ export class FormUploads {
 
 	/** The form goes away: stops what runs and returns everything that did not arrive. */
 	close(): ParkedUpload[] {
-		this.#closed = true;
-		return [...this.#parked, ...[...this.#fields].flatMap((field) => field.park())];
+		return [
+			...this.#parked,
+			...this.#leaving,
+			...[...this.#fields].flatMap((field) => field.park())
+		];
 	}
 
 	/** The person starts over: stops and forgets everything. */

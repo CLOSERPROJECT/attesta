@@ -148,12 +148,13 @@ describe('uploads of a form', () => {
 		expect(value).toEqual([stored('b')]);
 	});
 
-	test('removing the list row of a field cancels its uploads only', () => {
+	test('removing the list row of a field cancels its uploads only', async () => {
 		const { uploads, open, field, sent } = form();
 		const other = open('["panels",1,"photo"]');
 		field.choose([picked('a.jpg')]);
 		other.choose([picked('b.jpg')]);
 		other.leave();
+		await settled();
 		expect(sent.map((s) => s.options.signal.aborted)).toEqual([false, true]);
 		expect(uploads.running).toBe(true);
 		expect(uploads.close().map((p) => p.file.name)).toEqual(['a.jpg']);
@@ -165,8 +166,8 @@ describe('closing a form', () => {
 		const first = form();
 		first.field.choose([picked('a.jpg'), picked('big.jpg', '123456')]);
 		first.field.path = '["panels",0,"photo"]';
-		const parked = first.uploads.close();
 		first.field.leave();
+		const parked = first.uploads.close();
 		expect(first.sent[0].options.signal.aborted).toBe(true);
 		first.sent[0].done(stored('late'));
 		await settled();
