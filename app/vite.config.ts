@@ -75,6 +75,8 @@ export default defineConfig({
 				resolve: { alias },
 				test: {
 					name: 'client',
+					// Projects without `extends` do not inherit the root's test options.
+					expect: { requireAssertions: true },
 					browser: {
 						enabled: true,
 						provider: playwright(),
