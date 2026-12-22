@@ -14,5 +14,7 @@ const WHAT: Record<string, () => string> = {
 export function failedEffectsNotice(failed: readonly FailedEffect[] | undefined): string | null {
 	if (!failed?.length) return null;
 	const what = new Set(failed.map((f) => (WHAT[f.code] ?? (() => m.effect_other()))()));
-	return m.effects_saved_but({ what: new Intl.ListFormat(getLocale()).format(what) });
+	// "could not … or …": each one failed, and English does not join them with "and" there.
+	const list = new Intl.ListFormat(getLocale(), { type: 'disjunction' });
+	return m.effects_saved_but({ what: list.format(what) });
 }

@@ -24,8 +24,8 @@ describe('failedEffectsNotice', () => {
 	});
 
 	test.each([
-		['en', 'open the next form and save a link'],
-		['it', 'aprire il modulo successivo e salvare un collegamento']
+		['en', 'open the next form or save a link'],
+		['it', 'aprire il modulo successivo o salvare un collegamento']
 	] as const)('lists what failed as a sentence does (%s)', (locale, list) => {
 		overwriteGetLocale(() => locale);
 		expect(
