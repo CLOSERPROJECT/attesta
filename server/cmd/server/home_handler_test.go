@@ -211,11 +211,11 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		`class="public-home-stream-grid"`,
 		"Startable stage",
 		"What alpha is for",
-		`href="/my/streams/org-alpha/"`,
+		`href="/my/streams/alpha/"`,
 		"public-stream-card-start",
-		`action="/my/streams/org-alpha/instance/start"`,
+		`action="/my/streams/alpha/instance/start"`,
 		"Later stage",
-		`href="/my/streams/org-beta/"`,
+		`href="/my/streams/beta/"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in affiliated discovery, got: %s", want, body)
@@ -224,8 +224,8 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 
 	for _, gone := range []string{
 		"Stage of another Organization",
-		"org-gamma",
-		`action="/my/streams/org-beta/instance/start"`,
+		`/my/streams/gamma/`,
+		`action="/my/streams/beta/instance/start"`,
 		`href="#cat-`,
 		`id="my-home-category-sidebar"`,
 		`class="category-sidebar"`,
@@ -417,10 +417,10 @@ func TestListDiscoveryStreams(t *testing.T) {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
 	}
 	// alpha sorts first by key, but a stage the viewer can start goes before the rest.
-	if first := items[0]; !first.Startable || first.Href != "/my/streams/org-beta/" || first.StartAction != "/my/streams/org-beta/instance/start" {
+	if first := items[0]; !first.Startable || first.Href != "/my/streams/beta/" || first.StartAction != "/my/streams/beta/instance/start" {
 		t.Fatalf("first = %+v, want startable beta", first)
 	}
-	if second := items[1]; second.Startable || second.StartAction != "" || second.Href != "/my/streams/org-alpha/" {
+	if second := items[1]; second.Startable || second.StartAction != "" || second.Href != "/my/streams/alpha/" {
 		t.Fatalf("second = %+v, want alpha without Start", second)
 	}
 }
@@ -465,7 +465,7 @@ func TestOrgStreamIsStartable(t *testing.T) {
 func TestPagesAnswerServerErrorWhenTheirTemplateFails(t *testing.T) {
 	server, sessionID := newHomeCatalogServer(t)
 	server.tmpl = template.Must(template.New("broken").Parse(`{{define "other"}}x{{end}}`))
-	for _, target := range []string{"/my", "/my/streams/org-alpha/"} {
+	for _, target := range []string{"/my", "/my/streams/alpha/"} {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()

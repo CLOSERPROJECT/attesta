@@ -337,7 +337,7 @@ test('Play route shows timeline accordion and start embed', async ({ page }) => 
 	await expect(page.getByTestId('board-chrome-stream')).toHaveText('Riciclo');
 	await expect(page.getByTestId('board-chrome-label')).toHaveCount(0);
 	const back = page.getByTestId('board-chrome-back');
-	await expect(back).toHaveAttribute('href', `/my/streams/org-${stream}/`);
+	await expect(back).toHaveAttribute('href', `/my/streams/${stream}/`);
 	await expect(back).toHaveAttribute('rel', 'external');
 	await expect(back).toHaveAttribute('target', '_self');
 	await expect(page.locator('.stream-timeline-step')).toBeVisible();

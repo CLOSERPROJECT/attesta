@@ -26,9 +26,9 @@ describe('hrefOrgTarget', () => {
 
 	test('myStream uses org catalog key', () => {
 		expect(hrefOrgTarget({ kind: 'myStream', stream: 'pv-recovery' })).toBe(
-			'/my/streams/org-pv-recovery/'
+			'/my/streams/pv-recovery/'
 		);
-		expect(orgMyStreamDashboardPath('pv-recovery')).toBe('/my/streams/org-pv-recovery/');
+		expect(orgMyStreamDashboardPath('pv-recovery')).toBe('/my/streams/pv-recovery/');
 	});
 
 	test('home target is SPA instance timeline', () => {

@@ -9,24 +9,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-const orgCatalogKeyPrefix = "org-"
-
-func orgCatalogKey(streamKey string) string {
-	return orgCatalogKeyPrefix + strings.TrimSpace(streamKey)
-}
-
-func parseOrgCatalogKey(key string) (streamKey string, ok bool) {
-	key = strings.TrimSpace(key)
-	if !strings.HasPrefix(key, orgCatalogKeyPrefix) {
-		return "", false
-	}
-	streamKey = strings.TrimSpace(strings.TrimPrefix(key, orgCatalogKeyPrefix))
-	if streamKey == "" || strings.Contains(streamKey, "/") {
-		return "", false
-	}
-	return streamKey, true
-}
-
 func appOrgStreamNewPath(streamKey string) string {
 	return "/app/" + strings.TrimSpace(streamKey) + "/new"
 }
@@ -65,35 +47,28 @@ func (s *Server) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.
 	return s.orgConfigs.Get(ctx, scope, version)
 }
 
-func (s *Server) orgRuntimeConfigForUser(ctx context.Context, user *AccountUser, streamKey string) (RuntimeConfig, error) {
-	if user == nil {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
+// resolveWorkflowForUser finds a stage of the user's own Organization.
+func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *AccountUser) (RuntimeConfig, error) {
+	streamKey = strings.TrimSpace(streamKey)
+	notFound := fmt.Errorf("workflow %q not found", streamKey)
+	if user == nil || user.IsPlatformAdmin || streamKey == "" || strings.Contains(streamKey, "/") {
+		return RuntimeConfig{}, notFound
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" || user.IsPlatformAdmin {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
+	if orgSlug == "" {
+		return RuntimeConfig{}, notFound
 	}
-	streamKey = strings.TrimSpace(streamKey)
-	scope := org.Scope{Org: orgSlug, Stream: streamKey}
-	cfg, err := s.loadOrgActiveConfig(ctx, scope)
+	cfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: orgSlug, Stream: streamKey})
+	if errors.Is(err, org.ErrNotFound) {
+		return RuntimeConfig{}, notFound
+	}
 	if err != nil {
-		if errors.Is(err, org.ErrNotFound) {
-			return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
-		}
 		return RuntimeConfig{}, err
 	}
 	if cfg.Stream == nil || strings.TrimSpace(cfg.Stream.Key) != streamKey {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
+		return RuntimeConfig{}, notFound
 	}
 	return runtimeConfigFromOrgStream(cfg, orgSlug), nil
-}
-
-func (s *Server) resolveWorkflowForUser(ctx context.Context, key string, user *AccountUser) (RuntimeConfig, error) {
-	streamKey, ok := parseOrgCatalogKey(key)
-	if !ok {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", key)
-	}
-	return s.orgRuntimeConfigForUser(ctx, user, streamKey)
 }
 
 func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {

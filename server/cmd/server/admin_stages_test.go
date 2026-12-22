@@ -297,8 +297,8 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	if !strings.Contains(body, "Feragame") {
 		t.Fatalf("expected owning org visible on Org card, got: %s", body)
 	}
-	if strings.Contains(body, `href="/my/streams/org-`) {
-		t.Fatalf("Org cards must not use /my/streams/org-… hrefs, got: %s", body)
+	if strings.Contains(body, `href="/my/streams/`) {
+		t.Fatalf("Org cards must not use /my/streams/… hrefs, got: %s", body)
 	}
 	if strings.Contains(body, "public-stream-card-start") {
 		t.Fatalf("Platform Admin only reads: no card may offer Start, got: %s", body)

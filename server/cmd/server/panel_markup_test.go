@@ -80,11 +80,11 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 
 	body := render(HomeView{
 		PreviewIframeSrc: "/app/demo/preview",
-		OrgEventsURL:     "/my/streams/org-demo/org-events",
-		Start:            &StartStreamInstanceView{StartAction: "/my/streams/org-demo/instance/start"},
+		OrgEventsURL:     "/my/streams/demo/org-events",
+		Start:            &StartStreamInstanceView{StartAction: "/my/streams/demo/instance/start"},
 		Org:              OrgStreamPageView{LiveRefresh: true},
 	})
-	assertContainsHTML(t, body, `data-org-events-url="/my/streams/org-demo/org-events" data-stream-list-live="1"`)
+	assertContainsHTML(t, body, `data-org-events-url="/my/streams/demo/org-events" data-stream-list-live="1"`)
 	at := -1
 	for _, want := range []string{
 		`class="page-header-head"`,
@@ -92,7 +92,7 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 		"<p>What it does</p>",
 		`class="page-header-actions"`,
 		testCatalogT(t, "stream_chrome_view_preview"),
-		`action="/my/streams/org-demo/instance/start"`,
+		`action="/my/streams/demo/instance/start"`,
 		`id="stream-dashboard-results"`,
 	} {
 		next := strings.Index(body, want)

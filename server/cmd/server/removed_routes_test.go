@@ -51,7 +51,7 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 		return rec.Code
 	}
 
-	stage, adminStage := "/my/streams/org-pv-recovery", "/admin/streams/org/feragame/pv-recovery"
+	stage, adminStage := "/my/streams/pv-recovery", "/admin/streams/org/feragame/pv-recovery"
 	// What the removed addresses hang from must answer, or their 404 proves nothing.
 	for path, session := range map[string]string{
 		stage + "/":              "org-admin",
@@ -129,6 +129,13 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 		}
 	}
 	account := []string{"platform admin", "org admin", "member", "other org", "unaffiliated"}
+	const prefixed = "/my/streams/org-pv-recovery"
+	signedIn = append(signedIn,
+		prefixed,
+		prefixed+"/",
+		prefixed+"/instance/start",
+		prefixed+"/instance/"+truck,
+	)
 	check(everybody, append(account, "visitor")...)
 	check(signedIn, account...)
 	check(platformAdmin, "platform admin")

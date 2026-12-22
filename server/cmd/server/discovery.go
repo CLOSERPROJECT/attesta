@@ -51,17 +51,16 @@ func (s *Server) listDiscoveryStreams(ctx context.Context, user *AccountUser) ([
 		if cfg.Stream == nil {
 			continue
 		}
-		key := orgCatalogKey(streamKey)
 		canStart := orgStreamIsStartable(user, cfg)
 		item := StreamDiscoveryItem{
-			WorkflowKey:     key,
+			WorkflowKey:     streamKey,
 			CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
 			SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
-			Href:            streamPath(key) + "/",
+			Href:            streamPath(streamKey) + "/",
 			Startable:       canStart,
 		}
 		if canStart {
-			item.StartAction = streamPath(key) + "/instance/start"
+			item.StartAction = streamPath(streamKey) + "/instance/start"
 			startable = append(startable, item)
 			continue
 		}

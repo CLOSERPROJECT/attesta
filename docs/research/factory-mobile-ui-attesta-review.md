@@ -54,7 +54,7 @@ It never lands as a Feragame-named branch in an executor. Each finding below say
 ## Information architecture at a glance
 
 ```
-/login ─▶ /my ─▶ /my/streams/org-pv-recovery/ ─▶ /app/pv-recovery/i/<instance>
+/login ─▶ /my ─▶ /my/streams/pv-recovery/ ─▶ /app/pv-recovery/i/<instance>
  (Go)     (Go)        (Go, instance cards)          (SPA board)
                                                        └─ Job (step) ─▶ lot row ─▶ Task ─▶ inline form (?task=)
 ```

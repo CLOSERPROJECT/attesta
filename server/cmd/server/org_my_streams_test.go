@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,19 +14,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
-
-func TestOrgCatalogKeyHelpers(t *testing.T) {
-	if got := orgCatalogKey("pv-recovery"); got != "org-pv-recovery" {
-		t.Fatalf("orgCatalogKey = %q", got)
-	}
-	key, ok := parseOrgCatalogKey("org-pv-recovery")
-	if !ok || key != "pv-recovery" {
-		t.Fatalf("parseOrgCatalogKey = %q %v", key, ok)
-	}
-	if _, ok := parseOrgCatalogKey("abcdef0123456789abcdef01"); ok {
-		t.Fatal("a key without the prefix must not parse as an Org stream")
-	}
-}
 
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
@@ -60,7 +48,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 		t.Fatalf("owner status = %d", ownerRec.Code)
 	}
 	ownerBody := ownerRec.Body.String()
-	wantHref := `href="/my/streams/org-pv-recovery/"`
+	wantHref := `href="/my/streams/pv-recovery/"`
 	if !strings.Contains(ownerBody, "Recupero materiali da pannelli fotovoltaici") || !strings.Contains(ownerBody, wantHref) {
 		t.Fatalf("owner must see Org discovery card, got:\n%s", ownerBody)
 	}
@@ -107,14 +95,14 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	}
 	var recovery *StreamDiscoveryItem
 	for i := range items {
-		if items[i].WorkflowKey == "org-pv-recovery" {
+		if items[i].WorkflowKey == "pv-recovery" {
 			recovery = &items[i]
 		}
 	}
 	if recovery == nil {
 		t.Fatalf("org-pv-recovery missing from discovery: %#v", items)
 	}
-	if recovery.Href != "/my/streams/org-pv-recovery/" {
+	if recovery.Href != "/my/streams/pv-recovery/" {
 		t.Fatalf("Org stream shortcut Href = %q", recovery.Href)
 	}
 }
@@ -174,7 +162,7 @@ func getOrgDashboard(t *testing.T, server *Server, session, target string) strin
 
 func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 	server := newOrgDashboardServer(t)
-	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/")
+	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/")
 	if !strings.Contains(body, `id="stream-act-now"`) {
 		t.Fatalf("dashboard must show Act now section, got:\n%s", body)
 	}
@@ -182,7 +170,7 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 		t.Fatalf("default tab must not render History, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="stream-board-tab is-active"`) ||
-		!strings.Contains(body, `href="/my/streams/org-pv-recovery/?tab=history"`) {
+		!strings.Contains(body, `href="/my/streams/pv-recovery/?tab=history"`) {
 		t.Fatalf("dashboard must paint both tabs with Act now active, got:\n%s", body)
 	}
 	if !strings.Contains(body, org.SeedTruckID) {
@@ -224,7 +212,7 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 		t.Fatalf("Org dashboard must not expose split scope/stream attrs, got:\n%s", body)
 	}
 
-	obsBody := getOrgDashboard(t, server, orgDashboardObserverSession, "/my/streams/org-pv-recovery/")
+	obsBody := getOrgDashboard(t, server, orgDashboardObserverSession, "/my/streams/pv-recovery/")
 	// A viewer with no roles has no substep on any instance, so nothing is listed.
 	if strings.Contains(obsBody, `class="stream-act-now-card"`) || !strings.Contains(obsBody, "Nothing needs action right now") {
 		t.Fatalf("role-less viewer must see the empty state, got:\n%s", obsBody)
@@ -236,7 +224,7 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 
 func TestOrgDashboardHistoryTab(t *testing.T) {
 	server := newOrgDashboardServer(t)
-	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=rows")
+	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history&view=rows")
 	if !strings.Contains(body, `id="stream-history"`) {
 		t.Fatalf("History tab must show History section, got:\n%s", body)
 	}
@@ -244,7 +232,7 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 		t.Fatalf("History tab must not render Act now, got:\n%s", body)
 	}
 	activeHistoryTab := regexp.MustCompile(`class="stream-board-tab is-active"\s+href="[^"]*\?tab=history"`)
-	if !strings.Contains(body, `href="/my/streams/org-pv-recovery/"`) || !activeHistoryTab.MatchString(body) {
+	if !strings.Contains(body, `href="/my/streams/pv-recovery/"`) || !activeHistoryTab.MatchString(body) {
 		t.Fatalf("History tab must be the current page tab, got:\n%s", body)
 	}
 	// Rows view, named explicitly: closed lots newest first, no date window of its own.
@@ -271,11 +259,11 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", body)
 	}
 
-	if def := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history"); !strings.Contains(def, `class="stream-history-range"`) {
+	if def := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history"); !strings.Contains(def, `class="stream-history-range"`) {
 		t.Fatalf("History opens on Periodo when the URL names no view, got:\n%s", def)
 	}
 
-	totals := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals")
+	totals := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history&view=totals")
 	for _, want := range []string{
 		`class="stream-history-range"`,
 		`name="tab" value="history"`,
@@ -298,11 +286,11 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 	if strings.Contains(totals, `<input type="date"`) {
 		t.Fatalf("date inputs only appear for a custom range, got:\n%s", totals)
 	}
-	custom := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals&range=custom&from=2026-11-02&to=2026-11-02")
+	custom := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history&view=totals&range=custom&from=2026-11-02&to=2026-11-02")
 	if !strings.Contains(custom, `<input type="date" name="from" value="2026-11-02">`) || !strings.Contains(custom, "1 lotto") {
 		t.Fatalf("custom range must paint its dates and count the day's lot, got:\n%s", custom)
 	}
-	empty := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals&range=custom&from=2026-01-01&to=2026-01-02")
+	empty := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history&view=totals&range=custom&from=2026-01-01&to=2026-01-02")
 	if !strings.Contains(empty, "No closed work in this range") || !strings.Contains(empty, `class="stream-history-range"`) {
 		t.Fatalf("an empty range keeps the picker and says so, got:\n%s", empty)
 	}
@@ -311,11 +299,11 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 func TestOrgDashboardLiveRefreshOnlyOnActNow(t *testing.T) {
 	server := newOrgDashboardServer(t)
 	wantEventsURL := `data-org-events-url="/api/org/events?stream=pv-recovery&amp;org=feragame"`
-	actNow := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/")
+	actNow := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/")
 	if !strings.Contains(actNow, `data-stream-list-live="1"`) || !strings.Contains(actNow, wantEventsURL) {
 		t.Fatalf("Act now must refresh live from %s, got:\n%s", wantEventsURL, actNow)
 	}
-	history := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history")
+	history := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/pv-recovery/?tab=history")
 	if strings.Contains(history, `data-stream-list-live`) {
 		t.Fatalf("History must not refresh live, got:\n%s", history)
 	}
@@ -337,7 +325,7 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 	}
 	present := func(query url.Values) {
 		t.Helper()
-		mode := appOrgStreamPageMode("pv-recovery", "/my/streams/org-pv-recovery")
+		mode := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
 		if _, err := server.presentOrgStreamPage(t.Context(), orgCfg, org.FeragameScope(), []string{"administration"}, mode, query, "en"); err != nil {
 			t.Fatal(err)
 		}
@@ -414,7 +402,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	adminHomeRec := httptest.NewRecorder()
 	server.handleHome(adminHomeRec, adminHome)
 	adminHomeBody := adminHomeRec.Body.String()
-	if !strings.Contains(adminHomeBody, `action="/my/streams/org-pv-recovery/instance/start"`) {
+	if !strings.Contains(adminHomeBody, `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("administration must see Play, got:\n%s", adminHomeBody)
 	}
 
@@ -422,11 +410,11 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	lineHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	lineHomeRec := httptest.NewRecorder()
 	server.handleHome(lineHomeRec, lineHome)
-	if strings.Contains(lineHomeRec.Body.String(), `action="/my/streams/org-pv-recovery/instance/start"`) {
+	if strings.Contains(lineHomeRec.Body.String(), `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("line role must not see Play for intake start Task")
 	}
 
-	startReq := httptest.NewRequest(http.MethodPost, "/my/streams/org-pv-recovery/instance/start", strings.NewReader(""))
+	startReq := httptest.NewRequest(http.MethodPost, "/my/streams/pv-recovery/instance/start", strings.NewReader(""))
 	startReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	startReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: adminSession})
 	startRec := httptest.NewRecorder()
@@ -438,7 +426,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 		t.Fatalf("Play Location = %q, want /app/pv-recovery/new", loc)
 	}
 
-	denied := httptest.NewRequest(http.MethodPost, "/my/streams/org-pv-recovery/instance/start", strings.NewReader(""))
+	denied := httptest.NewRequest(http.MethodPost, "/my/streams/pv-recovery/instance/start", strings.NewReader(""))
 	denied.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	denied.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	deniedRec := httptest.NewRecorder()
@@ -480,7 +468,7 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	stage := "/my/streams/org-pv-recovery"
+	stage := "/my/streams/pv-recovery"
 	for name, session := range map[string]string{
 		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": platformAdminSessionValue(),
 	} {
@@ -523,11 +511,11 @@ func TestStageAddressesThatDoNotExist(t *testing.T) {
 		want         int
 	}{
 		{http.MethodGet, "/my/streams/", http.StatusNotFound},
-		{http.MethodGet, "/my/streams/org-unknown/", http.StatusNotFound},
-		{http.MethodGet, "/my/streams/org-pv-recovery/anything", http.StatusNotFound},
-		{http.MethodGet, "/my/streams/org-pv-recovery/instance/", http.StatusNotFound},
-		{http.MethodGet, "/my/streams/org-pv-recovery/instance/T1/anything", http.StatusNotFound},
-		{http.MethodGet, "/my/streams/org-pv-recovery/instance/start", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/my/streams/unknown/", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/pv-recovery/anything", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/pv-recovery/instance/", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/pv-recovery/instance/T1/anything", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/pv-recovery/instance/start", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/my/anything", http.StatusNotFound},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
@@ -542,7 +530,7 @@ func TestStageAddressesThatDoNotExist(t *testing.T) {
 
 func TestStagePageAnswersHTMXWithItsResultsOnly(t *testing.T) {
 	server := newMyOrgServer(t)
-	body := getMy(t, server, myOrgAdminSession, "/my/streams/org-pv-recovery/")
+	body := getMy(t, server, myOrgAdminSession, "/my/streams/pv-recovery/")
 	if !strings.Contains(body, `id="stream-dashboard-results"`) {
 		t.Fatalf("expected the results section, got:\n%s", body)
 	}
@@ -558,7 +546,7 @@ func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	mux := server.newMux()
 	get := func(instance string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/instance/"+instance, nil)
+		req := httptest.NewRequest(http.MethodGet, "/my/streams/pv-recovery/instance/"+instance, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
@@ -569,5 +557,59 @@ func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
 	}
 	if rec := get("nothing-here"); rec.Code != http.StatusNotFound {
 		t.Fatalf("GET unknown instance = %d, want 404", rec.Code)
+	}
+}
+
+// Follows every address of a stage that /my and the stage pages offer. A stage key
+// that starts with "org-" is a key like any other.
+func TestEveryStageLinkResolves(t *testing.T) {
+	server := newMyOrgServer(t)
+	arriveIntakeTruck(t, server, myOrgAdminSession)
+	putStage(t, server, org.Scope{Org: "feragame", Stream: "org-intake"}, testStage{
+		Title: "Org intake", First: "administration",
+	})
+	mux := server.newMux()
+
+	links := regexp.MustCompile(`(href|action|hx-get)="([^"]*)"`)
+	queue, seen := []string{"GET /my"}, map[string]bool{"GET /my": true}
+	for len(queue) > 0 {
+		method, target, _ := strings.Cut(queue[0], " ")
+		queue = queue[1:]
+		req := httptest.NewRequest(method, target, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		want := http.StatusOK
+		if method == http.MethodPost {
+			want = http.StatusSeeOther
+		}
+		if rec.Code != want {
+			t.Errorf("%s %s = %d, want %d", method, target, rec.Code, want)
+			continue
+		}
+		for _, m := range links.FindAllStringSubmatch(rec.Body.String(), -1) {
+			link := html.UnescapeString(m[2])
+			if !strings.HasPrefix(link, "/my/streams/") {
+				continue
+			}
+			next := http.MethodGet + " " + link
+			if m[1] == "action" && strings.HasSuffix(link, "/instance/start") {
+				next = http.MethodPost + " " + link
+			}
+			if !seen[next] {
+				seen[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	for _, want := range []string{
+		"GET /my/streams/pv-recovery/",
+		"POST /my/streams/pv-recovery/instance/start",
+		"GET /my/streams/org-intake/",
+		"POST /my/streams/org-intake/instance/start",
+	} {
+		if !seen[want] {
+			t.Errorf("no page offers %s; saw %v", want, seen)
+		}
 	}
 }
