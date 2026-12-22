@@ -223,6 +223,19 @@ func TestSignedOutAnswerReachesAClientThatIsStillSending(t *testing.T) {
 	}
 }
 
+func TestNotConfiguredAnswerReachesAClientThatIsStillSending(t *testing.T) {
+	h := newFileHarness(t)
+	h.access.MaxBytes = 4 << 20
+	h.access.Files = nil
+	server := httptest.NewServer(h.api(fileInspect))
+	defer server.Close()
+	body, contentType := multipartBody(t, filePart{"a.png", "", strings.Repeat("x", 4<<20)})
+	res := postLikeABrowser(t, server, uploadPath("approve", "J1", "photo"), contentType, bytes.NewReader(body), int64(len(body)))
+	if res.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status = %d", res.StatusCode)
+	}
+}
+
 func TestUploadNeedsAStore(t *testing.T) {
 	h := newFileHarness(t)
 	job := h.open("J1")
@@ -234,6 +247,8 @@ func TestUploadNeedsAStore(t *testing.T) {
 	h.access.Files = failingFileStore{h.files}
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "failed")
 	h.access.Files = nil
+	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "not-configured")
+	h.access = nil
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "not-configured")
 }
 

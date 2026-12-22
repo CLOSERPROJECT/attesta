@@ -80,14 +80,15 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		writeFileRefusal(w, refuseFile(http.StatusMethodNotAllowed, "method-not-allowed", "Send a file with POST."))
 		return
 	}
-	a := h.Files
-	if h.Gate == nil || a == nil || a.Files == nil || a.MaxBytes <= 0 {
-		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
-		return
-	}
+	a := cmp.Or(h.Files, &FileAccess{})
 	r.Body = &movingBody{ReadCloser: r.Body, conn: http.NewResponseController(w), stallAfter: cmp.Or(a.stallAfter, uploadStallAfter)}
 	// Up to about twice the limit the client gets its answer; past that, a closed connection.
 	drain := func() { drainBody(r, 2*a.MaxBytes+multipartOverhead) }
+	if h.Gate == nil || a.Files == nil || a.MaxBytes <= 0 {
+		drain()
+		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
+		return
+	}
 	op, ok := h.Gate(w, r)
 	if !ok {
 		drain()
