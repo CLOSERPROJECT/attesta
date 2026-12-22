@@ -150,6 +150,8 @@
 	"file_help_many": "{types}, fino a {size} ciascuno.",
 	"file_help_max": "Numero massimo di file: {max}.",
 	"file_uploading": "Caricamento di {name}",
+	"file_waiting": "In attesa di caricamento",
+	"file_waiting_name": "{name} è in attesa di caricamento",
 	"file_checking": "Controllo del file…",
 	"file_uploaded": "{name} caricato",
 	"file_cancel": "Annulla il caricamento di {name}",

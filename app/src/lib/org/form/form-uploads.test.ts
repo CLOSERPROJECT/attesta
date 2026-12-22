@@ -88,6 +88,33 @@ describe('uploads of a form', () => {
 		expect(uploads.running).toBe(true);
 	});
 
+	test('three run at once in a form; the others wait and can be cancelled', async () => {
+		const { uploads, open, field, sent, onStart } = form();
+		const other = open('["photo"]');
+		const names = () => sent.map((s) => s.file.name);
+		field.choose(['a', 'b', 'c', 'd'].map((name) => picked(name)));
+		other.choose([picked('e'), picked('f')]);
+		expect(names()).toEqual(['a', 'b', 'c']);
+		expect(field.rows.map((row) => row.waiting)).toEqual([false, false, false, true]);
+		expect(other.said).toBe('f is waiting to upload');
+		expect(onStart).toHaveBeenCalledTimes(6);
+
+		field.drop(field.rows[3]);
+		sent[0].done(stored('a'));
+		await settled();
+		expect(names()).toEqual(['a', 'b', 'c', 'e']);
+		sent[1].fail(new FileUploadError('failed'));
+		await settled();
+		expect(names()).toEqual(['a', 'b', 'c', 'e', 'f']);
+
+		field.drop(field.rows[1]);
+		field.drop(field.rows[0]);
+		field.choose([picked('g'), picked('h')]);
+		other.drop(other.rows[0]);
+		expect(names()).toEqual(['a', 'b', 'c', 'e', 'f', 'g', 'h']);
+		expect(uploads.running).toBe(true);
+	});
+
 	test('a failed one stays visible, holds nothing up and can be sent again', async () => {
 		const { uploads, field, sent, value } = form();
 		field.choose([picked('a.jpg')]);
@@ -191,6 +218,20 @@ describe('closing a form', () => {
 		]);
 		field.retry(field.rows[0]);
 		expect(again.sent[0].file.name).toBe('a.jpg');
+	});
+
+	test('sends none of those that wait, and shows them again too', async () => {
+		const first = form();
+		first.field.choose(['a', 'b', 'c', 'd'].map((name) => picked(name)));
+		first.close();
+		await settled();
+		expect(first.sent.map((s) => [s.file.name, s.options.signal.aborted])).toEqual([
+			['a', true],
+			['b', true],
+			['c', true]
+		]);
+		const { field } = form({}, first.uploads);
+		expect(field.rows.map((row) => row.failure?.canRetry)).toEqual([true, true, true, true]);
 	});
 
 	test('starting over forgets everything', () => {

@@ -183,6 +183,8 @@
 							{name} <span class="file-upload__size">{formatFileSize(row.file.size)}</span>
 							{#if row.failure}
 								<p id="{id}-upload-{row.id}" class="file-upload__failure">{row.failure.message}</p>
+							{:else if row.waiting}
+								<p class="file-upload__waiting">{m.file_waiting()}</p>
 							{:else}
 								<div class="file-upload__progress">
 									<div
@@ -302,13 +304,18 @@
 		overflow-wrap: anywhere;
 	}
 	.file-upload__size,
+	.file-upload__waiting,
 	.file-upload__help {
 		color: color-mix(in srgb, var(--foreground) 70%, transparent);
 	}
-	.file-upload__size {
+	.file-upload__size,
+	.file-upload__waiting {
 		font-size: 0.75rem;
+	}
+	.file-upload__size {
 		white-space: nowrap;
 	}
+	.file-upload__waiting,
 	.file-upload__help {
 		margin: 0;
 	}

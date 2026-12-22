@@ -150,6 +150,8 @@
 	"file_help_many": "{types}, up to {size} each.",
 	"file_help_max": "Files: {max} at most.",
 	"file_uploading": "Uploading {name}",
+	"file_waiting": "Waiting to upload",
+	"file_waiting_name": "{name} is waiting to upload",
 	"file_checking": "Checking the file…",
 	"file_uploaded": "{name} uploaded",
 	"file_cancel": "Cancel the upload of {name}",

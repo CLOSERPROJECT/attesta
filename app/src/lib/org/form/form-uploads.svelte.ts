@@ -15,10 +15,13 @@ import {
 	type UploadFailure
 } from './file-upload-model.js';
 
+/** The server too stores only a few files at once: more would keep other people waiting. */
+const MAX_SENDING = 3;
+
 export type FormUploadsDeps = {
 	port: () => FileUploadPort;
 	target: () => Omit<FileUploadTarget, 'field'>;
-	/** Before each upload starts. */
+	/** Before a file is sent or waits for its turn. */
 	onStart: () => void;
 };
 
@@ -33,8 +36,10 @@ export type FieldUploadsDeps = {
 export class UploadRow {
 	readonly id: number;
 	readonly file: File;
-	/** Null while it runs. */
+	/** Null while it waits or runs. */
 	failure = $state.raw<UploadFailure | null>(null);
+	/** Its turn has not come yet. */
+	waiting = $state(false);
 	/** Share sent, 0 to 1. */
 	progress = $state(0);
 
@@ -58,6 +63,7 @@ export class FormUploads {
 	/** Forms open now, and how many ever were. */
 	#open = 0;
 	#joined = 0;
+	#queue: { row: UploadRow; options: FileUploadOptions }[] = [];
 	// Only decides whether an answer still counts; the rows are what renders.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	readonly #sending = new Map<UploadRow, AbortController>();
@@ -86,6 +92,7 @@ export class FormUploads {
 		});
 	}
 
+	/** True also for uploads that wait for their turn. */
 	get running(): boolean {
 		return this.#rows.some((row) => row.failure === null);
 	}
@@ -135,15 +142,46 @@ export class FormUploads {
 	}
 
 	send(row: UploadRow, options: FileUploadOptions): void {
+		row.failure = null;
+		row.progress = 0;
+		row.waiting = true;
+		this.#deps.onStart();
+		this.#say(row, m.file_waiting_name({ name: row.file.name }));
+		this.#queue.push({ row, options });
+		this.#sendNext();
+	}
+
+	stop(rows: readonly UploadRow[]): void {
+		this.#queue = this.#queue.filter(({ row }) => !rows.includes(row));
+		for (const row of rows) {
+			const sending = this.#sending.get(row);
+			this.#sending.delete(row);
+			sending?.abort();
+		}
+		this.#sendNext();
+	}
+
+	#sendNext(): void {
+		while (this.#sending.size < MAX_SENDING) {
+			const next = this.#queue.shift();
+			if (!next) return;
+			this.#start(next.row, next.options);
+		}
+	}
+
+	#start(row: UploadRow, options: FileUploadOptions): void {
 		const { file } = row;
 		const sending = new AbortController();
 		this.#sending.set(row, sending);
-		row.failure = null;
-		row.progress = 0;
-		this.#deps.onStart();
+		row.waiting = false;
 		this.#say(row, m.file_uploading({ name: file.name }));
 		// False when it was cancelled in the meantime, or sent anew.
-		const settle = () => this.#sending.get(row) === sending && this.#sending.delete(row);
+		const settle = () => {
+			if (this.#sending.get(row) !== sending) return false;
+			this.#sending.delete(row);
+			this.#sendNext();
+			return true;
+		};
 		this.#deps
 			.port()
 			.upload({ ...this.#deps.target(), field: options.field }, file, {
@@ -167,14 +205,6 @@ export class FormUploads {
 					this.#say(row, row.failure.message);
 				}
 			);
-	}
-
-	stop(rows: readonly UploadRow[]): void {
-		for (const row of rows) {
-			const sending = this.#sending.get(row);
-			this.#sending.delete(row);
-			sending?.abort();
-		}
 	}
 
 	#setAside(field: FieldUploads): AwayRow[] {
