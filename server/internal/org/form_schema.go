@@ -99,6 +99,15 @@ func compileFormSchema(schema, value map[string]any) (*jsonschema.Schema, error)
 			return formLimits{limits: limits, form: value}, nil
 		},
 	})
+	compiler.RegisterVocabulary(&jsonschema.Vocabulary{
+		URL: noChoicesKeyword,
+		Compile: func(_ *jsonschema.CompilerContext, node map[string]any) (jsonschema.SchemaExt, error) {
+			if node[noChoicesKeyword] != true {
+				return nil, nil
+			}
+			return noChoices{}, nil
+		},
+	})
 	const form = "urn:attesta:form"
 	if err := compiler.AddResource(form, doc); err != nil {
 		return nil, err
@@ -263,6 +272,12 @@ func (l formLimits) Validate(ctx *jsonschema.ValidatorContext, v any) {
 			ctx.AddError(&brokenLimit{keyword: keyword, limit: limit})
 		}
 	}
+}
+
+type noChoices struct{}
+
+func (noChoices) Validate(ctx *jsonschema.ValidatorContext, v any) {
+	ctx.AddError(&kind.Enum{Got: v, Want: []any{}})
 }
 
 type brokenLimit struct {

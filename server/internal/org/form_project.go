@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -370,20 +371,36 @@ func catalogEnumPairs(rows []any) (keys, labels []string, err error) {
 	return keys, labels, nil
 }
 
-// stampSchemaEnum copies prop and sets or clears the enum keyword.
-// Empty keys omit enum — Ajv rejects [] ("enum undefined") and crashes SPA mount.
+// noChoicesKeyword marks a property whose read or catalog gave nothing to choose from. Ajv
+// crashes on an empty enum, so the form gets neither; a Commit refuses any value there.
+const noChoicesKeyword = "attesta:noChoices"
+
 func stampSchemaEnum(prop map[string]any, keys []string) map[string]any {
 	next := cloneMapJSON(prop)
 	if len(keys) == 0 {
 		delete(next, "enum")
-	} else {
-		enum := make([]any, len(keys))
-		for i, k := range keys {
-			enum[i] = k
-		}
-		next["enum"] = enum
+		next[noChoicesKeyword] = true
+		return next
 	}
+	next["enum"] = slices.Clone(keys)
 	return next
+}
+
+// withoutNoChoices serves the form, for which a Commit's own keyword means nothing.
+func withoutNoChoices(schema any) {
+	switch node := schema.(type) {
+	case map[string]any:
+		if node[noChoicesKeyword] == true {
+			delete(node, noChoicesKeyword)
+		}
+		for _, sub := range node {
+			withoutNoChoices(sub)
+		}
+	case []any:
+		for _, sub := range node {
+			withoutNoChoices(sub)
+		}
+	}
 }
 
 func stampUiEnumNames(node map[string]any, labels []string) map[string]any {
@@ -439,20 +456,8 @@ func injectCatalogEnumOnProperty(schemaProperties, uiSchema map[string]any, prop
 }
 
 func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string, ids []string) bool {
-	// Ajv rejects empty enum arrays as invalid schema ("enum undefined") and
-	// crashes the SPA form mount — omit the keyword when the read is empty
-	// (provisional / upcoming preview with no instance rows).
-	stamp := func(prop map[string]any) map[string]any {
-		next := cloneMapJSON(prop)
-		if len(ids) == 0 {
-			delete(next, "enum")
-		} else {
-			next["enum"] = append([]string(nil), ids...)
-		}
-		return next
-	}
 	if prop, ok := schemaProperties[property].(map[string]any); ok {
-		schemaProperties[property] = stamp(prop)
+		schemaProperties[property] = stampSchemaEnum(prop, ids)
 		return true
 	}
 	found := false
@@ -479,7 +484,7 @@ func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string
 		nextArr := cloneMapJSON(arr)
 		nextItems := cloneMapJSON(items)
 		nextProps := cloneMapJSON(itemProps)
-		nextProps[property] = stamp(nested)
+		nextProps[property] = stampSchemaEnum(nested, ids)
 		nextItems["properties"] = nextProps
 		nextArr["items"] = nextItems
 		schemaProperties[key] = nextArr

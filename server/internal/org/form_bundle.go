@@ -104,6 +104,7 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	if err != nil {
 		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
 	}
+	withoutNoChoices(projected.Schema)
 	if err := injectPassportPickers(cfg.Domain.Entities, payload, projected.UiSchema); err != nil {
 		return nil, err
 	}

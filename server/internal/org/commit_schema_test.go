@@ -60,6 +60,39 @@ func TestCommitRefusesAChoiceThatIsGone(t *testing.T) {
 	plantCommitFirstWeigh(t, c, lotID)
 	err := commitWeighErr(t, c, lotID, weighValue(lotID+".1", 400))
 	wantSchemaRefusal(t, err, SchemaError{[]any{"palletId"}, "enum", map[string]any{"allowedValues": []any{lotID + ".2"}}})
+
+	if err := commitWeighErr(t, c, lotID, weighValue(lotID+".2", 400)); err != nil {
+		t.Fatal(err)
+	}
+	err = commitWeighErr(t, c, lotID, weighValue(lotID+".2", 500))
+	wantSchemaRefusal(t, err, SchemaError{[]any{"palletId"}, "enum", map[string]any{"allowedValues": []any{}}})
+}
+
+func TestCommitRefusesAnyValueWhereNoChoiceIsLeft(t *testing.T) {
+	text := map[string]any{"type": "string"}
+	task := map[string]any{
+		"reads":        map[string]any{"lots": map[string]any{"entity": "lot", "key": "id"}},
+		"enumReads":    map[string]any{"lot": "lots", "nested": "lots"},
+		"enumCatalogs": map[string]any{"client": "clients", "marks": "clients"},
+		"schema": map[string]any{"type": "object", "properties": map[string]any{
+			"lot": text, "client": text,
+			"marks": map[string]any{"type": "object", "additionalProperties": text},
+			"rows":  map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"nested": text}}},
+		}},
+	}
+	asked := taskCommit{task: task, cfg: OrgConfig{Catalogs: map[string]any{"clients": []any{}}}, value: map[string]any{
+		"lot": "L1", "client": "", "marks": map[string]any{"a": "x"}, "rows": []any{map[string]any{}, map[string]any{"nested": "L1"}},
+	}}
+	none := map[string]any{"allowedValues": []any{}}
+	wantSchemaRefusal(t, asked.checkValue(EmptyDomain()),
+		SchemaError{[]any{"client"}, "enum", none},
+		SchemaError{[]any{"lot"}, "enum", none},
+		SchemaError{[]any{"marks", "a"}, "enum", none},
+		SchemaError{[]any{"rows", 1, "nested"}, "enum", none})
+	asked.value = map[string]any{"rows": []any{map[string]any{}}}
+	if err := asked.checkValue(EmptyDomain()); err != nil {
+		t.Fatalf("nothing was chosen: %v", err)
+	}
 }
 
 func TestCommitChecksTheSchemaAfterRoleAndFiles(t *testing.T) {
@@ -179,7 +212,10 @@ func TestEveryFixtureTaskTakesAFilledForm(t *testing.T) {
 					}
 					asked := taskCommit{cfg: cfg, job: job, task: task, value: value, at: seedDemoClockDay,
 						act: taskAct{Ref: TaskPathRef{JobID: jobID, TaskID: task.ID()}, JobInstanceID: instance}}
-					if err := asked.checkValue(domain); err != nil {
+					err = asked.checkValue(domain)
+					if name := withoutChoice(task, bundle.Schema); name != "" {
+						wantSchemaRefusal(t, err, SchemaError{[]any{name}, "enum", map[string]any{"allowedValues": []any{}}})
+					} else if err != nil {
 						t.Errorf("%s/%s %s/%s %q: %v\nvalue %v", scope.Org, scope.Stream, jobID, task.ID(), instance, err, value)
 					}
 				}
@@ -189,6 +225,18 @@ func TestEveryFixtureTaskTakesAFilledForm(t *testing.T) {
 	if forms < 100 {
 		t.Fatalf("only %d forms", forms)
 	}
+}
+
+// withoutChoice names a property that offers nothing to choose from at the moment.
+func withoutChoice(task map[string]any, schema map[string]any) string {
+	reads, _ := task["enumReads"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	for _, name := range sortedKeys(reads) {
+		if prop, _ := props[name].(map[string]any); prop != nil && prop["enum"] == nil {
+			return name
+		}
+	}
+	return ""
 }
 
 func filledIn(schema map[string]any) any {

@@ -217,6 +217,9 @@ func floatFromAny(v any) (float64, bool) {
 }
 
 func schemaStringList(raw any) []string {
+	if list, ok := raw.([]string); ok {
+		return list
+	}
 	arr, ok := raw.([]any)
 	if !ok {
 		return nil
