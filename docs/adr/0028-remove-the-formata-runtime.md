@@ -22,7 +22,7 @@ Attesta ran two stream runtimes. **Formata**, the older one, ran one shared blue
 
 **Consequences:**
 
-- Org Configs change only from outside the app, by loading files. Editing them in the app needs a new decision.
+- Org Configs change only from outside the app; today only `attesta seed` writes them, from the set built into the binary. Editing them in the app needs a new decision.
 - Until Passports are signed, Attesta offers no proof that a record was not changed. The removed exports were the only attempt at it.
 - A flow across Organizations has no single owner or blueprint. Each Organization describes its own Stage, and the whole is calculated ([ADR-0026](0026-calculated-streams.md)).
 

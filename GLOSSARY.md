@@ -6,7 +6,7 @@ What they act on (**Stream**, **Stage**, **Org Config**, **Task**, **Passport**)
 
 ## Language
 
-**Organization**: A party a user may affiliate with. It owns one or more **Stages**, each with its own **Org Config** and **Domain** ([`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)).\
+**Organization**: A party a user may affiliate with. It owns zero or more **Stages**, each with its own **Org Config** and **Domain** ([`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)).\
 _Avoid_: Department, company, team (infra wording)
 
 **Registration**: Open self-serve account creation. A registered user may have zero organizations.\

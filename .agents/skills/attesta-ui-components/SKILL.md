@@ -82,7 +82,7 @@ Done when: the new or changed piece mirrors a same-tier neighbor (paths, define,
 - `StageCardView` in `components.go`
 - Tests: `stage_card_test.go`
 
-Other full neighbors (same layout pattern): `stream_act_now_card`, `published_stream_card`, `breadcrumbs` (`Current: true` on last crumb; every crumb still has `Href`), `role_pill_row` (`Size` `sm`|`lg`|`""`, optional `Label`), `substep_shell`.
+Other full neighbors (same layout pattern): `stream_act_now_card`, `published_stream_card`, `breadcrumbs` (`Current: true` on last crumb; every crumb still has `Href`), `role_pill_row` (`Size` `sm`|`lg`|`""`), `substep_shell`.
 
 **CSS-only / micro-partial:** copy markup from an existing page or micro-partial (`tip`, `local_datetime`); read the CSS file header for the contract — do not invent a shared view struct.
 

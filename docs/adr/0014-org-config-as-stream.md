@@ -4,7 +4,7 @@ Org Config work needs Stream-shaped discovery and timelines without a Domain per
 
 **Amends [ADR-0005](0005-org-worklist-server-projection.md):** Load is keyed by (org, stream, Org stream instance); the Worklist is always filtered to that instance.
 
-**Amends [ADR-0006](0006-org-operator-worklist-home.md):** `/app` is no longer the operator landing; Commit navigation `home` means the instance home. Archive and Job instance overview are removed for Org streams—the `/my` dashboard and timeline replace them.
+**Amends [ADR-0006](0006-org-operator-worklist-home.md):** `/app` is no longer the operator landing; Commit navigation `home` means the instance home. Archive and Job instance overview are removed for Org streams—the `/app` instance timeline and Past instances on the stage page replace them.
 
 **Amends [ADR-0011](0011-org-qr-resolve.md):** QR resolve is stream-scoped and may jump the operator to another Org stream instance of the same stream.
 

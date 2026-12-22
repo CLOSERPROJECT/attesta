@@ -191,7 +191,7 @@ Before deploying:
 3. Open registration is the product default (`ANYONE_CAN_CREATE_ACCOUNT` defaults to `true`); set it to `false` only as an emergency kill switch.
 4. Verify MongoDB and Cerbos connectivity.
 5. Bootstrap initial organizations and org-admin users in Appwrite.
-6. Load the Org Configs, and confirm that their organization and role slugs match Appwrite state.
+6. Know that there is no way yet to load your own Org Configs. Today only `attesta seed` writes them, and only the demo set built into the binary; [DOCKER.md](DOCKER.md) says to leave `ATTESTA_SEED` off in production.
 7. Decide whether public DPP Digital Link routes should be exposed.
 
 Docker and Coolify details live in [DOCKER.md](DOCKER.md).

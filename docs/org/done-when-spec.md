@@ -34,7 +34,7 @@ Operators need many Tasks to become **done** under authored Domain law, without 
 
 **Finished** = every `submit: once` Task on the Job instance is **done**, **and** every `submit: many` Task’s **`doneWhen`** is **true**.
 
-Many are no longer ignored for finished. `/my` done filter and archive chrome follow that rule after implement.
+Many are no longer ignored for finished. Past instances on the stage page follow that rule.
 
 ### 2.3 One logic for plant gates: entity Domain
 
