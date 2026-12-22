@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"mime"
@@ -287,9 +285,4 @@ func canonifyOptionalSlug(input string) string {
 		return ""
 	}
 	return canonifySlug(trimmed)
-}
-
-func hashLookupToken(token string) string {
-	hash := sha256.Sum256([]byte(strings.TrimSpace(token)))
-	return hex.EncodeToString(hash[:])
 }

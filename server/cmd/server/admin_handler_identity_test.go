@@ -293,43 +293,8 @@ func TestIsRetriableIdentityBootstrapError(t *testing.T) {
 	}
 }
 
-func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
+func TestRenderPlatformAdmin(t *testing.T) {
 	now := time.Now().UTC()
-
-	t.Run("platform organizations handles nil and errors", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{}}
-		if got := server.platformOrganizations(context.Background()); got != nil {
-			t.Fatalf("got = %#v, want nil", got)
-		}
-
-		server.identity = &fakeIdentityStore{
-			listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
-				return nil, errors.New("boom")
-			},
-		}
-		if got := server.platformOrganizations(context.Background()); got != nil {
-			t.Fatalf("got = %#v, want nil", got)
-		}
-	})
-
-	t.Run("platform organizations sorts values", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity: &fakeIdentityStore{
-				listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
-					return []IdentityOrg{
-						{ID: "team-2", Slug: "zeta", Name: "Zeta Org"},
-						{ID: "team-1", Slug: "acme", Name: "Acme Org"},
-					}, nil
-				},
-			},
-		}
-		orgs := server.platformOrganizations(context.Background())
-		if len(orgs) != 2 || orgs[0].Slug != "acme" || orgs[1].Slug != "zeta" {
-			t.Fatalf("orgs = %#v", orgs)
-		}
-	})
 
 	t.Run("render platform admin", func(t *testing.T) {
 		server := &Server{
@@ -419,14 +384,6 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 		server.renderPlatformAdminResults(rec, req, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 "+paConfirmationOrganizationUpdated) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
-		}
-
-		filtered := filterPlatformOrganizations([]Organization{
-			{Name: "Acme Org", Slug: "acme"},
-			{Name: "Zeta Org", Slug: "zeta"},
-		}, "acme")
-		if len(filtered) != 1 || filtered[0].Slug != "acme" {
-			t.Fatalf("filtered = %#v", filtered)
 		}
 		if got := platformAdminPath("acme", 2); got != "/admin/organizations?page=2&q=acme" && got != "/admin/organizations?q=acme&page=2" {
 			t.Fatalf("platformAdminPath = %q", got)

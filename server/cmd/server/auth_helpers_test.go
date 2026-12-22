@@ -217,52 +217,6 @@ func TestStableOrgHelpers(t *testing.T) {
 	}
 }
 
-func TestResetTTLHrsDefaultsInvalidValues(t *testing.T) {
-	t.Setenv("RESET_TTL_HOURS", "48")
-	if got := resetTTLHrs(); got != 48 {
-		t.Fatalf("resetTTLHrs = %d, want 48", got)
-	}
-
-	t.Setenv("RESET_TTL_HOURS", "0")
-	if got := resetTTLHrs(); got != 24 {
-		t.Fatalf("resetTTLHrs zero = %d, want 24", got)
-	}
-}
-
-func TestAccountMatchesOrg(t *testing.T) {
-	orgID := stableOrgObjectID("acme")
-	user := &AccountUser{OrgID: &orgID, OrgSlug: "acme"}
-	if !accountMatchesOrg(user, orgID, " acme ") {
-		t.Fatal("expected account to match org")
-	}
-	if accountMatchesOrg(nil, orgID, "acme") {
-		t.Fatal("nil account should not match")
-	}
-	otherOrgID := stableOrgObjectID("other")
-	if accountMatchesOrg(user, otherOrgID, "acme") {
-		t.Fatal("different org id should not match")
-	}
-	if accountMatchesOrg(user, orgID, "other") {
-		t.Fatal("different org slug should not match")
-	}
-}
-
-func TestIsSameAccount(t *testing.T) {
-	if !isSameAccount(&AccountUser{IdentityUserID: "user-1"}, &AccountUser{IdentityUserID: "user-1"}) {
-		t.Fatal("expected same identity user ids to match")
-	}
-	if isSameAccount(nil, &AccountUser{IdentityUserID: "user-1"}) {
-		t.Fatal("nil account should not match")
-	}
-	if isSameAccount(&AccountUser{}, &AccountUser{IdentityUserID: "user-1"}) {
-		t.Fatal("missing identity user id should not match")
-	}
-	legacyID := primitive.NewObjectID()
-	if !isSameAccount(&AccountUser{ID: legacyID}, &AccountUser{ID: legacyID}) {
-		t.Fatal("expected legacy account ids to match")
-	}
-}
-
 func TestRequireOrgAdmin(t *testing.T) {
 	now := time.Now().UTC()
 	orgID := stableOrgObjectID("acme")
@@ -390,18 +344,6 @@ func TestSessionTTLDaysAndNewSessionID(t *testing.T) {
 	t.Setenv("SESSION_TTL_DAYS", "0")
 	if got := sessionTTLDays(); got != 30 {
 		t.Fatalf("sessionTTLDays zero = %d, want 30", got)
-	}
-
-	first, err := newSessionID()
-	if err != nil {
-		t.Fatalf("newSessionID error: %v", err)
-	}
-	second, err := newSessionID()
-	if err != nil {
-		t.Fatalf("newSessionID second error: %v", err)
-	}
-	if first == "" || second == "" || first == second {
-		t.Fatalf("session ids = %q %q", first, second)
 	}
 }
 

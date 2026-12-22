@@ -3,11 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -606,14 +604,6 @@ func pathWithNotice(path, notice string) string {
 
 func anyoneCanCreateAccount() bool {
 	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
-}
-
-func newSessionID() (string, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
 const platformAdminSessionPrefix = "platform-admin:"
@@ -1337,10 +1327,6 @@ func (s *Server) handleOrganizationRoutes(w http.ResponseWriter, r *http.Request
 	}
 }
 
-func (s *Server) handleAbout(w http.ResponseWriter, r *http.Request) {
-	http.NotFound(w, r)
-}
-
 const swaggerUIPage = `<!doctype html>
 <html lang="en">
 <head>
@@ -1391,7 +1377,6 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../web/dist"))))
 	mux.HandleFunc("/docs", s.handleDocs)
 	mux.HandleFunc("/docs/", s.handleDocs)
-	mux.HandleFunc("/about", s.handleAbout)
 	// One prefix so new org.API.ServeHTTP leaves do not need a second mux.Handle (#445).
 	mux.Handle("/api/org/", s.orgAPI())
 	mux.HandleFunc("/01/", s.handleDigitalLinkDPP)
@@ -1939,14 +1924,6 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func resetTTLHrs() int {
-	hours := intEnvOr("RESET_TTL_HOURS", 24)
-	if hours <= 0 {
-		return 24
-	}
-	return hours
-}
-
 func requestBaseURL(r *http.Request) string {
 	scheme := "http"
 	if shouldSecureCookie(r) {
@@ -2164,26 +2141,6 @@ func organizationCatalogRoles(roles []Role) []Role {
 	return out
 }
 
-func accountMatchesOrg(user *AccountUser, orgID primitive.ObjectID, orgSlug string) bool {
-	if user == nil || user.OrgID == nil {
-		return false
-	}
-	if *user.OrgID != orgID {
-		return false
-	}
-	return strings.TrimSpace(user.OrgSlug) == strings.TrimSpace(orgSlug)
-}
-
-func isSameAccount(a, b *AccountUser) bool {
-	if a == nil || b == nil {
-		return false
-	}
-	if strings.TrimSpace(a.IdentityUserID) != "" && strings.TrimSpace(b.IdentityUserID) != "" {
-		return strings.TrimSpace(a.IdentityUserID) == strings.TrimSpace(b.IdentityUserID)
-	}
-	return !a.ID.IsZero() && !b.ID.IsZero() && a.ID == b.ID
-}
-
 func stableObjectID(seed string) primitive.ObjectID {
 	sum := sha1.Sum([]byte(strings.TrimSpace(seed)))
 	var id primitive.ObjectID
@@ -2342,44 +2299,7 @@ func isAllowedOrganizationLogo(contentType, filename string) bool {
 	return false
 }
 
-func (s *Server) platformOrganizations(ctx context.Context) []Organization {
-	if s.identity == nil {
-		return nil
-	}
-	orgs, err := s.identity.ListOrganizations(ctx)
-	if err != nil {
-		log.Printf("failed to list platform organizations: %v", err)
-		return nil
-	}
-	organizations := make([]Organization, 0, len(orgs))
-	for _, org := range orgs {
-		organizations = append(organizations, organizationFromIdentityOrg(org))
-	}
-	sort.Slice(organizations, func(i, j int) bool {
-		if organizations[i].Name != organizations[j].Name {
-			return organizations[i].Name < organizations[j].Name
-		}
-		return organizations[i].Slug < organizations[j].Slug
-	})
-	return organizations
-}
-
 const platformAdminOrganizationsPerPage = 12
-
-func filterPlatformOrganizations(organizations []Organization, query string) []Organization {
-	trimmedQuery := strings.ToLower(strings.TrimSpace(query))
-	if trimmedQuery == "" {
-		return append([]Organization(nil), organizations...)
-	}
-	filtered := make([]Organization, 0, len(organizations))
-	for _, organization := range organizations {
-		name := strings.ToLower(strings.TrimSpace(organization.Name))
-		if strings.Contains(name, trimmedQuery) {
-			filtered = append(filtered, organization)
-		}
-	}
-	return filtered
-}
 
 func normalizePlatformAdminPage(raw int, totalItems int) int {
 	totalPages := 1
@@ -4373,14 +4293,6 @@ func isHTMXRequest(r *http.Request) bool {
 		return false
 	}
 	return strings.EqualFold(r.Header.Get("HX-Request"), "true")
-}
-
-func cssValue(value, fallback string) template.CSS {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		trimmed = strings.TrimSpace(fallback)
-	}
-	return template.CSS(trimmed)
 }
 
 func prefersJSONResponse(r *http.Request) bool {
