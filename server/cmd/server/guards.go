@@ -3,28 +3,12 @@ package main
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-)
-
-type Visitor struct {
-	User    *AccountUser
-	Session *identity.Session
-}
-
-// A handler asks for one of these, so it cannot stand in a row that lets in more people.
-// Only this file and tests may make them.
-type (
-	SignedIn      struct{ Visitor }
-	Verified      struct{ Visitor }
-	OrgAdmin      struct{ Visitor }
-	PlatformAdmin struct{ Visitor }
 )
 
 // Guards makes the rows of the route table. Each method is one kind of audience.
@@ -199,44 +183,4 @@ func remembered[T any](r *http.Request) T {
 
 func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { h(w, r, remembered[T](r)) }
-}
-
-// person keeps the ID empty when there is none. The questions about an affiliation want
-// identityUserForAffiliation instead.
-func (u *AccountUser) person() identity.User {
-	return identity.User{
-		ID:              strings.TrimSpace(u.IdentityUserID),
-		Email:           strings.TrimSpace(u.Email),
-		OrgSlug:         strings.TrimSpace(u.OrgSlug),
-		RoleSlugs:       u.RoleSlugs,
-		IsOrgAdmin:      userIsOrgAdmin(u),
-		IsPlatformAdmin: u.IsPlatformAdmin,
-		Status:          strings.TrimSpace(u.Status),
-		EmailVerified:   u.EmailVerified,
-	}
-}
-
-// accountUserOf is the way back from person. Signing in goes through
-// accountUserFromIdentity, which makes nobody a Platform Admin.
-func accountUserOf(person identity.User) *AccountUser {
-	user := accountUserFromIdentity(person)
-	user.IsPlatformAdmin = person.IsPlatformAdmin
-	return user
-}
-
-func identityUserForAffiliation(user *AccountUser) identity.User {
-	if user == nil {
-		return identity.User{}
-	}
-	person := user.person()
-	person.ID = firstNonEmpty(person.ID, person.Email)
-	person.RoleSlugs = make([]string, 0, len(user.RoleSlugs))
-	for _, slug := range user.RoleSlugs {
-		slug = strings.TrimSpace(slug)
-		if slug == "" || slug == "org-admin" || slug == "org_admin" {
-			continue
-		}
-		person.RoleSlugs = append(person.RoleSlugs, slug)
-	}
-	return person
 }

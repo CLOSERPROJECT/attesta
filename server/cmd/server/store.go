@@ -29,22 +29,6 @@ type Role struct {
 	CreatedAt time.Time
 }
 
-type AccountUser struct {
-	ID              primitive.ObjectID
-	IdentityUserID  string
-	OrgID           *primitive.ObjectID
-	OrgSlug         string
-	Email           string
-	PasswordHash    string
-	RoleSlugs       []string
-	Status          string
-	IsPlatformAdmin bool
-	CreatedAt       time.Time
-	LastLoginAt     *time.Time
-	// Appwrite verification gate, set by accountUserFromIdentity.
-	EmailVerified bool
-}
-
 func detectAttachmentContentType(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext == "" {
