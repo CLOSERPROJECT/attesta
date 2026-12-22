@@ -2,6 +2,7 @@ package org
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,8 @@ type FileAccess struct {
 	// MaxBytes is the largest file a File field takes; 0 refuses uploads.
 	MaxBytes int64
 	Now      func() time.Time
+	// stallAfter replaces uploadStallAfter in tests.
+	stallAfter time.Duration
 }
 
 func (a *FileAccess) clock() time.Time {
@@ -38,6 +41,11 @@ const filesPath = "/api/org/files"
 
 // multipartOverhead is room for the part headers around a file of exactly the limit.
 const multipartOverhead = 1 << 20
+
+// uploadStallAfter ends an upload that sends nothing for this long: only a few run at once
+// (maxRunningSaves), so clients that went silent would hold up everybody else. A minute lets a
+// phone change network or cross a spot without signal. There is no limit on the whole upload.
+const uploadStallAfter = time.Minute
 
 // fileRefusal is the error body of the upload endpoint. /app translates Code, so a code
 // never changes meaning; Message is for people reading the API.
@@ -75,6 +83,7 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
 		return
 	}
+	r.Body = &movingBody{ReadCloser: r.Body, conn: http.NewResponseController(w), stallAfter: cmp.Or(a.stallAfter, uploadStallAfter)}
 	// Up to about twice the limit the client gets its answer; past that, a closed connection.
 	drain := func() { drainBody(r, 2*a.MaxBytes+multipartOverhead) }
 	op, ok := h.Gate(w, r)
@@ -92,6 +101,31 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeFileJSON(w, http.StatusCreated, upload.reference())
+}
+
+// movingBody fails once the client sends nothing for stallAfter.
+type movingBody struct {
+	io.ReadCloser
+	conn       *http.ResponseController
+	stallAfter time.Duration
+	err        error
+}
+
+func (b *movingBody) Read(p []byte) (int, error) {
+	// Draining the rest of a stalled body would wait for the same client again.
+	if b.err != nil {
+		return 0, b.err
+	}
+	// Only a ResponseWriter that is no connection, as in a test, has no deadline.
+	_ = b.conn.SetReadDeadline(time.Now().Add(b.stallAfter))
+	n, err := b.ReadCloser.Read(p)
+	b.err = err
+	if err == io.EOF {
+		// The connection goes on without this body. After any other error the deadline stays, or
+		// net/http would wait for the rest of the body before it closes the connection.
+		_ = b.conn.SetReadDeadline(time.Time{})
+	}
+	return n, err
 }
 
 func writeFileRefusal(w http.ResponseWriter, refusal *fileRefusal) {
