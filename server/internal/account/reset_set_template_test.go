@@ -12,7 +12,7 @@ func TestResetSetTemplateShowsConfirmPasswordAndToggles(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "reset_set_body", ResetSetView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "reset_set_body", resetSetView{}); err != nil {
 		t.Fatalf("render reset set template: %v", err)
 	}
 	body := out.String()

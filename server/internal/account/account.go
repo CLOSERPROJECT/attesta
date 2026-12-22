@@ -1,3 +1,5 @@
+// Package account is how somebody gets in: signing in and up, confirming the email,
+// invitations and password reset.
 package account
 
 import (
@@ -22,11 +24,11 @@ func New(site *page.Site, people identity.Store, affiliation *affiliation.Affili
 	return Pages{site: site, people: people, affiliation: affiliation, guards: guards, turnstile: turnstile, now: now}
 }
 
-func (s Pages) verification() *EmailVerification {
-	return NewEmailVerification(s.people)
+func (s Pages) verification() *emailVerification {
+	return newEmailVerification(s.people)
 }
 
-type LoginView struct {
+type loginView struct {
 	page.Base
 	Next         string
 	Email        string
@@ -35,14 +37,14 @@ type LoginView struct {
 	ShowSignup   bool
 }
 
-type SignupView struct {
+type signupView struct {
 	page.Base
 	Email    string
 	Name     string
 	ErrorKey string
 }
 
-type InviteView struct {
+type inviteView struct {
 	page.Base
 	Token    string
 	Email    string
@@ -51,14 +53,14 @@ type InviteView struct {
 	ErrorKey string
 }
 
-type ResetRequestView struct {
+type resetRequestView struct {
 	page.Base
 	Email        string
 	Confirmation string
 	ErrorKey     string
 }
 
-type ResetSetView struct {
+type resetSetView struct {
 	page.Base
 	Token    string
 	ErrorKey string

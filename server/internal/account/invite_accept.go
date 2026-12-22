@@ -62,7 +62,7 @@ func (s Pages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 
 func (s Pages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
 	user := visitor.User
-	view := InviteView{
+	view := inviteView{
 		Base:  s.site.BaseFor(r, user.Person(), "invite_body"),
 		Token: "password",
 		Email: strings.TrimSpace(user.Email),
@@ -83,7 +83,7 @@ func (s Pages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor
 	password := strings.TrimSpace(r.FormValue("password"))
 	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 	if password != confirmPassword {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", inviteView{
 			Base:     s.site.BaseFor(r, user.Person(), "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
@@ -94,7 +94,7 @@ func (s Pages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor
 		return
 	}
 	if err := validatePassword(password); err != nil {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", inviteView{
 			Base:     s.site.BaseFor(r, user.Person(), "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),

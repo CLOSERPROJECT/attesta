@@ -15,7 +15,7 @@ func TestLoginPanelMarkup(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "login_body", loginView{}); err != nil {
 		t.Fatalf("render login_body: %v", err)
 	}
 	body := out.String()
@@ -39,7 +39,7 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{Email: "waiting@example.com"}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", verifyEmailView{Email: "waiting@example.com"}); err != nil {
 		t.Fatalf("render verify_email_body: %v", err)
 	}
 	body := out.String()
@@ -78,7 +78,7 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{
+	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", verifyEmailView{
 		Email:                  "waiting@example.com",
 		ResendDisabled:         true,
 		ResendAvailableAt:      1772366430,
@@ -105,7 +105,7 @@ func TestLayoutRendersVerifyEmailBody(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "layout.html", VerifyEmailView{
+	if err := tmpl.ExecuteTemplate(&out, "layout.html", verifyEmailView{
 		Base:  page.Base{Body: "verify_email_body"},
 		Email: "waiting@example.com",
 	}); err != nil {

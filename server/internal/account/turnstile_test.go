@@ -46,7 +46,7 @@ func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
 		t.Fatalf("parse form: %v", err)
 	}
 
-	if err := server.turnstile.Verify(req); err != nil {
+	if err := server.turnstile.verify(req); err != nil {
 		t.Fatalf("verify Turnstile: %v", err)
 	}
 }
@@ -75,7 +75,7 @@ func TestVerifyTurnstileRejectsInvalidSiteverifyResponses(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("cf-turnstile-response=response-token"))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-			if err := server.turnstile.Verify(req); err == nil {
+			if err := server.turnstile.verify(req); err == nil {
 				t.Fatal("Verify succeeded for an invalid Siteverify response")
 			}
 		})
@@ -84,7 +84,7 @@ func TestVerifyTurnstileRejectsInvalidSiteverifyResponses(t *testing.T) {
 
 func TestVerifyTurnstileSkipsValidationWhenDisabled(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/login", nil)
-	if err := (Turnstile{}).Verify(req); err != nil {
+	if err := (Turnstile{}).verify(req); err != nil {
 		t.Fatalf("Verify when disabled: %v", err)
 	}
 }
@@ -202,8 +202,8 @@ func TestTurnstileSiteKeyRequiresBothKeys(t *testing.T) {
 func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 	for name, view := range map[string]any{
-		"login_body":  LoginView{Base: page.Base{TurnstileSiteKey: "site-key"}},
-		"signup_body": SignupView{Base: page.Base{TurnstileSiteKey: "site-key"}},
+		"login_body":  loginView{Base: page.Base{TurnstileSiteKey: "site-key"}},
+		"signup_body": signupView{Base: page.Base{TurnstileSiteKey: "site-key"}},
 	} {
 		var out bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&out, name, view); err != nil {
@@ -222,5 +222,13 @@ func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
 		if !strings.Contains(body, `data-turnstile-error-failed=`) || !strings.Contains(body, `data-turnstile-error-expired=`) {
 			t.Fatalf("%s missing localized Turnstile error data attrs: %s", name, body)
 		}
+	}
+}
+
+func TestTurnstileFromEnv(t *testing.T) {
+	t.Setenv("TURNSTILE_SITE_KEY", " site-key ")
+	t.Setenv("TURNSTILE_SECRET_KEY", " secret-key ")
+	if got := TurnstileFromEnv(); got != (Turnstile{siteKey: "site-key", secretKey: "secret-key", client: http.DefaultClient}) {
+		t.Fatalf("TurnstileFromEnv() = %+v", got)
 	}
 }

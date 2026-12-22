@@ -52,7 +52,7 @@ func TestEmailVerificationComplete(t *testing.T) {
 					return tc.completeErr
 				},
 			}
-			err := NewEmailVerification(identity).Complete(context.Background(), "user-1", "secret-1")
+			err := newEmailVerification(identity).Complete(context.Background(), "user-1", "secret-1")
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("Complete error = %v, want %v", err, tc.wantErr)

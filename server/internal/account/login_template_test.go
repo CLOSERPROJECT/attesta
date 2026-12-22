@@ -12,7 +12,7 @@ func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "login_body", loginView{}); err != nil {
 		t.Fatalf("render login template: %v", err)
 	}
 	body := out.String()
@@ -30,7 +30,7 @@ func TestLoginTemplateShowsConfirmation(t *testing.T) {
 	want := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}.T("login_notice_password_reset_success")
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{Confirmation: "login_notice_password_reset_success"}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "login_body", loginView{Confirmation: "login_notice_password_reset_success"}); err != nil {
 		t.Fatalf("render login template: %v", err)
 	}
 	body := out.String()
@@ -44,7 +44,7 @@ func TestLoginTemplateShowsPlaceholdersAndSignupSwitch(t *testing.T) {
 	tmpl := pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{ShowSignup: true}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "login_body", loginView{ShowSignup: true}); err != nil {
 		t.Fatalf("render login template: %v", err)
 	}
 	body := out.String()
@@ -74,7 +74,7 @@ func TestSignupTemplateShowsConfirmPasswordAndLoginSwitch(t *testing.T) {
 	mismatch := tmpl.T("signup_error_password_mismatch")
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "signup_body", SignupView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "signup_body", signupView{}); err != nil {
 		t.Fatalf("render signup template: %v", err)
 	}
 	body := out.String()

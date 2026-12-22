@@ -20,7 +20,7 @@ func resetConfirmParams(r *http.Request) (string, string) {
 }
 
 func (s Pages) ResetForm(w http.ResponseWriter, r *http.Request) {
-	view := ResetRequestView{
+	view := resetRequestView{
 		Base:         s.site.Base(r, "reset_request_body"),
 		Confirmation: s.site.FlashCode(r, "notice"),
 	}
@@ -43,7 +43,7 @@ func (s Pages) AskReset(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			page.LogError(r, err, "failed to create password recovery for %s", email)
-			_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
+			_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", resetRequestView{
 				Base:     s.site.Base(r, "reset_request_body"),
 				Email:    email,
 				ErrorKey: "reset_request_error_send_failed",
@@ -66,7 +66,7 @@ func (s Pages) SetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		view := ResetSetView{
+		view := resetSetView{
 			Base:  s.site.Base(r, "reset_set_body"),
 			Token: "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 		}
@@ -82,7 +82,7 @@ func (s Pages) SetPassword(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", resetSetView{
 				Base:     s.site.Base(r, "reset_set_body"),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: "reset_set_error_password_mismatch",
@@ -90,7 +90,7 @@ func (s Pages) SetPassword(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", resetSetView{
 				Base:     s.site.Base(r, "reset_set_body"),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: passwordPolicyErrorKey(err),

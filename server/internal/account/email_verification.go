@@ -6,23 +6,23 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
-// EmailVerification owns email-verification domain queries and commands:
+// emailVerification owns the email-verification commands:
 // start (send), complete (link), and establish-from-mailbox-proof (invite accept / recovery).
-type EmailVerification struct {
+type emailVerification struct {
 	identity identity.Store
 }
 
-func NewEmailVerification(identity identity.Store) *EmailVerification {
-	return &EmailVerification{identity: identity}
+func newEmailVerification(identity identity.Store) *emailVerification {
+	return &emailVerification{identity: identity}
 }
 
 // Start sends an Appwrite verification email for the current session.
-func (e *EmailVerification) Start(ctx context.Context, sessionSecret, redirectURL string) error {
+func (e *emailVerification) Start(ctx context.Context, sessionSecret, redirectURL string) error {
 	return e.identity.CreateEmailVerification(ctx, sessionSecret, redirectURL)
 }
 
 // Complete finishes verification from the email link. Already-verified users succeed without error.
-func (e *EmailVerification) Complete(ctx context.Context, userID, secret string) error {
+func (e *emailVerification) Complete(ctx context.Context, userID, secret string) error {
 	user, err := e.identity.GetUserByID(ctx, userID)
 	if err != nil {
 		return err
@@ -34,6 +34,6 @@ func (e *EmailVerification) Complete(ctx context.Context, userID, secret string)
 }
 
 // EstablishFromMailboxProof marks the user verified after invitation accept or password recovery.
-func (e *EmailVerification) EstablishFromMailboxProof(ctx context.Context, userID string) error {
+func (e *emailVerification) EstablishFromMailboxProof(ctx context.Context, userID string) error {
 	return e.identity.UpdateEmailVerification(ctx, userID, true)
 }

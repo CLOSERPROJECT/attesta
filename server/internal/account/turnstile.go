@@ -46,7 +46,7 @@ func (t Turnstile) SiteKey() string {
 	return t.siteKey
 }
 
-func (t Turnstile) Verify(r *http.Request) error {
+func (t Turnstile) verify(r *http.Request) error {
 	if t.SiteKey() == "" {
 		return nil
 	}

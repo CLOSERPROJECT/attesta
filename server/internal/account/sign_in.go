@@ -30,7 +30,7 @@ func (s Pages) LoginForm(w http.ResponseWriter, r *http.Request) {
 	if s.sentInside(w, r) {
 		return
 	}
-	view := LoginView{
+	view := loginView{
 		Base:         s.site.Base(r, "login_body"),
 		Next:         page.NextPath(r, page.HomePath),
 		Confirmation: s.site.FlashCode(r, "notice"),
@@ -49,9 +49,9 @@ func (s Pages) Login(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := strings.TrimSpace(r.FormValue("password"))
 	next := page.NextPath(r, page.HomePath)
-	if err := s.turnstile.Verify(r); err != nil {
+	if err := s.turnstile.verify(r); err != nil {
 		page.LogError(r, err, "failed to verify login turnstile response")
-		view := LoginView{
+		view := loginView{
 			Base:       s.site.Base(r, "login_body"),
 			Email:      email,
 			Next:       next,
@@ -64,7 +64,7 @@ func (s Pages) Login(w http.ResponseWriter, r *http.Request) {
 
 	if adminEmail, adminPassword, ok := identity.PlatformAdmin(); ok && strings.EqualFold(email, adminEmail) {
 		if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
-			view := LoginView{
+			view := loginView{
 				Base:       s.site.Base(r, "login_body"),
 				Email:      email,
 				Next:       next,
@@ -88,7 +88,7 @@ func (s Pages) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := s.people.CreateEmailPasswordSession(r.Context(), email, password)
 	if isLoginCredentialError(err) {
-		view := LoginView{
+		view := loginView{
 			Base:       s.site.Base(r, "login_body"),
 			Email:      email,
 			Next:       next,
@@ -117,7 +117,7 @@ func (s Pages) SignupForm(w http.ResponseWriter, r *http.Request) {
 	if s.sentInside(w, r) {
 		return
 	}
-	view := SignupView{Base: s.site.Base(r, "signup_body")}
+	view := signupView{Base: s.site.Base(r, "signup_body")}
 	if err := s.site.Render(w, r, "signup.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -137,7 +137,7 @@ func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 	password := strings.TrimSpace(r.FormValue("password"))
 	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 	if name == "" {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", signupView{
 			Base:     s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
@@ -146,7 +146,7 @@ func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(name) > 128 {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", signupView{
 			Base:     s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
@@ -155,7 +155,7 @@ func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if password != confirmPassword {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", signupView{
 			Base:     s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
@@ -164,7 +164,7 @@ func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validatePassword(password); err != nil {
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", signupView{
 			Base:     s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
@@ -172,9 +172,9 @@ func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if err := s.turnstile.Verify(r); err != nil {
+	if err := s.turnstile.verify(r); err != nil {
 		page.LogError(r, err, "failed to verify signup turnstile response")
-		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", signupView{
 			Base:     s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,

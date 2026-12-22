@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
@@ -979,4 +980,22 @@ func TestHandleSignupAdditionalBranches(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
+}
+
+func TestSignInPagesSendAnUnconfirmedAccountToItsEmail(t *testing.T) {
+	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
+	area := &testArea{
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{"waiting": {IdentityUserID: "user-1", Email: "waiting@example.com"}}),
+		site:     pagetest.SiteOf(""),
+		now:      func() time.Time { return now },
+	}
+	for _, address := range []string{"/login", "/signup"} {
+		req := httptest.NewRequest(http.MethodGet, address, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "waiting"})
+		rec := httptest.NewRecorder()
+		area.ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.VerifyEmailPath {
+			t.Fatalf("%s: %d %q", address, rec.Code, rec.Header().Get("Location"))
+		}
+	}
 }
