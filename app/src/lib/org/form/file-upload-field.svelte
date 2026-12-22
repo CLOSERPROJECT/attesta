@@ -41,6 +41,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 
 	import * as m from '#lib/paraglide/messages.js';
+	import { buttonVariants } from '#lib/shadcn/ui/button/index.js';
 
 	import { filesIn, formatFileSize } from '../file-value.js';
 	import {
@@ -53,6 +54,10 @@
 
 	let { config, value = $bindable(), uiOption }: ComponentProps['fileUploadField'] = $props();
 
+	const chooseButton = [
+		buttonVariants({ variant: 'outline' }),
+		'file-upload__button peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:pointer-events-none peer-disabled:opacity-50'
+	];
 	const NO_OPTIONS: FileUploadOptions = { field: '', many: false, accept: [] };
 
 	const ctx = getFormContext();
@@ -148,7 +153,7 @@
 {#snippet removeButton(label: string, onclick: () => void)}
 	<button
 		type="button"
-		class="file-upload__icon-button"
+		class={[buttonVariants({ variant: 'ghost', size: 'icon' }), 'file-upload__button']}
 		aria-label={label}
 		title={label}
 		data-row-remove
@@ -211,7 +216,7 @@
 						{#if row.failure?.canRetry}
 							<button
 								type="button"
-								class="file-upload__button"
+								class={[buttonVariants({ variant: 'outline' }), 'file-upload__button']}
 								aria-label={m.file_retry_name({ name })}
 								onclick={() =>
 									keepFocus(files.length + i, () => {
@@ -237,7 +242,7 @@
 					bind:this={input}
 					{id}
 					type="file"
-					class="file-upload__input"
+					class="file-upload__input peer"
 					accept={opts.accept.join(',') || undefined}
 					multiple={opts.many}
 					{disabled}
@@ -246,7 +251,7 @@
 					aria-invalid={errors.length > 0 || undefined}
 					onchange={choose}
 				/>
-				<label for={id} class="file-upload__button">
+				<label for={id} class={chooseButton}>
 					<Paperclip class="size-4" aria-hidden="true" />
 					{chooseText}
 				</label>
@@ -257,7 +262,7 @@
 					<input
 						id="{id}-camera"
 						type="file"
-						class="file-upload__input"
+						class="file-upload__input peer"
 						accept={imageTypes.join(',') || 'image/*'}
 						capture="environment"
 						{disabled}
@@ -265,7 +270,7 @@
 						aria-describedby={describedBy}
 						onchange={choose}
 					/>
-					<label for="{id}-camera" class="file-upload__button">
+					<label for="{id}-camera" class={chooseButton}>
 						<Camera class="size-4" aria-hidden="true" />
 						{m.file_take_photo()}
 					</label>
@@ -363,44 +368,15 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	/* Array rows restyle every button inside them. */
-	.file-upload .file-upload__button,
-	.file-upload .file-upload__icon-button {
-		display: inline-flex;
-		flex-shrink: 0;
-		align-items: center;
-		justify-content: center;
-		gap: 0.375rem;
+	/* Large enough for a finger. Array rows resize every button inside them. */
+	.file-upload .file-upload__button {
 		width: auto;
 		min-width: 2.75rem;
 		height: 2.75rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius);
-		font-weight: 500;
-		white-space: nowrap;
 		cursor: pointer;
 	}
-	.file-upload .file-upload__button {
+	.file-upload button.file-upload__button:not([data-row-remove]) {
 		padding-inline: 0.625rem;
-		border-color: var(--border);
-		background: var(--input);
-	}
-	.file-upload__button:hover,
-	.file-upload__icon-button:hover {
-		background: var(--muted);
-	}
-	.file-upload__icon-button:focus-visible,
-	.file-upload__button:focus-visible,
-	.file-upload__input:focus-visible + .file-upload__button {
-		border-color: var(--ring);
-		outline: none;
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
-	}
-	.file-upload__icon-button:disabled,
-	.file-upload__button:disabled,
-	.file-upload__input:disabled + .file-upload__button {
-		opacity: 0.5;
-		pointer-events: none;
 	}
 	@media (pointer: coarse) {
 		.file-upload__choice--camera {
@@ -408,8 +384,7 @@
 		}
 	}
 	@media (width >= 768px) and (pointer: fine) {
-		.file-upload .file-upload__button,
-		.file-upload .file-upload__icon-button {
+		.file-upload .file-upload__button {
 			min-width: 2.25rem;
 			height: 2.25rem;
 		}
