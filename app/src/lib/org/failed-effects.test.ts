@@ -23,6 +23,16 @@ describe('failedEffectsNotice', () => {
 		expect(text).toContain(what);
 	});
 
+	test.each([
+		['en', 'open the next form and save a link'],
+		['it', 'aprire il modulo successivo e salvare un collegamento']
+	] as const)('lists what failed as a sentence does (%s)', (locale, list) => {
+		overwriteGetLocale(() => locale);
+		expect(
+			failedEffectsNotice([{ code: 'next-form-failed' }, { code: 'links-not-saved' }])
+		).toContain(list);
+	});
+
 	test('still reads as saved for a step it does not know', () => {
 		overwriteGetLocale(() => 'en');
 		expect(failedEffectsNotice([{ code: 'signing-failed' }])).toContain('Your work is saved');

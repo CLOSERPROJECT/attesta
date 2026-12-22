@@ -1,4 +1,5 @@
 import * as m from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 
 import type { FailedEffect } from './commit-port.js';
 
@@ -13,5 +14,5 @@ const WHAT: Record<string, () => string> = {
 export function failedEffectsNotice(failed: readonly FailedEffect[] | undefined): string | null {
 	if (!failed?.length) return null;
 	const what = new Set(failed.map((f) => (WHAT[f.code] ?? (() => m.effect_other()))()));
-	return m.effects_saved_but({ what: [...what].join(', ') });
+	return m.effects_saved_but({ what: new Intl.ListFormat(getLocale()).format(what) });
 }
