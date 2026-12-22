@@ -2,11 +2,13 @@ package org
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -83,11 +85,16 @@ type taskRule struct {
 	instance, row string
 	stream        string
 
+	// as is the role the Commit names; "" names none.
+	as string
+
 	commit int
 	// code is the refusal code of the Commit; "" when it is stored.
-	code   RefusalCode
-	form   int
-	upload string
+	code RefusalCode
+	// recorded is the role of the stored Submission; "" stands for operator.
+	recorded string
+	form     int
+	upload   string
 	// status is what the instance page shows for the Task on instance or row; "" when it has no such row.
 	status TaskStatus
 	// canStart is the Job's start affordance on the page; offered says that row is one of the
@@ -98,6 +105,7 @@ type taskRule struct {
 var (
 	operatorOnly  = []string{"operator"}
 	inspectorOnly = []string{"inspector"}
+	bothRoles     = []string{"operator", "inspector"}
 )
 
 var taskRules = []taskRule{
@@ -293,6 +301,62 @@ var taskRules = []taskRule{
 		name: "not repeatable, next Task", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: operatorOnly, job: "single", task: "finish", instance: "L1", stream: "V1",
 		commit: 200, form: 200, upload: "stored", status: TaskStatusTodo,
 	},
+	{
+		name: "two roles, the Task allows one", roles: bothRoles, job: "visit", task: "once", instance: "V1", stream: "V1",
+		commit: 200, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "two roles, the Task allows one, the other is named", roles: bothRoles, as: "inspector", job: "visit", task: "once", instance: "V1", stream: "V1",
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "two roles match, none named", roles: bothRoles, job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 400, code: CodeRoleChoiceNeeded, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "two roles match, one named", roles: bothRoles, as: "inspector", job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 200, recorded: "inspector", form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "two roles match, a third is named", roles: bothRoles, as: "driver", job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "the Task allows two roles, the person has one", roles: operatorOnly, job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 200, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "the Task allows two roles, the one the person lacks is named", roles: operatorOnly, as: "inspector", job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "stored", status: TaskStatusTodo,
+	},
+	{
+		name: "no role, an allowed one is named", as: "operator", job: "visit", task: "once", instance: "V1", stream: "V1",
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "forbidden", status: TaskStatusActive,
+	},
+	{
+		name: "two roles match, once, done", given: []func(*Domain){alreadySubmitted("visit", "both", "V1")}, roles: bothRoles, job: "visit", task: "both", instance: "V1", stream: "V1",
+		commit: 403, code: CodeTaskDone, form: 403, upload: "stored", status: TaskStatusDone,
+	},
+	{
+		name: "two roles match, not ready", roles: bothRoles, job: "visit", task: "bothReady", instance: "V1", stream: "V1",
+		commit: 403, code: CodeNotReady, form: 200, upload: "stored", status: TaskStatusUpcoming,
+	},
+	{
+		name: "two roles match, not ready, a third is named", roles: bothRoles, as: "driver", job: "visit", task: "bothReady", instance: "V1", stream: "V1",
+		commit: 403, code: CodeRoleNotAllowed, form: 200, upload: "stored", status: TaskStatusUpcoming,
+	},
+	{
+		name: "two roles match, closed instance", roles: bothRoles, job: "visit", task: "both", instance: "V0", stream: "V0",
+		commit: 409, code: CodeClosed, form: 403, upload: "closed",
+	},
+	{
+		name: "two roles match, not repeatable, first start", roles: bothRoles, job: "pair", task: "start", row: "L1", stream: "V1",
+		commit: 400, code: CodeRoleChoiceNeeded, form: 200, upload: "stored", status: TaskStatusTodo, canStart: true, offered: true,
+	},
+	{
+		name: "two roles match, not repeatable, second start", given: []func(*Domain){alreadyStarted("pair", "start", "L1")}, roles: bothRoles, job: "pair", task: "start", row: "L2", stream: "V1",
+		commit: 409, code: CodeJobStartsOnce, form: 403, upload: "stored", status: TaskStatusUpcoming,
+	},
 }
 
 type rulesHarness struct {
@@ -358,7 +422,7 @@ func (r taskRule) commitBody(t *testing.T) []byte {
 	case r.task == "open":
 		value["code"] = "V9"
 	}
-	req := CommitRequest{TaskPath: r.job + "/" + r.task, JobInstanceID: r.instance, Value: value}
+	req := CommitRequest{TaskPath: r.job + "/" + r.task, JobInstanceID: r.instance, Value: value, Role: r.as}
 	if r.instance == "" {
 		req.Mint = startingNewMint()
 	}
@@ -415,6 +479,24 @@ func testTaskRules(t *testing.T, auth Authorizer) {
 			}
 			if rec.Code != rule.commit || answer.Code != rule.code {
 				t.Errorf("commit = %d %q %.200s, want %d %q", rec.Code, answer.Code, rec.Body, rule.commit, rule.code)
+			}
+			if rule.code == CodeRoleChoiceNeeded && !slices.Equal(answer.Roles, []string{"inspector", "operator"}) {
+				t.Errorf("roles to choose from = %q, want those that match, as the Task lists them", answer.Roles)
+			}
+
+			after, err := h.domains.GetOpen(t.Context(), rulesScope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			added := after.Submissions[len(open.Submissions):]
+			if rec.Code != http.StatusOK {
+				if len(added) != 0 {
+					t.Errorf("a refused Commit stored %+v", added)
+				}
+				return
+			}
+			if want := cmp.Or(rule.recorded, "operator"); len(added) != 1 || added[0].Role != want || added[0].ConfigVersion != "1" {
+				t.Errorf("stored %+v, want one Submission by %q under Config version 1", added, want)
 			}
 		})
 	}
@@ -509,12 +591,70 @@ func testUploadRule(t *testing.T, auth Authorizer) {
 
 // Seeds and demos write history, so they complete Tasks no gate would let through.
 func TestAllowAllAuthorizerSkipsEveryGate(t *testing.T) {
-	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, OperatorIdentity{UserID: "seed", Org: "acme"}, rulesDomain())
+	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, OperatorIdentity{UserID: "seed", Org: "acme", Roles: operatorOnly}, rulesDomain())
 	for _, path := range []string{"visit/ready", "visit/broken", "visit/once", "visit/once"} {
 		if _, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, h.op, CommitRequest{
 			TaskPath: path, JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
 		}); err != nil {
 			t.Errorf("%s: %v", path, err)
+		}
+	}
+}
+
+// Seeds skip the gates, not the role: what they store says who did it as truly as any Commit.
+func TestAllowAllAuthorizerRecordsOnlyARealRole(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		held []string
+		as   string
+		want RefusalCode
+	}{
+		{"no role", nil, "", CodeRoleNotAllowed},
+		{"no role, one named", nil, "operator", CodeRoleNotAllowed},
+		{"another role", []string{"driver"}, "", CodeRoleNotAllowed},
+		{"another role, named", []string{"driver", "operator"}, "driver", CodeRoleNotAllowed},
+		{"two roles, none named", bothRoles, "", CodeRoleChoiceNeeded},
+	} {
+		op := OperatorIdentity{UserID: "seed", Org: "acme", Roles: tc.held}
+		h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, op, rulesDomain())
+		_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
+			TaskPath: "visit/bothReady", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{}, Role: tc.as,
+		})
+		var refusal *Refusal
+		if !asRefusal(err, &refusal) || refusal.Code != tc.want {
+			t.Errorf("%s: %v, want %s", tc.name, err, tc.want)
+		}
+	}
+}
+
+func TestCommitRoleRule(t *testing.T) { testCommitRoleRule(t, roleAuthorizer{}) }
+
+// testCommitRoleRule asks auth directly: authorize refuses a role that does not match whatever
+// the answer is, so only here a policy that stopped checking it would show.
+func testCommitRoleRule(t *testing.T, auth Authorizer) {
+	for _, tc := range []struct {
+		name          string
+		held, allowed []string
+		role          string
+		want          bool
+	}{
+		{"held and allowed", bothRoles, []string{"inspector", "operator"}, "inspector", true},
+		{"held, not allowed", bothRoles, operatorOnly, "inspector", false},
+		{"allowed, not held", operatorOnly, []string{"inspector", "operator"}, "inspector", false},
+		{"neither", operatorOnly, operatorOnly, "driver", false},
+		{"none", operatorOnly, operatorOnly, "", false},
+		{"none, and the lists are empty", nil, nil, "", false},
+	} {
+		allowed, err := auth.AllowCommit(t.Context(), AuthorizeCommit{
+			Operator: OperatorIdentity{UserID: "olga", Org: "acme", Roles: tc.held},
+			Org:      "acme", Stream: "eligibility", TaskPath: "visit/once", JobID: "visit", TaskID: "once",
+			RolesAllowed: tc.allowed, Role: tc.role, SequenceOk: true, ReadyWhenOk: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if allowed != tc.want {
+			t.Errorf("%s: allowed = %v, want %v", tc.name, allowed, tc.want)
 		}
 	}
 }
@@ -525,6 +665,7 @@ func TestWorklistSkipsReadyWhenOnceDone(t *testing.T) {
 	domain := rulesDomain()
 	setFact("visit", "V1", "sealed", true)(&domain)
 	submitted(&domain, "visit", "ready", "V1")
+	submitted(&domain, "visit", "bothReady", "V1")
 	started(&domain, "lot", "take", "L1")
 
 	ev := configExprDomain(cfg, domain, rulesClock)

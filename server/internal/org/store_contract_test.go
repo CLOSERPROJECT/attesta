@@ -144,7 +144,7 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	}
 	// Descending timestamps: order is insertion order, not a sort of any field.
 	domain.Submissions = []Submission{
-		{JobID: "intake", TaskID: "register", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:03Z", UserID: "ada", UserName: "Ada", Facts: map[string]any{"f.g": "h"}, EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "NIR-1"}}},
+		{JobID: "intake", TaskID: "register", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:03Z", UserID: "ada", UserName: "Ada", Role: "logistic", ConfigVersion: "v.1", Facts: map[string]any{"f.g": "h"}, EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "NIR-1"}}},
 		{JobID: "intake", TaskID: "weightCheck", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:02Z", UserID: "ada", Facts: map[string]any{}, EntitiesTouched: nil},
 		{JobID: "intake", TaskID: "lock", JobInstanceID: "a.b", Timestamp: "2026-10-29T15:00:01Z", UserID: "bob", Facts: map[string]any{"p.q": 2.0}, EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "lot", ID: "a.b"}}},
 	}
@@ -159,6 +159,9 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if first := got.Submissions[0]; first.Role != "logistic" || first.ConfigVersion != "v.1" {
+		t.Fatalf("role %q, Config version %q", first.Role, first.ConfigVersion)
 	}
 	if !domainsEquivalent(got, domain) {
 		t.Fatalf("round trip\n got %#v\nwant %#v", got, domain)

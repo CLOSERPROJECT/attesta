@@ -113,7 +113,7 @@ _Avoid_: Locked (as the gate state word); encoding entity open/closed law; avail
 **readyWhen**: Task-level Domain readiness (boolean expression over Domain), combined with the Task’s role gate. Distinct from **startsWhen** and **doneWhen**; primary gate for Domain entity state.\
 _Avoid_: availableWhen; hiding unavailable Tasks; binding operator identity into the expression; overloading startsWhen for Domain facts; calling readyWhen “unlock”; `$domain.submissions` (not bound; Config validation rejects it, ADR-0020)
 
-**Submission**: Record that a Task succeeded on a Job instance: time, actor, facts snapshot, and entitiesTouched (mint/patch of Domain entities by kind + id); keyed with Task path.\
+**Submission**: Record that a Task succeeded on a Job instance: time, actor, **Acting role**, **Config version**, facts snapshot, and entitiesTouched (mint/patch of Domain entities by kind + id); keyed with Task path. See [ADR-0029](../adr/0029-what-a-submission-records.md).\
 _Avoid_: Treating entity fields alone as completion; putting the submitter only inside form facts
 
 **Draft**: Working data of an in-progress Task before Submission. Not part of Domain until Commit succeeds.\
@@ -132,6 +132,9 @@ _Avoid_: Putting platform-only standing in the catalog; Stream role; conflating 
 
 **Config role**: One named role in the Org Config catalog (slug). Tasks list which Config roles may complete them.\
 _Avoid_: Stream role; conflating with Org admin standing; Operator (the default membership role name) for every Config role; plant-named role branches in executors
+
+**Acting role** (it: ruolo con cui si agisce): The one **Config role** in which a person completes a Task, checked at Commit and kept on the **Submission**. See [ADR-0029](../adr/0029-what-a-submission-records.md).\
+_Avoid_: The roles a person holds; the roles a Task allows; current role (nothing keeps one between Commits)
 
 **Org catalogs** / `$catalogs`: Authored bag on Org Config for stable org knowledge (lookups, enums, labels). Not Domain entities, not the Role catalog, not Chrome.\
 _Avoid_: Treating catalogs as Domain kinds; conflating with Role catalog or Chrome display catalog

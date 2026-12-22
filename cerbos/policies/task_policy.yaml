@@ -11,7 +11,9 @@ resourcePolicy:
           all:
             of:
               - expr: request.principal.attr.orgSlug == request.resource.attr.orgSlug
-              - expr: request.principal.attr.roleSlugs.exists(r, r in request.resource.attr.rolesAllowed)
+              # The Submission records this role as the one the person acted in.
+              - expr: request.resource.attr.actingRole in request.principal.attr.roleSlugs
+              - expr: request.resource.attr.actingRole in request.resource.attr.rolesAllowed
               - expr: request.resource.attr.sequenceOk == true
               - expr: request.resource.attr.readyWhenOk == true
               - expr: request.resource.attr.stream != ""

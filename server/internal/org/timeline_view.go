@@ -18,6 +18,9 @@ type TimelineSubmissionDTO struct {
 	Timestamp      string `json:"timestamp,omitempty"`
 	TimestampHuman string `json:"timestampHuman,omitempty"`
 	UserID         string `json:"userId,omitempty"`
+	// Role is the one the person acted in, by slug; RoleName is what the Config calls it now.
+	Role     string `json:"role,omitempty"`
+	RoleName string `json:"roleName,omitempty"`
 }
 
 // TimelineRoleBadgeDTO is an allowed-role pill on a timeline substep (SPA chrome).
@@ -319,7 +322,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			sub.Href = hrefs.SeededStartHref(jobID, task.ID, seedField, jobInstanceID)
 		default:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
-			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
+			sub.Submissions = OrgTimelineSubmissions(cfg, domain, jobID, jobInstanceID, task.ID)
 			sub.DoneByMe = task.State == TaskStatusDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
 		}
 		out = append(out, sub)
@@ -374,6 +377,14 @@ func roleBadgesForSlugs(cfg OrgConfig, slugs []string) []TimelineRoleBadgeDTO {
 	return out
 }
 
+// roleName is the slug itself for a role the Config no longer has.
+func roleName(cfg OrgConfig, slug string) string {
+	for _, badge := range roleBadgesForSlugs(cfg, []string{slug}) {
+		return badge.Label
+	}
+	return ""
+}
+
 func roleDefIndex(defs []RoleDef) map[string]RoleDef {
 	if len(defs) == 0 {
 		return nil
@@ -390,7 +401,7 @@ func roleDefIndex(defs []RoleDef) map[string]RoleDef {
 }
 
 // OrgTimelineSubmissions lists Domain submissions for a Task address (oldest first).
-func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionDTO {
+func OrgTimelineSubmissions(cfg OrgConfig, domain Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionDTO {
 	jobID = strings.TrimSpace(jobID)
 	jobInstanceID = strings.TrimSpace(jobInstanceID)
 	taskID = strings.TrimSpace(taskID)
@@ -411,6 +422,8 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 		view := TimelineSubmissionDTO{
 			Timestamp: strings.TrimSpace(s.Timestamp),
 			UserID:    strings.TrimSpace(s.UserID),
+			Role:      s.Role,
+			RoleName:  roleName(cfg, s.Role),
 		}
 		if view.Timestamp != "" {
 			if parsed, err := time.Parse(time.RFC3339Nano, view.Timestamp); err == nil {

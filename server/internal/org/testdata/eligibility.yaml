@@ -16,6 +16,7 @@ stream:
         - {job: all, each: {kind: lot}}
         - {job: single, each: {kind: lot}}
         - {job: deliver, each: {kind: lot}}
+        - {job: pair, each: {kind: lot}}
 domain:
     entities:
         visit:
@@ -76,6 +77,26 @@ steps:
               roles: [operator]
               submit: many
               doneWhen: $lookup($domain.visit, $instance.id).sealed = true
+              readyWhen: $lookup($domain.visit, $instance.id).ready = true
+              blockedReason: "'Not ready yet'"
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: both
+              roles: [inspector, operator]
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {touched: '"yes"'}}
+            - id: bothReady
+              roles: [inspector, operator]
               readyWhen: $lookup($domain.visit, $instance.id).ready = true
               blockedReason: "'Not ready yet'"
               schema:
@@ -252,3 +273,21 @@ steps:
               onSubmit:
                   transform:
                       - {op: mint, entity: lot, as: lot, id: $.lotId, set: {visitId: $.visitId, touched: '"yes"'}}
+    pair:
+        repeatable: false
+        title: One lot only, for two roles
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [inspector, operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}

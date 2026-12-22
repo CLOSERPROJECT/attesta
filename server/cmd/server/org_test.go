@@ -224,6 +224,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
 				OrgSlug:        "feragame",
+				RoleSlugs:      []string{"administration"},
 				Status:         "active",
 				EmailVerified:  true,
 			},

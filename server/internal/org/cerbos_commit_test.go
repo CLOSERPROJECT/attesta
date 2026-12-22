@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 )
 
 // policySimulatingPDP applies the living commit rule in-process so Commit→Cerbos wiring
-// can be tested without a running PDP (role intersection + org match).
+// can be tested without a running PDP (acting role + org match).
 func policySimulatingPDP(t *testing.T) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +39,8 @@ func policySimulatingPDP(t *testing.T) *httptest.Server {
 		effect := "EFFECT_DENY"
 		if len(req.Actions) == 1 && req.Actions[0] == "commit" &&
 			strAttr(req.Principal.Attr, "orgSlug") == strAttr(attr, "orgSlug") &&
-			roleIntersect(req.Principal.Attr["roleSlugs"], attr["rolesAllowed"]) &&
+			hasSlug(req.Principal.Attr["roleSlugs"], strAttr(attr, "actingRole")) &&
+			hasSlug(attr["rolesAllowed"], strAttr(attr, "actingRole")) &&
 			boolAttr(attr, "sequenceOk") &&
 			boolAttr(attr, "readyWhenOk") {
 			effect = "EFFECT_ALLOW"
@@ -69,20 +71,9 @@ func boolAttr(m map[string]any, key string) bool {
 	return b
 }
 
-func roleIntersect(principal any, allowed any) bool {
-	var pStr, aStr []string
-	pb, _ := json.Marshal(principal)
-	ab, _ := json.Marshal(allowed)
-	_ = json.Unmarshal(pb, &pStr)
-	_ = json.Unmarshal(ab, &aStr)
-	for _, p := range pStr {
-		for _, a := range aStr {
-			if p != "" && p == a {
-				return true
-			}
-		}
-	}
-	return false
+func hasSlug(slugs any, slug string) bool {
+	list, _ := slugs.([]any)
+	return slices.Contains(list, any(slug))
 }
 
 func TestCommitWeightCheckDeniedViaCerbosWhenReadyWhenFails(t *testing.T) {

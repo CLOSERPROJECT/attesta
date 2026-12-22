@@ -92,7 +92,7 @@ func closingPlantConfig(ticketOpenWhile string) OrgConfig {
 }
 
 func closingTask(id string, transform []any) TaskConfig {
-	return TaskConfig{"id": id, "onSubmit": map[string]any{"transform": transform}}
+	return TaskConfig{"id": id, "roles": []any{"op"}, "onSubmit": map[string]any{"transform": transform}}
 }
 
 func closingCommitter(t *testing.T, cfg OrgConfig) (*TaskCommitter, *MemoryDomainStore) {

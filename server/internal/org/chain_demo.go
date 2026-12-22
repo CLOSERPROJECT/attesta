@@ -220,7 +220,7 @@ func ReplayChainDemosWith(ctx context.Context, domains OpenDomainStore, configs 
 				continue
 			}
 		}
-		if err := replayChainDemo(ctx, domains, configs, passports, files, set, demo, now); err != nil {
+		if err := replayChainDemo(ctx, domains, configs, passports, files, demo, now); err != nil {
 			return fmt.Errorf("org seed: %w", err)
 		}
 	}
@@ -384,7 +384,7 @@ func demoStreamsEmpty(ctx context.Context, domains OpenDomainStore, passports DP
 	return true, nil
 }
 
-func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, set ConfigSet, demo ChainDemo, now func() time.Time) error {
+func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, demo ChainDemo, now func() time.Time) error {
 	committer := &TaskCommitter{
 		Domains:    domains,
 		Configs:    configs,
@@ -397,8 +397,15 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 	for i, s := range demo.Steps {
 		where := demoStepName(demo.File, i, s)
 		scope := Scope{Org: s.Org, Stream: s.Stream}
-		roles := demoRoles(set, s)
-		op := OperatorIdentity{UserID: s.Org + "@demo.attesta.test", DisplayName: s.Org + "@demo.attesta.test", Org: s.Org, Roles: roles}
+		ref, err := ParseTaskPath(s.Task)
+		if err != nil {
+			return fmt.Errorf("%s: %w", where, err)
+		}
+		cfg, err := LoadActiveConfig(ctx, configs, scope)
+		if err != nil {
+			return fmt.Errorf("%s: %w", where, err)
+		}
+		op := OperatorIdentity{UserID: s.Org + "@demo.attesta.test", DisplayName: s.Org + "@demo.attesta.test", Org: s.Org, Roles: demoRole(cfg, ref, s)}
 		req := CommitRequest{TaskPath: s.Task, JobInstanceID: s.Instance.ID, Value: map[string]any{}}
 		if s.Instance.Ref != nil {
 			id, err := s.Instance.Ref.resolve(done)
@@ -418,10 +425,6 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 			req.JobInstanceID = prior.instance
 		}
 		if s.Values != nil {
-			ref, err := ParseTaskPath(s.Task)
-			if err != nil {
-				return fmt.Errorf("%s: %w", where, err)
-			}
 			resolver := demoResolver{passports: passports, done: done, files: files,
 				upload: Upload{Org: s.Org, Stream: s.Stream, JobID: ref.JobID, JobInstanceID: req.JobInstanceID, TaskID: ref.TaskID, UserID: op.UserID}}
 			resolved, err := resolver.resolve(ctx, s.Values, "")
@@ -456,16 +459,14 @@ func mintedBy(res CommitResult) []EntityTouch {
 	return out
 }
 
-func demoRoles(set ConfigSet, s DemoStep) []string {
+// demoRole is the one role the demo person holds in a step, so that the Submission says what the
+// script says.
+func demoRole(cfg OrgConfig, ref TaskPathRef, s DemoStep) []string {
 	if s.Role != "" {
 		return []string{s.Role}
 	}
-	var roles []string
-	for _, def := range set.OrgRoles(s.Org) {
-		roles = append(roles, def.Slug)
-	}
-	slices.Sort(roles)
-	return roles
+	allowed := rolesAllowedForPath(cfg, ref)
+	return allowed[:min(len(allowed), 1)]
 }
 
 type demoResolver struct {

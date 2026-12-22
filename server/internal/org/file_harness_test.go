@@ -30,7 +30,8 @@ type roleAuthorizer struct{}
 
 func (a roleAuthorizer) AllowCommit(ctx context.Context, q AuthorizeCommit) (bool, error) {
 	mayUpload, err := a.AllowUpload(ctx, AuthorizeUpload{Operator: q.Operator, Org: q.Org, Stream: q.Stream, RolesAllowed: q.RolesAllowed})
-	return mayUpload && q.SequenceOk && q.ReadyWhenOk, err
+	actsInOwnRole := slices.Contains(q.Operator.Roles, q.Role) && slices.Contains(q.RolesAllowed, q.Role)
+	return mayUpload && actsInOwnRole && q.SequenceOk && q.ReadyWhenOk, err
 }
 
 func (roleAuthorizer) AllowUpload(_ context.Context, q AuthorizeUpload) (bool, error) {

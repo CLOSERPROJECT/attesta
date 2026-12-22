@@ -281,7 +281,10 @@ func seedEmbeddedChainsWithFiles(t *testing.T) (ConfigSet, DPPStore, seededFiles
 // ends on an issued Passport.
 func TestEmbeddedChainDemos(t *testing.T) {
 	ctx := context.Background()
-	set, dpps := seedEmbeddedChains(t)
+	set, dpps, seeded := seedEmbeddedChainsWithFiles(t)
+	for _, cfg := range set.Configs {
+		assertRecordedRoles(t, seeded.domains, seeded.configs, Scope{Org: cfg.Org, Stream: cfg.Stream.Key})
+	}
 	for _, demo := range set.Demos {
 		if len(demo.Steps) == 0 {
 			t.Errorf("%s: no steps", demo.File)
@@ -291,6 +294,21 @@ func TestEmbeddedChainDemos(t *testing.T) {
 		page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: last.Org, Stream: last.Stream}}, Limit: 1})
 		if err != nil || len(page.Items) == 0 {
 			t.Errorf("%s: last step's stream %s/%s issued no Passport (%v)", demo.File, last.Org, last.Stream, err)
+		}
+	}
+}
+
+// assertRecordedRoles holds what a seed stores to what a Commit by a person stores.
+func assertRecordedRoles(t *testing.T, domains DomainStore, configs ConfigStore, scope Scope) {
+	t.Helper()
+	cfg, err := LoadActiveConfig(t.Context(), configs, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Closed records too, which GetOpen leaves out.
+	for _, sub := range domains.(*MemoryDomainStore).byKey[scopeKey(scope)].Submissions {
+		if !slices.Contains(rolesAllowedForTask(cfg, sub.JobID, sub.TaskID), sub.Role) || sub.ConfigVersion != cfg.Version || cfg.Version == "" {
+			t.Errorf("%s/%s %s/%s: recorded role %q under Config version %q", scope.Org, scope.Stream, sub.JobID, sub.TaskID, sub.Role, sub.ConfigVersion)
 		}
 	}
 }

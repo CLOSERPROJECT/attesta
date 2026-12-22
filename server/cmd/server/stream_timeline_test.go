@@ -92,7 +92,7 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 		StepID: "1", Title: "Intake", SubstepCount: 1,
 		Substeps: []org.TimelineSubstepDTO{{
 			SubstepID: "intake.check", Title: "Check", Status: "todo", BlockedReason: "wait",
-			Submissions: []org.TimelineSubmissionDTO{{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}},
+			Submissions: []org.TimelineSubmissionDTO{{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test", Role: "lab", RoleName: "Laboratory"}},
 		}},
 	}, {
 		StepID: "2", Title: "Lots", Expanded: true,
@@ -103,7 +103,7 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 	sub := got[0].Substeps[0]
 	if got[0].Summary != (StepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
 		sub.SubstepID != "intake.check" || sub.Title != "Check" || sub.Status != "todo" || sub.BlockedReason != "wait" ||
-		len(sub.Submissions) != 1 || sub.Submissions[0] != (TimelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}) {
+		len(sub.Submissions) != 1 || sub.Submissions[0] != (TimelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test", Role: "lab", RoleName: "Laboratory"}) {
 		t.Fatalf("once step = %#v", got[0])
 	}
 	if got[0].Expanded || !got[1].Expanded || got[1].Rows[0].Expanded {

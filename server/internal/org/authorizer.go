@@ -12,6 +12,9 @@ type AuthorizeCommit struct {
 	TaskID        string
 	JobInstanceID string
 	RolesAllowed  []string
+	// Role is the one the person acts in: as named in the Commit, so it is not yet known to be
+	// theirs, or found by the server. "" when no role of theirs matches.
+	Role string
 	// SequenceOk is !Done ∧ startsWhen evaluated in Go (compact boolean; no Domain dump).
 	SequenceOk bool
 	// ReadyWhenOk is Task readyWhen (JSONata) evaluated in Go → compact boolean attr.

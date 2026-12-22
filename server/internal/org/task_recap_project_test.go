@@ -54,6 +54,7 @@ func TestProjectTaskRecapReservedIDColumn(t *testing.T) {
 
 func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 	cfg := OrgConfig{
+		RoleDefs: []RoleDef{{Slug: "line", Name: "Line operator"}},
 		Jobs: OrderedObject{
 			Keys: []string{"j"},
 			Values: map[string]any{
@@ -78,13 +79,13 @@ func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 	domain.Submissions = []Submission{
 		{
 			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T10:00:00Z", UserID: "ada", UserName: "Ada",
+			Timestamp: "2026-01-01T10:00:00Z", UserID: "ada", UserName: "Ada", Role: "logistic",
 			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "L1"}},
 			Facts:           map[string]any{"client": "CO"},
 		},
 		{
 			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T11:00:00Z", UserID: "bob", UserName: "Bob",
+			Timestamp: "2026-01-01T11:00:00Z", UserID: "bob", UserName: "Bob", Role: "line",
 			EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "lot", ID: "L1"}},
 			Facts:           map[string]any{"netWeight": 50.0},
 		},
@@ -103,6 +104,9 @@ func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 	}
 	if row.UserID != "bob" || row.UserName != "Bob" || row.SubmissionID != "2026-01-01T11:00:00Z" {
 		t.Fatalf("latest actor = %#v", row)
+	}
+	if row.Role != "line" || row.RoleName != "Line operator" {
+		t.Fatalf("latest actor's role = %q %q", row.Role, row.RoleName)
 	}
 	if row.Cells["client"] != "CO" || row.Cells["netWeight"] != 50.0 {
 		t.Fatalf("current cells = %#v", row.Cells)
@@ -715,5 +719,34 @@ func TestSubmissionRecapTitlesNestedProperties(t *testing.T) {
 	}
 	if raw, _ := json.Marshal(TaskRecapCol{Key: "note", Title: "Note"}); string(raw) != `{"key":"note","title":"Note"}` {
 		t.Errorf("a column without nested titles = %s", raw)
+	}
+}
+
+func TestSubmissionsShowTheRoleActedIn(t *testing.T) {
+	cfg := OrgConfig{
+		RoleDefs: []RoleDef{{Slug: "line", Name: "Line operator"}},
+		Jobs: OrderedObject{Keys: []string{"j"}, Values: map[string]any{
+			"j": Job{Tasks: []TaskConfig{{"id": "t"}}},
+		}},
+	}
+	domain := EmptyDomain()
+	domain.Submissions = []Submission{
+		{JobID: "j", TaskID: "t", JobInstanceID: "i1", Timestamp: "2026-01-01T10:00:00Z", UserID: "ada", Role: "retired"},
+		{JobID: "j", TaskID: "t", JobInstanceID: "i1", Timestamp: "2026-01-01T11:00:00Z", UserID: "bob", Role: "line"},
+	}
+
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(table.Rows) != 2 || table.Rows[0].Role != "line" || table.Rows[0].RoleName != "Line operator" ||
+		table.Rows[1].Role != "retired" || table.Rows[1].RoleName != "retired" {
+		t.Errorf("recap rows = %+v", table.Rows)
+	}
+
+	subs := OrgTimelineSubmissions(cfg, domain, "j", "i1", "t")
+	if len(subs) != 2 || subs[0].Role != "retired" || subs[0].RoleName != "retired" ||
+		subs[1].Role != "line" || subs[1].RoleName != "Line operator" {
+		t.Errorf("timeline submissions = %+v", subs)
 	}
 }

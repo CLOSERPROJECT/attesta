@@ -181,6 +181,7 @@
 	"refusal_forbidden": "You are not allowed to do this. Ask your administrator.",
 	"refusal_role": "Your role cannot complete this Task. Ask your administrator.",
 	"refusal_role_named": "Your role cannot complete this Task. Ask someone with one of these roles: {roles}.",
+	"refusal_role_choice": "You have more than one role that can complete this Task. Choose the one you are acting in, then submit again.",
 	"refusal_task_done": "This Task has already been completed.",
 	"refusal_job_not_started": "This work cannot start yet. An earlier step has to be completed first.",
 	"refusal_not_ready": "This Task is not ready yet. Check what is still missing, then try again.",

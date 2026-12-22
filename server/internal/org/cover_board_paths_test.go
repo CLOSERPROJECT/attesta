@@ -378,7 +378,7 @@ func TestOrgTimelineSubmissionsTimestampFormats(t *testing.T) {
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "not-a-time", UserID: "c"},
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "", UserID: "d"},
 	}
-	got := OrgTimelineSubmissions(domain, "intake", "T1", "arrive")
+	got := OrgTimelineSubmissions(OrgConfig{}, domain, "intake", "T1", "arrive")
 	if len(got) != 4 {
 		t.Fatalf("got %#v", got)
 	}
@@ -998,7 +998,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		JobID: "j", JobInstanceID: "i", TaskID: "t",
 		Timestamp: "not-a-time", UserID: "ada",
 	}}
-	subs := OrgTimelineSubmissions(domain, "j", "i", "t")
+	subs := OrgTimelineSubmissions(OrgConfig{}, domain, "j", "i", "t")
 	if len(subs) != 1 || subs[0].TimestampHuman != "not-a-time" {
 		t.Fatalf("raw timestamp = %#v", subs)
 	}

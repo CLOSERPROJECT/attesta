@@ -181,6 +181,7 @@
 	"refusal_forbidden": "Non hai il permesso di farlo. Chiedi all'amministratore.",
 	"refusal_role": "Il tuo ruolo non può completare questo Task. Chiedi all'amministratore.",
 	"refusal_role_named": "Il tuo ruolo non può completare questo Task. Chiedi a chi ha uno di questi ruoli: {roles}.",
+	"refusal_role_choice": "Hai più di un ruolo che può completare questo Task. Scegli quello con cui stai agendo, poi invia di nuovo.",
 	"refusal_task_done": "Questo Task è già stato completato.",
 	"refusal_job_not_started": "Questo lavoro non può ancora iniziare. Prima va completato un passaggio precedente.",
 	"refusal_not_ready": "Questo Task non è ancora pronto. Controlla che cosa manca, poi riprova.",

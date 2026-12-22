@@ -76,6 +76,8 @@ func applyConfigCommit(domain Domain, t taskCommit) (appliedCommit, error) {
 	req.CreatedAt = t.at
 	req.UserID = t.op.UserID
 	req.UserName = cmp.Or(strings.TrimSpace(t.op.DisplayName), strings.TrimSpace(t.op.UserID))
+	req.Role = t.role
+	req.ConfigVersion = cfg.Version
 	req.Files = t.files
 
 	resultInstanceID := jobInstanceID

@@ -92,6 +92,7 @@ const REFUSALS: Record<string, Entry> = {
 				? m.refusal_role_named({ roles: roles.map(roleName).join(', ') })
 				: m.refusal_role()
 	},
+	'role-choice-needed': { commit: () => m.refusal_role_choice() },
 	'task-done': { commit: () => m.refusal_task_done() },
 	'job-not-started': { commit: () => m.refusal_job_not_started() },
 	'not-ready': { commit: ({ detail }) => detail || m.refusal_not_ready() },

@@ -2,7 +2,7 @@
 
 **Status:** accepted
 
-**Amended by [ADR-0020](0020-org-open-domain.md)** (Open Domain reads, closing stamps) and **[ADR-0021](0021-org-entity-numbering.md)** (counter records).
+**Amended by [ADR-0020](0020-org-open-domain.md)** (Open Domain reads, closing stamps), **[ADR-0021](0021-org-entity-numbering.md)** (counter records) and **[ADR-0029](0029-what-a-submission-records.md)** (what a Submission records).
 
 Each Org stream's Domain is one Mongo document holding every entity, Submission and Job instance, and every Commit reads it whole and rewrites it whole. A synthetic Feragame history reaches Mongo's 16 MB document limit at about 230 trucks, a few months of plant work. Each Commit rewrites megabytes to persist a few hundred bytes. Measurements and the read-path inventory are in [`org-domain-storage.md`](../research/org-domain-storage.md) (answers [#293](https://github.com/CLOSERPROJECT/attesta/issues/293)).
 
@@ -15,6 +15,7 @@ A record that must exist if and only if the Domain write does is stored in the s
 **Locked:**
 
 - Records per entity, Submission and Job instance, written in transactions.
+- What a Submission says, the role acted in and the Config version included, is [ADR-0029](0029-what-a-submission-records.md).
 - One revision per Org stream, kept in the head, +1 per write ([ADR-0015](0015-org-domain-change-feed.md)).
 - A write persists only what it changed.
 - A Passport is stored in the transaction of the Commit that issues it.

@@ -76,6 +76,8 @@ func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []TimelineSubm
 			Timestamp:      s.Timestamp,
 			TimestampHuman: s.TimestampHuman,
 			UserID:         s.UserID,
+			Role:           s.Role,
+			RoleName:       s.RoleName,
 		})
 	}
 	return out

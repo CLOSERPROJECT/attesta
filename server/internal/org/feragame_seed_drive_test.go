@@ -30,6 +30,7 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertStagedPlanDomain(t, open)
+	assertRecordedRoles(t, domains, configs, FeragameScope())
 
 	// The zero SeedStaging is the default plan, never the matrix.
 	defaultDomains := NewMemoryDomainStore()

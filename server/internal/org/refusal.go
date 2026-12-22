@@ -25,9 +25,11 @@ const (
 
 	CodeForbidden      RefusalCode = "forbidden"
 	CodeRoleNotAllowed RefusalCode = "role-not-allowed"
-	CodeTaskDone       RefusalCode = "task-done"
-	CodeJobNotStarted  RefusalCode = "job-not-started"
-	CodeNotReady       RefusalCode = "not-ready"
+	// CodeRoleChoiceNeeded lists in Roles those the person can send the Commit again with.
+	CodeRoleChoiceNeeded RefusalCode = "role-choice-needed"
+	CodeTaskDone         RefusalCode = "task-done"
+	CodeJobNotStarted    RefusalCode = "job-not-started"
+	CodeNotReady         RefusalCode = "not-ready"
 
 	CodeClosed         RefusalCode = "closed"
 	CodeWrongInstance  RefusalCode = "wrong-instance"

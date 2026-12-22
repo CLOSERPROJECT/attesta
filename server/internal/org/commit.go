@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -29,6 +30,9 @@ type CommitRequest struct {
 	JobInstanceID string         `json:"jobInstanceId"`
 	Value         map[string]any `json:"value"`
 	Mint          *CommitMint    `json:"mint,omitempty"`
+	// Role is the one the person acts in. It may be left out when only one of theirs may complete
+	// the Task.
+	Role string `json:"role,omitempty"`
 	// StreamInstanceID is the Org stream instance scope from the HTTP API (not JSON).
 	StreamInstanceID string `json:"-"`
 	Locale           string `json:"-"`
@@ -132,6 +136,8 @@ type taskCommit struct {
 	// value is req.Value once takeFiles has checked it; files are the uploads it holds.
 	value map[string]any
 	files []string
+	// role is the one the Commit names until authorize has checked it, then the one to record.
+	role string
 }
 
 func (t taskCommit) today() string { return plantDay(t.cfg, t.at) }
@@ -166,11 +172,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, asked.scope, func(domain Domain) (Domain, error) {
-		if err := c.authorize(ctx, asked, domain); err != nil {
+		role, err := c.authorize(ctx, asked, domain)
+		if err != nil {
 			return Domain{}, err
 		}
-		var err error
-		if applied, err = asked.applyTo(ctx, domain, inputs); err != nil {
+		if applied, err = asked.actingAs(role).applyTo(ctx, domain, inputs); err != nil {
 			return Domain{}, err
 		}
 		passport, err = effects.freezePassport(ctx, asked, applied, inputs)
@@ -222,7 +228,7 @@ func (c *TaskCommitter) resolve(ctx context.Context, scope Scope, op OperatorIde
 	}
 	return taskCommit{
 		scope: scope, op: op, cfg: cfg, job: job, task: task, transform: transform,
-		act: act, mint: req.mintKind(), locale: req.Locale, at: c.clock(),
+		act: act, mint: req.mintKind(), locale: req.Locale, at: c.clock(), role: strings.TrimSpace(req.Role),
 	}, nil
 }
 
@@ -256,12 +262,13 @@ func (req CommitRequest) act() (taskAct, error) {
 	return act, nil
 }
 
-// authorize holds the Commit to the instance rules, then to the Authorizer, then to "starts only
-// once", which no Authorizer may lift.
-func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Domain) error {
+// authorize returns the role to record. It holds the Commit to the instance rules, then to the
+// Authorizer, then to "starts only once" and to having acted in one role, which no Authorizer may
+// lift. Which role comes last, so nobody is asked to choose one for work that cannot be done.
+func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Domain) (string, error) {
 	ev := t.on(domain)
 	if err := commitInstanceError(checkTaskInstance(t.cfg, ev, t.job, t.act)); err != nil {
-		return err
+		return "", err
 	}
 	ref := t.act.Ref
 	at := TaskInstance{
@@ -274,6 +281,12 @@ func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Doma
 	}
 	gates := EvaluateTaskEligibility(t.cfg, ev, at)
 	roles := rolesAllowedForPath(t.cfg, ref)
+	matching := matchingRoles(t.op.Roles, roles)
+	role := t.role
+	if role == "" && len(matching) > 0 {
+		// With several, whether the work can be done is asked for one of them: the gates are the same.
+		role = matching[0]
+	}
 	allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 		Operator:      t.op,
 		Org:           t.scope.Org,
@@ -283,19 +296,43 @@ func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Doma
 		TaskID:        ref.TaskID,
 		JobInstanceID: t.act.JobInstanceID,
 		RolesAllowed:  roles,
+		Role:          role,
 		SequenceOk:    !gates.Done && gates.StartsWhenOk,
 		ReadyWhenOk:   gates.ReadyWhenOk,
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
-	if !allowed {
-		return refuseDenied(ev, t, at, gates, roles)
+	hasRole := slices.Contains(matching, role)
+	// An Authorizer that allows everything has checked no role, and there is none to record.
+	if !allowed || !hasRole {
+		return "", refuseDenied(ev, t, at, gates, hasRole, roles)
 	}
 	if t.mint == MintKindStartingNew && jobStartSpent(ev, ref.JobID, t.job) {
-		return refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
+		return "", refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
 	}
-	return nil
+	if t.role == "" && len(matching) > 1 {
+		refusal := refuse(http.StatusBadRequest, CodeRoleChoiceNeeded, "more than one of your roles can complete this Task: name the one you act in as role")
+		refusal.Roles = matching
+		return "", refusal
+	}
+	return role, nil
+}
+
+func (t taskCommit) actingAs(role string) taskCommit {
+	t.role = role
+	return t
+}
+
+// matchingRoles are the roles a person may act in, in the order of the Task.
+func matchingRoles(held, allowed []string) []string {
+	var out []string
+	for _, role := range allowed {
+		if role != "" && slices.Contains(held, role) && !slices.Contains(out, role) {
+			out = append(out, role)
+		}
+	}
+	return out
 }
 
 // applyTo works out the Domain to write and refuses what may not be written.
@@ -470,8 +507,8 @@ func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
 	}
 }
 
-func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, roles []string) *Refusal {
-	code := explainDenial(rolesIntersect(t.op.Roles, roles), gates)
+func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, hasRole bool, roles []string) *Refusal {
+	code := explainDenial(hasRole, gates)
 	refusal := refuse(http.StatusForbidden, code, denialMessages[code])
 	switch code {
 	case CodeRoleNotAllowed:

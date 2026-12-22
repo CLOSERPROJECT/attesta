@@ -36,6 +36,7 @@ func NewCerbosAuthorizer(url string, client *http.Client, now func() time.Time) 
 
 func (a *CerbosAuthorizer) AllowCommit(ctx context.Context, q AuthorizeCommit) (bool, error) {
 	attr := taskAttr(q.Org, q.Stream, q.TaskPath, q.JobID, q.TaskID, q.RolesAllowed)
+	attr["actingRole"] = q.Role
 	attr["sequenceOk"] = q.SequenceOk
 	attr["readyWhenOk"] = q.ReadyWhenOk
 	return a.checkTask(ctx, q.Operator, cmp.Or(strings.TrimSpace(q.TaskPath), q.JobID+"/"+q.TaskID), attr, taskCommitAction)

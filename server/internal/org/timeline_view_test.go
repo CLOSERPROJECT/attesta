@@ -314,7 +314,7 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 }
 
 func TestOrgTimelineSubmissionsSkipsEmpty(t *testing.T) {
-	if got := OrgTimelineSubmissions(EmptyDomain(), "intake", "T1", "arrive"); got != nil {
+	if got := OrgTimelineSubmissions(OrgConfig{}, EmptyDomain(), "intake", "T1", "arrive"); got != nil {
 		t.Fatalf("empty = %#v", got)
 	}
 }

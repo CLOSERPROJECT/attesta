@@ -264,6 +264,8 @@ type TimelineSubmissionView struct {
 	Timestamp      string
 	TimestampHuman string
 	UserID         string
+	Role           string
+	RoleName       string
 }
 
 // TimelineSubstep is one row in the stream timeline accordion.

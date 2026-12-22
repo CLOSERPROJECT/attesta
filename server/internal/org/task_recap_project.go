@@ -69,7 +69,10 @@ type TaskRecapRow struct {
 	Timestamp    string         `json:"timestamp"`
 	UserID       string         `json:"userId"`
 	UserName     string         `json:"userName"`
-	Links        []HttpLinkItem `json:"links,omitempty"`
+	// Role is the one the person acted in, by slug; RoleName is what the Config calls it now.
+	Role     string         `json:"role"`
+	RoleName string         `json:"roleName"`
+	Links    []HttpLinkItem `json:"links,omitempty"`
 	// Raw, so the Scope can count and filter before paging.
 	scopeKey string
 }
@@ -121,6 +124,9 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress, page
 	table.Limit = TaskRecapPageSize
 	table.Total = len(table.Rows)
 	table.Rows, table.Offset = pageRows(table.Rows, page.Offset, TaskRecapPageSize)
+	for i := range table.Rows {
+		table.Rows[i].RoleName = roleName(cfg, table.Rows[i].Role)
+	}
 	return table, nil
 }
 
@@ -215,6 +221,7 @@ func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched
 			Timestamp:    a.latest.Timestamp,
 			UserID:       a.latest.UserID,
 			UserName:     submissionUserName(a.latest),
+			Role:         a.latest.Role,
 			scopeKey:     scope.keyOf(facts),
 		})
 	}
@@ -293,6 +300,7 @@ func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submiss
 			Timestamp:    sub.Timestamp,
 			UserID:       sub.UserID,
 			UserName:     submissionUserName(sub),
+			Role:         sub.Role,
 			scopeKey:     scope.keyOf(sub.Facts),
 		})
 	}

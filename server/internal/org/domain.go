@@ -62,7 +62,11 @@ type Submission struct {
 	Timestamp     string `json:"timestamp"`
 	UserID        string `json:"userId"`
 	// UserName is the human-facing actor label at Commit (email / display name).
-	UserName        string         `json:"userName,omitempty"`
+	UserName string `json:"userName,omitempty"`
+	// Role is the one role the person acted in, checked at Commit (ADR-0029).
+	Role string `json:"role"`
+	// ConfigVersion is the Config version the Commit was checked and applied under.
+	ConfigVersion   string         `json:"configVersion"`
 	Facts           map[string]any `json:"facts"`
 	EntitiesTouched []EntityTouch  `json:"entitiesTouched"`
 	// Files are the uploads this Submission took: the only record that a file is in use.

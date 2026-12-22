@@ -53,6 +53,8 @@ type MutateRequest struct {
 	CreatedAt        time.Time
 	UserID           string
 	UserName         string
+	Role             string
+	ConfigVersion    string
 	AppendSubmission *bool
 	NewJobInstance   *JobInstance
 }
@@ -124,6 +126,8 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 			Timestamp:       req.Timestamp,
 			UserID:          req.UserID,
 			UserName:        strings.TrimSpace(req.UserName),
+			Role:            req.Role,
+			ConfigVersion:   req.ConfigVersion,
 			Facts:           cloneFacts(req.Facts),
 			EntitiesTouched: entitiesTouched,
 			Files:           slices.Clone(req.Files),

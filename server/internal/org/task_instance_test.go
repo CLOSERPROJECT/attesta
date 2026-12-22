@@ -94,7 +94,7 @@ func TestCommitChecksTheInstanceOnTheDomainItWrites(t *testing.T) {
 }
 
 func TestInstanceRulesHoldForAllowAllAuthorizer(t *testing.T) {
-	op := OperatorIdentity{UserID: "seed", Org: "acme"}
+	op := OperatorIdentity{UserID: "seed", Org: "acme", Roles: operatorOnly}
 	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, op, rulesDomain())
 	commit := func(req CommitRequest) error {
 		_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, req)
@@ -147,7 +147,7 @@ func TestJobThatIsNotRepeatableStartsOnce(t *testing.T) {
 // testJobStartsOnceUnderConcurrentCommits also covers seeds: AllowAllAuthorizer does not lift the
 // rule.
 func testJobStartsOnceUnderConcurrentCommits(t *testing.T, domains DomainStore) {
-	op := OperatorIdentity{UserID: "seed", Org: "acme"}
+	op := OperatorIdentity{UserID: "seed", Org: "acme", Roles: operatorOnly}
 	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, op, rulesDomain())
 	if err := domains.Put(t.Context(), rulesScope, rulesDomain()); err != nil {
 		t.Fatal(err)
