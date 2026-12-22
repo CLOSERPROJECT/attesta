@@ -124,6 +124,13 @@ func compileFormSchema(schema, value map[string]any) (*jsonschema.Schema, error)
 func adaptSchema(node map[string]any, at string) error {
 	// Ajv knows no formats without a plug-in, which /app does not have, and then ignores them.
 	delete(node, "format")
+	// In draft 7 the library ignores what stands beside a $ref; Ajv checks it. The $ref moves, so
+	// that pointers to the other keywords still hold.
+	if ref, ok := node["$ref"]; ok && len(node) > 1 {
+		all, _ := node["allOf"].([]any)
+		node["allOf"] = append(all, map[string]any{"$ref": ref})
+		delete(node, "$ref")
+	}
 	limits := map[string]any{}
 	for _, keyword := range sortedKeys(node) {
 		keywordAt := at + "." + keyword
