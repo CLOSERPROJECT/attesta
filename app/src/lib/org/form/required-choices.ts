@@ -1,4 +1,5 @@
 import type { Schema, UiSchemaRoot } from '@sjsf/form';
+import { isSchemaOfConstantValue } from '@sjsf/form/core';
 
 /**
  * A checkbox nobody touched holds no value, so a required one could never say
@@ -18,7 +19,13 @@ function isNode(value: unknown): value is Node {
 
 export function isMultiChoice(schema: Schema | Node): boolean {
 	const { type, uniqueItems, items } = schema;
-	return type === 'array' && uniqueItems === true && isNode(items) && Array.isArray(items.enum);
+	if (type !== 'array' || uniqueItems !== true || !isNode(items)) return false;
+	const titled = items.oneOf ?? items.anyOf;
+	return (
+		Array.isArray(items.enum) ||
+		(Array.isArray(titled) &&
+			titled.every((option) => isNode(option) && isSchemaOfConstantValue(option)))
+	);
 }
 
 function control(ui: Node): 'none' | 'onOff' | 'other' {

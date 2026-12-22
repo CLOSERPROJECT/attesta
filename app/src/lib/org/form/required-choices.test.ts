@@ -131,6 +131,16 @@ describe('a required multi-choice', () => {
 		expect(sent({ ...checks, minItems: 2 }, ['checks'], { checks: ['b'] })).toBe(false);
 	});
 
+	test.each(['oneOf', 'anyOf'])('options with titles, as %s, are options too', (keyword) => {
+		const options = [{ const: 'a', title: 'A' }, { enum: ['b'] }];
+		const titled = { ...checks, items: { type: 'string', [keyword]: options } } as Schema;
+		expect(sent(titled, ['checks'], {})).toBe(false);
+		expect(sent(titled, ['checks'], { checks: ['b'] })).toBe(true);
+		const free = [...options, { pattern: '^c' }];
+		const list = { ...checks, items: { type: 'string', [keyword]: free } } as Schema;
+		expect(sent(list, ['checks'], {})).toBe(true);
+	});
+
 	test('an optional one can stay empty', () => {
 		expect(sent(checks, [], {})).toBe(true);
 	});
