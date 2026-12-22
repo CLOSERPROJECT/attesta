@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -29,10 +30,10 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -92,10 +93,10 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -140,7 +141,7 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 	}
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -153,7 +154,7 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 	server.affiliation = testAffiliation(server, requests)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -206,7 +207,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	var createdName string
 	var stampedUserID string
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -245,7 +246,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=approve_org_creation&request_id="+approveReq.ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	approveRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(approveRec, approveHTTP)
 
@@ -265,7 +266,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 
 	rejectHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=reject_org_creation&request_id="+rejectReq.ID.Hex()+"&reason=duplicate+brand"))
 	rejectHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rejectHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	rejectHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rejectRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rejectRec, rejectHTTP)
 

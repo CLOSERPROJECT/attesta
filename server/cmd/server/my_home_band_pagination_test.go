@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -186,13 +187,13 @@ func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount in
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-band-page"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{sessionID: {
+		identity: accesstest.People(now, map[string]access.User{sessionID: {
 			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	items := func(prefix string, count int) []string {
@@ -286,7 +287,7 @@ func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
 
 func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 	server := newMyHomeOrgCreationPaginationServer(t, 1)
-	sessionID := access.PlatformAdminSessionValue()
+	sessionID := accesstest.PlatformAdminSession()
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -303,7 +304,7 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 
 func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	server := newMyHomeOrgCreationPaginationServer(t, myHomeBandPageSize+1)
-	sessionID := access.PlatformAdminSessionValue()
+	sessionID := accesstest.PlatformAdminSession()
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.Header.Set("HX-Request", "true")
@@ -358,7 +359,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		RoleSlugs:      []string{"org_admin"},
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{
 			ID: "team-1", Slug: "acme", Name: "Acme Org",
@@ -370,7 +371,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		identity:   idp,
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -406,7 +407,7 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 		},
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)

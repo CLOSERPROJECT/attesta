@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
@@ -13,7 +12,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
@@ -51,59 +49,6 @@ func testTemplates() string {
 `
 }
 
-func identityUserFromAccountUser(user access.User) identity.User {
-	orgSlug := strings.TrimSpace(user.OrgSlug)
-	identityUserID := firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email))
-	roleSlugs := make([]string, 0, len(user.RoleSlugs))
-	isOrgAdmin := false
-	for _, roleSlug := range slug.Unique(user.RoleSlugs) {
-		if containsRole([]string{roleSlug}, "org-admin") || containsRole([]string{roleSlug}, "org_admin") {
-			isOrgAdmin = true
-			continue
-		}
-		roleSlugs = append(roleSlugs, roleSlug)
-	}
-	return identity.User{
-		ID:            identityUserID,
-		Email:         strings.TrimSpace(user.Email),
-		OrgSlug:       orgSlug,
-		RoleSlugs:     roleSlugs,
-		IsOrgAdmin:    isOrgAdmin,
-		Status:        strings.TrimSpace(user.Status),
-		EmailVerified: user.EmailVerified,
-	}
-}
-
-func testIdentityForSessions(now time.Time, sessions map[string]access.User) *identitytest.Store {
-	return &identitytest.Store{
-		// Default respectEmailVerified=false force-verifies GetCurrentUser so app-flow
-		// fixtures need not set AccountUser.EmailVerified. Tests that need unverified
-		// sessions use testIdentityForSessionsRespectingEmailVerified.
-		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
-			user, ok := sessions[strings.TrimSpace(sessionSecret)]
-			if !ok {
-				return identity.Session{}, identity.ErrUnauthorized
-			}
-			return identitytest.Session(sessionSecret, firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)), now.Add(24*time.Hour)), nil
-		},
-		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-			user, ok := sessions[strings.TrimSpace(sessionSecret)]
-			if !ok {
-				return identity.User{}, identity.ErrUnauthorized
-			}
-			return identityUserFromAccountUser(user), nil
-		},
-	}
-}
-
-// testIdentityForSessionsRespectingEmailVerified honors AccountUser.EmailVerified
-// (including false) instead of force-verifying GetCurrentUser.
-func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[string]access.User) *identitytest.Store {
-	identity := testIdentityForSessions(now, sessions)
-	identity.RespectEmailVerified = true
-	return identity
-}
-
 // identityWithoutSecrets signs user in with any cookie, and leaves the secret out of the session.
 func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Store {
 	return &identitytest.Store{
@@ -112,31 +57,6 @@ func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Sto
 			return identitytest.Session("", user.ID, now.Add(time.Hour)), nil
 		},
 		GetCurrentUserFunc: func(context.Context, string) (identity.User, error) { return user, nil },
-	}
-}
-
-type fakeAuthorizer struct {
-	accessDecide func(user *access.User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
-}
-
-func (f fakeAuthorizer) CanAccess(ctx context.Context, user *access.User, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
-	if f.accessDecide == nil {
-		return fakeCanAccessDecision(user, resourceKind, resourceAttr, action), nil
-	}
-	return f.accessDecide(user, resourceKind, resourceID, resourceAttr, action)
-}
-
-func fakeCanAccessDecision(user *access.User, resourceKind string, resourceAttr map[string]interface{}, action string) bool {
-	if user == nil {
-		return false
-	}
-	switch {
-	case resourceKind == access.CerbosResourcePlatformAdminConsole && action == access.CerbosActionAccess:
-		return user.IsPlatformAdmin
-	case resourceKind == access.CerbosResourceOrgAdminConsole && action == access.CerbosActionAccess:
-		return access.UserIsOrgAdmin(user)
-	default:
-		return false
 	}
 }
 

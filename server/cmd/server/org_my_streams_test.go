@@ -16,13 +16,14 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		site:       testSite(t),
 		now:        func() time.Time { return now },
@@ -31,7 +32,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 
 	ownerSession := "org-discovery-owner"
 	otherSession := "org-discovery-other"
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		ownerSession: {
 			Email: "owner@example.com", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -74,14 +75,14 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		now:        func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 	sessionID := "org-single-stream"
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		sessionID: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -118,7 +119,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	// Seed plant day is 2026-11-02; align server clock so default History window includes it.
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		now:        func() time.Time { return now },
@@ -135,7 +136,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" || cfg.Stream.History == nil {
 		t.Fatalf("seed stream/history = %#v", cfg.Stream)
 	}
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		orgDashboardSession: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
@@ -376,7 +377,7 @@ func (s *spyOrgDomainStore) ListEntitiesByRef(ctx context.Context, scope org.Sco
 func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		now:        func() time.Time { return now },
@@ -385,7 +386,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 
 	adminSession := "org-play-admin"
 	lineSession := "org-play-line"
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		adminSession: {
 			Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -442,7 +443,7 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	now := server.now()
 	// Both hold the role that starts the stage: only the Organization is missing.
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		"other-org": {
 			Email: "x@other.test", OrgSlug: "other-org",
 			RoleSlugs: []string{"administration"}, Status: "active",
@@ -469,7 +470,7 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 	}
 	stage := "/my/streams/pv-recovery"
 	for name, session := range map[string]string{
-		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": access.PlatformAdminSessionValue(),
+		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": accesstest.PlatformAdminSession(),
 	} {
 		for _, tc := range []struct{ method, path string }{
 			{http.MethodGet, stage + "/"},

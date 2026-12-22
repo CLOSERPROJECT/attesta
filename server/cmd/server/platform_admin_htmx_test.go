@@ -11,7 +11,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
@@ -22,7 +22,7 @@ func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "admin-console")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -56,7 +56,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
@@ -66,7 +66,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations?q=acme", nil)
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "platform-admin-results")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)

@@ -20,6 +20,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func emailVerificationTemplates() string {
@@ -35,7 +36,7 @@ func emailVerificationTemplates() string {
 func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-unverified"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "unverified@example.com",
@@ -48,7 +49,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 		store:      taxonomy.NewMemoryStore(),
 		site:       pagetest.SiteOf(emailVerificationTemplates()),
 		now:        func() time.Time { return now },
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -67,7 +68,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-waiting"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -102,7 +103,7 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-waiting-cooldown"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -252,7 +253,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			sessionID := "session-" + tc.name
 			server := &Server{
-				identity: testIdentityForSessions(now, map[string]access.User{sessionID: tc.user}),
+				identity: accesstest.People(now, map[string]access.User{sessionID: tc.user}),
 				store:    taxonomy.NewMemoryStore(),
 				site:     pagetest.SiteOf(emailVerificationTemplates()),
 				now:      func() time.Time { return now },
@@ -275,7 +276,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-ok"
 	startCalled := false
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -334,7 +335,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-wait"
 	startCalled := false
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -379,7 +380,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-fail"
-	identity := testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+	identity := accesstest.PeopleAsGiven(now, map[string]access.User{
 		sessionID: {
 			IdentityUserID: "user-1",
 			Email:          "waiting@example.com",
@@ -417,7 +418,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-method"
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",
@@ -443,7 +444,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	sessionID := "session-notice"
 	server := &Server{
 		site: testSite(t),
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",
@@ -501,7 +502,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	t.Run("logged in failure goes to waiting", func(t *testing.T) {
 		sessionID := "session-fail-logged-in"
 		server := &Server{
-			identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+			identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 				sessionID: {
 					IdentityUserID: "user-1",
 					Email:          "waiting@example.com",
@@ -581,7 +582,7 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 		EmailVerified:  false,
 	}
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{sessionID: unverified}),
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{sessionID: unverified}),
 		store:    taxonomy.NewMemoryStore(),
 		site:     pagetest.SiteOf(emailVerificationTemplates()),
 		now:      func() time.Time { return now },
@@ -729,7 +730,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-parse"
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "waiting@example.com",

@@ -10,10 +10,10 @@ import (
 )
 
 type Store struct {
-	// respectEmailVerified keeps GetCurrentUser EmailVerified as the callback
+	// RespectEmailVerified keeps GetCurrentUser EmailVerified as the callback
 	// returned it. When false (default), successful GetCurrentUser results are
 	// forced verified so authenticated app-flow fixtures that omit EmailVerified
-	// still pass AllowsAppAccess. Set true when a fixture must stay unverified.
+	// may still use the app. Set true when a fixture must stay unverified.
 	RespectEmailVerified bool
 
 	CreateAccountFunc                       func(ctx context.Context, email, password, name string) (identity.User, error)

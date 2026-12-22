@@ -13,6 +13,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 type countingPastInstancesStore struct {
@@ -155,7 +156,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	base := "/admin/streams/org/feragame/pv-recovery/"
 
 	req := httptest.NewRequest(http.MethodGet, base+"?tab=past-instances&page=2", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -195,7 +196,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	}
 
 	req = httptest.NewRequest(http.MethodGet, base, nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec = httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	body = rec.Body.String()
@@ -406,7 +407,7 @@ func TestAdminOrgStreamPastInstancesShowsWorkEndedEarly(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=past-instances", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	body := rec.Body.String()

@@ -12,6 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
@@ -28,7 +29,7 @@ func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
 		user *access.User
 		want principal
 	}{
-		{"Platform Admin", access.PlatformAdminAccountUser(), principal{
+		{"Platform Admin", accesstest.PlatformAdmin(), principal{
 			ID: "platform-admin:admin@example.com", Roles: []string{"authenticated", "platform_admin"},
 			Attr: map[string]any{
 				"userId": "platform-admin:admin@example.com", "identityUserId": "", "orgSlug": "", "roleSlugs": nil,
@@ -61,7 +62,7 @@ func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
 			}))
 			defer cerbos.Close()
 			pageFor(&Server{identity: &identitytest.Store{}, authorizer: access.NewCerbos(cerbos.URL, nil, time.Now)}, tc.user)
-			if want := []string{access.CerbosResourcePlatformAdminConsole, access.CerbosResourceOrgAdminConsole}; !reflect.DeepEqual(asked, want) {
+			if want := []string{"platform_admin_console", "org_admin_console"}; !reflect.DeepEqual(asked, want) {
 				t.Fatalf("asked about %v, want %v", asked, want)
 			}
 		})

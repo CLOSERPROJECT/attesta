@@ -15,6 +15,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
@@ -25,7 +26,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		Email:          "invitee@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: account})
+	idp := accesstest.People(now, map[string]access.User{sessionID: account})
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return []identity.Membership{
 			{ID: "m-admin-only", TeamID: "t1", OrgSlug: "acme", OrgName: "Acme", UserID: userID, IsOrgAdmin: true, Confirmed: false, InvitedAt: now},
@@ -39,7 +40,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)

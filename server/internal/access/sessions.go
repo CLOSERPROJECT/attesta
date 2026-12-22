@@ -148,7 +148,7 @@ func clearCookie(w http.ResponseWriter, r *http.Request, name string) {
 
 const platformAdminSessionPrefix = "platform-admin:"
 
-func PlatformAdminSessionValue() string {
+func platformAdminSessionValue() string {
 	email, password, ok := identity.PlatformAdmin()
 	if !ok {
 		return ""
@@ -158,7 +158,7 @@ func PlatformAdminSessionValue() string {
 }
 
 func isPlatformAdminSessionValue(value string) bool {
-	expected := PlatformAdminSessionValue()
+	expected := platformAdminSessionValue()
 	actual := strings.TrimSpace(value)
 	if expected == "" || actual == "" || len(expected) != len(actual) {
 		return false
@@ -166,7 +166,7 @@ func isPlatformAdminSessionValue(value string) bool {
 	return subtle.ConstantTimeCompare([]byte(expected), []byte(actual)) == 1
 }
 
-func PlatformAdminAccountUser() *User {
+func platformAdminUser() *User {
 	email, _, ok := identity.PlatformAdmin()
 	if !ok {
 		return nil
@@ -179,7 +179,7 @@ func PlatformAdminAccountUser() *User {
 }
 
 func platformAdminUserID() string {
-	if user := PlatformAdminAccountUser(); user != nil {
+	if user := platformAdminUser(); user != nil {
 		email := strings.TrimSpace(user.Email)
 		if email != "" {
 			return "platform-admin:" + email
@@ -190,12 +190,12 @@ func platformAdminUserID() string {
 
 // platformAdminVisitor fails while the server has no Platform Admin.
 func (g Guards) platformAdminVisitor() (Visitor, error) {
-	user := PlatformAdminAccountUser()
+	user := platformAdminUser()
 	if user == nil {
 		return Visitor{}, identity.ErrUnauthorized
 	}
 	return Visitor{User: user, Session: &identity.Session{
-		Secret:    PlatformAdminSessionValue(),
+		Secret:    platformAdminSessionValue(),
 		UserID:    platformAdminUserID(),
 		ExpiresAt: g.now().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
 	}}, nil

@@ -14,7 +14,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 type subCategoryUseBench struct{ *adminStreamsBench }
@@ -60,7 +60,7 @@ func (b subCategoryUseBench) record(key, category, sub string) streams.Record {
 // page is /admin/categories, and whether the sub-category offers a delete.
 func (b subCategoryUseBench) page(category string) (body string, deletable bool) {
 	b.Helper()
-	rec := b.do(http.MethodGet, "/admin/categories", access.PlatformAdminSessionValue(), nil)
+	rec := b.do(http.MethodGet, "/admin/categories", accesstest.PlatformAdminSession(), nil)
 	if rec.Code != http.StatusOK {
 		b.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -70,7 +70,7 @@ func (b subCategoryUseBench) page(category string) (body string, deletable bool)
 
 func (b subCategoryUseBench) delete(category string) string {
 	b.Helper()
-	rec := b.do(http.MethodPost, "/admin/categories/"+category+"/subcategories", access.PlatformAdminSessionValue(),
+	rec := b.do(http.MethodPost, "/admin/categories/"+category+"/subcategories", accesstest.PlatformAdminSession(),
 		url.Values{"intent": {"delete"}, "slug": {"solar"}})
 	if rec.Code != http.StatusOK {
 		b.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())

@@ -30,6 +30,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -647,7 +648,7 @@ func appUnderTest(t *testing.T) routesApp {
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
-		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},
+		authorizer: accesstest.Cerbos{}, orgAuthorizer: org.AllowAllAuthorizer{},
 		store: store, site: testSite(t),
 		now: func() time.Time { return now },
 	}
@@ -673,7 +674,7 @@ func appUnderTest(t *testing.T) routesApp {
 	} {
 		people[visitor], sessions[visitor] = user, visitor
 	}
-	idp := testIdentityForSessionsRespectingEmailVerified(now, people)
+	idp := accesstest.PeopleAsGiven(now, people)
 	currentUser := idp.GetCurrentUserFunc
 	idp.GetCurrentUserFunc = func(ctx context.Context, secret string) (identity.User, error) {
 		user, err := currentUser(ctx, secret)
@@ -719,7 +720,7 @@ func appUnderTest(t *testing.T) routesApp {
 	}
 	server.identity = idp
 	server.affiliation = testAffiliation(server, requests)
-	sessions["Platform Admin"] = access.PlatformAdminSessionValue()
+	sessions["Platform Admin"] = accesstest.PlatformAdminSession()
 
 	acme, other := org.Scope{Org: "acme", Stream: "acme-stage"}, org.Scope{Org: "other", Stream: "other-stage"}
 	server.ensureOrgStores()

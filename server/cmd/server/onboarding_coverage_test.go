@@ -20,6 +20,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -33,10 +34,10 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -102,10 +103,10 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -154,7 +155,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
 		store := taxonomy.NewMemoryStore()
 		requests := affiliation.NewMemoryStore()
-		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+		idp := accesstest.People(now, map[string]access.User{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
 		}
@@ -162,7 +163,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 			identity:   idp,
 			store:      store,
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		srv.affiliation = testAffiliation(srv, requests)
@@ -197,7 +198,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		Email:          "joiner@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
 			return nil, identity.ErrNotFound
@@ -222,7 +223,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -284,7 +285,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 		Email:          "pager@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	var offsets []int
 	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		offsets = append(offsets, opts.Offset)
@@ -298,7 +299,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -335,7 +336,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 		Email:          "selected@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 		return nil, identity.ErrNotFound
 	}
@@ -343,7 +344,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -370,10 +371,10 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		Status:         "active",
 	}
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -437,12 +438,12 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 	}
 	hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("store down")}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:    accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
 		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
+		authorizer:  accesstest.Cerbos{},
 		now:         func() time.Time { return now },
-		affiliation: affiliation.New(testIdentityForSessions(now, map[string]access.User{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		affiliation: affiliation.New(accesstest.People(now, map[string]access.User{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
@@ -467,14 +468,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		Email:          "form@example.com",
 		Status:         "active",
 	}
-	identity := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	identity := accesstest.People(now, map[string]access.User{sessionID: user})
 
 	t.Run("hub parse form error", func(t *testing.T) {
 		server := &Server{
 			identity:   identity,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", errReadCloser{})
@@ -492,7 +493,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:   identity,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", errReadCloser{})
@@ -510,7 +511,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:   identity,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", errReadCloser{})
@@ -529,7 +530,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -553,7 +554,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -576,7 +577,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -600,7 +601,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -623,7 +624,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -642,7 +643,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -666,7 +667,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	}
 
 	t.Run("search error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+		idp := accesstest.People(now, map[string]access.User{sessionID: user})
 		idp.ListOrganizationsPageFunc = func(_ context.Context, _ identity.OrgListOptions) (identity.OrgPage, error) {
 			return identity.OrgPage{}, errors.New("search failed")
 		}
@@ -674,7 +675,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			identity:   idp,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
@@ -687,7 +688,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("selected org load error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+		idp := accesstest.People(now, map[string]access.User{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, errors.New("org lookup failed")
 		}
@@ -695,7 +696,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			identity:   idp,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?org=acme", nil)
@@ -710,7 +711,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("page clamp refetch error", func(t *testing.T) {
-		idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+		idp := accesstest.People(now, map[string]access.User{sessionID: user})
 		calls := 0
 		idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			calls++
@@ -723,7 +724,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			identity:   idp,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=99", nil)
@@ -737,10 +738,10 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 
 	t.Run("unauthenticated onboarding", func(t *testing.T) {
 		server := &Server{
-			identity:   testIdentityForSessions(now, map[string]access.User{}),
+			identity:   accesstest.People(now, map[string]access.User{}),
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -806,7 +807,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		Email:          "invitee@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: account})
+	idp := accesstest.People(now, map[string]access.User{sessionID: account})
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, errors.New("invite list failed")
 	}
@@ -814,7 +815,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)

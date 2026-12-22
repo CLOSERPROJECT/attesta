@@ -22,6 +22,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestAttentionSwallowsQueueErrors(t *testing.T) {
@@ -34,12 +35,12 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			identity:    &identitytest.Store{},
 			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         time.Now,
 		}
-		pa := access.PlatformAdminAccountUser()
+		pa := accesstest.PlatformAdmin()
 		if pa == nil {
-			t.Fatal("expected platformAdminAccountUser")
+			t.Fatal("expected a Platform Admin")
 		}
 		base := pageFor(server, pa)
 		if base.HasAttention || base.HasOrgCreationAttention {
@@ -52,7 +53,7 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			identity:    &identitytest.Store{},
 			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
-			authorizer:  fakeAuthorizer{},
+			authorizer:  accesstest.Cerbos{},
 			now:         time.Now,
 		}
 		base := pageFor(server, &access.User{
@@ -120,7 +121,7 @@ func TestPageHasAttentionOpenInvitation(t *testing.T) {
 		site:       pagetest.SiteOf(""),
 		identity:   identity,
 		store:      taxonomy.NewMemoryStore(),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
@@ -169,7 +170,7 @@ func TestPageHasAttentionWaitingDoesNotLight(t *testing.T) {
 			},
 		},
 		store:      store,
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -258,7 +259,7 @@ func TestPageHasJoinRequestAttention(t *testing.T) {
 			},
 		},
 		store:      store,
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -307,15 +308,15 @@ func TestPageHasOrgCreationAttention(t *testing.T) {
 		site:       pagetest.SiteOf(""),
 		identity:   &identitytest.Store{},
 		store:      store,
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
 	// Platform admin has no Appwrite IdentityUserID — Attention must still resolve.
-	pa := access.PlatformAdminAccountUser()
+	pa := accesstest.PlatformAdmin()
 	if pa == nil {
-		t.Fatal("expected platformAdminAccountUser")
+		t.Fatal("expected a Platform Admin")
 	}
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
@@ -332,7 +333,7 @@ func TestPageHasOrgCreationAttention(t *testing.T) {
 		site:       pagetest.SiteOf(""),
 		identity:   &identitytest.Store{},
 		store:      taxonomy.NewMemoryStore(),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
@@ -402,7 +403,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		identity:   identity,
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -489,7 +490,7 @@ func TestPageHasAttentionYourTurnStream(t *testing.T) {
 		identity:   &identitytest.Store{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	stage := org.Scope{Org: "acme", Stream: "weighing"}
@@ -504,7 +505,7 @@ func TestPageHasAttentionYourTurnStream(t *testing.T) {
 			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
 		}
 	}
-	if pageFor(server, access.PlatformAdminAccountUser()).HasAttention {
+	if pageFor(server, accesstest.PlatformAdmin()).HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
 }
@@ -533,7 +534,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		RoleSlugs:      []string{"org-admin", "operator"},
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{
 			ID: "team-1", Slug: "org1", Name: "Org 1",
@@ -545,7 +546,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		identity:   idp,
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -623,7 +624,7 @@ func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
 
 	server := newMyOrgServer(t)
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	body := getMy(t, server, access.PlatformAdminSessionValue(), "/my")
+	body := getMy(t, server, accesstest.PlatformAdminSession(), "/my")
 	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, "Camion " + truck} {
 		if strings.Contains(body, gone) {
 			t.Fatalf("platform-admin /my must not render %q, got:\n%s", gone, body)
@@ -662,7 +663,7 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 				return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 			},
 		},
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
@@ -700,7 +701,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	}
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -732,7 +733,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	server.affiliation = testAffiliation(server, requests)
 
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
-	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	homeRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
@@ -773,7 +774,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	}
 
 	adminReq := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	adminReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	adminReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(adminRec, adminReq)
 	if adminRec.Code != http.StatusOK {
@@ -788,7 +789,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		"intent=approve_org_creation&request_id="+saved.ID.Hex()+"&next=/my",
 	))
 	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	approveRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(approveRec, approve)
 	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
@@ -796,7 +797,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	}
 
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
-	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	afterRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
@@ -819,7 +820,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 		Email:          "attention@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if slug != "acme" {
 			return nil, identity.ErrNotFound
@@ -846,7 +847,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -903,7 +904,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
@@ -915,7 +916,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		identity:   idp,
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)

@@ -12,6 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 type adminSeamErrDomainStore struct {
@@ -48,7 +49,7 @@ func (s adminSeamBlankKeyConfigStore) Get(ctx context.Context, scope org.Scope, 
 func TestHandleAdminStreamRoutesEmptyRestNotFound(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
@@ -58,11 +59,11 @@ func TestHandleAdminStreamRoutesEmptyRestNotFound(t *testing.T) {
 
 func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
-	adminCookie := &http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()}
+	adminCookie := &http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()}
 
 	t.Run("requires platform admin", func(t *testing.T) {
 		now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-		server.identity = testIdentityForSessions(now, map[string]access.User{
+		server.identity = accesstest.People(now, map[string]access.User{
 			"member-session": {
 				Email: "member@example.com", OrgSlug: "feragame",
 				RoleSlugs: []string{"administration"}, Status: "active",
@@ -193,7 +194,7 @@ func TestHandleAdminOrgStreamListEmptyOrgStreamKey(t *testing.T) {
 	server.orgConfigs = adminSeamBlankKeyConfigStore{ConfigStore: server.orgConfigs}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {

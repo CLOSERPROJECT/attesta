@@ -19,6 +19,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 type failingListCategoriesStore struct {
@@ -59,7 +60,7 @@ func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 
 	now := time.Now().UTC()
 	return &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   &identitytest.Store{},
 		site:       testSite(t),
@@ -71,7 +72,7 @@ func postAdminCategories(t *testing.T, server *Server, form url.Values) *httptes
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/admin/categories", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	return rec
@@ -82,7 +83,7 @@ func postAdminSubcategories(t *testing.T, server *Server, parentSlug string, for
 	path := "/admin/categories/" + parentSlug + "/subcategories"
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	return rec
@@ -226,9 +227,9 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 		OrgSlug:   "acme",
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
 		site: pagetest.SiteOf(testTemplates()),
@@ -258,7 +259,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -441,9 +442,9 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 		OrgSlug:   "acme",
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
 		site: pagetest.SiteOf(testTemplates()),
@@ -479,7 +480,7 @@ func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "platform-admin-categories")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -507,9 +508,9 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 		OrgSlug:   "acme",
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
 		site: pagetest.SiteOf(testTemplates()),
@@ -533,7 +534,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store: &failingListCategoriesStore{
 			Store: taxonomy.NewMemoryStore(),
 			err:   errors.New("list categories failed"),
@@ -544,7 +545,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -560,7 +561,7 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -594,7 +595,7 @@ func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories?new=group", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -625,7 +626,7 @@ func TestHandleAdminCategoriesHTMXPanelPartial(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "platform-admin-categories")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -690,7 +691,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodDelete, "/admin/categories", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("DELETE status = %d", rec.Code)
@@ -704,7 +705,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/admin/categories/extra", strings.NewReader("intent=create"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("POST /admin/categories/extra status = %d", rec.Code)
@@ -712,7 +713,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/admin/categories/supply-chain/nope", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("bad path status = %d", rec.Code)
@@ -720,7 +721,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/admin/categories/supply-chain/subcategories", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET subcategories status = %d", rec.Code)

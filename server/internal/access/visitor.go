@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
+// An Organization admin has "org-admin" among RoleSlugs. The Platform Admin has no
+// IdentityUserID, because identity does not know them.
 type User struct {
 	IdentityUserID  string
 	OrgSlug         string
@@ -18,8 +20,7 @@ type User struct {
 	RoleSlugs       []string
 	Status          string
 	IsPlatformAdmin bool
-	// Appwrite verification gate, set by accountUserFromIdentity.
-	EmailVerified bool
+	EmailVerified   bool
 }
 
 // Landing is where a user goes who asked for no page in particular. next may be empty, and
@@ -61,7 +62,7 @@ func mayUseApp(user *User) bool {
 }
 
 // A handler asks for one of these, so it cannot stand in a row that lets in more people.
-// Only guards.go and tests may make them.
+// Only this package and tests may make them.
 type (
 	SignedIn      struct{ Visitor }
 	Verified      struct{ Visitor }
@@ -69,29 +70,31 @@ type (
 	PlatformAdmin struct{ Visitor }
 )
 
-// person keeps the ID empty when there is none. The questions about an affiliation want
-// identityUserForAffiliation instead.
+// Person keeps the ID empty when there is none. The questions about an affiliation want
+// ForAffiliation instead.
 func (u *User) Person() identity.User {
 	return identity.User{
 		ID:              strings.TrimSpace(u.IdentityUserID),
 		Email:           strings.TrimSpace(u.Email),
 		OrgSlug:         strings.TrimSpace(u.OrgSlug),
 		RoleSlugs:       u.RoleSlugs,
-		IsOrgAdmin:      UserIsOrgAdmin(u),
+		IsOrgAdmin:      isOrgAdmin(u),
 		IsPlatformAdmin: u.IsPlatformAdmin,
 		Status:          strings.TrimSpace(u.Status),
 		EmailVerified:   u.EmailVerified,
 	}
 }
 
-// accountUserOf is the way back from person. Signing in goes through
-// accountUserFromIdentity, which makes nobody a Platform Admin.
+// FromPage is the way back from Person, for what a page asks about its visitor. Signing in
+// goes through FromIdentity, which makes nobody a Platform Admin.
 func FromPage(person identity.User) *User {
 	user := FromIdentity(person)
 	user.IsPlatformAdmin = person.IsPlatformAdmin
 	return user
 }
 
+// ForAffiliation puts the email in place of a missing ID, and leaves "org-admin" out of the
+// roles: it is no role of an Organization.
 func ForAffiliation(user *User) identity.User {
 	if user == nil {
 		return identity.User{}
@@ -128,7 +131,7 @@ func FromIdentity(identityUser identity.User) *User {
 	return user
 }
 
-func UserIsOrgAdmin(user *User) bool {
+func isOrgAdmin(user *User) bool {
 	return user != nil && slices.ContainsFunc(user.RoleSlugs, func(slug string) bool {
 		slug = strings.TrimSpace(slug)
 		return slug == "org-admin" || slug == "org_admin"

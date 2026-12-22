@@ -22,6 +22,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -44,7 +45,7 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	now := time.Now().UTC()
-	idp := testIdentityForSessions(now, map[string]access.User{
+	idp := accesstest.People(now, map[string]access.User{
 		"member-session": {Email: "member@example.com", RoleSlugs: []string{"org-admin"}, OrgSlug: "a"},
 	})
 	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) {
@@ -55,7 +56,7 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 		return orgs, nil
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,
 		site:       testSite(t),
@@ -150,7 +151,7 @@ func readPage(rec *httptest.ResponseRecorder) shownPage {
 
 func (b *adminStreamsBench) get(target string) shownPage {
 	b.Helper()
-	rec := b.do(http.MethodGet, target, access.PlatformAdminSessionValue(), nil)
+	rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil)
 	if rec.Code != http.StatusOK {
 		b.Fatalf("GET %s = %d: %s", target, rec.Code, rec.Body)
 	}
@@ -159,7 +160,7 @@ func (b *adminStreamsBench) get(target string) shownPage {
 
 func (b *adminStreamsBench) post(ref string, form url.Values) (*httptest.ResponseRecorder, shownPage) {
 	b.Helper()
-	rec := b.do(http.MethodPost, adminStreamPath(ref), access.PlatformAdminSessionValue(), form)
+	rec := b.do(http.MethodPost, adminStreamPath(ref), accesstest.PlatformAdminSession(), form)
 	return rec, readPage(rec)
 }
 
@@ -313,7 +314,7 @@ func TestAdminStreamsAddresses(t *testing.T) {
 		{"DELETE", adminStreamPath("a--s"), http.StatusMethodNotAllowed},
 		{"POST", adminStreamPath("a--s"), http.StatusBadRequest},
 	} {
-		if rec := b.do(tc.method, tc.target, access.PlatformAdminSessionValue(), nil); rec.Code != tc.want {
+		if rec := b.do(tc.method, tc.target, accesstest.PlatformAdminSession(), nil); rec.Code != tc.want {
 			t.Errorf("%s %s = %d, want %d", tc.method, tc.target, rec.Code, tc.want)
 		}
 	}
@@ -859,7 +860,7 @@ func TestAdminStreamEscapesNames(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	record := b.named("a--s", `<script>alert("x")</script>`)
 	for _, target := range []string{"/admin/streams", adminStreamPath(record.ID)} {
-		if rec := b.do(http.MethodGet, target, access.PlatformAdminSessionValue(), nil); strings.Contains(rec.Body.String(), "<script>alert(") {
+		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); strings.Contains(rec.Body.String(), "<script>alert(") {
 			t.Errorf("%s shows a name as markup", target)
 		}
 	}
@@ -875,7 +876,7 @@ func TestAdminStreamsWhenConfigsCannotBeRead(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.server.streams = streams.NewCatalog(brokenConfigStore{b.server.orgConfigs}, streams.NewMemoryRecords())
 	for _, target := range []string{"/admin/streams", adminStreamPath("a--s")} {
-		if rec := b.do(http.MethodGet, target, access.PlatformAdminSessionValue(), nil); rec.Code != http.StatusInternalServerError {
+		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); rec.Code != http.StatusInternalServerError {
 			t.Errorf("GET %s = %d, want 500", target, rec.Code)
 		}
 	}

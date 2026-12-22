@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -167,9 +168,9 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 	now := time.Now().UTC()
 	sessionID = "session-my-home-catalog"
 	server = &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]access.User{sessionID: {
+		identity: accesstest.People(now, map[string]access.User{sessionID: {
 			Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
@@ -313,7 +314,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "admin@example.com")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
 		paServer := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      server.store,
 			identity:   &identitytest.Store{},
 			site:       testSite(t),
@@ -321,7 +322,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			now:        server.now,
 		}
 		paReq := httptest.NewRequest(http.MethodGet, "/my", nil)
-		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		paRec := httptest.NewRecorder()
 		testMux(paServer).ServeHTTP(paRec, paReq)
 		if paRec.Code != http.StatusOK {
@@ -362,7 +363,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		emptyStore := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, emptyStore)
 		emptyServer := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      emptyStore,
 			identity:   server.identity,
 			site:       testSite(t),

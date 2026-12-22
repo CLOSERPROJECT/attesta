@@ -22,6 +22,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestRenderPlatformAdmin(t *testing.T) {
@@ -29,7 +30,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 
 	t.Run("render platform admin", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 					return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
@@ -51,7 +52,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		t.Setenv("ADMIN_PASSWORD", "change-me")
 		server := &Server{
 			site:       pagetest.SiteOf(""),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 					return []identity.Org{
@@ -99,7 +100,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 
 	t.Run("render platform admin results and search helpers", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 					return []identity.Org{
@@ -131,12 +132,12 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity:   &identitytest.Store{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -148,12 +149,12 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 
 	t.Run("missing logo id returns not found", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity:   &identitytest.Store{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -165,7 +166,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 
 	t.Run("logo lookup failures return not found", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationLogoFunc: func(ctx context.Context, logoID string) (identity.File, error) {
 					return identity.File{}, errors.New("boom")
@@ -174,7 +175,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now: func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -186,7 +187,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 
 	t.Run("missing content type falls back to octet stream", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationLogoFunc: func(ctx context.Context, logoID string) (identity.File, error) {
 					return identity.File{Filename: "logo.svg", Data: []byte("svg")}, nil
@@ -195,7 +196,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			now: func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -216,8 +217,8 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			Status:    "active",
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{},
-			identity:   testIdentityForSessions(now, map[string]access.User{"session-member": user}),
+			authorizer: accesstest.Cerbos{},
+			identity:   accesstest.People(now, map[string]access.User{"session-member": user}),
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
@@ -243,7 +244,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	var deletedSecret string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -269,7 +270,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -293,7 +294,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	t.Setenv("ORG_LOGO_MAX_BYTES", "64")
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			CreateOrganizationFunc: func(context.Context, string, string) (identity.Org, error) {
 				t.Error("an Organization was created")
@@ -324,7 +325,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", &body)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -344,7 +345,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	var inviteSessionSecret string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -382,7 +383,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader("name=Fresh+Org&invite_email=owner%40example.com"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -404,7 +405,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 				return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
@@ -424,7 +425,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations?q=acme", nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", "platform-admin-results")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -439,7 +440,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 
 	t.Run("logo handler streams file", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -465,7 +466,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		var updatedCurrentSlug string
 		var updatedName string
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
@@ -498,7 +499,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		form.Set("name", "Acme Updated")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -518,7 +519,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		var deletedOrgSlug string
 		var deletedLogoID string
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -546,7 +547,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		form.Set("org_slug", "acme")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -571,7 +572,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("get renders organizations", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 					return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
@@ -581,7 +582,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -596,9 +597,9 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("identity unavailable", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -610,9 +611,9 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("invalid subpath", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/unknown", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -624,10 +625,10 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("missing organization name", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(""))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -639,7 +640,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("duplicate organization slug", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					org := identity.Org{ID: "team-1", Slug: "fresh-org", Name: "Fresh Org"}
@@ -651,7 +652,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -663,9 +664,9 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -677,7 +678,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("platform admin appwrite login fails on create org", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -691,7 +692,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -715,7 +716,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	var deletedSecret string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -769,7 +770,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	form.Set("email", "owner@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -803,7 +804,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	var deletedSecret string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -850,7 +851,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	form.Set("email", "new-owner@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -879,7 +880,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	var deletedSecret string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -921,7 +922,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	form.Set("email", "member@example.com")
 	req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -948,7 +949,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("already org admin", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
@@ -977,7 +978,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "member@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -989,7 +990,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("reject cross-org email", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
@@ -1018,7 +1019,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1030,13 +1031,13 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("missing email", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		form := url.Values{}
 		form.Set("intent", "invite_org_admin")
 		form.Set("org_slug", "acme")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1048,13 +1049,13 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("missing organization", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		form := url.Values{}
 		form.Set("intent", "invite_org_admin")
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1066,7 +1067,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("organization not found", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -1081,7 +1082,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1093,7 +1094,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("platform appwrite login fails", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identity.Session{}, identity.ErrUnauthorized
@@ -1112,7 +1113,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1124,7 +1125,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("existing user lookup failure", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
@@ -1153,7 +1154,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1165,7 +1166,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("invite failure", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
 					return identitytest.Session("platform-session", "platform-user", now.Add(time.Hour)), nil
@@ -1197,7 +1198,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		form.Set("email", "owner@example.com")
 		req := httptest.NewRequest(http.MethodPost, "http://attesta.local/admin/organizations", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1218,7 +1219,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 	var uploadedFilename string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			CreateEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (identity.Session, error) {
@@ -1263,7 +1264,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -1284,7 +1285,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 	t.Run("invalid logo type", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -1310,7 +1311,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1322,7 +1323,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 	t.Run("create organization failure", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -1340,7 +1341,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1352,7 +1353,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 	t.Run("logo upload failure", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -1389,7 +1390,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1401,7 +1402,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 	t.Run("organization update failure after logo", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -1441,7 +1442,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(body.String()))
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
 		testMux(server).ServeHTTP(rec, req)
@@ -1478,7 +1479,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 	var deletedLogoFileID string
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1577,7 +1578,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1639,7 +1640,7 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 	var updatedRoles []identity.Role
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1698,7 +1699,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 	var updatedRoles []identity.Role
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1756,7 +1757,7 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 		},
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1851,7 +1852,7 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 		},
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1913,7 +1914,7 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 		},
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -1993,7 +1994,7 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 	}
 	updateCalls := 0
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2050,7 +2051,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 	var invitedAdmin bool
 	var invitedRedirect string
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2121,7 +2122,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 	now := time.Now().UTC()
 	inviteCalls := 0
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2171,7 +2172,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	now := time.Now().UTC()
 	updatedUsers := make(map[string][]string)
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2243,7 +2244,7 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 	deletedMemberships := []string{}
 	updatedUsers := map[string][]string{}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2307,7 +2308,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 	deletedMemberships := []string{}
 	updatedUsers := map[string][]string{}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2407,15 +2408,6 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 	if got := pagetest.SiteOf("").InviteURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); got != "https://app.example/invite/accept" {
 		t.Fatalf("configured invite redirect = %q", got)
 	}
-	if _, err := access.SessionSecret(httptest.NewRequest(http.MethodGet, "/", nil)); err == nil {
-		t.Fatal("expected missing cookie error")
-	}
-	reqEmpty := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqEmpty.AddCookie(&http.Cookie{Name: "attesta_session", Value: "   "})
-	if _, err := access.SessionSecret(reqEmpty); !errors.Is(err, identity.ErrUnauthorized) {
-		t.Fatalf("empty cookie error = %v", err)
-	}
-
 	withAdmin := ensureOrgAdminRoleOption([]Role{{Slug: "qa-reviewer", Name: "QA Reviewer"}})
 	if len(withAdmin) != 2 || withAdmin[0].Slug != "org-admin" {
 		t.Fatalf("with admin = %#v", withAdmin)
@@ -2442,7 +2434,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 
 	deletedMemberships := []string{}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2494,7 +2486,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	now := time.Now().UTC()
 	newServer := func(org identity.Org, updateErr error) *Server {
 		return &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -2569,7 +2561,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{ID: membershipID, Email: "pending@example.com"}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=pending%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2587,7 +2579,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		fake := baseIdentity()
 		fake.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil }
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=missing&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2604,7 +2596,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return []identity.Membership{{ID: "membership-1", UserID: "user-1", Email: "owner@example.com", Confirmed: true}}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-1"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2618,7 +2610,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 	t.Run("invite rejects unknown role", func(t *testing.T) {
 		fake := baseIdentity()
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=missing"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2636,7 +2628,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2656,7 +2648,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=user-2&roles=approver&is_org_admin=1"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2676,7 +2668,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2702,7 +2694,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			}
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Other+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2723,7 +2715,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Org{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Updated+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2747,7 +2739,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2764,7 +2756,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return nil, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2784,7 +2776,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=pending%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2804,7 +2796,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=member%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2825,7 +2817,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=new%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2846,7 +2838,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("appwrite memberships.create: duplicate membership state")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 
 		var logs bytes.Buffer
 		oldWriter := log.Writer()
@@ -2885,7 +2877,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"approver"}, Status: "active"}}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=user-2&roles=missing"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2906,7 +2898,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2923,7 +2915,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return nil, identity.ErrNotFound
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+			authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: fake, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Updated+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2938,7 +2930,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -2987,7 +2979,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 			idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil }
 		}
 		return &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity:   idp,
 			site:       pagetest.SiteOf(testTemplates()),
@@ -3084,7 +3076,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 	baseServer := func(user identity.User, org *identity.Org, updateErr error) *Server {
 		return &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3218,7 +3210,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		}
 		var updatedRoles []identity.Role
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3271,7 +3263,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		}
 		var updatedRoles []identity.Role
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3320,7 +3312,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		}
 		updateCalled := false
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3366,7 +3358,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 			},
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3429,7 +3421,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 	baseServer := func(user identity.User) *Server {
 		return &Server{
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -3525,7 +3517,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {

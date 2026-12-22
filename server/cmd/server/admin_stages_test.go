@@ -18,6 +18,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func newStagesAdminServer(t *testing.T, store taxonomy.Store) *Server {
@@ -27,7 +28,7 @@ func newStagesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
@@ -54,9 +55,9 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 		OrgSlug:   "acme",
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
 		site: pagetest.SiteOf(testTemplates()),
@@ -79,7 +80,7 @@ func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 	server := newStagesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -132,7 +133,7 @@ func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "admin-console")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -171,7 +172,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages?"+rawQuery, nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", target)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -223,7 +224,7 @@ func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
 	server := newStagesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodPost, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -260,7 +261,7 @@ func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 			breakIt(server)
 
 			req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 			rec := httptest.NewRecorder()
 			testMux(server).ServeHTTP(rec, req)
 
@@ -283,7 +284,7 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -355,7 +356,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 		server.site = broken
 
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 
@@ -373,7 +374,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", "admin-console")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 

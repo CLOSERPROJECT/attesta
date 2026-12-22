@@ -15,12 +15,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		site:       pagetest.SiteOf(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`),
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
@@ -45,7 +46,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	}
 
 	broken := &Server{
-		authorizer: fakeAuthorizer{}, site: pagetest.SiteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
+		authorizer: accesstest.Cerbos{}, site: pagetest.SiteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
 	errRec := httptest.NewRecorder()
 	broken.affiliation = testAffiliation(broken, affiliation.NewMemoryStore())
 	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
@@ -56,7 +57,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 
 func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 	server := &Server{
-		authorizer: fakeAuthorizer{}}
+		authorizer: accesstest.Cerbos{}}
 
 	t.Run("no multipart form", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", nil)

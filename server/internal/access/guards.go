@@ -213,18 +213,18 @@ func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Req
 }
 
 const (
-	CerbosResourceOrgAdminConsole      = "org_admin_console"
-	CerbosResourcePlatformAdminConsole = "platform_admin_console"
+	cerbosResourceOrgAdminConsole      = "org_admin_console"
+	cerbosResourcePlatformAdminConsole = "platform_admin_console"
 
-	CerbosActionAccess = "access"
+	cerbosActionAccess = "access"
 )
 
 func (g Guards) MayOpenPlatformConsole(ctx context.Context, user *User) (bool, error) {
-	return g.mayOpen(ctx, user, CerbosResourcePlatformAdminConsole, "platform-admin-console", nil)
+	return g.mayOpen(ctx, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil)
 }
 
 func (g Guards) MayOpenOrgConsole(ctx context.Context, user *User) (bool, error) {
-	return g.mayOpen(ctx, user, CerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
+	return g.mayOpen(ctx, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
 		"orgSlug": strings.TrimSpace(user.OrgSlug),
 	})
 }
@@ -233,7 +233,7 @@ func (g Guards) mayOpen(ctx context.Context, user *User, kind, id string, about 
 	if g.authorizer == nil {
 		return false, errors.New("authorizer unavailable")
 	}
-	return g.authorizer.CanAccess(ctx, user, kind, id, about, CerbosActionAccess)
+	return g.authorizer.CanAccess(ctx, user, kind, id, about, cerbosActionAccess)
 }
 
 type memory[T any] struct{}

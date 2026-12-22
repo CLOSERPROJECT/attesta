@@ -15,6 +15,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 const (
@@ -26,7 +27,7 @@ func newMyOrgServer(t *testing.T) *Server {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		now:        func() time.Time { return now },
@@ -40,7 +41,7 @@ func newMyOrgServer(t *testing.T) *Server {
 			RoleSlugs: roles, Status: "active",
 		}
 	}
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		myOrgAdminSession: user("admin@feragame.test", "administration"),
 		myOrgLineSession:  user("line@feragame.test", "line"),
 	})

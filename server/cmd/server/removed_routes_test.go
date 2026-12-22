@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestRemovedRoutesAnswerNotFound(t *testing.T) {
@@ -26,14 +27,14 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 			Status: "active",
 		}
 	}
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		"org-admin":    user("admin@feragame.test", "feragame", "org-admin", "administration"),
 		"member":       user("line@feragame.test", "feragame", "line"),
 		"other-org":    user("member@other.test", "other", "administration"),
 		"unaffiliated": user("new@attesta.test", ""),
 	})
 	sessions := map[string]string{
-		"platform admin": access.PlatformAdminSessionValue(),
+		"platform admin": accesstest.PlatformAdminSession(),
 		"org admin":      "org-admin",
 		"member":         "member",
 		"other org":      "other-org",

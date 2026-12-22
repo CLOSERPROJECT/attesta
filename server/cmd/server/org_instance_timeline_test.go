@@ -11,12 +11,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:    fakeAuthorizer{},
+		authorizer:    accesstest.Cerbos{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
 		site:          testSite(t),
@@ -25,7 +26,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	seedOrgDemo(t, server)
 
 	sessionID := "org-instance-timeline"
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		sessionID: {
 			Email: "ops@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
@@ -50,7 +51,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:    fakeAuthorizer{},
+		authorizer:    accesstest.Cerbos{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
 		site:          testSite(t),
@@ -58,7 +59,7 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	}
 	seedOrgDemo(t, server)
 	sessionID := "org-instance-mutations"
-	server.identity = testIdentityForSessions(now, map[string]access.User{
+	server.identity = accesstest.People(now, map[string]access.User{
 		sessionID: {
 			Email: "ops@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic"}, Status: "active",

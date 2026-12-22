@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
@@ -31,13 +32,13 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	}
 	sessions := map[string]access.User{sessionID: account}
 	var deletedMembershipID string
-	idp := testIdentityForSessions(now, sessions)
+	idp := accesstest.People(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
 			return identity.User{}, identity.ErrUnauthorized
 		}
-		out := identityUserFromAccountUser(user)
+		out := access.ForAffiliation(&user)
 		out.MembershipID = "mem-member"
 		return out, nil
 	}
@@ -61,7 +62,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -93,13 +94,13 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	}
 	sessions := map[string]access.User{sessionID: account}
 	var deleteCalled bool
-	idp := testIdentityForSessions(now, sessions)
+	idp := accesstest.People(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
 			return identity.User{}, identity.ErrUnauthorized
 		}
-		out := identityUserFromAccountUser(user)
+		out := access.ForAffiliation(&user)
 		out.MembershipID = "mem-admin"
 		return out, nil
 	}
@@ -115,7 +116,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -152,13 +153,13 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 		Status:         "active",
 	}
 	sessions := map[string]access.User{sessionID: account}
-	identity := testIdentityForSessions(now, sessions)
+	identity := accesstest.People(now, sessions)
 
 	server := &Server{
 		identity:   identity,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -190,13 +191,13 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		Status:         "active",
 	}
 	sessions := map[string]access.User{sessionID: account}
-	idp := testIdentityForSessions(now, sessions)
+	idp := accesstest.People(now, sessions)
 	idp.GetCurrentUserFunc = func(_ context.Context, sessionSecret string) (identity.User, error) {
 		user, ok := sessions[strings.TrimSpace(sessionSecret)]
 		if !ok {
 			return identity.User{}, identity.ErrUnauthorized
 		}
-		out := identityUserFromAccountUser(user)
+		out := access.ForAffiliation(&user)
 		out.MembershipID = "mem-1"
 		return out, nil
 	}
@@ -208,7 +209,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 

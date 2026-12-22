@@ -14,6 +14,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 // seedOrgDemo puts Feragame Active Config for handler tests. Product boot
@@ -105,7 +106,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-load-ok"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -179,7 +180,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 
 func TestLivingDomainLoadUnauthenticated(t *testing.T) {
 	server := &Server{
-		identity: testIdentityForSessions(time.Now().UTC(), map[string]access.User{}),
+		identity: accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:    taxonomy.NewMemoryStore(),
 		now:      time.Now,
 	}
@@ -195,7 +196,7 @@ func TestLivingDomainLoadUnverified(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-load-unverified"
 	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]access.User{
+		identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-2",
 				Email:          "waiting@example.com",
@@ -220,7 +221,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-mux"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -252,7 +253,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-ok"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -372,7 +373,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 
 func TestLivingCommitUnauthenticated(t *testing.T) {
 	server := &Server{
-		identity:      testIdentityForSessions(time.Now().UTC(), map[string]access.User{}),
+		identity:      accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:         taxonomy.NewMemoryStore(),
 		now:           time.Now,
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -450,7 +451,7 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-deny"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -487,7 +488,7 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-mux"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -518,7 +519,7 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-qr-resolve-mux"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -550,7 +551,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-task-form-numbering-mux"
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{
+		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
 				Email:          "op@example.com",
@@ -582,7 +583,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 // Cheap leaf under the prefix: unauthenticated must hit org.API (401), not default mux 404.
 func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 	server := &Server{
-		identity: testIdentityForSessions(time.Now().UTC(), map[string]access.User{}),
+		identity: accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:    taxonomy.NewMemoryStore(),
 		now:      time.Now,
 		site:     pagetest.SiteOf(testTemplates()),

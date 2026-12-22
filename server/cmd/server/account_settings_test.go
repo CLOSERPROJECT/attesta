@@ -18,6 +18,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -33,12 +34,12 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			Status:         "active",
 		}
 		sessions := map[string]access.User{sessionID: account}
-		identity := testIdentityForSessions(now, sessions)
+		identity := accesstest.People(now, sessions)
 		server := &Server{
 			identity:   identity,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
@@ -63,17 +64,17 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			Status:         "active",
 		}
 		sessions := map[string]access.User{sessionID: account}
-		identity := testIdentityForSessions(now, sessions)
+		identity := accesstest.People(now, sessions)
 		server := &Server{
 			identity: identity,
 			store:    taxonomy.NewMemoryStore(),
 			site:     testSite(t),
-			authorizer: fakeAuthorizer{
-				accessDecide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
-					if resourceKind == access.CerbosResourceOrgAdminConsole && action == access.CerbosActionAccess {
+			authorizer: accesstest.Cerbos{
+				Decide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
+					if resourceKind == "org_admin_console" && action == "access" {
 						return true, nil
 					}
-					return fakeCanAccessDecision(user, resourceKind, nil, action), nil
+					return accesstest.Cerbos{}.CanAccess(context.Background(), user, resourceKind, "", nil, action)
 				},
 			},
 			now: func() time.Time { return now },
@@ -98,12 +99,12 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			Status:         "active",
 		}
 		sessions := map[string]access.User{sessionID: account}
-		identity := testIdentityForSessions(now, sessions)
+		identity := accesstest.People(now, sessions)
 		server := &Server{
 			identity:   identity,
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
@@ -128,10 +129,10 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		}
 		sessions := map[string]access.User{sessionID: account}
 		server := &Server{
-			identity:   testIdentityForSessions(now, sessions),
+			identity:   accesstest.People(now, sessions),
 			store:      taxonomy.NewMemoryStore(),
 			site:       testSite(t),
-			authorizer: fakeAuthorizer{},
+			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, page.OrganizationPath(""), nil)
@@ -192,7 +193,7 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 		site:       pagetest.SiteOf(""),
 		identity:   identity,
 		store:      taxonomy.NewMemoryStore(),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	user := &access.User{
@@ -225,7 +226,7 @@ func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		site:       pagetest.SiteOf(""),
 		identity:   &identitytest.Store{},
 		store:      taxonomy.NewMemoryStore(),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
@@ -281,15 +282,15 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 		Status:         "active",
 	}
 	server := &Server{
-		identity: testIdentityForSessions(now, map[string]access.User{sessionID: account}),
+		identity: accesstest.People(now, map[string]access.User{sessionID: account}),
 		store:    taxonomy.NewMemoryStore(),
 		site:     testSite(t),
-		authorizer: fakeAuthorizer{
-			accessDecide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
-				if resourceKind == access.CerbosResourceOrgAdminConsole {
+		authorizer: accesstest.Cerbos{
+			Decide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
+				if resourceKind == "org_admin_console" {
 					return false, errors.New("cerbos down")
 				}
-				return fakeCanAccessDecision(user, resourceKind, nil, action), nil
+				return accesstest.Cerbos{}.CanAccess(context.Background(), user, resourceKind, "", nil, action)
 			},
 		},
 		now: func() time.Time { return now },

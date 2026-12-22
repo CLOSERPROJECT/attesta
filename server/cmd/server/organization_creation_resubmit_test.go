@@ -18,6 +18,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 // Repro: approve org creation → platform admin deletes the org → founder requests again.
@@ -39,7 +40,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	idp := newLifecycleIdentityStore(founder)
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,
 		site:       testSite(t),
@@ -66,7 +67,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	// 2) Platform admin approves.
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=approve_org_creation&request_id="+firstReqID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	approveRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(approveRec, approveHTTP)
 	if approveRec.Code != http.StatusSeeOther {
@@ -82,7 +83,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	// 3) Platform admin deletes the org (today: DeleteOrganizationAsAdmin only).
 	deleteHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=delete_org&org_slug=new-org"))
 	deleteHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	deleteRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(deleteRec, deleteHTTP)
 	if deleteRec.Code != http.StatusOK && deleteRec.Code != http.StatusSeeOther {
@@ -121,7 +122,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 
 	// 5) Platform admin must see the new pending request.
 	adminGET := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(adminRec, adminGET)
 	if adminRec.Code != http.StatusOK {
@@ -171,7 +172,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	}
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,
 		site:       testSite(t),
@@ -190,12 +191,12 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	pending, _ := requests.ListPendingOrganizationCreationRequests(context.Background())
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=approve_org_creation&request_id="+pending[0].ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	testMux(server).ServeHTTP(httptest.NewRecorder(), approveHTTP)
 
 	deleteHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=delete_org&org_slug=new-org"))
 	deleteHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	deleteRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(deleteRec, deleteHTTP)
 	if deleteRec.Code != http.StatusOK {
@@ -224,7 +225,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	}
 
 	adminGET := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(adminRec, adminGET)
 	if !strings.Contains(adminRec.Body.String(), "New Org") {
@@ -256,7 +257,7 @@ func newLifecycleIdentityStore(founder access.User) *lifecycleIdentityStore {
 		},
 	}
 	s.GetSessionFunc = func(_ context.Context, secret string) (identity.Session, error) {
-		if secret == access.PlatformAdminSessionValue() {
+		if secret == accesstest.PlatformAdminSession() {
 			return identity.Session{Secret: secret, UserID: "platform-admin", ExpiresAt: time.Now().Add(time.Hour)}, nil
 		}
 		if _, ok := s.sessionUsers[secret]; ok {
@@ -265,7 +266,7 @@ func newLifecycleIdentityStore(founder access.User) *lifecycleIdentityStore {
 		return identity.Session{}, identity.ErrUnauthorized
 	}
 	s.GetCurrentUserFunc = func(ctx context.Context, secret string) (identity.User, error) {
-		if secret == access.PlatformAdminSessionValue() {
+		if secret == accesstest.PlatformAdminSession() {
 			return identity.User{ID: "platform-admin", Email: "admin@example.com", Status: "active"}, nil
 		}
 		return s.GetUserByID(ctx, "user-founder")

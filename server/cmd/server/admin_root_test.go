@@ -12,7 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
@@ -21,14 +21,14 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
 		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -45,7 +45,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
 		now:        func() time.Time { return time.Now().UTC() },
@@ -66,14 +66,14 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
 		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -91,14 +91,14 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
 		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -116,7 +116,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
 		now:        func() time.Time { return now },
@@ -124,7 +124,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 
 	for _, path := range []string{"/admin/orgs", "/admin/orgs/", "/admin/orgs/logo/x"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
@@ -139,7 +139,7 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 				return nil, nil
@@ -150,7 +150,7 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

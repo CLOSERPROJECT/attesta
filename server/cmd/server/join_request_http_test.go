@@ -18,6 +18,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
@@ -29,7 +30,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		Status:         "active",
 	}
 	store := taxonomy.NewMemoryStore()
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
 			return nil, identity.ErrNotFound
@@ -70,7 +71,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		identity:   idp,
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -131,10 +132,10 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{sessionID: user}),
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      store,
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -167,7 +168,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		Email:          "searcher@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		if strings.TrimSpace(opts.Search) == "" {
 			t.Fatal("expected non-empty search for this test")
@@ -192,7 +193,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -270,7 +271,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 		Status:         "active",
 	}
 	var sawOpts identity.OrgListOptions
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
 		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
@@ -288,7 +289,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -344,7 +345,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 		Status:         "active",
 	}
 	var sawOpts identity.OrgListOptions
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
 		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
@@ -362,7 +363,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -411,7 +412,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		Email:          "htmx@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{
 			Organizations: []identity.Org{{
@@ -427,7 +428,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -465,7 +466,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 		Email:          "empty@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{Organizations: nil, Total: 0}, nil
 	}
@@ -473,7 +474,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
@@ -514,7 +515,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	}
 
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -610,7 +611,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	var stampedRoles []string
 	stampedAdmin := false
 	server := &Server{
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {

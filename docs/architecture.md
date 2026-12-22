@@ -32,9 +32,10 @@ browser
   └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
 ```
 
-- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), sessions, `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
 - **`server/internal/page`** draws every server page in the visitor's language: messages and templates, the frame around each page, breadcrumbs, page numbers, flash messages and error answers. Each area hands over the template functions only it needs. `page/pagetest` draws the real pages in tests.
 - **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
+- **`server/internal/access`** knows who a visitor is and who may come in: the session cookies of members and of the Platform Admin, the questions to Cerbos about the two consoles, the guards that make the rows of the route table, and where somebody lands after signing in. `access/accesstest` lets the tests of an area sign in through the real guards.
 - **`server/internal/affiliation`** decides who belongs to which Organization: join and creation requests with their store, invitations, leaving, and which of these wait for somebody.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestAppBuildDirEnvPrecedence(t *testing.T) {
@@ -39,7 +39,7 @@ func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
 	server := &Server{}
 	signedIn := func(method, address string) *http.Request {
 		req := httptest.NewRequest(method, address, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		return req
 	}
 

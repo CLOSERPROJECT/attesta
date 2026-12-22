@@ -20,6 +20,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
@@ -63,7 +64,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 		Email:          "zero@example.com",
 		Status:         "active",
 	}
-	idp := testIdentityForSessions(now, map[string]access.User{sessionID: user})
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	var seenOffset int
 	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		seenOffset = opts.Offset
@@ -73,7 +74,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 		identity:   idp,
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=0", nil)
@@ -91,10 +92,10 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{}),
+		identity:   accesstest.People(now, map[string]access.User{}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
@@ -115,10 +116,10 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:   testIdentityForSessions(now, map[string]access.User{}),
+		identity:   accesstest.People(now, map[string]access.User{}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
@@ -135,7 +136,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 		identity:   identityWithoutSecrets(now, identity.User{ID: "user-1", Email: "new@example.com", EmailVerified: true}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
@@ -150,11 +151,11 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t), authorizer: fakeAuthorizer{}}
+	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t), authorizer: accesstest.Cerbos{}}
 	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
 		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
@@ -168,7 +169,7 @@ func TestHandleOrganizationRootUnauth(t *testing.T) {
 		identity:   &identitytest.Store{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
-		authorizer: fakeAuthorizer{},
+		authorizer: accesstest.Cerbos{},
 		now:        time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)

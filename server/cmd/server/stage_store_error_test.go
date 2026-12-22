@@ -9,7 +9,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 type activeErrConfigStore struct {
@@ -53,7 +53,7 @@ func TestStagePagesTellAStoreFailureFromAMissingStage(t *testing.T) {
 			"/admin/streams/org/feragame/pv-recovery/x",
 		} {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
-			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: access.PlatformAdminSessionValue()})
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 			rec := httptest.NewRecorder()
 			testMux(admin).ServeHTTP(rec, req)
 			if rec.Code != tc.code {
