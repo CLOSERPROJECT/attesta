@@ -2,6 +2,8 @@ package org
 
 import (
 	"errors"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -117,5 +119,54 @@ func TestFinishedInstanceTimelineHasNoOutcome(t *testing.T) {
 	view := BuildOrgTimelineView(cfg, h.closed("L1"), loadOp, "loads", focus)
 	if view.Status != StreamInstanceDone || view.Outcome != nil {
 		t.Errorf("status = %q, outcome = %+v", view.Status, view.Outcome)
+	}
+}
+
+// A submit: many Task may never be submitted: its doneWhen can hold on what other Tasks did.
+func TestFinishedInstanceKeepsATaskDoneWithoutSubmissions(t *testing.T) {
+	raw, err := os.ReadFile("testdata/early-close.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ParseOrgConfigYAML([]byte(strings.Replace(string(raw),
+		"doneWhen: $lookup($domain.load, $instance.id).sampled = true",
+		`doneWhen: $lookup($domain.load, $instance.id).decision = "accepted"`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newLoadHarness(t, NewMemoryDomainStore(), cfg)
+	h.must(h.register(map[string]any{"code": "L1"}))
+	h.must(h.commit("plan", "L1", map[string]any{}))
+	h.must(h.commit("decide", "L1", map[string]any{"decision": "accepted"}))
+	h.must(h.commit("ship", "L1", map[string]any{}))
+	for _, pallet := range []string{"L1-P1", "L1-P2"} {
+		h.must(h.openPallet("L1", pallet))
+		h.must(h.committer.Commit(t.Context(), loadScope, loadOp, CommitRequest{TaskPath: "pallet/weigh", JobInstanceID: pallet, StreamInstanceID: "L1", Value: map[string]any{"weight": 1}}))
+	}
+
+	loader := &DomainLoader{Domains: h.domains, Configs: h.committer.Configs}
+	loaded, err := loader.LoadForStreamInstance(t.Context(), loadScope, loadOp, "L1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, _ := worklistJobByID(loaded.Worklist, "load")
+	inst, _ := worklistInstance(job, "L1")
+	if inst.Tasks["sample"] != TaskStatusDone {
+		t.Errorf("worklist sample = %s", inst.Tasks["sample"])
+	}
+	focus, err := TimelineInstance("L1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := BuildOrgTimelineView(cfg, h.closed("L1"), loadOp, "loads", focus)
+	if view.Status != StreamInstanceDone {
+		t.Errorf("status = %q", view.Status)
+	}
+	for _, step := range view.Steps {
+		for _, sub := range step.Substeps {
+			if sub.Status != string(TaskStatusDone) {
+				t.Errorf("substep %s = %s", sub.SubstepID, sub.Status)
+			}
+		}
 	}
 }

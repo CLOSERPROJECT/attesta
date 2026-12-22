@@ -192,11 +192,11 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		blocked := map[string]string{}
 		counts := ev.submissionCounts(jobID, inst.ID)
 		for i, taskID := range ordered {
+			tc, ok := TaskByID(job.Tasks, taskID)
 			if closed {
-				tasks[taskID] = closedTaskStatus(counts[taskID])
+				tasks[taskID] = closedTaskStatus(counts[taskID] > 0 || ok && taskDone(ev, jobID, tc, inst.ID))
 				continue
 			}
-			tc, ok := TaskByID(job.Tasks, taskID)
 			gates := EvaluateTaskEligibility(cfg, ev, TaskInstance{
 				Ref: TaskPathRef{JobID: jobID, TaskID: taskID}, JobInstanceID: inst.ID, Stream: stream,
 			})
@@ -292,10 +292,10 @@ func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID st
 	return s
 }
 
-// closedTaskStatus reads what happened, not what the gates would say now: a submit: many Task
-// with Submissions is done even if its doneWhen never held.
-func closedTaskStatus(submissions int) TaskStatus {
-	if submissions > 0 {
+// closedTaskStatus leaves readyWhen and roles out: nothing on a closed instance is still to do.
+// Callers count a submit: many Task with Submissions as done even if its doneWhen never held.
+func closedTaskStatus(done bool) TaskStatus {
+	if done {
 		return TaskStatusDone
 	}
 	return TaskStatusUpcoming
