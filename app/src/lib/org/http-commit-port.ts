@@ -176,7 +176,8 @@ export function createHttpCommitDomainPort(
 					taskPath: req.taskPath,
 					jobInstanceId: req.jobInstanceId,
 					value: req.value,
-					mint: req.mint ?? { kind: 'none' }
+					mint: req.mint ?? { kind: 'none' },
+					role: req.role
 				})
 			}).catch(() => {
 				throw refused(0, 'connection');

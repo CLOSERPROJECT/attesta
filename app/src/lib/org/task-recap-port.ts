@@ -49,6 +49,8 @@ export type TaskRecapRow = {
 	timestamp: string;
 	userId: string;
 	userName: string;
+	/** The role acted in, as the Config names it. */
+	roleName?: string;
 	links?: HttpLinkItem[];
 };
 

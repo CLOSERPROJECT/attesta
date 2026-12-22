@@ -10,6 +10,8 @@ export type CommitRequest = StreamScope & {
 	jobInstanceId: string;
 	value: Record<string, unknown>;
 	mint?: CommitMint;
+	/** The role the person picked; omitted when the server offered no choice. */
+	role?: string;
 	/**
 	 * Client draft-bag instance key (see draftBagInstanceKey). Not on the wire.
 	 * Omit → clear using jobInstanceId only.

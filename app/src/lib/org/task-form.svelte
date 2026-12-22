@@ -8,6 +8,7 @@
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
 	import { taskPath } from './types.js';
 	import ConfigForm from './form/config-form.svelte';
+	import { ActingRoleChoice } from './form/acting-role.svelte.js';
 	import { emptySnapshot } from './form/domain-snapshot.js';
 	import {
 		catalogsFromBundleBindings,
@@ -100,13 +101,17 @@
 	/** Not `orgSession.committing`: another form of the page may be the one that was sent. */
 	let submitting = $state(false);
 
+	const acting = new ActingRoleChoice(() => bundle.actingRoles);
+	let section = $state<HTMLElement>();
+
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
 		},
 		get submitting() {
 			return submitting;
-		}
+		},
+		acting
 	});
 
 	setPassportInputContext({
@@ -200,6 +205,10 @@
 
 	async function submitSealed(value: Record<string, unknown>) {
 		if (orgSession.committing) return;
+		if (!acting.check()) {
+			section?.querySelector<HTMLInputElement>('[data-acting-role]')?.focus();
+			return;
+		}
 		const mint = needsStartingNewMint({ provisionalJob, instance })
 			? ({ kind: 'startingNew' } as const)
 			: ({ kind: 'none' } as const);
@@ -211,6 +220,7 @@
 				taskPath: path,
 				jobInstanceId: normalizeJobInstanceId(jobInstanceId),
 				value,
+				role: acting.role,
 				mint,
 				draftBagInstanceKey: draftInstanceKey
 			})
@@ -344,6 +354,8 @@
 	function holdSubmitForUploads(event: SubmitEvent) {
 		submitPresses += 1;
 		submittedTooEarly = uploads.submitHold !== null;
+		// Said at once, so it shows beside whatever the fields themselves refuse.
+		acting.check();
 		if (!submittedTooEarly) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -362,6 +374,7 @@
 <svelte:window onbeforeunload={warnBeforeUnload} />
 
 <section
+	bind:this={section}
 	class="space-y-3"
 	onsubmitcapture={holdSubmitForUploads}
 	data-testid={`task-${taskId}`}

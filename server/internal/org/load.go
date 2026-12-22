@@ -219,6 +219,7 @@ type taskFormMount struct {
 	Domain Domain
 	Day    string
 	Ref    ActionableTaskRef
+	Roles  []string
 }
 
 func (l *DomainLoader) loadTaskBundle(
@@ -235,7 +236,7 @@ func (l *DomainLoader) loadTaskBundle(
 }
 
 func (l *DomainLoader) buildTaskFormBundle(ctx context.Context, m taskFormMount, locale string) (*TaskFormBundle, error) {
-	return BuildTaskFormBundleWith(ctx, m.Config, m.Domain, m.Ref, locale, BundleDeps{Passports: l.DPPs, MaxFileBytes: l.MaxFileBytes})
+	return BuildTaskFormBundleWith(ctx, m.Config, m.Domain, m.Ref, locale, BundleDeps{Passports: l.DPPs, MaxFileBytes: l.MaxFileBytes, ReaderRoles: m.Roles})
 }
 
 // prepareTaskFormMount loads Active Config then gates open Domain + Worklist.
@@ -302,6 +303,7 @@ func (l *DomainLoader) prepareTaskFormMountWithConfig(
 		Domain: domain,
 		Day:    plantDay(cfg, time.Now()),
 		Ref:    ref,
+		Roles:  op.Roles,
 	}, nil
 }
 

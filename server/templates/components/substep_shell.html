@@ -48,7 +48,7 @@
           <span class="muted">—</span>
         {{ end }}
         {{ if .UserID }}
-          <span class="muted">· {{ .UserID }}</span>
+          <span class="muted">· {{ .UserID }}{{ if .RoleName }}, {{ .RoleName }}{{ end }}</span>
         {{ end }}
       </li>
     {{ end }}

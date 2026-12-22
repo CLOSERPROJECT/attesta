@@ -152,6 +152,23 @@ describe('HttpCommitDomainPort', () => {
 		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
+	test('sends the picked role in the Commit body', async () => {
+		let body: Record<string, unknown> = {};
+		const fetchFn = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+			body = JSON.parse(String(init?.body));
+			return new Response(JSON.stringify(sampleResult), { status: 200 });
+		});
+		const port = createHttpCommitDomainPort({ fetch: fetchFn, baseUrl: '' });
+		await port.commit({
+			stream: 'pv-recovery',
+			taskPath: 'intake/register',
+			jobInstanceId: '',
+			value: {},
+			role: 'op'
+		});
+		expect(body.role).toBe('op');
+	});
+
 	test('normalizes missing links/worklist/navigation/bundle', async () => {
 		const {
 			links: _l,

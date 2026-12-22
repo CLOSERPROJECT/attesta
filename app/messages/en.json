@@ -217,5 +217,7 @@
 	"refusal_input_too_few": "Add more Passports. At least {min} needed.",
 	"refusal_input_too_many": "Too many Passports. Remove some: {max} at most.",
 	"refusal_at": "{where}: {text}",
-	"refusal_row": "{label} (row {row})"
+	"refusal_row": "{label} (row {row})",
+	"acting_as": "Acting as",
+	"acting_as_missing": "Choose the role you are acting in."
 }

@@ -106,6 +106,7 @@ function parseRow(raw: unknown): TaskRecapRow {
 		timestamp: typeof body.timestamp === 'string' ? body.timestamp : '',
 		userId: typeof body.userId === 'string' ? body.userId : '',
 		userName: typeof body.userName === 'string' ? body.userName : '',
+		...(typeof body.roleName === 'string' && body.roleName ? { roleName: body.roleName } : {}),
 		links: parseLinks(body.links)
 	};
 }

@@ -171,7 +171,10 @@ const OUT_OF_DATE = new Set([
 	'data-changed',
 	'passport-exists',
 	'unknown-row',
-	'record-missing'
+	'record-missing',
+	// The person's roles changed: the form is fetched again with the roles to offer.
+	'role-choice-needed',
+	'role-not-allowed'
 ]);
 
 export function hasRefusalText(code: string): boolean {
