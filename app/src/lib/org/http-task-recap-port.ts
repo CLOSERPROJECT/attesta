@@ -58,10 +58,23 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 		const key = typeof body.key === 'string' ? body.key : '';
 		if (!key) continue;
 		const title = typeof body.title === 'string' && body.title.trim() !== '' ? body.title : key;
-		const format = body.format === 'check' ? 'check' : undefined;
-		cols.push(format ? { key, title, format } : { key, title });
+		const titles = parseTitles(body.titles);
+		cols.push({
+			key,
+			title,
+			...(body.format === 'check' ? { format: 'check' as const } : {}),
+			...(titles ? { titles } : {})
+		});
 	}
 	return cols;
+}
+
+function parseTitles(raw: unknown): Record<string, string> | undefined {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+	const titles = Object.entries(raw).filter(
+		(entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== ''
+	);
+	return titles.length > 0 ? Object.fromEntries(titles) : undefined;
 }
 
 function parseLinks(raw: unknown): HttpLinkItem[] | undefined {

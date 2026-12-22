@@ -13,8 +13,11 @@ export type RecapCellPresentation =
 	| { mode: 'boolean'; value: boolean }
 	| { mode: 'text'; text: string }
 	| { mode: 'files'; files: FileValue[] }
-	/** Objects that hold files; `label` is the property name. */
-	| { mode: 'records'; records: { label: string; cell: RecapCellPresentation }[][] };
+	/** Objects that hold files; `name` is the property, `label` its title. */
+	| {
+			mode: 'records';
+			records: { name: string; label: string; cell: RecapCellPresentation }[][];
+	  };
 
 export type RecapPresentedColumn = {
 	key: string;
@@ -39,8 +42,13 @@ export type RecapViewModel = {
 	colCount: number;
 };
 
-/** Present one wire cell using Config `format` (v1: `check` only). */
-export function presentRecapCell(value: unknown, format?: 'check'): RecapCellPresentation {
+/** Present one wire cell of a column; `format` is Config's (v1: `check` only). */
+export function presentRecapCell(
+	value: unknown,
+	{ format, titles = {} }: Pick<TaskRecapCol, 'format' | 'titles'> = {},
+	/** Where the value is inside the column's objects, as in the keys of `titles`. */
+	path = ''
+): RecapCellPresentation {
 	if (format === 'check') {
 		return value === true ? { mode: 'check', show: true } : { mode: 'check', show: false };
 	}
@@ -52,7 +60,14 @@ export function presentRecapCell(value: unknown, format?: 'check'): RecapCellPre
 	if (files.length > 0) return { mode: 'files', files };
 	const records = (Array.isArray(value) ? value : [value]).map((record: unknown) => {
 		const parts = record !== null && typeof record === 'object' ? record : { '': record };
-		return Object.entries(parts).map(([label, part]) => ({ label, cell: presentRecapCell(part) }));
+		return Object.entries(parts).map(([name, part]) => {
+			const partPath = path ? `${path}.${name}` : name;
+			return {
+				name,
+				label: titles[partPath] ?? name,
+				cell: presentRecapCell(part, { titles }, partPath)
+			};
+		});
 	});
 	return { mode: 'records', records };
 }
@@ -72,7 +87,7 @@ export function presentRecapRow(
 		timestamp: formatSubmissionTimestamp(row.timestamp, locale),
 		user: formatSubmissionUser(row),
 		links: row.links ?? [],
-		cells: columns.map((col) => presentRecapCell(row.cells[col.key], col.format))
+		cells: columns.map((col) => presentRecapCell(row.cells[col.key], col))
 	};
 }
 

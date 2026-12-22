@@ -33,6 +33,11 @@ export type TaskRecapCol = {
 	title: string;
 	/** Presentation hint from Config (`check` → hide false/absent mark). */
 	format?: 'check';
+	/**
+	 * Authored titles of the properties inside the column's objects, by path from the column:
+	 * `panelId`, `site.plan`. Rows of a list add nothing to a path.
+	 */
+	titles?: Record<string, string>;
 };
 
 export type TaskRecapRow = {

@@ -52,7 +52,7 @@
 		{#each cell.records as record, i (i)}
 			<li>
 				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-					{#each record as { label, cell: part } (label)}
+					{#each record as { name, label, cell: part } (name)}
 						<dt>{label}</dt>
 						<dd class="m-0"><RecapCell cell={part} {fileScope} /></dd>
 					{/each}

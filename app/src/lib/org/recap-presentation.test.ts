@@ -26,9 +26,12 @@ const cols: TaskRecapCol[] = [
 
 describe('recap-presentation', () => {
 	test('presentRecapCell check hides false/absent', () => {
-		expect(presentRecapCell(true, 'check')).toEqual({ mode: 'check', show: true });
-		expect(presentRecapCell(false, 'check')).toEqual({ mode: 'check', show: false });
-		expect(presentRecapCell(undefined, 'check')).toEqual({ mode: 'check', show: false });
+		expect(presentRecapCell(true, { format: 'check' })).toEqual({ mode: 'check', show: true });
+		expect(presentRecapCell(false, { format: 'check' })).toEqual({ mode: 'check', show: false });
+		expect(presentRecapCell(undefined, { format: 'check' })).toEqual({
+			mode: 'check',
+			show: false
+		});
 	});
 
 	test('presentRecapCell default boolean keeps check/X', () => {
@@ -102,9 +105,12 @@ describe('recap-presentation', () => {
 			size: 2048,
 			sha256: 'ab'
 		});
-		const html = (value: unknown) =>
+		const html = (value: unknown, titles?: Record<string, string>) =>
 			render(RecapCell, {
-				props: { cell: presentRecapCell(value), fileScope: { stream: 's', instance: 'J-1' } }
+				props: {
+					cell: presentRecapCell(value, { titles }),
+					fileScope: { stream: 's', instance: 'J-1' }
+				}
 			}).body;
 
 		test('one, a list, and inside the rows of a list are links with name and size', () => {
@@ -137,6 +143,15 @@ describe('recap-presentation', () => {
 			const body = html([{ panelId: 'P1', shot: file('a') }]);
 			expect(body).toMatch(/<dt[^>]*>panelId<\/dt>/);
 			expect(body).toContain('P1');
+		});
+
+		test('properties have their authored titles at any depth, or else their name', () => {
+			const body = html(
+				[{ shot: file('a'), spare: file('b'), site: { rows: [{ kg: 3, plan: file('c') }] } }],
+				{ shot: 'Photo', spare: 'Photo', 'site.rows.kg': 'Peso', kg: 'Wrong' }
+			);
+			const labels = [...body.matchAll(/<dt[^>]*>([^<]*)<\/dt>/g)].map(([, label]) => label);
+			expect(labels).toEqual(['Photo', 'Photo', 'site', 'rows', 'Peso', 'plan']);
 		});
 	});
 });

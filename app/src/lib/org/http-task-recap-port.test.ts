@@ -64,6 +64,29 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.limit).toBe(1);
 	});
 
+	test('reads the titles of nested properties', async () => {
+		const columns = [
+			{ key: 'panels', title: 'Panels', titles: { shot: 'Photo', 'site.kg': 'Peso', bad: 1 } },
+			{ key: 'note', title: 'Note', titles: null },
+			{ key: 'ok', title: 'OK', format: 'check' }
+		];
+		const port = createHttpTaskRecapPort({
+			fetch: async () => new Response(JSON.stringify({ ...sampleTable, columns }), { status: 200 })
+		});
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: 'T1'
+		});
+		expect(got.columns).toEqual([
+			{ key: 'panels', title: 'Panels', titles: { shot: 'Photo', 'site.kg': 'Peso' } },
+			{ key: 'note', title: 'Note' },
+			{ key: 'ok', title: 'OK', format: 'check' }
+		]);
+	});
+
 	test('sends offset but never limit, and reads total + offset + limit for a page', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input), 'http://x');
