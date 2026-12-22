@@ -476,17 +476,13 @@ func (h *API) resolveTaskFormLiveStream(
 	focus TimelineFocus,
 	jobID, taskID, jobInstanceID string,
 ) (streamInstanceID string, ok bool) {
-	play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-	instanceID := ""
-	if id, ok := focus.InstanceID(); ok {
-		instanceID = id
-	}
-	if play {
-		return "", true
-	}
-	if instanceID == "" {
+	instanceID, ok := taskFormInstance(cfg, focus, jobID, taskID, jobInstanceID)
+	if !ok {
 		http.Error(w, "instance required", http.StatusBadRequest)
 		return "", false
+	}
+	if instanceID == "" {
+		return "", true
 	}
 	if _, ok := h.ensureStreamInstance(w, ctx, scope, cfg, instanceID); !ok {
 		return "", false

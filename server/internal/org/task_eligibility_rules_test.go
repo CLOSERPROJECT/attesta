@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -684,5 +686,74 @@ func TestWorklistSkipsReadyWhenOnceDone(t *testing.T) {
 	}
 	if len(evaluated["L1"]) != 0 || len(evaluated["L2"]) != 1 {
 		t.Errorf("readyWhen evaluated on L1 %q and L2 %q, want none on the started row and one on the other", evaluated["L1"], evaluated["L2"])
+	}
+}
+
+// Every card of every page is marked as served exactly when the form endpoint, asked at the
+// address the card links to, serves it.
+func TestTimelineFormServedIsWhatTheFormEndpointAnswers(t *testing.T) {
+	served, refused := 0, 0
+	check := func(t *testing.T, h *rulesHarness, page url.Values) {
+		t.Helper()
+		page.Set("stream", rulesScope.Stream)
+		rec := h.serve(http.MethodGet, "/api/org/timeline?"+page.Encode(), "", nil)
+		if rec.Code == http.StatusNotFound {
+			return
+		}
+		var view TimelineView
+		if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+			t.Fatalf("timeline = %d %.200s: %v", rec.Code, rec.Body, err)
+		}
+		cards := []TimelineSubstepDTO{}
+		for _, step := range view.Steps {
+			cards = append(cards, step.Substeps...)
+			for _, row := range step.Rows {
+				cards = append(cards, row.Substeps...)
+			}
+		}
+		for _, card := range cards {
+			if card.Href == "" {
+				if card.FormServed {
+					t.Errorf("%v: %s is served but has no address", page, card.SubstepID)
+				}
+				continue
+			}
+			href, err := url.Parse(card.Href)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := strings.Split(href.Path, "/")
+			q := href.Query()
+			maps.Copy(q, page)
+			q.Set("jobId", path[len(path)-3])
+			q.Set("jobInstanceId", path[len(path)-2])
+			q.Set("taskId", path[len(path)-1])
+			form := h.serve(http.MethodGet, "/api/org/task-form?"+q.Encode(), "", nil)
+			if want := form.Code == http.StatusOK; card.FormServed != want {
+				t.Errorf("%v: %s served = %v, the endpoint answers %d", page, card.Href, card.FormServed, form.Code)
+			}
+			if card.FormServed {
+				served++
+			} else {
+				refused++
+			}
+		}
+	}
+	for _, rule := range taskRules {
+		t.Run(rule.name, func(t *testing.T) {
+			domain := rulesDomain()
+			for _, change := range rule.given {
+				change(&domain)
+			}
+			h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, OperatorIdentity{UserID: "olga", Org: "acme", Roles: rule.roles}, domain)
+			check(t, h, url.Values{})
+			check(t, h, url.Values{"preview": {"1"}})
+			for _, visit := range []string{"V0", "V1", "V2", "V7"} {
+				check(t, h, url.Values{"instance": {visit}})
+			}
+		})
+	}
+	if served == 0 || refused == 0 {
+		t.Fatalf("compared %d served and %d refused forms, want both", served, refused)
 	}
 }

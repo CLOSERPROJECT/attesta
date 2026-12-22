@@ -166,7 +166,7 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 			}
 		}
 		steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
-		markServedForms(steps, cfg, domain, op, "", timeline)
+		markServedForms(steps, cfg, domain, op, focus, timeline)
 		if focus.IsBootPreview() {
 			steps = forceTimelineStepsNonActionable(steps)
 		}
@@ -192,7 +192,7 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 	}
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
-	markServedForms(steps, cfg, domain, op, instanceID, timeline)
+	markServedForms(steps, cfg, domain, op, focus, timeline)
 	var outcome *TimelineOutcomeDTO
 	if anchor, ok := closedAnchor(cfg, domain, instanceID); ok {
 		dropUndoneHrefs(steps)
@@ -209,23 +209,26 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 	}
 }
 
-// markServedForms tells /app which Task forms it may ask for again, by the rule
-// the form endpoint applies itself. steps are those built from timeline.
-func markServedForms(steps []TimelineStepDTO, cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string, timeline StreamTimeline) {
-	wl := mountWorklist(cfg, domain, op, streamInstanceID)
+// markServedForms tells /app which Task forms it may ask for again. steps are those built
+// from timeline.
+func markServedForms(steps []TimelineStepDTO, cfg OrgConfig, domain Domain, op OperatorIdentity, focus TimelineFocus, timeline StreamTimeline) {
+	pageInstance, _ := focus.InstanceID()
+	pageBoard := mountWorklist(cfg, domain, op, pageInstance)
+	board := func(streamInstanceID string) Worklist {
+		if streamInstanceID == pageInstance {
+			return pageBoard
+		}
+		return mountWorklist(cfg, domain, op, streamInstanceID)
+	}
 	mark := func(substeps []TimelineSubstepDTO, jobID, jobInstanceID string) {
 		for i := range substeps {
-			substeps[i].FormServed = ViewerMayMountTask(cfg, wl, ActionableTaskRef{
-				JobID:            jobID,
-				TaskID:           strings.TrimPrefix(substeps[i].SubstepID, jobID+"."),
-				JobInstanceID:    jobInstanceID,
-				StreamInstanceID: streamInstanceID,
-			}, op.Roles)
+			taskID := strings.TrimPrefix(substeps[i].SubstepID, jobID+".")
+			substeps[i].FormServed = taskFormServed(cfg, op, focus, board, jobID, taskID, jobInstanceID)
 		}
 	}
 	for i := range steps {
 		jobID := timeline.Steps[i].JobID
-		mark(steps[i].Substeps, jobID, streamInstanceID)
+		mark(steps[i].Substeps, jobID, pageInstance)
 		for _, row := range steps[i].Rows {
 			// A row not started yet has no Job instance to name.
 			jobInstanceID := ""

@@ -310,6 +310,28 @@ func mountWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInst
 	return ProjectWorklist(cfg, domain, op, streamInstanceID)
 }
 
+// taskFormInstance is the stream instance whose board judges a Task form opened from focus:
+// "" is Play's board, which every start belongs to. ok is false when the form needs an
+// instance and focus names none.
+func taskFormInstance(cfg OrgConfig, focus TimelineFocus, jobID, taskID, jobInstanceID string) (streamInstanceID string, ok bool) {
+	if IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == "" {
+		return "", true
+	}
+	return focus.InstanceID()
+}
+
+// taskFormServed is whether GET task-form serves the form at this address. board is asked
+// for the Worklist of a stream instance, or of Play for "".
+func taskFormServed(cfg OrgConfig, op OperatorIdentity, focus TimelineFocus, board func(streamInstanceID string) Worklist, jobID, taskID, jobInstanceID string) bool {
+	if focus.IsBootPreview() {
+		return true
+	}
+	id, ok := taskFormInstance(cfg, focus, jobID, taskID, jobInstanceID)
+	return ok && ViewerMayMountTask(cfg, board(id), ActionableTaskRef{
+		JobID: jobID, TaskID: taskID, JobInstanceID: jobInstanceID, StreamInstanceID: id,
+	}, op.Roles)
+}
+
 func normalizeTaskFormAddress(scope Scope, jobID, taskID, jobInstanceID string) (Scope, string, string, string, error) {
 	scope, err := scope.Normalize()
 	if err != nil {

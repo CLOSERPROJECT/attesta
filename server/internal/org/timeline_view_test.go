@@ -1,7 +1,6 @@
 package org
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -392,34 +391,6 @@ func TestBuildOrgTimelineViewBootTodoHref(t *testing.T) {
 	wantHref := AppOrgPlayTaskPath("pv-recovery", "intake", "", taskID)
 	if start.Href != wantHref {
 		t.Fatalf("boot href = %q, want %q", start.Href, wantHref)
-	}
-}
-
-func TestBuildOrgTimelineViewSaysWhichFormsAreServed(t *testing.T) {
-	cfg := OrgConfig{
-		Stream: &StreamConfig{Key: "s", Steps: []StreamStep{{Job: "intake"}, {Job: "later"}}},
-		Jobs: OrderedObject{
-			Keys: []string{"intake", "later"},
-			Values: map[string]any{
-				"intake": Job{Tasks: []TaskConfig{{"id": "arrive", "roles": []any{"r"}}}},
-				"later": Job{
-					StartsWhen: &StartsWhen{Task: StartsWhenRef{JobID: "intake", TaskID: "arrive"}},
-					Tasks:      []TaskConfig{{"id": "open", "roles": []any{"r"}}, {"id": "weigh", "roles": []any{"r"}}},
-				},
-			},
-		},
-	}
-	view := BuildOrgTimelineView(cfg, EmptyDomain(), OperatorIdentity{Roles: []string{"r"}}, "s", TimelineBoot())
-	served := map[string]bool{}
-	for _, step := range view.Steps {
-		for _, sub := range step.Substeps {
-			served[sub.SubstepID] = sub.FormServed
-		}
-	}
-	// A Job that cannot start yet refuses its first form and previews the later ones.
-	want := map[string]bool{"intake.arrive": true, "later.open": false, "later.weigh": true}
-	if !reflect.DeepEqual(served, want) {
-		t.Fatalf("served = %v, want %v", served, want)
 	}
 }
 
