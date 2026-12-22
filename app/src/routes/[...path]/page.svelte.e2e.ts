@@ -669,11 +669,12 @@ test('a multi-choice can be emptied again where the Config allows it', async ({ 
 	await expect.poll(() => sent?.value).toEqual({ any: [], some: ['Some 2'] });
 });
 
-test('a held submit shows its message on a phone, on every press', async ({ page }) => {
+/** A phone with a form of one file and many fields, whose uploads never end. */
+async function openLongForm(page: Page, fields: number, type: string, required = false) {
 	await page.setViewportSize({ width: 375, height: 667 });
 	await stubOrgApis(page);
 	const rows = Object.fromEntries(
-		Array.from({ length: 12 }, (_, i) => [`f${i}`, { type: 'string', title: `Campo ${i}` }])
+		Array.from({ length: fields }, (_, i) => [`f${i}`, { type, title: `Campo ${i}` }])
 	);
 	await page.unroute('**/api/org/task-form**');
 	await page.route('**/api/org/task-form**', (route) =>
@@ -683,6 +684,7 @@ test('a held submit shows its message on a phone, on every press', async ({ page
 				jobInstanceId: instance,
 				schema: {
 					type: 'object',
+					required: required ? Object.keys(rows) : [],
 					properties: {
 						photo: {
 							type: 'object',
@@ -704,10 +706,16 @@ test('a held submit shows its message on a phone, on every press', async ({ page
 	);
 	await page.route('**/api/org/files**', () => {});
 	await page.goto(homePath);
-	await page
-		.locator('input[type=file]')
-		.first()
-		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	return () =>
+		page
+			.locator('input[type=file]')
+			.first()
+			.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+}
+
+test('a held submit shows its message on a phone, on every press', async ({ page }) => {
+	const chooseFile = await openLongForm(page, 12, 'string');
+	await chooseFile();
 	const lastField = page.getByRole('textbox', { name: 'Campo 11' });
 	const waits = page.getByTestId('task-submit-waits');
 	for (let press = 0; press < 2; press++) {
@@ -719,6 +727,23 @@ test('a held submit shows its message on a phone, on every press', async ({ page
 		await lastField.press('Enter');
 		await expect(waits).toBeInViewport({ ratio: 1 });
 	}
+});
+
+test('a held submit shows its message, not the errors of an earlier press', async ({ page }) => {
+	const chooseFile = await openLongForm(page, 40, 'boolean', true);
+	const submit = page.locator('form button[type=submit]');
+	await submit.click();
+	await expect(page.getByTestId('task-submit-error').getByRole('listitem')).toHaveCount(40);
+	await chooseFile();
+	await submit.click();
+	const waits = page.getByTestId('task-submit-waits');
+	await expect(waits).toBeVisible();
+	// Behind the bars that stick to the top it would count as in the viewport.
+	const seen = await waits.evaluate((el) => {
+		const { left, top, height } = el.getBoundingClientRect();
+		return el.contains(document.elementFromPoint(left + 1, top + height / 2));
+	});
+	expect(seen).toBe(true);
 });
 
 test('a recap with files fits a phone', async ({ page }) => {

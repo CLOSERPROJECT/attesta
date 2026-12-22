@@ -419,7 +419,10 @@
 				class="text-sm text-destructive"
 				data-testid="task-submit-error"
 				role="alert"
-				{@attach (el) => scrollFormIntoView(el)}
+				{@attach (el) => {
+					// Untracked: the page must not jump here by itself when the hold ends.
+					if (untrack(() => submitHold) === null) scrollFormIntoView(el);
+				}}
 			>
 				<ul class="m-0 grid list-none gap-1 p-0">
 					{#each submitErrors as line (line)}
