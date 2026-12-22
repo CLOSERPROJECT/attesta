@@ -74,6 +74,23 @@ func TestASessionBelongsToThePortItStartedOn(t *testing.T) {
 	}
 }
 
+// A cookie from before the port was in the name would go to every checkout on the machine.
+func TestSigningInAtAPortClearsTheCookieWithoutOne(t *testing.T) {
+	guards := guardsWith(t, nil)
+	for url, clears := range map[string]bool{"http://localhost:3000/": true, "https://attesta.example/": false} {
+		w := httptest.NewRecorder()
+		if err := guards.StartSession(w, requestWith(url, session("old")), identitytest.Session("member", "u", now.Add(time.Hour))); err != nil {
+			t.Fatal(err)
+		}
+		cleared := slices.ContainsFunc(w.Result().Cookies(), func(c *http.Cookie) bool {
+			return c.Name == "attesta_session" && c.Value == "" && c.Path == "/" && c.MaxAge < 0
+		})
+		if cleared != clears {
+			t.Errorf("%s: cookies %v, cleared the old one: %v", url, w.Result().Cookies(), cleared)
+		}
+	}
+}
+
 func TestSessionCookie(t *testing.T) {
 	guards := guardsWith(t, nil)
 	ends := now.Add(9 * time.Hour)
