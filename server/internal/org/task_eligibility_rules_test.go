@@ -547,12 +547,14 @@ func testTaskRulesOtherOrganization(t *testing.T, auth Authorizer) {
 			t.Errorf("status = %d %s, want 404", rec.Code, rec.Body)
 		}
 	}
-	_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
-		TaskPath: "visit/once", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
-	})
-	var ce *Refusal
-	if !asRefusal(err, &ce) || ce.Code != CodeForbidden {
-		t.Errorf("commit = %v, want forbidden", err)
+	for _, instance := range []string{"V1", "V0", "V7"} {
+		_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
+			TaskPath: "visit/once", JobInstanceID: instance, StreamInstanceID: "V1", Value: map[string]any{},
+		})
+		var ce *Refusal
+		if !asRefusal(err, &ce) || ce.Code != CodeForbidden {
+			t.Errorf("commit on %s = %v, want forbidden", instance, err)
+		}
 	}
 }
 

@@ -280,10 +280,14 @@ func (req CommitRequest) act() (taskAct, error) {
 	return act, nil
 }
 
-// authorize returns the role to record. It holds the Commit to the instance rules, then to the
-// Authorizer, then to "starts only once" and to having acted in one role, which no Authorizer may
+// authorize returns the role to record. It holds the Commit to its own Organization, then to the
+// instance rules, then to the Authorizer, then to "starts only once" and to having acted in one role, which no Authorizer may
 // lift. Which role comes last, so nobody is asked to choose one for work that cannot be done.
 func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Domain) (string, error) {
+	if strings.TrimSpace(t.op.Org) != t.scope.Org {
+		// Neither the roles nor the state of the work are for another Organization to know.
+		return "", refuse(http.StatusForbidden, CodeForbidden, denialMessages[CodeForbidden])
+	}
 	ev := t.on(domain)
 	if err := commitInstanceError(checkTaskInstance(t.cfg, ev, t.job, t.act)); err != nil {
 		return "", err
@@ -583,10 +587,6 @@ func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
 }
 
 func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, hasRole bool, roles []string) *Refusal {
-	if strings.TrimSpace(t.op.Org) != t.scope.Org {
-		// Neither the roles nor the state of the work are for another Organization to know.
-		return refuse(http.StatusForbidden, CodeForbidden, denialMessages[CodeForbidden])
-	}
 	code := explainDenial(hasRole, gates)
 	refusal := refuse(http.StatusForbidden, code, denialMessages[code])
 	switch code {
