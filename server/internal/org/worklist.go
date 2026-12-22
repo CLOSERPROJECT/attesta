@@ -568,22 +568,13 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 // CollectActionable-only.
 func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewerRoles []string) bool {
 	job, ok := worklistJobByID(wl, ref.JobID)
-	if ok && job.closed {
+	if !ok || job.closed {
 		return false
 	}
 	ref.JobInstanceID = NormalizeJobInstanceID(ref.JobInstanceID)
-	for _, got := range CollectActionableTaskRefs(cfg, wl) {
-		if got.JobID == ref.JobID && got.TaskID == ref.TaskID && got.JobInstanceID == ref.JobInstanceID {
-			return true
-		}
-	}
-	if !ok {
-		return false
-	}
 	if ref.JobInstanceID == "" {
-		// Provisional seeded preview: start Task stays CollectActionable-only.
-		if len(job.TaskIDs) == 0 || job.TaskIDs[0] == ref.TaskID {
-			return false
+		if len(job.TaskIDs) > 0 && job.TaskIDs[0] == ref.TaskID {
+			return offersStart(cfg, job)
 		}
 		return containsString(job.TaskIDs, ref.TaskID)
 	}
@@ -592,11 +583,19 @@ func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewe
 		return false
 	}
 	switch inst.Tasks[ref.TaskID] {
-	case TaskStatusUpcoming, TaskStatusIdle, TaskStatusActive:
+	case TaskStatusTodo, TaskStatusUpcoming, TaskStatusIdle, TaskStatusActive:
 		return true
 	default:
 		return false
 	}
+}
+
+// offersStart is whether CollectActionableTaskRefs lists a start of the Job.
+func offersStart(cfg OrgConfig, job WorklistJob) bool {
+	if binding, ok := seedBindingFor(cfg, job.JobID); ok && binding.bound() {
+		return len(job.ProvisionalStarts) > 0
+	}
+	return job.CanStart
 }
 
 func containsString(ss []string, want string) bool {

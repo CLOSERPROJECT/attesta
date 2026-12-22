@@ -23,6 +23,8 @@ type StreamInstanceSummary struct {
 
 type StreamTimeline struct {
 	Steps []StreamTimelineStep
+	// board is the Worklist the steps were read from.
+	board Worklist
 }
 
 // StreamTimelineStep is one stream.steps entry: once Tasks, or each Rows.
@@ -132,7 +134,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 	}
 	ev := configExprDomain(cfg, domain, time.Now())
 	standing := standInstance(cfg, ev, op, instanceID)
-	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(standing.steps))}
+	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(standing.steps)), board: standing.wl}
 	for _, st := range standing.steps {
 		tlStep := StreamTimelineStep{JobID: st.step.Job, Title: st.job.Title}
 		switch {
@@ -163,7 +165,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity, preview bool) StreamTimeline {
 	wl := ProjectWorklistAll(cfg, domain, op)
 	anchorJob := cfg.Stream.Instance.Job
-	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
+	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps)), board: wl}
 	for _, step := range cfg.Stream.Steps {
 		jobVal, ok := cfg.Jobs.Get(step.Job)
 		if !ok {

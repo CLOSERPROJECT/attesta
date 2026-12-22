@@ -213,10 +213,9 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 // from timeline.
 func markServedForms(steps []TimelineStepDTO, cfg OrgConfig, domain Domain, op OperatorIdentity, focus TimelineFocus, timeline StreamTimeline) {
 	pageInstance, _ := focus.InstanceID()
-	pageBoard := mountWorklist(cfg, domain, op, pageInstance)
 	board := func(streamInstanceID string) Worklist {
 		if streamInstanceID == pageInstance {
-			return pageBoard
+			return timeline.board
 		}
 		return mountWorklist(cfg, domain, op, streamInstanceID)
 	}
