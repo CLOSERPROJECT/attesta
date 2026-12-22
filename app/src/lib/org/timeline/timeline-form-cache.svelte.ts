@@ -86,6 +86,20 @@ function formRef(address: TaskAddress, seed?: EmbedSeed): FormCacheRef {
 }
 
 /**
+ * Whose act it is does not belong to what was typed: without it a held form could
+ * never ask the person which role they act in.
+ */
+function withActingRoles(
+	mounted: TaskFormBundle | null,
+	fresh: TaskFormBundle
+): TaskFormBundle | null {
+	if (!mounted || JSON.stringify(mounted.actingRoles) === JSON.stringify(fresh.actingRoles)) {
+		return mounted;
+	}
+	return { ...mounted, actingRoles: fresh.actingRoles };
+}
+
+/**
  * Address (+ optional seed) form bundle cache over the shared preload queue.
  * Put ready bundles from Commit `nextTaskFormBundle` to avoid a double-fetch.
  */
@@ -393,7 +407,14 @@ export class TimelineFormCache {
 		}
 		if (hold(current)) {
 			this.#pendingBundles.set(key, fresh);
-			this.#cache.set({ ...current, stale: true, refreshFailed: false });
+			const held: TimelineFormEntry = {
+				...current,
+				bundle: withActingRoles(current.bundle, fresh),
+				stale: true,
+				refreshFailed: false
+			};
+			this.#cache.set(held);
+			if (held.bundle !== current.bundle) this.#cache.recarry(held);
 			return;
 		}
 		this.#swap(current, fresh);

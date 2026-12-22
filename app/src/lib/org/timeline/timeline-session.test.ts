@@ -19,6 +19,7 @@ import {
 	type NavigateToInstance,
 	type TimelineDrafts
 } from './timeline-session.svelte.js';
+import { timelineCards } from './timeline-held-cards.js';
 import { formRefsFromTimeline, TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 
@@ -1053,6 +1054,38 @@ describe('TimelineSession', () => {
 		const key = taskAddressKey(addr);
 		await vi.waitFor(() => expect(h.formCache.get(key)?.bundle?.actingRoles).toEqual(actingRoles));
 		expect(h.formCache.get(key)?.stale).toBeFalsy();
+		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
+	});
+
+	test('a role refusal on a Start page offers the roles in a form that changed meanwhile', async () => {
+		const actingRoles = [
+			{ slug: 'logistic', name: 'Logistic' },
+			{ slug: 'supervisor', name: 'Supervisor' }
+		];
+		const view = bootView('recycling');
+		const commits = fakeCommitsPort();
+		const h = harness(
+			{ kind: 'boot', stream: 'recycling' },
+			sequencedTimeline([view, view]),
+			{
+				formFetch: vi.fn(async () => formBundle({ title: 'Fresh', actingRoles })),
+				drafts: { edited: () => true },
+				events: fakeDomainEventsPort().port,
+				commits: commits.port
+			}
+		);
+		await h.session.load();
+		h.session.connect();
+		const addr = timelineCards(h.session.view!)[0]!.ref!.address;
+		const mounted = formBundle();
+		h.formCache.putReady(addr, mounted);
+		h.model.setBodyOpen(addr, true);
+
+		commits.observer!.outOfDate!();
+
+		const key = taskAddressKey(addr);
+		await vi.waitFor(() => expect(h.formCache.get(key)?.stale).toBe(true));
+		expect(h.formCache.get(key)?.bundle).toEqual({ ...mounted, actingRoles });
 		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
 	});
 

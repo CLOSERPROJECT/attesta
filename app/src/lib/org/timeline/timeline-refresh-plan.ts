@@ -19,7 +19,10 @@ export type OwnDomainChange = {
 };
 
 /** Domain moved, as told to TimelineSession.domainChanged (ingress payload, not GUI). */
-export type DomainChange = OwnDomainChange | { origin: 'foreign'; revision: number };
+export type DomainChange =
+	| OwnDomainChange
+	/** `refused`: found out by a Commit of this page refused as out of date. */
+	| { origin: 'foreign'; revision: number; refused?: boolean };
 
 /** Timeline facts the policy needs. */
 export type TimelineRefreshFacts = {
@@ -65,7 +68,8 @@ export function planTimelineRefresh(
 	for (const change of changes) {
 		if (change.origin === 'foreign') {
 			timeline = true;
-			if (facts.routeKind === 'instance') {
+			// A refused Start page is a form to bring up to date; other boot pages have none sent.
+			if (facts.routeKind === 'instance' || change.refused) {
 				forms = true;
 				revalidateRecaps = true;
 				background = true;
