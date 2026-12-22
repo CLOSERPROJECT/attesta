@@ -686,16 +686,21 @@ func TestMongoStreamsOfOneOrgKeepSeparateDPPsAndLinks(t *testing.T) {
 
 func livingTestMongoDB(t *testing.T) *mongo.Database {
 	t.Helper()
+	// Only a missing Mongo that nobody named is a reason to skip.
+	unavailable := t.Skipf
+	if os.Getenv("MONGODB_URI") != "" {
+		unavailable = t.Fatalf
+	}
 	uri := mongoenv.URI()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
-		t.Skipf("skip mongo store test: connect: %v", err)
+		unavailable("mongo store test: connect: %v", err)
 	}
 	t.Cleanup(func() { _ = client.Disconnect(context.Background()) })
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("skip mongo store test: ping: %v", err)
+		unavailable("mongo store test: ping: %v", err)
 	}
 	dbName := "living_store_test"
 	if override := os.Getenv("MONGODB_DATABASE"); override != "" {
