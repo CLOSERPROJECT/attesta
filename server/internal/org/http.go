@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -407,9 +406,8 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	body, ok := readJSONBody(w, r)
+	if !ok {
 		return
 	}
 	var req taskFormNumberingBody
@@ -420,6 +418,7 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var numbering map[string]int64
+	var err error
 	if focus.IsBootPreview() {
 		numbering, err = h.DomainLoader.PeekTaskFormNumberingForBootPreview(
 			r.Context(), scope, jobID, taskID, req.Draft,
@@ -704,7 +703,7 @@ func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
 	_ = enc.Encode(result)
 }
 
-// preparePOSTAuth gates a POST, requires org, and reads the body (1 MiB).
+// preparePOSTAuth gates a POST, requires org, and reads the body.
 // depOK is the route-specific dependency (TaskCommitter or DomainLoader); Gate is always required.
 func (h *API) preparePOSTAuth(
 	w http.ResponseWriter,
@@ -729,13 +728,7 @@ func (h *API) preparePOSTAuth(
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	var err error
-	body, err = io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	ok = true
+	body, ok = readJSONBody(w, r)
 	return
 }
 
