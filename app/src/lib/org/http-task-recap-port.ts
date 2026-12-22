@@ -3,7 +3,7 @@ import * as m from '#lib/paraglide/messages.js';
 import type { HttpLinkItem } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
 import { isPaletteName } from './palette/palette-name.js';
-import { appendStreamScope } from './stream-scope.js';
+import { appendStreamScope, orgFromPageSearch } from './stream-scope.js';
 import {
 	TaskRecapError,
 	type TaskRecapCol,
@@ -19,16 +19,22 @@ export type HttpTaskRecapPortOptions = {
 	fetch?: typeof fetch;
 	/** Origin prefix; empty = same-origin (Go hosts `/app` + `/api/org/…`). */
 	baseUrl?: string;
+	/** Override page search for PA `org=` (tests / non-DOM). Default: window.location.search. */
+	pageSearch?: string | URLSearchParams;
 };
 
-function taskRecapUrl(base: string, req: TaskRecapRequest): string {
+function taskRecapUrl(
+	base: string,
+	req: TaskRecapRequest,
+	pageSearch?: string | URLSearchParams
+): string {
 	const params = appendStreamScope(
 		new URLSearchParams({
 			jobId: req.jobId,
 			taskId: req.taskId,
 			jobInstanceId: req.jobInstanceId
 		}),
-		{ stream: req.stream, instance: req.instance }
+		{ stream: req.stream, instance: req.instance, org: orgFromPageSearch(pageSearch) }
 	);
 	if (req.offset !== undefined) {
 		params.set('offset', String(req.offset));
@@ -148,7 +154,7 @@ export function createHttpTaskRecapPort(options: HttpTaskRecapPortOptions = {}):
 
 	return {
 		async fetch(req) {
-			const res = await fetchFn(taskRecapUrl(base, req), {
+			const res = await fetchFn(taskRecapUrl(base, req, options.pageSearch), {
 				method: 'GET',
 				credentials: 'include',
 				headers: { Accept: 'application/json' },

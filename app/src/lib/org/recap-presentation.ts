@@ -1,6 +1,7 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 
 import type { HttpLinkItem } from './commit-port.js';
+import { filesIn, holdsFile, type FileValue } from './file-value.js';
 import { formatSubmissionTimestamp, formatSubmissionUser } from './submission-table.js';
 import type { TaskRecapCol, TaskRecapRow, TaskRecapTable } from './task-recap-port.js';
 import { formatFactValue } from './worklist-overview.js';
@@ -10,7 +11,10 @@ export type RecapCellPresentation =
 	| { mode: 'check'; show: true }
 	| { mode: 'check'; show: false }
 	| { mode: 'boolean'; value: boolean }
-	| { mode: 'text'; text: string };
+	| { mode: 'text'; text: string }
+	| { mode: 'files'; files: FileValue[] }
+	/** Objects that hold files; `label` is the property name. */
+	| { mode: 'records'; records: { label: string; cell: RecapCellPresentation }[][] };
 
 export type RecapPresentedColumn = {
 	key: string;
@@ -43,7 +47,14 @@ export function presentRecapCell(value: unknown, format?: 'check'): RecapCellPre
 	if (typeof value === 'boolean') {
 		return { mode: 'boolean', value };
 	}
-	return { mode: 'text', text: formatFactValue(value) };
+	if (!holdsFile(value)) return { mode: 'text', text: formatFactValue(value) };
+	const files = filesIn(value);
+	if (files.length > 0) return { mode: 'files', files };
+	const records = (Array.isArray(value) ? value : [value]).map((record: unknown) => {
+		const parts = record !== null && typeof record === 'object' ? record : { '': record };
+		return Object.entries(parts).map(([label, part]) => ({ label, cell: presentRecapCell(part) }));
+	});
+	return { mode: 'records', records };
 }
 
 export function presentRecapColumns(columns: TaskRecapCol[]): RecapPresentedColumn[] {

@@ -1,5 +1,7 @@
+import { render } from 'svelte/server';
 import { describe, expect, test } from 'vitest';
 
+import RecapCell from './recap-cell.svelte';
 import { buildRecapOnceView, buildRecapViewModel, presentRecapCell } from './recap-presentation.js';
 import type { TaskRecapCol, TaskRecapRow } from './task-recap-port.js';
 
@@ -90,5 +92,51 @@ describe('recap-presentation', () => {
 			{ mode: 'check', show: false }
 		]);
 		expect(presented.user).toBe('Ada');
+	});
+
+	describe('files', () => {
+		const file = (fileId: string) => ({
+			fileId,
+			name: `${fileId}.pdf`,
+			type: 'application/pdf',
+			size: 2048,
+			sha256: 'ab'
+		});
+		const html = (value: unknown) =>
+			render(RecapCell, {
+				props: { cell: presentRecapCell(value), fileScope: { stream: 's', instance: 'J-1' } }
+			}).body;
+
+		test('one, a list, and inside the rows of a list are links with name and size', () => {
+			for (const [value, names] of [
+				[file('a'), ['a']],
+				[[file('a')], ['a']],
+				[
+					[file('a'), file('b')],
+					['a', 'b']
+				],
+				[{ plan: file('a') }, ['a']],
+				[
+					[{ panelId: 'P1', shot: file('a'), reports: [file('b')] }, { panelId: 'P2' }],
+					['a', 'b']
+				]
+			] as const) {
+				const body = html(value);
+				const links = [...body.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)/g)];
+				expect(links.map(([, href, text]) => [href, text])).toEqual(
+					names.map((n) => [`/api/org/files/${n}?stream=s&amp;instance=J-1`, `${n}.pdf`])
+				);
+				expect(body.match(/2 KB/g)).toHaveLength(names.length);
+				expect(body).toContain('target="_blank"');
+				expect(body).not.toContain('sha256');
+				expect(body).not.toContain('[object');
+			}
+		});
+
+		test('the other facts of the row stay', () => {
+			const body = html([{ panelId: 'P1', shot: file('a') }]);
+			expect(body).toMatch(/<dt[^>]*>panelId<\/dt>/);
+			expect(body).toContain('P1');
+		});
 	});
 });

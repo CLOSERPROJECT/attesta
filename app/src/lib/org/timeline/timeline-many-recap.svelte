@@ -76,6 +76,7 @@
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
 			<ManySubmissionsTable
 				table={entry.table}
+				fileScope={address}
 				{muted}
 				{highlightSubmissionId}
 				onHighlightWash={() => void recapCache.showPage(address, 0)}

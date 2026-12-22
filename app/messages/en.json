@@ -135,6 +135,7 @@
 	"passport_input_not_found": "No Passport has been issued at this Digital Link",
 	"passport_input_wrong_source": "Not from an accepted source. Accepted: {sources}",
 	"passport_input_loading": "Loading…",
+	"file_opens_in_new_tab": "opens in a new tab",
 	"file_choose": "Choose a file",
 	"file_choose_many": "Choose files",
 	"file_choose_other": "Choose another file",

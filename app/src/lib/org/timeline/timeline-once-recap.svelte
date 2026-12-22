@@ -30,6 +30,7 @@
 	<OnceSubmissionTable
 		columns={entry.table.columns}
 		row={entry.table.rows[0]}
+		fileScope={address}
 		data-testid={testId}
 	/>
 {/if}

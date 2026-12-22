@@ -8,10 +8,11 @@ import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import { forChrome, settleLiveNumberingPeek, transitionLiveNumbering } from './live-numbering.js';
 import {
 	evaluateChromeEntry,
+	displayFromChromeDisplayBag,
 	formatChromeEvalValue,
 	startLiveTaskChrome
 } from './live-task-chrome.svelte.js';
-import type { TaskFormPlan } from './task-form-plan.js';
+import type { ChromeServerDisplay, TaskFormPlan } from './task-form-plan.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 
@@ -234,6 +235,20 @@ describe('$next.<kind> preview', () => {
 			hold
 		);
 		expect(got).toEqual({ value: '3', error: null });
+	});
+});
+
+describe('files in chrome', () => {
+	const file = { fileId: 'f1', name: 'a.pdf', type: '', size: 2048, sha256: 'ab' };
+
+	test('an expression and a report row print them by name', () => {
+		expect(formatChromeEvalValue([file]).value).toBe('a.pdf (2 KB)');
+		const rows = [{ label: 'Photo', value: file }];
+		const shown = displayFromChromeDisplayBag({ passportSnapshot: { rows } }, {
+			id: 'passportSnapshot',
+			kind: 'dataReport'
+		} as ChromeServerDisplay);
+		expect(shown.rows?.[0].value).toBe('a.pdf (2 KB)');
 	});
 });
 

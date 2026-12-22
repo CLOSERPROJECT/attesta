@@ -257,4 +257,12 @@ describe('HttpTaskRecapPort', () => {
 			status: 404
 		} satisfies Partial<TaskRecapError>);
 	});
+
+	test('a platform admin reads the Organization of the page', async () => {
+		const fetchFn = vi.fn(async (_: RequestInfo | URL) => new Response('', { status: 404 }));
+		const port = createHttpTaskRecapPort({ fetch: fetchFn, pageSearch: '?org=acme&task=x' });
+		const req = { stream: 's', instance: 'i', jobId: 'j', taskId: 't', jobInstanceId: 'i' };
+		await port.fetch(req).catch(() => {});
+		expect(String(fetchFn.mock.calls[0][0])).toContain('&org=acme');
+	});
 });

@@ -18,6 +18,13 @@ describe('worklist-overview helpers (Task chrome)', () => {
 		expect(formatFactValue({ a: 1 })).toBe('{"a":1}');
 	});
 
+	test('formatFactValue prints a file by name and size, never its fields', () => {
+		const file = { fileId: 'f1', name: 'a.pdf', type: '', size: 2048, sha256: 'ab' };
+		expect(formatFactValue(file)).toBe('a.pdf (2 KB)');
+		expect(formatFactValue([file, file])).toBe('a.pdf (2 KB), a.pdf (2 KB)');
+		expect(formatFactValue({ plan: file, note: 'x' })).toBe('{"plan":"a.pdf (2 KB)","note":"x"}');
+	});
+
 	test('recapBoolAriaLabel maps boolean via Paraglide', () => {
 		expect(recapBoolAriaLabel(true)).toBe(m.recap_bool_yes());
 		expect(recapBoolAriaLabel(false)).toBe(m.recap_bool_no());

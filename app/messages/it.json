@@ -135,6 +135,7 @@
 	"passport_input_not_found": "Nessun Passaporto emesso a questo Digital Link",
 	"passport_input_wrong_source": "Non proviene da una fonte accettata. Fonti accettate: {sources}",
 	"passport_input_loading": "Caricamento…",
+	"file_opens_in_new_tab": "si apre in un'altra scheda",
 	"file_choose": "Scegli un file",
 	"file_choose_many": "Scegli i file",
 	"file_choose_other": "Scegli un altro file",

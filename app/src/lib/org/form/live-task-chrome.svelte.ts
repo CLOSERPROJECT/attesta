@@ -8,6 +8,7 @@ import type {
 	ChromeDisplay,
 	ChromeRecapRowDisplay
 } from './chrome-context.js';
+import { formatFactValue } from '../worklist-overview.js';
 import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
@@ -36,12 +37,17 @@ export type LiveTaskFormPorts = {
 
 const EMPTY_DISPLAY: ChromeDisplay = { value: null, error: null };
 
+function displayText(value: unknown): string | null {
+	if (value == null) return null;
+	return typeof value === 'object' ? formatFactValue(value) : String(value);
+}
+
 /** Stringify chrome expr results for readonly (display-only). */
 export function formatChromeEvalValue(value: unknown): ChromeDisplay {
 	if (value === undefined || (typeof value === 'number' && !Number.isFinite(value))) {
 		return { value: null, error: m.chrome_failed() };
 	}
-	return { value: value == null ? null : String(value), error: null };
+	return { value: displayText(value), error: null };
 }
 
 function chromeBindings(
@@ -98,7 +104,7 @@ function normalizeRow(raw: unknown): ChromeRecapRowDisplay | null {
 	if (typeof rec.label !== 'string') return null;
 	return {
 		label: rec.label,
-		value: rec.value == null ? null : String(rec.value),
+		value: displayText(rec.value),
 		error: rec.error == null ? null : String(rec.error),
 		tone: isChromeTone(rec.tone) ? rec.tone : null
 	};
@@ -149,7 +155,7 @@ export function displayFromChromeDisplayBag(
 	const title =
 		typeof rec.title === 'string' ? rec.title : rec.title === null ? null : fallbackTitle;
 	return {
-		value: rec.value == null ? null : String(rec.value),
+		value: displayText(rec.value),
 		error: rec.error == null ? null : String(rec.error),
 		title,
 		...(rows !== undefined ? { rows } : {}),

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
 
+	import type { FileScope } from './file-value.js';
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import RecapCell from './recap-cell.svelte';
 	import { buildRecapOnceView } from './recap-presentation.js';
@@ -9,10 +10,11 @@
 	type Props = {
 		columns: TaskRecapCol[];
 		row: TaskRecapRow;
+		fileScope: FileScope;
 		'data-testid'?: string;
 	};
 
-	let { columns, row, 'data-testid': testId }: Props = $props();
+	let { columns, row, fileScope, 'data-testid': testId }: Props = $props();
 	const resolvedTestId = $derived(testId ?? 'once-submission-table');
 
 	const view = $derived(buildRecapOnceView(columns, row));
@@ -27,7 +29,7 @@
 						{column.title}
 					</th>
 					<td class="py-2 text-left whitespace-nowrap text-foreground">
-						<RecapCell cell={view.row.cells[i]!} />
+						<RecapCell cell={view.row.cells[i]!} {fileScope} />
 					</td>
 				</tr>
 			{/each}
