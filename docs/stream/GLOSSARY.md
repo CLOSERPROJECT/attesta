@@ -36,9 +36,6 @@ _Avoid_: Stream picker (when meaning the entire Operator home), Home
 **Startable stream**: A Stream the current affiliated user may start a new Stream instance for. Distinct from merely appearing in Stream discovery as a participant.\
 _Avoid_: Accessible stream, visible stream, can open dashboard
 
-**Public stream card**: A public-homepage presentation of a published calculated **Stream** ([ADR-0026](../adr/0026-calculated-streams.md)), not of a Formata blueprint. Distinct from the Operator-home discovery card.\
-_Avoid_: Stream card (when meaning the Operator home discovery card alone), process card, landing stream tile, showcase stream
-
 ### Stream discovery taxonomy
 
 **Category**: A platform-global discovery bucket for browsing Streams and Stages.\

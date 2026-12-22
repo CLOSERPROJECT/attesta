@@ -55,6 +55,9 @@ _Avoid_: Everything a Stage outputs; Category; a Domain fact
 **Stream record**: What the Platform Admin stores about a **Stream**: name, description, sub-category, whether it is published, and the map last confirmed. See [ADR-0026](../adr/0026-calculated-streams.md).\
 _Avoid_: A stored copy of the calculation; Org Config
 
+**Public stream card**: The public home's presentation of one published **Stream**. Distinct from the Operator-home discovery card, which presents a **Stage**. See [ADR-0026](../adr/0026-calculated-streams.md).\
+_Avoid_: Stream card (when meaning the Operator home discovery card alone), process card, landing stream tile, showcase stream
+
 ### Org stream
 
 **Org stream**: The name code and older documents use for a **Stage**: one Org Config exposed on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
