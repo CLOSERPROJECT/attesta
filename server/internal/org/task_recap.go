@@ -87,6 +87,30 @@ func schemaPropertyTitles(schema map[string]any) map[string]string {
 	return out
 }
 
+func nestedPropertyTitles(prop map[string]any) map[string]string {
+	out := map[string]string{}
+	var walk func(node map[string]any, path string)
+	walk = func(node map[string]any, path string) {
+		if items, isList := node["items"].(map[string]any); isList {
+			walk(items, path)
+			return
+		}
+		for name, title := range schemaPropertyTitles(node) {
+			out[joinPath(path, name)] = title
+		}
+		props, _ := node["properties"].(map[string]any)
+		for name, raw := range props {
+			child, _ := raw.(map[string]any)
+			walk(child, joinPath(path, name))
+		}
+	}
+	walk(prop, "")
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func submissionsMatching(subs []Submission, addr SubmissionAddress) []Submission {
 	addr = addr.normalized()
 	var out []Submission

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -125,7 +126,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 		t.Fatalf("columns = %#v", table.Columns)
 	}
 	for i, want := range wantCols {
-		if table.Columns[i] != want {
+		if !reflect.DeepEqual(table.Columns[i], want) {
 			t.Fatalf("columns[%d] = %#v, want %#v (all=%#v)", i, table.Columns[i], want, table.Columns)
 		}
 	}

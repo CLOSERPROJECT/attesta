@@ -52,6 +52,10 @@ type TaskRecapCol struct {
 	Key    string `json:"key"`
 	Title  string `json:"title"`
 	Format string `json:"format,omitempty"`
+	// Titles holds the authored titles of the properties inside the column's objects, by path
+	// from the column: "panelId", "site.plan". Rows of a list add nothing to a path. A property
+	// without a title is left out. Submission mode only.
+	Titles map[string]string `json:"titles,omitempty"`
 }
 
 // TaskRecapRow is one overview row (entity id or submission timestamp as Key).
@@ -233,6 +237,7 @@ func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submiss
 		schema, _ = payload["schema"].(map[string]any)
 	}
 	titles := schemaPropertyTitles(schema)
+	props, _ := schema["properties"].(map[string]any)
 
 	keyOrder := make([]string, 0)
 	seen := map[string]struct{}{}
@@ -264,7 +269,8 @@ func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submiss
 				title = t
 			}
 		}
-		cols = append(cols, TaskRecapCol{Key: k, Title: title})
+		prop, _ := props[k].(map[string]any)
+		cols = append(cols, TaskRecapCol{Key: k, Title: title, Titles: nestedPropertyTitles(prop)})
 	}
 
 	rows := make([]TaskRecapRow, 0, len(matched))
