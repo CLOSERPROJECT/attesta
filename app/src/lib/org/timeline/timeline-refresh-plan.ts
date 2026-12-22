@@ -90,7 +90,10 @@ export function planTimelineRefresh(
 			worklistOnly = true;
 		}
 		const recapAddr = change.landed ?? change.addr;
-		recaps.set(taskAddressKey(recapAddr), recapAddr);
+		// A recap is addressed by Stream instance and Job instance; a Start has not got both.
+		if (recapAddr.instance && !recapAddr.provisionalJob) {
+			recaps.set(taskAddressKey(recapAddr), recapAddr);
+		}
 		// Entity recaps on other Tasks may show Domain fields this Commit patched.
 		revalidateRecaps = true;
 	}

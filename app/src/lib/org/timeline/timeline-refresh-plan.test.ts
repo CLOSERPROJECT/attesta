@@ -30,6 +30,16 @@ const noViewInstance: TimelineRefreshFacts = { routeKind: 'instance', hasView: f
 const noViewBoot: TimelineRefreshFacts = { routeKind: 'boot', hasView: false };
 
 describe('planTimelineRefresh', () => {
+	test.each([
+		{ name: 'a Start of the Stream instance', addr: { instance: '', jobInstanceId: 'new' } },
+		{ name: 'a Start of a Job', addr: { instance: '261102-1', jobInstanceId: 'new' } }
+	])('$name has no recap to ask for', ({ addr }) => {
+		const start = normalizeTaskAddress({ ...taskAddr(), ...addr });
+		const plan = planTimelineRefresh([change('leaving', start)], noViewBoot);
+		expect(plan.recapRefresh).toEqual([]);
+		expect(plan.ownKeys).toEqual([taskAddressKey(start)]);
+	});
+
 	test('stay schedules timeline, form and recap refresh', () => {
 		// Form-hold and reopen outcomes are owned by TimelineSession tests.
 		const addr = taskAddr();
