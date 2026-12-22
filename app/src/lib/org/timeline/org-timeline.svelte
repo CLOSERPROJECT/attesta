@@ -267,7 +267,17 @@
 		orgSession.clearCommitRefusal();
 	};
 
+	/** The last Commit made here, until the timeline shows what it did. */
+	let ownCommit = $state.raw<{ instance: string; revision: number } | null>(null);
+	$effect(() => {
+		if (!ownCommit || view?.instance !== ownCommit.instance || view.outcome) return;
+		// Shows this Commit and no end: a later end is someone else's.
+		if ((view.revision ?? 0) >= ownCommit.revision) ownCommit = null;
+	});
+
 	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
+		// A Job instance of the anchor Job is the Stream instance, the one that can end.
+		ownCommit = { instance: outcome.jobInstanceId, revision: outcome.revision ?? 0 };
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
@@ -658,12 +668,11 @@
 		{/if}
 	</div>
 
-	{#if view?.outcome}
-		<EndedNotice
-			outcome={view.outcome}
-			class={chrome.toolbarContentInset ? 'mx-4 sm:mx-0' : undefined}
-		/>
-	{/if}
+	<EndedNotice
+		outcome={view?.outcome}
+		reveal={ownCommit !== null && ownCommit.instance === view?.instance}
+		class={chrome.toolbarContentInset ? 'mx-4 sm:mx-0' : undefined}
+	/>
 
 	{#if commitError}
 		<!-- It stands far above the button that was pressed, off a phone's screen. -->

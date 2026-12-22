@@ -6,6 +6,12 @@ import * as m from '#lib/paraglide/messages.js';
 import EndedNotice from './ended-notice.svelte';
 
 describe('ended notice', () => {
+	test('keeps an empty live region mounted while the work has not ended', () => {
+		const html = render(EndedNotice, { props: {} }).body;
+		expect(html).toContain('role="status"');
+		expect(html).not.toContain('<section');
+	});
+
 	test('shows the outcome as authored, the reason with its lines, who and that no Passport comes', () => {
 		const html = render(EndedNotice, {
 			props: {
