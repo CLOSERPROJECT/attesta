@@ -63,9 +63,12 @@ func (t *fileTaker) object(shape *fileShape, value map[string]any, at string, ro
 	}
 	out := cloneFacts(value)
 	for _, name := range sortedKeys(shape.props) {
-		child := shape.props[name]
-		if value[name] != nil {
-			taken, err := t.value(child, value[name], joinPath(at, name), rows)
+		child, sent := shape.props[name], value[name]
+		if list, isList := sent.([]any); isList && len(list) == 0 && child.required && child.field != nil {
+			sent = nil
+		}
+		if sent != nil {
+			taken, err := t.value(child, sent, joinPath(at, name), rows)
 			if err != nil {
 				return nil, err
 			}

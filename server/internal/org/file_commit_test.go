@@ -177,6 +177,29 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 	}
 }
 
+func TestARequiredListOfFilesMayNotBeEmpty(t *testing.T) {
+	h := newFileHarness(t)
+	cfg := fileFieldsConfig(t)
+	job, _ := AsJob(cfg.Jobs.Values["job"])
+	task, _ := TaskByID(job.Tasks, "approve")
+	task["schema"] = map[string]any{"type": "object", "required": []any{"reports"}, "properties": map[string]any{
+		"reports": map[string]any{"type": "array", "title": "Reports", "items": map[string]any{"type": "string", "format": "file"}},
+		"extra":   map[string]any{"type": "array", "items": map[string]any{"type": "string", "format": "file"}},
+	}}
+	if err := h.committer.Configs.Put(t.Context(), fileScope, "1", cfg); err != nil {
+		t.Fatal(err)
+	}
+	instance := h.open("J1")
+	for _, empty := range []map[string]any{{}, {"reports": nil}, {"reports": []any{}}} {
+		_, err := h.commit(fileInspect, "approve", instance, empty)
+		wantCommitError(t, err, "file", "Reports: a file is required.")
+	}
+	report := h.upload(fileInspect, "approve", instance, "reports", "r.pdf", pdfHead)
+	if _, err := h.commit(fileInspect, "approve", instance, map[string]any{"reports": []any{report}, "extra": []any{}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAForgedReferenceIsRefusedInATaskWithoutFileFields(t *testing.T) {
 	h := newFileHarness(t)
 	job := h.open("J1")
