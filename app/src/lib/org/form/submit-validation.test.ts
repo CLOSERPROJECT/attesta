@@ -88,6 +88,17 @@ describe('submit validation visibility', () => {
 		expect(it.errors?.map((error) => error.message)).toContain('Campo obbligatorio.');
 	});
 
+	test('a list with only blank entries is asked for once', () => {
+		const schema = {
+			type: 'object',
+			properties: { rows: { type: 'array', minItems: 2, items: { type: 'string' } } }
+		} as Schema;
+		const { errors } = createAjvFormValidator(undefined, 'en').validateFormValue(schema, {
+			rows: [undefined, undefined]
+		});
+		expect(errors).toEqual([{ path: ['rows'], message: 'This field is required.' }]);
+	});
+
 	test('an error goes away with its cause, and no new field is blamed before the next submit', () => {
 		const refused = [
 			{ path: ['photo'], message: 'required' },

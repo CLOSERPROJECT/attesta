@@ -48,7 +48,9 @@ export function createAjvFormValidator<T>(
 				path: unansweredList(path, value) ?? path,
 				message: message || required
 			}));
-			return { ...result, errors };
+			// Each blank entry of a list is an error, and now they all say the same about the list.
+			const distinct = new Map(errors.map((error) => [JSON.stringify(error), error]));
+			return { ...result, errors: [...distinct.values()] };
 		}
 	};
 }
