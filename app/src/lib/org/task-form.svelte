@@ -207,7 +207,8 @@
 
 	async function submitSealed(value: Record<string, unknown>) {
 		if (orgSession.committing) return;
-		if (!acting.check()) {
+		// The press already said so: only move to the question.
+		if (acting.unanswered) {
 			section?.querySelector<HTMLInputElement>('[data-acting-role]')?.focus();
 			return;
 		}

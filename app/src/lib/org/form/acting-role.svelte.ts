@@ -25,7 +25,7 @@ export class ActingRoleChoice {
 
 	/** A submit was stopped and the choice is still open. */
 	get missing(): boolean {
-		return this.#refused > 0 && this.choices.length > 0 && this.role === undefined;
+		return this.#refused > 0 && this.unanswered;
 	}
 
 	/** Changes on each stopped submit, so the message is announced again. */
@@ -37,9 +37,14 @@ export class ActingRoleChoice {
 		this.#picked = slug;
 	};
 
+	/** A choice is offered and none is made. */
+	get unanswered(): boolean {
+		return this.choices.length > 0 && this.role === undefined;
+	}
+
 	/** False when the form must not be sent yet. */
 	check = (): boolean => {
-		if (this.choices.length === 0 || this.role !== undefined) return true;
+		if (!this.unanswered) return true;
 		this.#refused += 1;
 		return false;
 	};
