@@ -209,10 +209,14 @@ func TestParseTaskPathAndStartsWhenAll(t *testing.T) {
 	}
 
 	job := Job{Repeatable: false, StartsWhen: gate}
-	if CanStartJob(job, "intake", nil, instances, eligible) {
+	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"intake"}, Values: map[string]any{
+		"intake": Job{Tasks: []TaskConfig{{"id": "palletWeight"}}},
+	}}}
+	started := newExprDomain(Domain{JobInstances: instances, Submissions: subs}, nil, "")
+	if EvaluateJobStart(cfg, started, "intake", job, nil) {
 		t.Fatal("non-repeatable with existing instances")
 	}
-	if !CanStartJob(Job{Repeatable: true, StartsWhen: gate}, "intake", subs, instances, eligible) {
+	if !EvaluateJobStart(cfg, started, "intake", Job{Repeatable: true, StartsWhen: gate}, nil) {
 		t.Fatal("repeatable can start when gate ok")
 	}
 }
@@ -1349,7 +1353,7 @@ func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 	if encodeFormPath([]string{"row", "a.b", "cell"}) == "row.a.b.cell" {
 		t.Fatal("dotted path should use json pointer style")
 	}
-	if sequenceOkForCommit(OrgConfig{}, EmptyDomain(), "missing", "t", "") {
+	if sequenceOk(OrgConfig{}, EmptyDomain(), "missing", "t", "") {
 		t.Fatal("unknown job sequence")
 	}
 	configs := NewMemoryConfigStore()
@@ -1616,13 +1620,13 @@ func TestCommitAuthorizerErrorAndReadyWhen(t *testing.T) {
 	if readyWhenFromTask(nil) != nil {
 		t.Fatal("nil task readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": 1}, "") {
+	if readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": 1}, "", nil) {
 		t.Fatal("non-string readyWhen")
 	}
-	if !readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "   "}, "") {
+	if !readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "   "}, "", nil) {
 		t.Fatal("blank readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "1+"}, "") {
+	if readyWhenOk(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "1+"}, "", nil) {
 		t.Fatal("bad readyWhen expr")
 	}
 	noSub := false

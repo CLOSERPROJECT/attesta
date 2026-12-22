@@ -217,12 +217,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
 		stream := streamBindingFrom(cfg, streamID)
 		ev := newExprDomain(domain, cfg.Catalogs, today)
-		// startingNew keeps wire JobInstanceID empty; bind the prospective instanceId
-		// as $instance.id for readyWhen.
-		readyInstanceID := jobInstanceID
-		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
-			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, value, stream)
+		at := TaskInstance{Ref: ref, JobInstanceID: jobInstanceID, Stream: stream}
+		if mintKind == MintKindStartingNew {
+			at.StartID = seedBindingOf(job).startingNewSeed(ev, value, stream)
 		}
+		gates := EvaluateTaskEligibility(cfg, ev, at)
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
 			Org:           org,
@@ -232,8 +231,8 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			TaskID:        ref.TaskID,
 			JobInstanceID: jobInstanceID,
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
-			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
-			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyInstanceID, stream),
+			SequenceOk:    !gates.Done && gates.StartsWhenOk,
+			ReadyWhenOk:   gates.ReadyWhenOk,
 		})
 		if err != nil {
 			return Domain{}, err

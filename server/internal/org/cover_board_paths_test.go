@@ -617,33 +617,33 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 	}
 }
 
-func TestWorklistAndPathAvailabilityEdges(t *testing.T) {
-	if got := EvaluatePathAvailability(OrgConfig{}, EmptyDomain(), TaskPathRef{JobID: "x", TaskID: "y"}, "T"); got.Done {
+func TestWorklistAndEligibilityEdges(t *testing.T) {
+	if got := gatesOf(OrgConfig{}, EmptyDomain(), "x", "y", "T"); got.Done {
 		t.Fatal("missing job")
 	}
 	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"j"}, Values: map[string]any{"j": "nope"}}}
-	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "t"}, "T").Done {
+	if gatesOf(cfg, EmptyDomain(), "j", "t", "T").Done {
 		t.Fatal("bad job")
 	}
 	cfg.Jobs.Values["j"] = Job{Tasks: []TaskConfig{{"id": "once"}, {"id": "many", "submit": "many", "doneWhen": "false"}}}
-	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "missing"}, "T").Done {
+	if gatesOf(cfg, EmptyDomain(), "j", "missing", "T").Done {
 		t.Fatal("missing task")
 	}
 	domain := EmptyDomain()
 	domain.Submissions = []Submission{{JobID: "j", TaskID: "once", JobInstanceID: "T"}}
-	if !EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: "j", TaskID: "once"}, "T").Done {
+	if !gatesOf(cfg, domain, "j", "once", "T").Done {
 		t.Fatal("once done")
 	}
-	if EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: "j", TaskID: "many"}, "T").Done {
+	if gatesOf(cfg, domain, "j", "many", "T").Done {
 		t.Fatal("many doneWhen false → not done")
 	}
-	if sequenceOkForPath(OrgConfig{}, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "once"}, "T") {
+	if sequenceOk(OrgConfig{}, EmptyDomain(), "j", "once", "T") {
 		t.Fatal("sequence missing job")
 	}
-	if sequenceOkForPath(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "nope"}, "T") {
+	if sequenceOk(cfg, EmptyDomain(), "j", "nope", "T") {
 		t.Fatal("sequence missing task")
 	}
-	if !startsWhenOk(cfg, Job{}, EmptyDomain()) {
+	if !startsWhenOk(cfg, newExprDomain(EmptyDomain(), nil, ""), Job{}) {
 		t.Fatal("nil startsWhen")
 	}
 

@@ -25,6 +25,7 @@ type exprDomain struct {
 	subsHas        map[jobKey]map[string]bool
 	fieldIndexOnce sync.Map
 	fieldIndex     sync.Map
+	startsWhen     sync.Map
 
 	// memo is nil unless a read-only projection calls memoize. Commit paths evaluate
 	// readyWhen, apply a write, then evaluate again, so the default must stay uncached.

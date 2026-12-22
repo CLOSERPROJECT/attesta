@@ -25,10 +25,9 @@ func TestFixtureLotProcessingHasNoStartsWhen(t *testing.T) {
 	}
 }
 
-func TestCanStartJobLotProcessingWithoutStartsWhen(t *testing.T) {
+func TestEvaluateJobStartLotProcessingWithoutStartsWhen(t *testing.T) {
 	lp := lotProcessingJob(t)
-	empty := EmptyDomain()
-	if !CanStartJob(lp, "lot_processing", empty.Submissions, empty.JobInstances, nil) {
+	if !EvaluateJobStart(OrgConfig{}, newExprDomain(EmptyDomain(), nil, ""), "lot_processing", lp, nil) {
 		t.Fatal("lot_processing must be startable with no startsWhen gate")
 	}
 }
@@ -64,13 +63,13 @@ func TestCommitStartLotViaCerbosAfterIntake(t *testing.T) {
 	}
 }
 
-func TestSequenceOkForCommitLotProcessingWithoutStartsWhen(t *testing.T) {
+func TestSequenceOkLotProcessingWithoutStartsWhen(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
 	}
 	empty := EmptyDomain()
-	if !sequenceOkForCommit(cfg, empty, "lot_processing", "weigh", "") {
+	if !sequenceOk(cfg, empty, "lot_processing", "weigh", "") {
 		t.Fatal("sequenceOk must allow weigh without startsWhen")
 	}
 }

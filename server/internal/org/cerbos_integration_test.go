@@ -12,15 +12,7 @@ import (
 )
 
 func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
-	cerbosURL := strings.TrimSpace(os.Getenv("CERBOS_URL"))
-	if cerbosURL == "" {
-		cerbosURL = "http://localhost:3592"
-	}
-	if !cerbosHealthy(cerbosURL) {
-		t.Skipf("skip: cerbos unavailable at %s", cerbosURL)
-	}
-
-	auth := NewCerbosAuthorizer(cerbosURL, http.DefaultClient, time.Now)
+	auth := integrationCerbos(t)
 	c, domains, _ := testTaskCommitter(t, auth)
 
 	allowOp := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
@@ -58,6 +50,25 @@ func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
 		t.Fatal("domain should remain unset on deny")
 	}
 	_ = domains
+}
+
+// The unit tests run these rules against roleAuthorizer; here the real policy gives the same answers.
+func TestTaskRulesIntegrationCerbosPolicy(t *testing.T) {
+	auth := integrationCerbos(t)
+	testTaskRules(t, auth)
+	testTaskRulesOtherOrganization(t, auth)
+}
+
+func integrationCerbos(t *testing.T) *CerbosAuthorizer {
+	t.Helper()
+	cerbosURL := strings.TrimSpace(os.Getenv("CERBOS_URL"))
+	if cerbosURL == "" {
+		cerbosURL = "http://localhost:3592"
+	}
+	if !cerbosHealthy(cerbosURL) {
+		t.Skipf("skip: cerbos unavailable at %s", cerbosURL)
+	}
+	return NewCerbosAuthorizer(cerbosURL, http.DefaultClient, time.Now)
 }
 
 func cerbosHealthy(url string) bool {

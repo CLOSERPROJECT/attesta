@@ -65,6 +65,10 @@ func CollectInstancePassports(
 	seen := map[string]struct{}{}
 	out := make([]InstancePassportDTO, 0)
 	for _, ref := range passportOptInTaskRefs(cfg) {
+		_, task, err := lookupLeafTask(cfg, ref)
+		if err != nil {
+			continue
+		}
 		for _, ji := range domain.JobInstances {
 			if ji.JobID != ref.JobID {
 				continue
@@ -76,7 +80,7 @@ func CollectInstancePassports(
 			if !members.has(ref.JobID, subjectID) {
 				continue
 			}
-			if !evaluatePathAvailability(cfg, ev, ref, subjectID).Done {
+			if !taskDone(ev, ref.JobID, task, subjectID) {
 				continue
 			}
 			if _, dup := seen[subjectID]; dup {

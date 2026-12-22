@@ -142,7 +142,7 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 			// readyWhen itself. Seed-bound provisionals already passed both.
 			if strings.TrimSpace(nav.JobInstanceID) == "" && !binding.bound() {
 				members := resolveStreamMembers(cfg, ev, nav.StreamInstanceID)
-				if !jobStartGate(cfg, ev, nav.JobID, binding.job, members) || !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
+				if !EvaluateJobStart(cfg, ev, nav.JobID, binding.job, members) || !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
 					return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 				}
 			}
@@ -172,8 +172,7 @@ func qrProvisionalReadyWhenOk(cfg OrgConfig, ev *exprDomain, nav QrNavigate, see
 	if !ok {
 		return false
 	}
-	readiness, _ := readinessOnRow(ev, tc, seedBindingOf(job).qrProjectionSeed(seed), streamBindingFrom(cfg, streamID))
-	return readiness == taskReady
+	return readyWhenOk(ev, tc, seedBindingOf(job).qrProjectionSeed(seed), streamBindingFrom(cfg, streamID))
 }
 
 func qrErr(code, message string) QrResolveResult {

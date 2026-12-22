@@ -6,23 +6,24 @@ import (
 )
 
 func TestViewerScopedStatus(t *testing.T) {
+	ready, notReady, finished := TaskEligibility{ReadyWhenOk: true}, TaskEligibility{}, TaskEligibility{Done: true}
 	cases := []struct {
 		name           string
-		readiness      taskReadiness
+		gates          TaskEligibility
 		eligible       bool
 		hasManyHistory bool
 		want           TaskStatus
 	}{
-		{"ready, viewer role", taskReady, true, false, TaskStatusTodo},
-		{"ready, other role", taskReady, false, false, TaskStatusActive},
-		{"ready many with history stays role-split", taskReady, false, true, TaskStatusActive},
-		{"not ready, no history", taskNotReady, true, false, TaskStatusUpcoming},
-		{"not ready many with history", taskNotReady, true, true, TaskStatusIdle},
-		{"finished", taskFinished, true, false, TaskStatusDone},
-		{"finished many", taskFinished, false, true, TaskStatusDone},
+		{"ready, viewer role", ready, true, false, TaskStatusTodo},
+		{"ready, other role", ready, false, false, TaskStatusActive},
+		{"ready many with history stays role-split", ready, false, true, TaskStatusActive},
+		{"not ready, no history", notReady, true, false, TaskStatusUpcoming},
+		{"not ready many with history", notReady, true, true, TaskStatusIdle},
+		{"finished", finished, true, false, TaskStatusDone},
+		{"finished many", finished, false, true, TaskStatusDone},
 	}
 	for _, tc := range cases {
-		if got := viewerScopedStatus(tc.readiness, tc.eligible, tc.hasManyHistory); got != tc.want {
+		if got := viewerScopedStatus(tc.gates, tc.eligible, tc.hasManyHistory); got != tc.want {
 			t.Fatalf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}

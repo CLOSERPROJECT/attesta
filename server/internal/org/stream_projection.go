@@ -249,8 +249,8 @@ func worklistFinished(wl Worklist) func(jobID, jobInstanceID string) bool {
 	}
 }
 
-// jobInstanceFinished is the one Job-instance finished leaf: every Task's path
-// readiness is finished (once done / many doneWhen). Worklist Finished stamps
+// jobInstanceFinished is the one Job-instance finished leaf: every Task is
+// done (once Submission / many doneWhen). Worklist Finished stamps
 // and closing both call it so they cannot drift; streamInstanceFinished only
 // folds membership over this predicate.
 func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) bool {
@@ -265,16 +265,12 @@ func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID str
 	if !ok {
 		return false
 	}
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 {
-		return false
-	}
-	for _, taskID := range ordered {
-		if projectTaskReadiness(cfg, ev, jobID, taskID, jobInstanceID) != taskFinished {
+	for _, task := range job.Tasks {
+		if !taskDone(ev, jobID, task, jobInstanceID) {
 			return false
 		}
 	}
-	return true
+	return len(job.Tasks) > 0
 }
 
 func firstAnchorSubmissionTime(domain Domain, jobID, instanceID string) string {

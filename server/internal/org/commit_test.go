@@ -256,10 +256,10 @@ func TestCommitRegisterReadyWhenAfterArrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !sequenceOkForCommit(cfg, domain, "intake", "register", truckID) {
+	if !sequenceOk(cfg, domain, "intake", "register", truckID) {
 		t.Fatal("register sequenceOk after arrive (Done/startsWhen only)")
 	}
-	if !sequenceOkForCommit(cfg, domain, "intake", "weightCheck", truckID) {
+	if !sequenceOk(cfg, domain, "intake", "weightCheck", truckID) {
 		t.Fatal("weightCheck sequenceOk after arrive (Unlock removed; readyWhen separate)")
 	}
 	wl := projectWorklistUnfiltered(cfg, domain, OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}})

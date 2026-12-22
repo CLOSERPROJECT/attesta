@@ -493,7 +493,7 @@ func TestEngineSourcesOmitPlantTaskIDBranches(t *testing.T) {
 		t.Fatal("runtime.Caller failed")
 	}
 	dir := filepath.Dir(thisFile)
-	for _, name := range []string{"path_availability.go", "ready_when.go", "worklist.go", "tasks.go"} {
+	for _, name := range []string{"task_eligibility.go", "worklist.go", "tasks.go"} {
 		body, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)

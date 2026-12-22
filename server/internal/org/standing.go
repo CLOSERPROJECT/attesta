@@ -110,16 +110,14 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 		return statuses, nil
 	}
 	first := ordered[0]
-	readiness, reason := seedBindingOf(job).firstTaskOnRow(ev, projectionSeed, stream)
+	ready, reason := seedBindingOf(job).firstTaskOnRow(ev, projectionSeed, stream)
 	if reason != "" {
 		blocked = map[string]string{first: reason}
 	}
-	// Offers sit behind jobStartGate, so a todo without it is a start the Worklist refuses.
-	if readiness == taskReady && !wlJob.startGate {
-		readiness = taskNotReady
-	}
+	// Offers sit behind EvaluateJobStart, so a todo without it is a start the Worklist refuses.
+	gates := TaskEligibility{ReadyWhenOk: ready && wlJob.startGate}
 	chrome, _ := worklistTaskByID(wlJob, first)
-	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
+	statuses[first] = viewerScopedStatus(gates, rolesIntersect(op.Roles, chrome.Roles), false)
 	return statuses, blocked
 }
 
