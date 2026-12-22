@@ -67,7 +67,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -124,7 +124,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -170,7 +170,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, leaveOrganizationPath(), nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("get status=%d", getRec.Code)
 	}
@@ -178,7 +178,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	postReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(postRec, postReq)
+	testMux(server).ServeHTTP(postRec, postReq)
 	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != onboardingPath() {
 		t.Fatalf("unaffiliated leave status=%d loc=%q", postRec.Code, postRec.Header().Get("Location"))
 	}
@@ -223,7 +223,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}

@@ -49,7 +49,7 @@ func TestHandleAdminStreamRoutesEmptyRestNotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
@@ -70,7 +70,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", rec.Code)
 		}
@@ -86,7 +86,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, address, nil)
 			req.AddCookie(adminCookie)
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 			if rec.Code != http.StatusNotFound {
 				t.Fatalf("%s: status = %d, want 404", address, rec.Code)
 			}
@@ -97,7 +97,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/admin/streams/org/feragame/pv-recovery/", nil)
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("list status = %d, want 405", rec.Code)
 		}
@@ -106,7 +106,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req = httptest.NewRequest(http.MethodPost, path, nil)
 		req.AddCookie(adminCookie)
 		rec = httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("instance status = %d, want 405", rec.Code)
 		}
@@ -117,7 +117,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req.Header.Set("HX-Request", "true")
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 		}
@@ -154,7 +154,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
-		closed.newMux().ServeHTTP(rec, req)
+		testMux(closed).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("closed instance page = %d, want 200", rec.Code)
 		}
@@ -169,7 +169,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want 500", rec.Code)
 		}
@@ -180,7 +180,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/missing/pv-recovery/"+org.SeedTruckID+"/", nil)
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
-		fresh.newMux().ServeHTTP(rec, req)
+		testMux(fresh).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want 404", rec.Code)
 		}
@@ -194,7 +194,7 @@ func TestHandleAdminOrgStreamListEmptyOrgStreamKey(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}

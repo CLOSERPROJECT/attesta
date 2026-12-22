@@ -66,7 +66,7 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -81,7 +81,7 @@ func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -134,7 +134,7 @@ func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
 	req.Header.Set("HX-Target", "admin-console")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -173,7 +173,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		req.Header.Set("HX-Target", target)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("target %q status = %d; body = %s", target, rec.Code, rec.Body.String())
 		}
@@ -225,7 +225,7 @@ func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -262,7 +262,7 @@ func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 
 			if rec.Code != http.StatusInternalServerError {
 				t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
@@ -285,7 +285,7 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -357,7 +357,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -375,7 +375,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 		req.Header.Set("HX-Target", "admin-console")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

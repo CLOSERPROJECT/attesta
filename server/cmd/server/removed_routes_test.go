@@ -40,7 +40,7 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 		"unaffiliated":   "unaffiliated",
 		"visitor":        "",
 	}
-	mux := server.newMux()
+	mux := testMux(server)
 	serve := func(session, method, path string) int {
 		req := httptest.NewRequest(method, path, nil)
 		if session != "" {

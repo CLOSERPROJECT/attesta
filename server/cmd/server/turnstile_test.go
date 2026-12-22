@@ -149,7 +149,7 @@ func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -175,7 +175,7 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)

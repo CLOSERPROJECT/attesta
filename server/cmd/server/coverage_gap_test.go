@@ -76,7 +76,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=0", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d", rec.Code)
 	}
@@ -97,7 +97,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
 		t.Fatalf("unauth status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -113,56 +113,9 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	}
 	openReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	openRec := httptest.NewRecorder()
-	open.newMux().ServeHTTP(openRec, openReq)
+	testMux(open).ServeHTTP(openRec, openReq)
 	if openRec.Code != http.StatusUnauthorized {
 		t.Fatalf("empty session status=%d body=%q", openRec.Code, openRec.Body.String())
-	}
-}
-
-func TestMemoryStoreListPendingUnequalTimes(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	older := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
-	newer := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	idOld := primitive.NewObjectID()
-	idNew := primitive.NewObjectID()
-	store.joinRequests[idOld] = JoinRequest{ID: idOld, OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: older}
-	store.joinRequests[idNew] = JoinRequest{ID: idNew, OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: newer}
-	items, err := store.ListPendingJoinRequestsByOrg(ctx, "acme")
-	if err != nil || len(items) != 2 || items[0].ID != idNew {
-		t.Fatalf("join items=%v err=%v", items, err)
-	}
-
-	orgOld := primitive.NewObjectID()
-	orgNew := primitive.NewObjectID()
-	store.organizationCreationRequests[orgOld] = OrganizationCreationRequest{ID: orgOld, Status: AffiliationStatusPending, CreatedAt: older}
-	store.organizationCreationRequests[orgNew] = OrganizationCreationRequest{ID: orgNew, Status: AffiliationStatusPending, CreatedAt: newer}
-	orgItems, err := store.ListPendingOrganizationCreationRequests(ctx)
-	if err != nil || len(orgItems) != 2 || orgItems[0].ID != orgNew {
-		t.Fatalf("org items=%v err=%v", orgItems, err)
-	}
-}
-
-func TestApproveOrganizationCreationSlugUnavailable(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	aff := NewAffiliation(&identitytest.Store{}, store, &recordingMailer{}, fixedNow, nil)
-	saved, err := aff.SubmitOrganizationCreationRequest(ctx, identity.User{ID: "founder", Email: "f@example.com"}, "Taken Org")
-	if err != nil {
-		t.Fatalf("seed: %v", err)
-	}
-	idp := &identitytest.Store{
-		GetUserByIDFunc: func(_ context.Context, userID string) (identity.User, error) {
-			return identity.User{ID: userID, Email: "f@example.com"}, nil
-		},
-		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
-			return &identity.Org{Slug: slug, Name: "Exists"}, nil
-		},
-	}
-	aff2 := NewAffiliation(idp, store, &recordingMailer{}, fixedNow, nil)
-	_, _, err = aff2.ApproveOrganizationCreationRequest(ctx, saved.ID, identity.User{ID: "admin"})
-	if !errors.Is(err, ErrAffiliationOrganizationSlugExists) {
-		t.Fatalf("err=%v", err)
 	}
 }
 
@@ -187,7 +140,7 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}
@@ -224,7 +177,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "cookie-secret"})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	// empty AccountUser is unaffiliated → redirect onboarding
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath() {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
@@ -240,7 +193,7 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: status=%d", address, rec.Code)
 		}
@@ -258,7 +211,7 @@ func TestHandleOrganizationRootUnauth(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}

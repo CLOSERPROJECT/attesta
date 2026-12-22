@@ -639,16 +639,17 @@ func appUnderTest(t *testing.T) routesApp {
 
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 	server := &Server{
 		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},
 		store: store, tmpl: parseTestTemplates(t), catalogs: loadTestCatalogs(t),
 		enforceAuth: true, now: func() time.Time { return now },
 	}
 	seedPlatformAdminTaxonomy(t, store)
-	_, joinErr := store.InsertJoinRequest(t.Context(), JoinRequest{
+	_, joinErr := requests.InsertJoinRequest(t.Context(), JoinRequest{
 		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: now,
 	})
-	_, foundErr := store.InsertOrganizationCreationRequest(t.Context(), OrganizationCreationRequest{
+	_, foundErr := requests.InsertOrganizationCreationRequest(t.Context(), OrganizationCreationRequest{
 		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", Status: AffiliationStatusPending, CreatedAt: now,
 	})
 	if err := errors.Join(joinErr, foundErr); err != nil {
@@ -711,6 +712,7 @@ func appUnderTest(t *testing.T) routesApp {
 		return identity.File{ID: id, ContentType: "image/png", Data: []byte(id)}, nil
 	}
 	server.identity = idp
+	server.affiliation = testAffiliation(server, requests)
 	sessions["Platform Admin"] = platformAdminSessionValue()
 
 	acme, other := org.Scope{Org: "acme", Stream: "acme-stage"}, org.Scope{Org: "other", Stream: "other-stage"}
@@ -783,7 +785,7 @@ func appUnderTest(t *testing.T) routesApp {
 		}
 	}
 	t.Chdir(filepath.Join(root, "server"))
-	return routesApp{Handler: server.newMux(), rows: server.routes(), sessions: sessions, file: upload.ID}
+	return routesApp{Handler: testMux(server), rows: server.routes(), sessions: sessions, file: upload.ID}
 }
 
 const routesStageYAML = `

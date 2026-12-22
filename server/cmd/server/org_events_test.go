@@ -14,7 +14,7 @@ func TestOrgEventsRouteRequiresAuthentication(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil)
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d body=%s, want 401", rec.Code, rec.Body.String())
 	}

@@ -237,7 +237,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
 	truckID := arriveIntakeTruck(t, server, sessionID)
-	mux := server.newMux()
+	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truckID, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
@@ -507,7 +507,7 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
-	mux := server.newMux()
+	mux := testMux(server)
 	body := `{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`
 	req := httptest.NewRequest(http.MethodPost, "/api/org/commit?stream=pv-recovery", strings.NewReader(body))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -539,7 +539,7 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
-	mux := server.newMux()
+	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
 		strings.NewReader(`{"raw":"missing-pallet"}`))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -572,7 +572,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
 	seedOrgDemo(t, server)
-	mux := server.newMux()
+	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodPost,
 		"/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=register",
 		strings.NewReader(`{"draft":{"client":"CO"}}`))
@@ -594,7 +594,7 @@ func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 		now:         time.Now,
 		tmpl:        testTemplates(),
 	}
-	mux := server.newMux()
+	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)

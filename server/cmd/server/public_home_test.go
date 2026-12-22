@@ -324,7 +324,7 @@ func TestPublicStreamsPartialMethodAndMarkup(t *testing.T) {
 func TestPublicHomeWithoutAStoreForLogos(t *testing.T) {
 	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t)}
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	testMux(server).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}

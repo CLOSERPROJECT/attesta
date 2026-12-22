@@ -253,7 +253,7 @@ func TestOrgAdminGuard(t *testing.T) {
 				req.AddCookie(&http.Cookie{Name: "attesta_session", Value: tc.session})
 			}
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 			if rec.Code != tc.status || rec.Header().Get("Location") != tc.location {
 				t.Fatalf("response = %d %q, want %d %q", rec.Code, rec.Header().Get("Location"), tc.status, tc.location)
 			}
@@ -277,7 +277,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 	t.Run("unauthenticated redirects", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?next=%2Fadmin" {
 			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -287,7 +287,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/admin/organizations" {
 			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -297,7 +297,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
 		}
@@ -311,7 +311,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		down.newMux().ServeHTTP(rec, req)
+		testMux(&down).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
 		}

@@ -65,7 +65,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -80,7 +80,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -94,7 +94,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -108,7 +108,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -208,7 +208,7 @@ func TestOrgAdminActivePanelTemplateRendering(t *testing.T) {
 
 func TestLegacyOrgAdminRoutesReturnNotFound(t *testing.T) {
 	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := server.newMux()
+	mux := testMux(server)
 
 	req := httptest.NewRequest(http.MethodGet, "/org-admin/profile", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -222,7 +222,7 @@ func TestLegacyOrgAdminRoutesReturnNotFound(t *testing.T) {
 
 func TestMyOrganizationProfileRouteViaMux(t *testing.T) {
 	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := server.newMux()
+	mux := testMux(server)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -239,7 +239,7 @@ func TestMyOrganizationProfileRouteViaMux(t *testing.T) {
 
 func TestUnknownMyRoutesReturnNotFound(t *testing.T) {
 	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := server.newMux()
+	mux := testMux(server)
 
 	cases := []string{
 		"/my/not-a-page",

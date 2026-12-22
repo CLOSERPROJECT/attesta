@@ -74,7 +74,7 @@ func getChainPage(server *Server, path, session string) *httptest.ResponseRecord
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	}
 	rr := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rr, req)
+	testMux(server).ServeHTTP(rr, req)
 	return rr
 }
 

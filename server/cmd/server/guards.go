@@ -129,7 +129,7 @@ func (g Guards) verified(w http.ResponseWriter, r *http.Request) (*http.Request,
 
 func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	if g.server.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
+	if g.server.affiliation.IsAffiliated(identityUserForAffiliation(user)) {
 		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
 		return nil, false
 	}
@@ -138,7 +138,7 @@ func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Requ
 
 func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	pending, err := g.server.affiliationService().HasPendingAffiliationIntent(r.Context(), identityUserForAffiliation(user).ID)
+	pending, err := g.server.affiliation.HasPendingAffiliationIntent(r.Context(), identityUserForAffiliation(user).ID)
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
 		return nil, false

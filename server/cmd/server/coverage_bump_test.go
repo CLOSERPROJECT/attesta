@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,23 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
-
-func TestAffiliationAcceptInvitationAndPendingInviteEdges(t *testing.T) {
-	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, nil, nil)
-	if _, err := aff.AcceptInvitation(context.Background(), InvitationAccept{}); !errors.Is(err, ErrAffiliationNotFound) {
-		t.Fatalf("empty accept = %v", err)
-	}
-	if invites, err := aff.ListPendingInvitesForUser(context.Background(), ""); err != nil || invites != nil {
-		t.Fatalf("empty user invites = %#v %v", invites, err)
-	}
-	affNil := NewAffiliation(nil, NewMemoryStore(), nil, nil, nil)
-	if invites, err := affNil.ListPendingInvitesForUser(context.Background(), "u"); err != nil || invites != nil {
-		t.Fatalf("nil identity invites = %#v %v", invites, err)
-	}
-}
 
 func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -62,7 +45,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, onboardingPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}

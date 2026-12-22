@@ -288,6 +288,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 		},
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
+	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 	view := server.platformAdminView(
 		nil,
 		&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true},

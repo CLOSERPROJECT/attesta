@@ -86,7 +86,7 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 	}
 	intent := strings.TrimSpace(r.FormValue("intent"))
 	identityUser := identityUserForAffiliation(user)
-	aff := s.affiliationService()
+	aff := s.affiliation
 	switch intent {
 	case "accept_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
@@ -154,7 +154,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		Confirmation:       s.flashCodeFromURL(r, "notice"),
 	}
 	identityUser := identityUserForAffiliation(user)
-	aff := s.affiliationService()
+	aff := s.affiliation
 
 	if invites, err := aff.ListPendingInvitesForUser(r.Context(), identityUser.ID); err != nil {
 		logRequestError(r, err, "failed to load pending invites for %s", user.Email)
@@ -256,7 +256,7 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Ve
 	roles := requestedRoleSlugs(r.Form)
 	searchQuery := strings.TrimSpace(r.FormValue("q"))
 	page := parsePositiveInt(r.FormValue("page"), 1)
-	_, err := s.affiliationService().SubmitJoinRequest(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
+	_, err := s.affiliation.SubmitJoinRequest(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
 	if err != nil {
 		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
 		return
@@ -275,7 +275,7 @@ func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
-	_, err := s.affiliationService().SubmitOrganizationCreationRequest(r.Context(), identityUserForAffiliation(user), name)
+	_, err := s.affiliation.SubmitOrganizationCreationRequest(r.Context(), identityUserForAffiliation(user), name)
 	if err != nil {
 		s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
 		return
@@ -329,7 +329,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	case err == nil && org != nil:
 		view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
-		view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
+		view.SelectedOrgRoles = s.affiliation.RequestableJoinRoles(*org)
 	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
@@ -441,7 +441,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		case err == nil && org != nil:
 			view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
-			view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
+			view.SelectedOrgRoles = s.affiliation.RequestableJoinRoles(*org)
 		case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 			if view.ErrorKey == "" {
 				view.ErrorKey = "onboarding_error_org_not_found"

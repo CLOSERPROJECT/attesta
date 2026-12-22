@@ -205,24 +205,25 @@ func seedIdentityStore(creds *identity.Config) (identity.Store, error) {
 	return identity.New(cfg, nil), nil
 }
 
-func openMongoStore(ctx context.Context) (Store, string, func(), error) {
+func openMongo(ctx context.Context) (*mongo.Database, func(), error) {
 	mongoURI := mongoenv.URI()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("mongo connect: %w", err)
+		return nil, nil, fmt.Errorf("mongo connect: %w", err)
 	}
 	if err := client.Ping(ctx, nil); err != nil {
 		_ = client.Disconnect(ctx)
-		return nil, "", nil, fmt.Errorf("mongo ping: %w", err)
+		return nil, nil, fmt.Errorf("mongo ping: %w", err)
 	}
 	dbName := envOr("MONGODB_DATABASE", "closer_demo")
-	store := NewMongoStore(client.Database(dbName))
-	cleanup := func() { _ = client.Disconnect(ctx) }
-	return store, workflowConfigDir(), cleanup, nil
+	return client.Database(dbName), func() { _ = client.Disconnect(ctx) }, nil
 }
 
 // ConfigDir is resolved separately via workflowConfigDir; openers only need Store + cleanup.
 func openMongoTaxonomyStore(ctx context.Context) (Store, func(), error) {
-	store, _, cleanup, err := openMongoStore(ctx)
-	return store, cleanup, err
+	db, cleanup, err := openMongo(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return NewMongoStore(db), cleanup, nil
 }

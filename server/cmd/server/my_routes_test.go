@@ -52,7 +52,7 @@ func TestStageRowsWhileTheConfigStoreIsDown(t *testing.T) {
 			req := httptest.NewRequest(method, address, nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 			if rec.Code != want.status || rec.Body.String() != want.body {
 				t.Errorf("%s: %d %q, want %d %q", request, rec.Code, rec.Body.String(), want.status, want.body)
 			}
@@ -66,7 +66,7 @@ func TestOpenInstanceWhileTheDomainStoreIsDown(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/streams/pv-recovery/instance/missing", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgLineSession})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		return rec
 	}
 	if rec := open(); rec.Code != http.StatusNotFound || rec.Body.String() != "process not found\n" {

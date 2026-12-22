@@ -37,7 +37,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -70,7 +70,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -84,7 +84,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		server := &Server{}
 		req := httptest.NewRequest(http.MethodPost, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -100,7 +100,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
@@ -119,7 +119,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}

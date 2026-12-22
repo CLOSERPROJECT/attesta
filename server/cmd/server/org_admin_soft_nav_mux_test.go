@@ -11,7 +11,7 @@ import (
 func TestOrgAdminSoftNavViaMuxReturnsRequestedPanel(t *testing.T) {
 	now := time.Now().UTC()
 	server := orgAdminSectionURLTestServer(t, now)
-	mux := server.newMux()
+	mux := testMux(server)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/organization/roles", nil)
 	req.Header.Set("HX-Request", "true")

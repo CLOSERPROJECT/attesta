@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,8 +11,6 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -38,7 +35,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -90,7 +87,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -137,7 +134,7 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -158,6 +155,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
@@ -180,8 +178,9 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
-	if _, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+	if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 		RequesterUserID: "user-pending",
 		RequesterEmail:  "pending@example.com",
 		OrgSlug:         "acme",
@@ -196,7 +195,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("pending hub status = %d, want %d body=%q", getRec.Code, http.StatusOK, getRec.Body.String())
@@ -228,7 +227,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(childRec, childReq)
+	testMux(server).ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther {
 		t.Fatalf("child status = %d, want %d", childRec.Code, http.StatusSeeOther)
 	}
@@ -240,7 +239,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	withdrawReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	withdrawReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	withdrawRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(withdrawRec, withdrawReq)
+	testMux(server).ServeHTTP(withdrawRec, withdrawReq)
 
 	if withdrawRec.Code != http.StatusSeeOther {
 		t.Fatalf("withdraw status = %d, want %d body=%q", withdrawRec.Code, http.StatusSeeOther, withdrawRec.Body.String())
@@ -248,7 +247,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if loc := withdrawRec.Header().Get("Location"); loc != "/my/onboarding" {
 		t.Fatalf("withdraw location = %q, want /my/onboarding", loc)
 	}
-	pending, err := server.affiliationService().PendingJoinRequestForUser(context.Background(), "user-pending")
+	pending, err := server.affiliation.PendingJoinRequestForUser(context.Background(), "user-pending")
 	if err != nil {
 		t.Fatalf("PendingJoinRequestForUser: %v", err)
 	}
@@ -259,7 +258,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	afterReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	afterReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(afterRec, afterReq)
+	testMux(server).ServeHTTP(afterRec, afterReq)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after withdraw status = %d body=%q", afterRec.Code, afterRec.Body.String())
 	}
@@ -294,7 +293,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -306,7 +305,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	noticed := httptest.NewRequest(http.MethodGet, "/my?notice=home_notice_email_verified", nil)
 	noticed.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	noticedRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(noticedRec, noticed)
+	testMux(server).ServeHTTP(noticedRec, noticed)
 	if noticedRec.Code != http.StatusSeeOther {
 		t.Fatalf("noticed status = %d, want %d", noticedRec.Code, http.StatusSeeOther)
 	}
@@ -343,7 +342,7 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -368,7 +367,7 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/request-organization", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -467,7 +466,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", getRec.Code, getRec.Body.String())
 	}
@@ -498,7 +497,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		ID: "membership-invite-1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme Org",
 		UserID: "user-invitee", RoleSlugs: []string{"viewer"}, Confirmed: false, InvitedAt: now,
 	}}
-	server.newMux().ServeHTTP(acceptRec, acceptReq)
+	testMux(server).ServeHTTP(acceptRec, acceptReq)
 	if acceptRec.Code != http.StatusSeeOther || acceptRec.Header().Get("Location") != "/my" {
 		t.Fatalf("accept status=%d loc=%q", acceptRec.Code, acceptRec.Header().Get("Location"))
 	}
@@ -518,7 +517,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rejectRec, rejectReq)
+	testMux(server).ServeHTTP(rejectRec, rejectReq)
 	if rejectRec.Code != http.StatusSeeOther || rejectRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("reject status=%d loc=%q", rejectRec.Code, rejectRec.Header().Get("Location"))
 	}
@@ -527,56 +526,11 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	}
 }
 
-func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
-	ctx := context.Background()
-	idp := &identitytest.Store{}
-	aff := NewAffiliation(idp, NewMemoryStore(), nil, nil, nil)
-
-	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
-		return []identity.Membership{{
-			ID: "m1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme",
-			UserID: userID, RoleSlugs: []string{"viewer"}, IsOrgAdmin: true, Confirmed: false,
-		}}, nil
-	}
-	var deleted string
-	idp.DeleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
-		deleted = orgSlug + ":" + membershipID
-		return nil
-	}
-	idp.AddOrganizationUserByIDAsAdminFunc = func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-		if !isOrgAdmin || len(roleSlugs) != 1 || roleSlugs[0] != "viewer" {
-			t.Fatalf("grant roles=%v admin=%v", roleSlugs, isOrgAdmin)
-		}
-		return identity.Membership{ID: "m2", Confirmed: true}, nil
-	}
-	idp.SetUserRolesFunc = func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
-		userID := target.ID
-		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
-	}
-	idp.GetUserByIDFunc = func(ctx context.Context, userID string) (identity.User, error) {
-		return identity.User{ID: userID, Email: "a@example.com"}, nil
-	}
-
-	user := identity.User{ID: "user-1", Email: "a@example.com"}
-	invites, err := aff.ListPendingInvitesForUser(ctx, user.ID)
-	if err != nil || len(invites) != 1 || !invites[0].IsOrgAdmin {
-		t.Fatalf("invites=%#v err=%v", invites, err)
-	}
-	if err := aff.AcceptPendingInvite(ctx, user, "m1"); err != nil {
-		t.Fatalf("AcceptPendingInvite: %v", err)
-	}
-	if deleted != "acme:m1" {
-		t.Fatalf("deleted=%q", deleted)
-	}
-	if err := aff.RejectPendingInvite(ctx, user, "missing"); !errors.Is(err, ErrAffiliationNotFound) {
-		t.Fatalf("RejectPendingInvite missing = %v", err)
-	}
-}
-
 func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	if _, err := store.InsertJoinRequest(t.Context(), JoinRequest{
+	requests := newAffiliationMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{
 		RequesterUserID: "waiting", OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: now,
 	}); err != nil {
 		t.Fatal(err)
@@ -585,12 +539,13 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 		authorizer: fakeAuthorizer{}, store: store, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now },
 		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
+	server.affiliation = testAffiliation(server, requests)
 	for _, address := range []string{"/my/onboarding/join", "/my/onboarding/request-organization"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
 			req := httptest.NewRequest(method, address, nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "waiting"})
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/my/onboarding" {
 				t.Errorf("%s %s: %d %q", method, address, rec.Code, rec.Header().Get("Location"))
 			}

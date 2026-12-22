@@ -38,7 +38,7 @@ func TestStagePagesTellAStoreFailureFromAMissingStage(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
 			rec := httptest.NewRecorder()
-			member.newMux().ServeHTTP(rec, req)
+			testMux(member).ServeHTTP(rec, req)
 			if rec.Code != tc.code {
 				t.Errorf("GET %s with %v = %d, want %d", path, tc.err, rec.Code, tc.code)
 			}
@@ -53,7 +53,7 @@ func TestStagePagesTellAStoreFailureFromAMissingStage(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 			rec := httptest.NewRecorder()
-			admin.newMux().ServeHTTP(rec, req)
+			testMux(admin).ServeHTTP(rec, req)
 			if rec.Code != tc.code {
 				t.Errorf("GET %s with %v = %d, want %d", path, tc.err, rec.Code, tc.code)
 			}

@@ -217,19 +217,15 @@ func (s *MongoStore) database() mongoDatabasePort {
 }
 
 type MemoryStore struct {
-	mu                           sync.RWMutex
-	categories                   map[string]Category
-	subCategories                map[string]SubCategory
-	joinRequests                 map[primitive.ObjectID]JoinRequest
-	organizationCreationRequests map[primitive.ObjectID]OrganizationCreationRequest
+	mu            sync.RWMutex
+	categories    map[string]Category
+	subCategories map[string]SubCategory
 }
 
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
-		categories:                   map[string]Category{},
-		subCategories:                map[string]SubCategory{},
-		joinRequests:                 map[primitive.ObjectID]JoinRequest{},
-		organizationCreationRequests: map[primitive.ObjectID]OrganizationCreationRequest{},
+		categories:    map[string]Category{},
+		subCategories: map[string]SubCategory{},
 	}
 }
 

@@ -39,7 +39,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(postRec, postReq)
+	testMux(server).ServeHTTP(postRec, postReq)
 
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("submit status = %d, want %d body=%q", postRec.Code, http.StatusSeeOther, postRec.Body.String())
@@ -51,7 +51,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("pending status = %d, want %d body=%q", getRec.Code, http.StatusOK, getRec.Body.String())
@@ -74,7 +74,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/request-organization", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(childRec, childReq)
+	testMux(server).ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther || childRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("pending request child = %d %q, want 303 /my/onboarding", childRec.Code, childRec.Header().Get("Location"))
 	}
@@ -105,7 +105,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -113,7 +113,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	if rec.Header().Get("Location") != "/my" {
 		t.Fatalf("location = %q, want /my", rec.Header().Get("Location"))
 	}
-	pending, err := server.affiliationService().PendingOrganizationCreationRequestForUser(context.Background(), "user-2")
+	pending, err := server.affiliation.PendingOrganizationCreationRequestForUser(context.Background(), "user-2")
 	if err != nil {
 		t.Fatalf("PendingOrganizationCreationRequestForUser: %v", err)
 	}
@@ -128,7 +128,8 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	saved, err := store.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	requests := newAffiliationMemoryStore()
+	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "newbie@example.com",
 		ProposedName:    "Fresh Org",
@@ -153,11 +154,12 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -184,8 +186,9 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 
-	approveReq, err := store.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	approveReq, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
 		RequesterUserID: "user-approve",
 		RequesterEmail:  "approve@example.com",
 		ProposedName:    "Approve Org",
@@ -195,7 +198,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
 	}
-	rejectReq, err := store.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	rejectReq, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
 		RequesterUserID: "user-reject",
 		RequesterEmail:  "reject@example.com",
 		ProposedName:    "Reject Org",
@@ -245,12 +248,13 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=approve_org_creation&request_id="+approveReq.ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	approveRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(approveRec, approveHTTP)
+	testMux(server).ServeHTTP(approveRec, approveHTTP)
 
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status = %d, want %d body=%q", approveRec.Code, http.StatusSeeOther, approveRec.Body.String())
@@ -261,7 +265,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	if createdName != "Approve Org" || stampedUserID != "user-approve" {
 		t.Fatalf("approve wiring createdName=%q stampedUserID=%q", createdName, stampedUserID)
 	}
-	loadedApprove, err := store.LoadOrganizationCreationRequestByID(context.Background(), approveReq.ID)
+	loadedApprove, err := requests.LoadOrganizationCreationRequestByID(context.Background(), approveReq.ID)
 	if err != nil || loadedApprove == nil || loadedApprove.Status != AffiliationStatusApproved {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
@@ -270,7 +274,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	rejectHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rejectRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rejectRec, rejectHTTP)
+	testMux(server).ServeHTTP(rejectRec, rejectHTTP)
 
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status = %d, want %d body=%q", rejectRec.Code, http.StatusSeeOther, rejectRec.Body.String())
@@ -278,7 +282,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	if loc := rejectRec.Header().Get("Location"); !strings.Contains(loc, "confirmation=pa_confirmation_org_creation_rejected") {
 		t.Fatalf("reject location = %q", loc)
 	}
-	loadedReject, err := store.LoadOrganizationCreationRequestByID(context.Background(), rejectReq.ID)
+	loadedReject, err := requests.LoadOrganizationCreationRequestByID(context.Background(), rejectReq.ID)
 	if err != nil || loadedReject == nil || loadedReject.Status != AffiliationStatusRejected || loadedReject.RejectReason != "duplicate brand" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}

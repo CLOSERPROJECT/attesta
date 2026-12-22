@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"html/template"
+	"net/http"
 	"strings"
 	"time"
 
@@ -119,4 +120,16 @@ func fakeCanAccessDecision(user *AccountUser, resourceKind string, resourceAttr 
 	default:
 		return false
 	}
+}
+
+// testMux gives the server an empty affiliation when the test did not bring its own.
+func testMux(server *Server) http.Handler {
+	if server.affiliation == nil {
+		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
+	}
+	return server.newMux()
+}
+
+func testAffiliation(server *Server, store affiliationStore) *Affiliation {
+	return NewAffiliation(server.identity, store, &recordingMailer{}, server.now, platformAdminEmails())
 }

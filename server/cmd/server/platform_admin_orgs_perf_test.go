@@ -57,6 +57,7 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	}
 
 	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	if hydratedCalls.Load() != 0 {
@@ -165,6 +166,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 
 	idp := identity.New(identity.Config{Endpoint: appwriteAPI.URL + "/v1", ProjectID: "project-1", APIKey: "api-key-1"}, appwriteAPI.Client())
 	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 	_ = server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	// 1 list page + 12 list memberships by team ID = 13 (no slug GETs, no user calls)
@@ -196,6 +198,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 		},
 	}
 	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
@@ -231,6 +234,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 		},
 	}
 	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if seenTeamID != "hashed-team-id" {
 		t.Fatalf("seenTeamID = %q", seenTeamID)

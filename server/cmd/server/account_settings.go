@@ -54,7 +54,7 @@ func (s *Server) populateAccountSettings(base *PageBase, user *AccountUser) {
 
 func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
-	if !s.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
+	if !s.affiliation.IsAffiliated(identityUserForAffiliation(user)) {
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 		return
 	}

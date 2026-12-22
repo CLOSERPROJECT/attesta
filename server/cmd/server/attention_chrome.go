@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) attentionService() *Attention {
-	return NewAttention(s.affiliationService()).WithYourTurnStreams(s)
+	return NewAttention(s.affiliation).WithYourTurnStreams(s)
 }
 
 func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *AccountUser) {
@@ -34,7 +34,7 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 	if strings.TrimSpace(user.IdentityUserID) == "" {
 		return
 	}
-	if s.affiliationService().IsAffiliated(identity) {
+	if s.affiliation.IsAffiliated(identity) {
 		joins, err := attention.PendingJoinRequests(ctx, identity)
 		if err != nil {
 			log.Printf("join attention check failed for %s: %v", user.Email, err)

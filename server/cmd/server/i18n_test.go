@@ -311,7 +311,7 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
@@ -421,7 +421,7 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
 			}
 			rec := httptest.NewRecorder()
-			server.newMux().ServeHTTP(rec, req)
+			testMux(server).ServeHTTP(rec, req)
 
 			body := rec.Body.String()
 			if rec.Code != http.StatusOK {

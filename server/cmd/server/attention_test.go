@@ -32,7 +32,7 @@ func TestAttentionHasAttentionOpenInvitation(t *testing.T) {
 			}}, nil
 		},
 	}
-	aff := NewAffiliation(idp, NewMemoryStore(), nil, func() time.Time { return now }, nil)
+	aff := NewAffiliation(idp, newAffiliationMemoryStore(), nil, func() time.Time { return now }, nil)
 	attention := NewAttention(aff)
 
 	has, err := attention.HasAttention(ctx, identity.User{ID: "invitee-1", Email: "invitee@example.com"})
@@ -54,7 +54,7 @@ func TestAttentionHasAttentionWaitingAloneDoesNotCount(t *testing.T) {
 	}
 
 	t.Run("join request", func(t *testing.T) {
-		store := NewMemoryStore()
+		store := newAffiliationMemoryStore()
 		if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 			ID:              primitive.NewObjectID(),
 			RequesterUserID: "waiter-1",
@@ -77,7 +77,7 @@ func TestAttentionHasAttentionWaitingAloneDoesNotCount(t *testing.T) {
 	})
 
 	t.Run("organization creation request", func(t *testing.T) {
-		store := NewMemoryStore()
+		store := newAffiliationMemoryStore()
 		if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 			ID:              primitive.NewObjectID(),
 			RequesterUserID: "waiter-2",
@@ -111,7 +111,7 @@ func TestAttentionHasAttentionSkipsAffiliatedWithoutInviteLookup(t *testing.T) {
 			}}, nil
 		},
 	}
-	has, err := NewAttention(NewAffiliation(idp, NewMemoryStore(), nil, time.Now, nil)).HasAttention(ctx, identity.User{
+	has, err := NewAttention(NewAffiliation(idp, newAffiliationMemoryStore(), nil, time.Now, nil)).HasAttention(ctx, identity.User{
 		ID: "member-1", OrgSlug: "acme",
 	})
 	if err != nil {
@@ -128,7 +128,7 @@ func TestAttentionHasAttentionSkipsAffiliatedWithoutInviteLookup(t *testing.T) {
 func TestAttentionHasAttentionPlatformAdminPendingOrgCreation(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := newAffiliationMemoryStore()
 	if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "founder-1",
@@ -179,7 +179,7 @@ func TestAttentionHasAttentionPlatformAdminPendingOrgCreation(t *testing.T) {
 func TestAttentionHasAttentionOrgAdminPendingJoin(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := newAffiliationMemoryStore()
 	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "joiner-1",
@@ -215,7 +215,7 @@ func TestAttentionHasAttentionOrgAdminPendingJoin(t *testing.T) {
 func TestAttentionHasAttentionMemberNeverSeesJoinQueue(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := newAffiliationMemoryStore()
 	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "joiner-1",
@@ -252,7 +252,7 @@ func TestAttentionHasAttentionEmpty(t *testing.T) {
 		ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
 			return nil, nil
 		},
-	}, NewMemoryStore(), nil, time.Now, nil)
+	}, newAffiliationMemoryStore(), nil, time.Now, nil)
 
 	has, err := NewAttention(aff).HasAttention(ctx, identity.User{ID: "user-1"})
 	if err != nil {
@@ -270,7 +270,7 @@ func TestAttentionHasAttentionPropagatesInviteListError(t *testing.T) {
 		ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
 			return nil, wantErr
 		},
-	}, NewMemoryStore(), nil, time.Now, nil)
+	}, newAffiliationMemoryStore(), nil, time.Now, nil)
 
 	has, err := NewAttention(aff).HasAttention(ctx, identity.User{ID: "user-1"})
 	if !errors.Is(err, wantErr) {
@@ -291,7 +291,7 @@ func TestAttentionHasAttentionNilSafe(t *testing.T) {
 	if err != nil || has {
 		t.Fatalf("nil affiliation: has=%v err=%v", has, err)
 	}
-	has, err = NewAttention(NewAffiliation(nil, NewMemoryStore(), nil, time.Now, nil)).HasAttention(context.Background(), identity.User{})
+	has, err = NewAttention(NewAffiliation(nil, newAffiliationMemoryStore(), nil, time.Now, nil)).HasAttention(context.Background(), identity.User{})
 	if err != nil || has {
 		t.Fatalf("empty userID: has=%v err=%v", has, err)
 	}
@@ -317,7 +317,7 @@ func TestAttentionHasAttentionNilSafe(t *testing.T) {
 func TestAttentionPendingJoinRequestsEmptyOrgSlug(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := newAffiliationMemoryStore()
 	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "joiner-1",
@@ -346,7 +346,7 @@ func TestAttentionPendingJoinRequestsEmptyOrgSlug(t *testing.T) {
 }
 
 type failingPendingOrgCreationStore struct {
-	*MemoryStore
+	*affiliationMemoryStore
 	err error
 }
 
@@ -355,7 +355,7 @@ func (s *failingPendingOrgCreationStore) ListPendingOrganizationCreationRequests
 }
 
 type failingPendingJoinStore struct {
-	*MemoryStore
+	*affiliationMemoryStore
 	err error
 }
 
@@ -368,7 +368,7 @@ func TestAttentionHasAttentionPropagatesQueueErrors(t *testing.T) {
 	wantErr := errors.New("queue unavailable")
 
 	t.Run("organization creation", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, &failingPendingOrgCreationStore{MemoryStore: NewMemoryStore(), err: wantErr}, nil, time.Now, nil)
+		aff := NewAffiliation(&identitytest.Store{}, &failingPendingOrgCreationStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, nil, time.Now, nil)
 		has, err := NewAttention(aff).HasAttention(ctx, identity.User{Email: "admin@example.com", IsPlatformAdmin: true})
 		if !errors.Is(err, wantErr) || has {
 			t.Fatalf("err=%v has=%v", err, has)
@@ -376,7 +376,7 @@ func TestAttentionHasAttentionPropagatesQueueErrors(t *testing.T) {
 	})
 
 	t.Run("join requests", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, &failingPendingJoinStore{MemoryStore: NewMemoryStore(), err: wantErr}, nil, time.Now, nil)
+		aff := NewAffiliation(&identitytest.Store{}, &failingPendingJoinStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, nil, time.Now, nil)
 		has, err := NewAttention(aff).HasAttention(ctx, identity.User{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true})
 		if !errors.Is(err, wantErr) || has {
 			t.Fatalf("err=%v has=%v", err, has)
@@ -384,7 +384,7 @@ func TestAttentionHasAttentionPropagatesQueueErrors(t *testing.T) {
 	})
 
 	t.Run("your-turn streams", func(t *testing.T) {
-		aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)
+		aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), nil, time.Now, nil)
 		has, err := NewAttention(aff).WithYourTurnStreams(&stubYourTurnStreams{err: wantErr}).HasAttention(
 			ctx, identity.User{ID: "member-1", OrgSlug: "acme", RoleSlugs: []string{"dep1"}},
 		)
@@ -416,7 +416,7 @@ func (s *stubYourTurnStreams) HasYourTurn(ctx context.Context, user *AccountUser
 
 func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 	ctx := context.Background()
-	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)
+	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), nil, time.Now, nil)
 	item := StreamAttentionItem{
 		WorkflowName: "Main workflow",
 		InstanceName: "Batch A",
@@ -446,7 +446,7 @@ func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := newAffiliationMemoryStore()
 	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
@@ -469,7 +469,7 @@ func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
 		t.Fatal("Join Attention alone must still light HasAttention when stream source is empty")
 	}
 
-	attention = NewAttention(NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)).
+	attention = NewAttention(NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), nil, time.Now, nil)).
 		WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{{Href: "/x"}}})
 	has, err = attention.HasAttention(ctx, identity.User{ID: "member-1", OrgSlug: "acme", RoleSlugs: []string{"dep1"}})
 	if err != nil || !has {
@@ -481,7 +481,7 @@ func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
 	ctx := context.Background()
 	item := StreamAttentionItem{Href: "/x"}
 	source := &stubYourTurnStreams{items: []StreamAttentionItem{item}}
-	aff := NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)
+	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), nil, time.Now, nil)
 	attention := NewAttention(aff).WithYourTurnStreams(source)
 
 	t.Run("platform admin", func(t *testing.T) {
@@ -507,7 +507,7 @@ func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
 
 	t.Run("waiting join does not count as stream", func(t *testing.T) {
 		now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-		store := NewMemoryStore()
+		store := newAffiliationMemoryStore()
 		if _, err := store.InsertJoinRequest(ctx, JoinRequest{
 			RequesterUserID: "waiter-1",
 			RequesterEmail:  "waiter@example.com",
@@ -548,7 +548,7 @@ func TestAttentionPendingStreamActionsNilSafe(t *testing.T) {
 	if err != nil || items != nil {
 		t.Fatalf("nil affiliation: items=%v err=%v", items, err)
 	}
-	items, err = NewAttention(NewAffiliation(&identitytest.Store{}, NewMemoryStore(), nil, time.Now, nil)).
+	items, err = NewAttention(NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), nil, time.Now, nil)).
 		PendingStreamActions(context.Background(), identity.User{ID: "u1", OrgSlug: "acme"})
 	if err != nil || items != nil {
 		t.Fatalf("nil stream source: items=%v err=%v", items, err)

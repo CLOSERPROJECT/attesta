@@ -88,6 +88,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
+		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusNotFound {
@@ -120,6 +121,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
+		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "/invite/token", OrgAdminErrors{Users: " user error "})
 
 		if rec.Code != http.StatusOK {
@@ -162,6 +164,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
+		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 		server.renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusOK {
@@ -193,6 +196,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 
+		server.affiliation = testAffiliation(server, newAffiliationMemoryStore())
 		server.renderOrgAdminWithErrors(rec, req, admin, "acme", "", OrgAdminErrors{})
 
 		if rec.Code != http.StatusInternalServerError {

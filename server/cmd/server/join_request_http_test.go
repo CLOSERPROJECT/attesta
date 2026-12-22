@@ -77,7 +77,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(postRec, postReq)
+	testMux(server).ServeHTTP(postRec, postReq)
 
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("submit status = %d, want %d body=%q", postRec.Code, http.StatusSeeOther, postRec.Body.String())
@@ -89,7 +89,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("pending status = %d, want %d body=%q", getRec.Code, http.StatusOK, getRec.Body.String())
@@ -113,7 +113,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(childRec, childReq)
+	testMux(server).ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther || childRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("pending join child = %d %q, want 303 /my/onboarding", childRec.Code, childRec.Header().Get("Location"))
 	}
@@ -144,7 +144,7 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -152,7 +152,7 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	if rec.Header().Get("Location") != "/my" {
 		t.Fatalf("location = %q, want /my", rec.Header().Get("Location"))
 	}
-	pending, err := server.affiliationService().PendingJoinRequestForUser(context.Background(), "user-2")
+	pending, err := server.affiliation.PendingJoinRequestForUser(context.Background(), "user-2")
 	if err != nil {
 		t.Fatalf("PendingJoinRequestForUser: %v", err)
 	}
@@ -204,7 +204,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	listReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	listReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	listRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(listRec, listReq)
+	testMux(server).ServeHTTP(listRec, listReq)
 	if listRec.Code != http.StatusOK {
 		t.Fatalf("list status = %d, want %d body=%q", listRec.Code, http.StatusOK, listRec.Body.String())
 	}
@@ -232,7 +232,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	dialogReq.Header.Set("HX-Target", "join-org-dialog-body")
 	dialogReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	dialogRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(dialogRec, dialogReq)
+	testMux(server).ServeHTTP(dialogRec, dialogReq)
 	if dialogRec.Code != http.StatusOK {
 		t.Fatalf("dialog status = %d, want %d body=%q", dialogRec.Code, http.StatusOK, dialogRec.Body.String())
 	}
@@ -303,7 +303,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=org&page=2", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -380,7 +380,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?page=2", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -450,7 +450,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 	req.Header.Set("HX-Target", "onboarding-join-results")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -497,7 +497,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=zzz", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -517,7 +517,8 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
-	saved, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+	requests := newAffiliationMemoryStore()
+	saved, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 		RequesterUserID: "user-1",
 		RequesterEmail:  "newbie@example.com",
 		OrgSlug:         "acme",
@@ -571,11 +572,12 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -601,8 +603,9 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 
-	approveReq, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+	approveReq, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 		RequesterUserID: "user-approve",
 		RequesterEmail:  "approve@example.com",
 		OrgSlug:         "acme",
@@ -612,7 +615,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert approve request: %v", err)
 	}
-	rejectReq, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+	rejectReq, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 		RequesterUserID: "user-reject",
 		RequesterEmail:  "reject@example.com",
 		OrgSlug:         "acme",
@@ -688,12 +691,13 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=approve_join&request_id="+approveReq.ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	approveRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(approveRec, approveHTTP)
+	testMux(server).ServeHTTP(approveRec, approveHTTP)
 
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status = %d, want %d body=%q", approveRec.Code, http.StatusSeeOther, approveRec.Body.String())
@@ -707,7 +711,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	if !containsRole(stampedRoles, "viewer") || stampedAdmin {
 		t.Fatalf("approve roles = %#v admin = %v", stampedRoles, stampedAdmin)
 	}
-	loadedApprove, err := store.LoadJoinRequestByID(context.Background(), approveReq.ID)
+	loadedApprove, err := requests.LoadJoinRequestByID(context.Background(), approveReq.ID)
 	if err != nil || loadedApprove == nil || loadedApprove.Status != AffiliationStatusApproved {
 		t.Fatalf("approve persisted=%+v err=%v", loadedApprove, err)
 	}
@@ -716,7 +720,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	rejectHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rejectRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rejectRec, rejectHTTP)
+	testMux(server).ServeHTTP(rejectRec, rejectHTTP)
 
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status = %d, want %d body=%q", rejectRec.Code, http.StatusSeeOther, rejectRec.Body.String())
@@ -724,7 +728,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	if loc := rejectRec.Header().Get("Location"); loc != "/my/organization/members" {
 		t.Fatalf("reject location = %q", loc)
 	}
-	loadedReject, err := store.LoadJoinRequestByID(context.Background(), rejectReq.ID)
+	loadedReject, err := requests.LoadJoinRequestByID(context.Background(), rejectReq.ID)
 	if err != nil || loadedReject == nil || loadedReject.Status != AffiliationStatusRejected || loadedReject.RejectReason != "not a fit" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
 	}

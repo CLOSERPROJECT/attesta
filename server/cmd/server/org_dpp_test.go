@@ -58,7 +58,7 @@ func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")
 	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
 	rr := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rr, req)
+	testMux(server).ServeHTTP(rr, req)
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusNotFound)
 	}
@@ -69,7 +69,7 @@ func TestPassportHasNothingBelowItsAddress(t *testing.T) {
 	for _, suffix := range []string{"/events", "/attachments/a1", "/attachment/a1/file", "/anything"} {
 		req := httptest.NewRequest(http.MethodGet, rec.DigitalLink+suffix, nil)
 		rr := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rr, req)
+		testMux(server).ServeHTTP(rr, req)
 		if rr.Code != http.StatusNotFound {
 			t.Fatalf("GET %s status = %d, want %d", suffix, rr.Code, http.StatusNotFound)
 		}
@@ -81,7 +81,7 @@ func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+"?format=json", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rr := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rr, req)
+	testMux(server).ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
 	}
@@ -117,7 +117,7 @@ func TestHandleLivingPassportHTMLHappyPath(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
 	rr := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rr, req)
+	testMux(server).ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
 	}
@@ -134,7 +134,7 @@ func TestPassportLinkset(t *testing.T) {
 		req.Header.Set("X-Forwarded-Proto", "https")
 		req.Header.Set("Accept", accept)
 		rr := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rr, req)
+		testMux(server).ServeHTTP(rr, req)
 		return rr
 	}
 	anchor := "https://dl.example.com" + rec.DigitalLink
@@ -193,7 +193,7 @@ func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
 	req.Header.Set("Accept", "text/html")
 	rr := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rr, req)
+	testMux(server).ServeHTTP(rr, req)
 	body := rr.Body.String()
 	if rr.Code != http.StatusOK || !strings.Contains(body, "front.png (2 KB, SHA-256 abc123)") {
 		t.Fatalf("status = %d body = %s", rr.Code, body)
@@ -216,7 +216,7 @@ func TestPassportWhileTheStoreIsDown(t *testing.T) {
 
 	for _, address := range []string{rec.DigitalLink, rec.DigitalLink + "/chain"} {
 		rr := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
+		testMux(server).ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
 		if rr.Code != http.StatusInternalServerError || rr.Body.String() != "failed to load passport\n" {
 			t.Errorf("%s: %d %q", address, rr.Code, rr.Body.String())
 		}

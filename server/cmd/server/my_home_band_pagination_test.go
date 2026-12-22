@@ -22,7 +22,7 @@ func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/your-turn?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -38,7 +38,7 @@ func TestMyHomeUpcomingBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/upcoming?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -55,7 +55,7 @@ func TestMyHomeYourTurnHTMXFragmentPaginatesAndClamps(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -92,7 +92,7 @@ func TestMyHomeUpcomingHTMXFragmentPageSlice(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -121,7 +121,7 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -214,7 +214,7 @@ func TestMyHomeJoinRequestsBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/join-requests?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -231,7 +231,7 @@ func TestMyHomeJoinRequestsHTMXFragmentPaginates(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -260,7 +260,7 @@ func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -289,7 +289,7 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -307,7 +307,7 @@ func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -335,8 +335,9 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-join-page"
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 	for i := 0; i < joinCount; i++ {
-		if _, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+		if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 			RequesterUserID: "joiner-" + strconv.Itoa(i+1),
 			RequesterEmail:  "joiner" + strconv.Itoa(i+1) + "@example.com",
 			OrgSlug:         "acme",
@@ -372,6 +373,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 	return server, sessionID
 }
 
@@ -381,9 +383,10 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 	for i := 0; i < orgCount; i++ {
 		n := strconv.Itoa(i + 1)
-		if _, err := store.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+		if _, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
 			RequesterUserID: "founder-" + n,
 			RequesterEmail:  "founder" + n + "@example.com",
 			ProposedName:    "Org " + n,
@@ -396,7 +399,7 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 		}
 	}
 
-	return &Server{
+	server := &Server{
 		identity: &identitytest.Store{
 			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 				return identity.OrgPage{}, nil
@@ -408,4 +411,6 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
+	return server
 }

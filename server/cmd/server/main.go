@@ -45,7 +45,6 @@ type WorkflowDef struct {
 type Server struct {
 	store              Store
 	identity           identity.Store
-	mailer             Mailer
 	affiliation        *Affiliation
 	emailVerification  *EmailVerification
 	tmpl               *template.Template
@@ -354,7 +353,7 @@ func main() {
 		return
 	}
 
-	store, configDir, _, err := openMongoStore(ctx)
+	db, _, err := openMongo(ctx)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -377,9 +376,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
 	server := &Server{
-		store:              store,
-		identity:           identity.New(identity.ConfigFromEnv(), http.DefaultClient),
+		store:              NewMongoStore(db),
+		identity:           people,
+		affiliation:        NewAffiliation(people, newAffiliationMongoStore(db), newMailerFromEnv(), time.Now, platformAdminEmails()),
 		tmpl:               tmpl,
 		tmplByLocale:       tmplByLocale,
 		catalogs:           catalogs,
@@ -389,12 +390,11 @@ func main() {
 		appDevServer:       strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
 		enforceAuth:        true,
 		buildVersion:       applicationVersion(),
-		mailer:             newMailerFromEnv(),
 		turnstileSiteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
 		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 		turnstileClient:    http.DefaultClient,
 	}
-	if err := bootstrapTaxonomy(ctx, server.store, configDir); err != nil {
+	if err := bootstrapTaxonomy(ctx, server.store, workflowConfigDir()); err != nil {
 		log.Fatal(err)
 	}
 	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
@@ -420,6 +420,13 @@ func envOr(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func platformAdminEmails() []string {
+	if email, _, ok := identity.PlatformAdmin(); ok {
+		return []string{email}
+	}
+	return nil
 }
 
 func listenAddrFromEnv() string {
@@ -1480,7 +1487,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	result, err := s.affiliationService().AcceptInvitation(r.Context(), InvitationAccept{
+	result, err := s.affiliation.AcceptInvitation(r.Context(), InvitationAccept{
 		TeamID:       teamID,
 		MembershipID: membershipID,
 		UserID:       userID,
@@ -2060,7 +2067,7 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 		}
 		return paConfirmationOrgAdminAccessUpdated, nil
 	}
-	if _, err := s.affiliationService().InviteUser(ctx, InviteUserCommand{
+	if _, err := s.affiliation.InviteUser(ctx, InviteUserCommand{
 		OrgSlug:       org.Slug,
 		Email:         email,
 		RedirectURL:   redirectURL,
@@ -2178,10 +2185,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 }
 
 func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []PlatformAdminOrgCreationRequestRow {
-	if s == nil || s.store == nil {
-		return nil
-	}
-	pending, err := s.affiliationService().ListPendingOrganizationCreationRequests(ctx)
+	pending, err := s.affiliation.ListPendingOrganizationCreationRequests(ctx)
 	if err != nil {
 		log.Printf("failed to list pending organization creation requests: %v", err)
 		return nil
@@ -2312,7 +2316,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		_, _, err = s.affiliationService().ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
+		_, _, err = s.affiliation.ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
 		if err != nil {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 			return
@@ -2331,7 +2335,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
-		_, err = s.affiliationService().RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
+		_, err = s.affiliation.RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
 		if err != nil {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 			return
@@ -2482,7 +2486,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
-		if err := s.affiliationService().DeleteOrganization(r.Context(), currentSlug); err != nil {
+		if err := s.affiliation.DeleteOrganization(r.Context(), currentSlug); err != nil {
 			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: page}, err, "failed to delete organization %s", currentSlug)
 			return
 		}
@@ -2727,10 +2731,7 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 }
 
 func orgAdminPendingJoinRequestRows(ctx context.Context, s *Server, orgSlug string, roles []Role) ([]OrgAdminJoinRequestRow, error) {
-	if s == nil || s.store == nil {
-		return nil, nil
-	}
-	pending, err := s.affiliationService().ListPendingJoinRequests(ctx, orgSlug)
+	pending, err := s.affiliation.ListPendingJoinRequests(ctx, orgSlug)
 	if err != nil {
 		return nil, err
 	}
@@ -3277,7 +3278,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 				return
 			}
-			if s.affiliationService().IsAffiliated(existingUser) {
+			if s.affiliation.IsAffiliated(existingUser) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
@@ -3290,7 +3291,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite creation in %s", admin.OrgSlug)
 			return
 		}
-		if _, err := s.affiliationService().InviteUser(r.Context(), InviteUserCommand{
+		if _, err := s.affiliation.InviteUser(r.Context(), InviteUserCommand{
 			OrgSlug:       admin.OrgSlug,
 			Email:         email,
 			RedirectURL:   inviteRedirectURL(r),
@@ -3478,7 +3479,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for membership delete in %s", admin.OrgSlug)
 			return
 		}
-		if err := s.affiliationService().RemoveOrganizationMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
+		if err := s.affiliation.RemoveOrganizationMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
@@ -3494,7 +3495,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			logAndHTTPError(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite delete in %s", admin.OrgSlug)
 			return
 		}
-		if err := s.affiliationService().CancelPendingInvite(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
+		if err := s.affiliation.CancelPendingInvite(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
 			if errors.Is(err, ErrAffiliationNotFound) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteNotFound})
 				return
@@ -3510,7 +3511,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
-		if _, err := s.affiliationService().ApproveJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin)); err != nil {
+		if _, err := s.affiliation.ApproveJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin)); err != nil {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
@@ -3523,7 +3524,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
-		if _, err := s.affiliationService().RejectJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason); err != nil {
+		if _, err := s.affiliation.RejectJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason); err != nil {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
@@ -3792,28 +3793,6 @@ func (s *Server) nowUTC() time.Time {
 		return time.Now().UTC()
 	}
 	return s.now().UTC()
-}
-
-func (s *Server) affiliationService() *Affiliation {
-	if s.affiliation != nil {
-		return s.affiliation
-	}
-	mailer := s.mailer
-	if mailer == nil {
-		mailer = noopMailer{}
-	}
-	affStore, ok := s.store.(affiliationStore)
-	if !ok {
-		// API tests often omit a full Store; use an empty memory port so
-		// invite/compatibility checks and chrome helpers do not panic.
-		affStore = NewMemoryStore()
-	}
-	var notifyEmails []string
-	if email, _, ok := identity.PlatformAdmin(); ok {
-		notifyEmails = []string{email}
-	}
-	s.affiliation = NewAffiliation(s.identity, affStore, mailer, s.now, notifyEmails)
-	return s.affiliation
 }
 
 func (s *Server) emailVerificationService() *EmailVerification {

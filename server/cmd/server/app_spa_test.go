@@ -36,26 +36,26 @@ func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
 	open := &Server{enforceAuth: false}
 
 	rec := httptest.NewRecorder()
-	open.newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/app", nil))
+	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/app", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("post status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	open.newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
+	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "app-shell") {
 		t.Fatalf("static get = %d %q", rec.Code, rec.Body.String())
 	}
 
 	rec = httptest.NewRecorder()
-	open.newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/app", nil))
+	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/app", nil))
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("static head = %d body=%q", rec.Code, rec.Body.String())
 	}
 
 	gated := &Server{enforceAuth: true}
 	rec = httptest.NewRecorder()
-	gated.newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
+	testMux(gated).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("unauth redirect = %d", rec.Code)
 	}
@@ -73,7 +73,7 @@ func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
 	rec = httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/app/dev", nil)
 	req.Header.Set("Origin", "http://localhost:5173")
-	dev.newMux().ServeHTTP(rec, req)
+	testMux(dev).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Body.String() != "from-dev" || rec.Header().Get("X-Dev") != "1" {
 		t.Fatalf("dev proxy = %d %q hdr=%v", rec.Code, rec.Body.String(), rec.Header())
 	}

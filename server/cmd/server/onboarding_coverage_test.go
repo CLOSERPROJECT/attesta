@@ -26,6 +26,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		CreatedAt:      now,
 	}
 	store := NewMemoryStore()
+	requests := newAffiliationMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
@@ -34,8 +35,9 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
+	server.affiliation = testAffiliation(server, requests)
 
-	if _, err := store.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
+	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), OrganizationCreationRequest{
 		RequesterUserID: "user-org-pending",
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Co",
@@ -50,7 +52,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(getRec, getReq)
+	testMux(server).ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%q", getRec.Code, getRec.Body.String())
 	}
@@ -69,7 +71,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/request-organization", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(childRec, childReq)
+	testMux(server).ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther || childRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("child redirect status=%d loc=%q", childRec.Code, childRec.Header().Get("Location"))
 	}
@@ -78,11 +80,11 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	withdrawReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	withdrawReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	withdrawRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(withdrawRec, withdrawReq)
+	testMux(server).ServeHTTP(withdrawRec, withdrawReq)
 	if withdrawRec.Code != http.StatusSeeOther {
 		t.Fatalf("withdraw status=%d body=%q", withdrawRec.Code, withdrawRec.Body.String())
 	}
-	pending, err := server.affiliationService().PendingOrganizationCreationRequestForUser(context.Background(), "user-org-pending")
+	pending, err := server.affiliation.PendingOrganizationCreationRequestForUser(context.Background(), "user-org-pending")
 	if err != nil || pending != nil {
 		t.Fatalf("expected withdrawn, pending=%+v err=%v", pending, err)
 	}
@@ -111,7 +113,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/nope", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -121,7 +123,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -132,7 +134,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -143,7 +145,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/my/onboarding" {
 			t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -151,6 +153,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
 		store := NewMemoryStore()
+		requests := newAffiliationMemoryStore()
 		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
@@ -163,7 +166,8 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		if _, err := store.InsertJoinRequest(context.Background(), JoinRequest{
+		srv.affiliation = testAffiliation(srv, requests)
+		if _, err := requests.InsertJoinRequest(context.Background(), JoinRequest{
 			RequesterUserID: "user-edges",
 			RequesterEmail:  "edges@example.com",
 			OrgSlug:         "ghost-org",
@@ -177,7 +181,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		srv.newMux().ServeHTTP(rec, req)
+		testMux(srv).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -238,7 +242,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -257,7 +261,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -270,7 +274,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodDelete, "/my/onboarding/join", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -309,7 +313,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=99", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -359,7 +363,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	req.Header.Set("HX-Target", "join-org-dialog-body")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -393,7 +397,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -406,7 +410,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPatch, "/my/onboarding/request-organization", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -448,8 +452,8 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		CreatedAt:      now,
 	}
 	hook := &affiliationStoreHook{
-		MemoryStore:        NewMemoryStore(),
-		findPendingJoinErr: errors.New("store down"),
+		affiliationMemoryStore: newAffiliationMemoryStore(),
+		findPendingJoinErr:     errors.New("store down"),
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
@@ -464,7 +468,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -500,7 +504,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -519,7 +523,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -538,14 +542,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
 
 	t.Run("withdraw join load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("join load failed")}
+		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingJoinErr: errors.New("join load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -559,7 +563,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -568,7 +572,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	t.Run("withdraw join fails renders form error", func(t *testing.T) {
 		reqID := primitive.NewObjectID()
 		hook := &affiliationStoreHook{
-			MemoryStore:             NewMemoryStore(),
+			affiliationMemoryStore:  newAffiliationMemoryStore(),
 			findPendingJoinOverride: &JoinRequest{ID: reqID, RequesterUserID: "user-form-err", Status: AffiliationStatusPending},
 			deleteJoinErr:           errors.New("cannot delete"),
 		}
@@ -585,7 +589,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -595,7 +599,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw org load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgErr: errors.New("org load failed")}
+		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingOrgErr: errors.New("org load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -609,7 +613,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -618,7 +622,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	t.Run("withdraw org fails renders form error", func(t *testing.T) {
 		reqID := primitive.NewObjectID()
 		hook := &affiliationStoreHook{
-			MemoryStore:            NewMemoryStore(),
+			affiliationMemoryStore: newAffiliationMemoryStore(),
 			findPendingOrgOverride: &OrganizationCreationRequest{ID: reqID, RequesterUserID: "user-form-err", Status: AffiliationStatusPending, ProposedName: "X", ProposedSlug: "x"},
 			deleteOrgErr:           errors.New("cannot delete org"),
 		}
@@ -635,7 +639,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -645,7 +649,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("hub render join pending load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingJoinErr: errors.New("hub join failed")}
+		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingJoinErr: errors.New("hub join failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -658,14 +662,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
 
 	t.Run("hub render org pending load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{MemoryStore: NewMemoryStore(), findPendingOrgErr: errors.New("hub org failed")}
+		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingOrgErr: errors.New("hub org failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -678,7 +682,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -712,7 +716,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -736,7 +740,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		req.Header.Set("HX-Target", "join-org-dialog-body")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -763,7 +767,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=99", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -780,7 +784,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		rec := httptest.NewRecorder()
-		server.newMux().ServeHTTP(rec, req)
+		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -858,7 +862,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, onboardingPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("pending invite load status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -872,7 +876,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	acceptReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(acceptRec, acceptReq)
+	testMux(server).ServeHTTP(acceptRec, acceptReq)
 	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("accept error status=%d body=%q", acceptRec.Code, acceptRec.Body.String())
 	}
@@ -881,7 +885,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rejectRec, rejectReq)
+	testMux(server).ServeHTTP(rejectRec, rejectReq)
 	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("reject error status=%d body=%q", rejectRec.Code, rejectRec.Body.String())
 	}

@@ -155,7 +155,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, base+"?tab=past-instances&page=2", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -195,7 +195,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, base, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec = httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	body = rec.Body.String()
 	if strings.Contains(body, `id="stream-past-instances"`) {
 		t.Fatalf("default tab must not render Past instances, got:\n%s", body)
@@ -406,7 +406,7 @@ func TestAdminOrgStreamPastInstancesShowsWorkEndedEarly(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=past-instances", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.newMux().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	body := rec.Body.String()
 	for _, want := range []string{
 		`data-stream-status="ended">rejected<`,

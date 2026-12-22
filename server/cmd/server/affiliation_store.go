@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -16,6 +17,27 @@ const (
 	collectionJoinRequests                 = "join_requests"
 	collectionOrganizationCreationRequests = "organization_creation_requests"
 )
+
+type affiliationMemoryStore struct {
+	mu                           sync.RWMutex
+	joinRequests                 map[primitive.ObjectID]JoinRequest
+	organizationCreationRequests map[primitive.ObjectID]OrganizationCreationRequest
+}
+
+func newAffiliationMemoryStore() *affiliationMemoryStore {
+	return &affiliationMemoryStore{
+		joinRequests:                 map[primitive.ObjectID]JoinRequest{},
+		organizationCreationRequests: map[primitive.ObjectID]OrganizationCreationRequest{},
+	}
+}
+
+type affiliationMongoStore struct {
+	db mongoDatabasePort
+}
+
+func newAffiliationMongoStore(db *mongo.Database) *affiliationMongoStore {
+	return &affiliationMongoStore{db: mongoDriverDatabase{db: db}}
+}
 
 func cloneJoinRequest(req JoinRequest) JoinRequest {
 	cloned := req
@@ -64,25 +86,15 @@ func prepareOrganizationCreationRequestForInsert(req OrganizationCreationRequest
 	return req
 }
 
-func (s *MemoryStore) ensureAffiliationMaps() {
-	if s.joinRequests == nil {
-		s.joinRequests = map[primitive.ObjectID]JoinRequest{}
-	}
-	if s.organizationCreationRequests == nil {
-		s.organizationCreationRequests = map[primitive.ObjectID]OrganizationCreationRequest{}
-	}
-}
-
-func (s *MemoryStore) InsertJoinRequest(_ context.Context, req JoinRequest) (JoinRequest, error) {
+func (s *affiliationMemoryStore) InsertJoinRequest(_ context.Context, req JoinRequest) (JoinRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	req = prepareJoinRequestForInsert(req, time.Now().UTC())
 	s.joinRequests[req.ID] = cloneJoinRequest(req)
 	return cloneJoinRequest(req), nil
 }
 
-func (s *MemoryStore) LoadJoinRequestByID(_ context.Context, id primitive.ObjectID) (*JoinRequest, error) {
+func (s *affiliationMemoryStore) LoadJoinRequestByID(_ context.Context, id primitive.ObjectID) (*JoinRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	req, ok := s.joinRequests[id]
@@ -93,10 +105,9 @@ func (s *MemoryStore) LoadJoinRequestByID(_ context.Context, id primitive.Object
 	return &cloned, nil
 }
 
-func (s *MemoryStore) UpdateJoinRequest(_ context.Context, req JoinRequest) (JoinRequest, error) {
+func (s *affiliationMemoryStore) UpdateJoinRequest(_ context.Context, req JoinRequest) (JoinRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	if req.ID.IsZero() {
 		return JoinRequest{}, mongo.ErrNoDocuments
 	}
@@ -110,10 +121,9 @@ func (s *MemoryStore) UpdateJoinRequest(_ context.Context, req JoinRequest) (Joi
 	return cloneJoinRequest(req), nil
 }
 
-func (s *MemoryStore) DeleteJoinRequest(_ context.Context, id primitive.ObjectID) error {
+func (s *affiliationMemoryStore) DeleteJoinRequest(_ context.Context, id primitive.ObjectID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	if id.IsZero() {
 		return mongo.ErrNoDocuments
 	}
@@ -124,7 +134,7 @@ func (s *MemoryStore) DeleteJoinRequest(_ context.Context, id primitive.ObjectID
 	return nil
 }
 
-func (s *MemoryStore) ListPendingJoinRequestsByOrg(_ context.Context, orgSlug string) ([]JoinRequest, error) {
+func (s *affiliationMemoryStore) ListPendingJoinRequestsByOrg(_ context.Context, orgSlug string) ([]JoinRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	slug := strings.TrimSpace(orgSlug)
@@ -147,7 +157,7 @@ func (s *MemoryStore) ListPendingJoinRequestsByOrg(_ context.Context, orgSlug st
 	return items, nil
 }
 
-func (s *MemoryStore) FindPendingJoinRequestByUser(_ context.Context, userID string) (*JoinRequest, error) {
+func (s *affiliationMemoryStore) FindPendingJoinRequestByUser(_ context.Context, userID string) (*JoinRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	uid := strings.TrimSpace(userID)
@@ -168,16 +178,15 @@ func (s *MemoryStore) FindPendingJoinRequestByUser(_ context.Context, userID str
 	return found, nil
 }
 
-func (s *MemoryStore) InsertOrganizationCreationRequest(_ context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
+func (s *affiliationMemoryStore) InsertOrganizationCreationRequest(_ context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	req = prepareOrganizationCreationRequestForInsert(req, time.Now().UTC())
 	s.organizationCreationRequests[req.ID] = cloneOrganizationCreationRequest(req)
 	return cloneOrganizationCreationRequest(req), nil
 }
 
-func (s *MemoryStore) LoadOrganizationCreationRequestByID(_ context.Context, id primitive.ObjectID) (*OrganizationCreationRequest, error) {
+func (s *affiliationMemoryStore) LoadOrganizationCreationRequestByID(_ context.Context, id primitive.ObjectID) (*OrganizationCreationRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	req, ok := s.organizationCreationRequests[id]
@@ -188,10 +197,9 @@ func (s *MemoryStore) LoadOrganizationCreationRequestByID(_ context.Context, id 
 	return &cloned, nil
 }
 
-func (s *MemoryStore) UpdateOrganizationCreationRequest(_ context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
+func (s *affiliationMemoryStore) UpdateOrganizationCreationRequest(_ context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	if req.ID.IsZero() {
 		return OrganizationCreationRequest{}, mongo.ErrNoDocuments
 	}
@@ -205,10 +213,9 @@ func (s *MemoryStore) UpdateOrganizationCreationRequest(_ context.Context, req O
 	return cloneOrganizationCreationRequest(req), nil
 }
 
-func (s *MemoryStore) DeleteOrganizationCreationRequest(_ context.Context, id primitive.ObjectID) error {
+func (s *affiliationMemoryStore) DeleteOrganizationCreationRequest(_ context.Context, id primitive.ObjectID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureAffiliationMaps()
 	if id.IsZero() {
 		return mongo.ErrNoDocuments
 	}
@@ -219,7 +226,7 @@ func (s *MemoryStore) DeleteOrganizationCreationRequest(_ context.Context, id pr
 	return nil
 }
 
-func (s *MemoryStore) ListPendingOrganizationCreationRequests(_ context.Context) ([]OrganizationCreationRequest, error) {
+func (s *affiliationMemoryStore) ListPendingOrganizationCreationRequests(_ context.Context) ([]OrganizationCreationRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	items := make([]OrganizationCreationRequest, 0)
@@ -238,7 +245,7 @@ func (s *MemoryStore) ListPendingOrganizationCreationRequests(_ context.Context)
 	return items, nil
 }
 
-func (s *MemoryStore) FindPendingOrganizationCreationRequestByUser(_ context.Context, userID string) (*OrganizationCreationRequest, error) {
+func (s *affiliationMemoryStore) FindPendingOrganizationCreationRequestByUser(_ context.Context, userID string) (*OrganizationCreationRequest, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	uid := strings.TrimSpace(userID)
@@ -259,30 +266,30 @@ func (s *MemoryStore) FindPendingOrganizationCreationRequestByUser(_ context.Con
 	return found, nil
 }
 
-func (s *MongoStore) InsertJoinRequest(ctx context.Context, req JoinRequest) (JoinRequest, error) {
+func (s *affiliationMongoStore) InsertJoinRequest(ctx context.Context, req JoinRequest) (JoinRequest, error) {
 	req = prepareJoinRequestForInsert(req, time.Now().UTC())
-	if _, err := s.database().Collection(collectionJoinRequests).InsertOne(ctx, req); err != nil {
+	if _, err := s.db.Collection(collectionJoinRequests).InsertOne(ctx, req); err != nil {
 		return JoinRequest{}, err
 	}
 	return req, nil
 }
 
-func (s *MongoStore) LoadJoinRequestByID(ctx context.Context, id primitive.ObjectID) (*JoinRequest, error) {
+func (s *affiliationMongoStore) LoadJoinRequestByID(ctx context.Context, id primitive.ObjectID) (*JoinRequest, error) {
 	var req JoinRequest
-	if err := s.database().Collection(collectionJoinRequests).FindOne(ctx, bson.M{"_id": id}).Decode(&req); err != nil {
+	if err := s.db.Collection(collectionJoinRequests).FindOne(ctx, bson.M{"_id": id}).Decode(&req); err != nil {
 		return nil, err
 	}
 	return &req, nil
 }
 
-func (s *MongoStore) UpdateJoinRequest(ctx context.Context, req JoinRequest) (JoinRequest, error) {
+func (s *affiliationMongoStore) UpdateJoinRequest(ctx context.Context, req JoinRequest) (JoinRequest, error) {
 	if req.ID.IsZero() {
 		return JoinRequest{}, mongo.ErrNoDocuments
 	}
 	if req.UpdatedAt.IsZero() {
 		req.UpdatedAt = time.Now().UTC()
 	}
-	result, err := s.database().Collection(collectionJoinRequests).UpdateOne(
+	result, err := s.db.Collection(collectionJoinRequests).UpdateOne(
 		ctx,
 		bson.M{"_id": req.ID},
 		bson.M{"$set": bson.M{
@@ -307,11 +314,11 @@ func (s *MongoStore) UpdateJoinRequest(ctx context.Context, req JoinRequest) (Jo
 	return req, nil
 }
 
-func (s *MongoStore) DeleteJoinRequest(ctx context.Context, id primitive.ObjectID) error {
+func (s *affiliationMongoStore) DeleteJoinRequest(ctx context.Context, id primitive.ObjectID) error {
 	if id.IsZero() {
 		return mongo.ErrNoDocuments
 	}
-	result, err := s.database().Collection(collectionJoinRequests).DeleteOne(ctx, bson.M{"_id": id})
+	result, err := s.db.Collection(collectionJoinRequests).DeleteOne(ctx, bson.M{"_id": id})
 	if err != nil {
 		return err
 	}
@@ -321,13 +328,13 @@ func (s *MongoStore) DeleteJoinRequest(ctx context.Context, id primitive.ObjectI
 	return nil
 }
 
-func (s *MongoStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug string) ([]JoinRequest, error) {
+func (s *affiliationMongoStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug string) ([]JoinRequest, error) {
 	filter := bson.M{"status": AffiliationStatusPending}
 	if slug := strings.TrimSpace(orgSlug); slug != "" {
 		filter["orgSlug"] = slug
 	}
 	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}})
-	cursor, err := s.database().Collection(collectionJoinRequests).Find(ctx, filter, opts)
+	cursor, err := s.db.Collection(collectionJoinRequests).Find(ctx, filter, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -344,13 +351,13 @@ func (s *MongoStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug s
 	return items, cursor.Err()
 }
 
-func (s *MongoStore) FindPendingJoinRequestByUser(ctx context.Context, userID string) (*JoinRequest, error) {
+func (s *affiliationMongoStore) FindPendingJoinRequestByUser(ctx context.Context, userID string) (*JoinRequest, error) {
 	uid := strings.TrimSpace(userID)
 	if uid == "" {
 		return nil, nil
 	}
 	var req JoinRequest
-	err := s.database().Collection(collectionJoinRequests).FindOne(
+	err := s.db.Collection(collectionJoinRequests).FindOne(
 		ctx,
 		bson.M{"requesterUserId": uid, "status": AffiliationStatusPending},
 		options.FindOne().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}),
@@ -365,30 +372,30 @@ func (s *MongoStore) FindPendingJoinRequestByUser(ctx context.Context, userID st
 	}
 }
 
-func (s *MongoStore) InsertOrganizationCreationRequest(ctx context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
+func (s *affiliationMongoStore) InsertOrganizationCreationRequest(ctx context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
 	req = prepareOrganizationCreationRequestForInsert(req, time.Now().UTC())
-	if _, err := s.database().Collection(collectionOrganizationCreationRequests).InsertOne(ctx, req); err != nil {
+	if _, err := s.db.Collection(collectionOrganizationCreationRequests).InsertOne(ctx, req); err != nil {
 		return OrganizationCreationRequest{}, err
 	}
 	return req, nil
 }
 
-func (s *MongoStore) LoadOrganizationCreationRequestByID(ctx context.Context, id primitive.ObjectID) (*OrganizationCreationRequest, error) {
+func (s *affiliationMongoStore) LoadOrganizationCreationRequestByID(ctx context.Context, id primitive.ObjectID) (*OrganizationCreationRequest, error) {
 	var req OrganizationCreationRequest
-	if err := s.database().Collection(collectionOrganizationCreationRequests).FindOne(ctx, bson.M{"_id": id}).Decode(&req); err != nil {
+	if err := s.db.Collection(collectionOrganizationCreationRequests).FindOne(ctx, bson.M{"_id": id}).Decode(&req); err != nil {
 		return nil, err
 	}
 	return &req, nil
 }
 
-func (s *MongoStore) UpdateOrganizationCreationRequest(ctx context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
+func (s *affiliationMongoStore) UpdateOrganizationCreationRequest(ctx context.Context, req OrganizationCreationRequest) (OrganizationCreationRequest, error) {
 	if req.ID.IsZero() {
 		return OrganizationCreationRequest{}, mongo.ErrNoDocuments
 	}
 	if req.UpdatedAt.IsZero() {
 		req.UpdatedAt = time.Now().UTC()
 	}
-	result, err := s.database().Collection(collectionOrganizationCreationRequests).UpdateOne(
+	result, err := s.db.Collection(collectionOrganizationCreationRequests).UpdateOne(
 		ctx,
 		bson.M{"_id": req.ID},
 		bson.M{"$set": bson.M{
@@ -413,11 +420,11 @@ func (s *MongoStore) UpdateOrganizationCreationRequest(ctx context.Context, req 
 	return req, nil
 }
 
-func (s *MongoStore) DeleteOrganizationCreationRequest(ctx context.Context, id primitive.ObjectID) error {
+func (s *affiliationMongoStore) DeleteOrganizationCreationRequest(ctx context.Context, id primitive.ObjectID) error {
 	if id.IsZero() {
 		return mongo.ErrNoDocuments
 	}
-	result, err := s.database().Collection(collectionOrganizationCreationRequests).DeleteOne(ctx, bson.M{"_id": id})
+	result, err := s.db.Collection(collectionOrganizationCreationRequests).DeleteOne(ctx, bson.M{"_id": id})
 	if err != nil {
 		return err
 	}
@@ -427,9 +434,9 @@ func (s *MongoStore) DeleteOrganizationCreationRequest(ctx context.Context, id p
 	return nil
 }
 
-func (s *MongoStore) ListPendingOrganizationCreationRequests(ctx context.Context) ([]OrganizationCreationRequest, error) {
+func (s *affiliationMongoStore) ListPendingOrganizationCreationRequests(ctx context.Context) ([]OrganizationCreationRequest, error) {
 	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}})
-	cursor, err := s.database().Collection(collectionOrganizationCreationRequests).Find(
+	cursor, err := s.db.Collection(collectionOrganizationCreationRequests).Find(
 		ctx,
 		bson.M{"status": AffiliationStatusPending},
 		opts,
@@ -450,13 +457,13 @@ func (s *MongoStore) ListPendingOrganizationCreationRequests(ctx context.Context
 	return items, cursor.Err()
 }
 
-func (s *MongoStore) FindPendingOrganizationCreationRequestByUser(ctx context.Context, userID string) (*OrganizationCreationRequest, error) {
+func (s *affiliationMongoStore) FindPendingOrganizationCreationRequestByUser(ctx context.Context, userID string) (*OrganizationCreationRequest, error) {
 	uid := strings.TrimSpace(userID)
 	if uid == "" {
 		return nil, nil
 	}
 	var req OrganizationCreationRequest
-	err := s.database().Collection(collectionOrganizationCreationRequests).FindOne(
+	err := s.db.Collection(collectionOrganizationCreationRequests).FindOne(
 		ctx,
 		bson.M{"requesterUserId": uid, "status": AffiliationStatusPending},
 		options.FindOne().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "_id", Value: -1}}),
