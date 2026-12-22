@@ -477,3 +477,60 @@ test('a refused Commit brings its message into view on a phone', async ({ page }
 	await expect(page.getByRole('alert')).toContainText('forbidden');
 	await expect(page.getByTestId('org-commit-error')).toBeInViewport({ ratio: 1 });
 });
+
+test('an upload goes on when the scope tab changes', async ({ page }) => {
+	await stubOrgApis(page);
+	const value = {
+		type: 'object',
+		title: 'Foto',
+		properties: { fileId: { type: 'string' } },
+		anyOf: [true]
+	};
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: { type: 'object', properties: { kind: { type: 'string' }, photo: value } },
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				},
+				scope: {
+					field: 'kind',
+					options: [
+						{ key: 'a', label: 'A' },
+						{ key: 'b', label: 'B' }
+					]
+				}
+			}
+		})
+	);
+	let finish = () => {};
+	const held = new Promise<void>((resolve) => (finish = resolve));
+	await page.route('**/api/org/files**', async (route) => {
+		await held;
+		await route.fulfill({
+			status: 201,
+			json: { fileId: 'f1', name: 'a.jpg', type: 'image/jpeg', size: 3, sha256: 'ab' }
+		});
+	});
+	await page.goto(homePath);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	await expect(page.getByTestId('file-upload-row')).toContainText('a.jpg');
+	await page.locator('[data-scope-key=b]').click();
+	await expect(page).toHaveURL(/scope=b/);
+	await expect(page.getByTestId('file-upload-row').getByRole('progressbar')).toBeVisible();
+
+	await page.locator('form button[type=submit]').click();
+	await expect(page.getByTestId('task-submit-waits')).toBeVisible();
+	finish();
+	await expect(page.getByTestId('file-upload-file')).toContainText('a.jpg');
+	await expect(page.getByTestId('task-submit-waits')).toHaveCount(0);
+});
