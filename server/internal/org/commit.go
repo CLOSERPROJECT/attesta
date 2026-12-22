@@ -573,6 +573,10 @@ func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
 }
 
 func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, hasRole bool, roles []string) *Refusal {
+	if strings.TrimSpace(t.op.Org) != t.scope.Org {
+		// Neither the roles nor the state of the work are for another Organization to know.
+		return refuse(http.StatusForbidden, CodeForbidden, denialMessages[CodeForbidden])
+	}
 	code := explainDenial(hasRole, gates)
 	refusal := refuse(http.StatusForbidden, code, denialMessages[code])
 	switch code {

@@ -55,6 +55,16 @@ func TestCommitDenialDetails(t *testing.T) {
 	if got.Code != CodeRoleNotAllowed || got.Detail != "" || !reflect.DeepEqual(got.Roles, rolesAllowedForPath(cfg, TaskPathRef{JobID: "visit", TaskID: "ready"})) {
 		t.Errorf("inspector: %#v", got)
 	}
+
+	stranger := OperatorIdentity{UserID: "gina", Org: "globex", Roles: operatorOnly}
+	h := newRulesHarness(t, cfg, roleAuthorizer{}, stranger, rulesDomain())
+	_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, stranger, CommitRequest{
+		TaskPath: "visit/ready", JobInstanceID: "V1", StreamInstanceID: "V1", Value: map[string]any{},
+	})
+	var refusal *Refusal
+	if !asRefusal(err, &refusal) || refusal.Code != CodeForbidden || refusal.Detail != "" || refusal.Roles != nil {
+		t.Errorf("another Organization: %#v", refusal)
+	}
 }
 
 func TestRoleChoiceListsOnlyTheRolesThePersonHas(t *testing.T) {
