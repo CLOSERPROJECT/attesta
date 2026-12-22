@@ -2282,6 +2282,16 @@ document.addEventListener(
   true,
 );
 
+// HTMX replaces the open drawer by a closed one, which hides the link that had the
+// focus. The trigger is visible only where the panel is a drawer.
+document.addEventListener("htmx:afterSwap", (event) => {
+  const drawer = event.detail.requestConfig?.elt?.closest(".nav-drawer-panel[id]");
+  const trigger = drawer && document.querySelector(`.nav-drawer-trigger[popovertarget="${drawer.id}"]`);
+  if (trigger?.checkVisibility()) {
+    trigger.focus();
+  }
+});
+
 // The language links were rendered for the address before HTMX changed it.
 document.addEventListener("htmx:pushedIntoHistory", (event) => {
   for (const link of document.querySelectorAll("a[href^='/locale?']")) {
