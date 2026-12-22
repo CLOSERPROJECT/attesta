@@ -55,7 +55,7 @@ function form(options: Partial<FileUploadOptions> = {}, uploads = new FormUpload
 				...options
 			}),
 			held: () => value.length,
-			onUploaded: (file) => value.push(file)
+			onUploaded: (file, inOrder) => value.splice(0, Infinity, ...inOrder([...value, file]))
 		});
 	const field = open();
 	const close = () => {
@@ -86,6 +86,19 @@ describe('uploads of a form', () => {
 		expect(field.rows.map((row) => row.file.name)).toEqual(['a.jpg']);
 		expect(field.said).toBe('b.jpg uploaded');
 		expect(uploads.running).toBe(true);
+	});
+
+	test('a list keeps the order of choice, whatever arrives first', async () => {
+		const { field, sent, value } = form();
+		value.push(stored('before'));
+		field.choose(['a', 'b', 'c'].map((name) => picked(name)));
+		sent[0].fail(new FileUploadError('failed'));
+		for (const at of [2, 1]) sent[at].done(stored(sent[at].file.name));
+		await settled();
+		field.retry(field.rows[0]);
+		sent[3].done(stored('a'));
+		await settled();
+		expect(value.map(({ fileId }) => fileId)).toEqual(['before', 'a', 'b', 'c']);
 	});
 
 	test('three run at once in a form; the others wait and can be cancelled', async () => {

@@ -69,10 +69,10 @@
 		{
 			options: () => opts,
 			held: () => files.length,
-			onUploaded: (file) => {
-				const position = files.length;
-				void keepFocus(position, () => {
-					value = opts.many ? [...files, file] : file;
+			onUploaded: (file, inOrder) => {
+				const next = inOrder([...files, file]);
+				void keepFocus(next.indexOf(file), () => {
+					value = opts.many ? next : file;
 				});
 			}
 		}

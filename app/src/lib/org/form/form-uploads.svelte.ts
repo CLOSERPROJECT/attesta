@@ -29,7 +29,8 @@ export type FieldUploadsDeps = {
 	options: () => FileUploadOptions;
 	/** How many files the form value holds for this field. */
 	held: () => number;
-	onUploaded: (file: FileValue) => void;
+	/** Smaller files arrive first: `inOrder` puts a list back as it was chosen. */
+	onUploaded: (file: FileValue, inOrder: (files: readonly FileValue[]) => FileValue[]) => void;
 };
 
 /** A chosen file that is not part of the form value yet. */
@@ -68,6 +69,10 @@ export class FormUploads {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	readonly #sending = new Map<UploadRow, AbortController>();
 	#nextId = 1;
+	/** The row each stored file came from. */
+	// Read when a file arrives, never rendered.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	readonly #rowOf = new Map<string, number>();
 
 	/** A form opens. It takes over the uploads of the one before it, even if that is still there. */
 	join(deps: FormUploadsDeps): void {
@@ -146,6 +151,16 @@ export class FormUploads {
 
 	newRow(file: File): UploadRow {
 		return new UploadRow(this.#nextId++, file);
+	}
+
+	stored(row: UploadRow, file: FileValue): void {
+		this.#rowOf.set(file.fileId, row.id);
+	}
+
+	/** Files as they were chosen; those from before this form opened come first. */
+	inOrder(files: readonly FileValue[]): FileValue[] {
+		const rank = ({ fileId }: FileValue) => this.#rowOf.get(fileId) ?? 0;
+		return files.toSorted((a, b) => rank(a) - rank(b));
 	}
 
 	send(row: UploadRow, options: FileUploadOptions): void {
@@ -305,7 +320,8 @@ export class FieldUploads {
 
 	/** The file arrived. */
 	take(row: UploadRow, file: FileValue): void {
-		this.#deps.onUploaded(file);
+		this.#form.stored(row, file);
+		this.#deps.onUploaded(file, (files) => this.#form.inOrder(files));
 		this.rows = this.rows.filter((r) => r !== row);
 		this.said = m.file_uploaded({ name: row.file.name });
 	}
