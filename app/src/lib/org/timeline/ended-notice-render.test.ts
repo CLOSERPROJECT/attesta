@@ -29,5 +29,7 @@ describe('ended notice', () => {
 		expect(html).toContain('whitespace-pre-wrap');
 		expect(html).toContain('Olga B.');
 		expect(html).toContain(m.ended_notice_no_passport());
+		// The muted text colour is about 2:1 on this muted panel.
+		expect(html).not.toContain('text-muted-foreground');
 	});
 });

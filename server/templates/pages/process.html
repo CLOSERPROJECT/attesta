@@ -21,7 +21,7 @@
       <section class="ended-notice">
         <h2>{{ .Label }}</h2>
         <p class="ended-notice-reason">{{ .Reason }}</p>
-        <p class="muted u-text-xs">
+        <p class="u-text-xs">
           {{ t "ended_by" "name" .By }} ·
           {{ template "local_datetime" (dict "ISO" .At "Human" .AtHuman) }}
         </p>

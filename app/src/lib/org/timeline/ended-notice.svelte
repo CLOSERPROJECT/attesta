@@ -33,7 +33,7 @@
 		>
 			<h2 class="m-0 text-sm font-semibold">{outcome.label}</h2>
 			<p class="m-0 whitespace-pre-wrap">{outcome.reason}</p>
-			<p class="m-0 text-xs text-muted-foreground">
+			<p class="m-0 text-xs">
 				{m.ended_notice_by({ name: outcome.by, time: formatSubmissionTimestamp(outcome.at) })}
 			</p>
 			<p class="m-0">{m.ended_notice_no_passport()}</p>
