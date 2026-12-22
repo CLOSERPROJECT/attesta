@@ -94,6 +94,7 @@ export class OrgSession {
 	/** Set with `commitError` when there is a code to word it by. */
 	commitRefusal = $state.raw<CommitDomainError | null>(null);
 	#commitForm = '';
+	#page = '';
 	/** Last Commit HttpPort links (FormPlan strip can wait for ticket 14). */
 	lastHttpLinks = $state.raw<HttpLinkItem[]>([]);
 	drafts = $state.raw<Record<string, DraftEntry>>({});
@@ -377,6 +378,7 @@ export class OrgSession {
 		this.commitError = null;
 		this.commitRefusal = null;
 		this.#commitForm = draftKey(req.taskPath, req.draftBagInstanceKey ?? req.jobInstanceId);
+		const page = this.#page;
 		let settledRevision: number | null = null;
 		for (const observer of this.#commitObservers) observer.started();
 		try {
@@ -416,12 +418,12 @@ export class OrgSession {
 				...(committed.revision !== undefined ? { revision: committed.revision } : {})
 			};
 		} catch (err) {
-			this.commitError = err instanceof Error ? err.message : String(err);
-			this.commitRefusal = err instanceof CommitDomainError ? err : null;
-			if (
-				this.commitRefusal &&
-				isPageOutOfDate(this.commitRefusal.code, this.commitRefusal.details)
-			) {
+			const refusal = err instanceof CommitDomainError ? err : null;
+			if (page === this.#page) {
+				this.commitError = err instanceof Error ? err.message : String(err);
+				this.commitRefusal = refusal;
+			}
+			if (refusal && isPageOutOfDate(refusal.code, refusal.details)) {
 				for (const observer of this.#commitObservers) observer.outOfDate?.();
 			}
 			this.lastHttpLinks = [];
@@ -431,6 +433,14 @@ export class OrgSession {
 			this.committing = false;
 			for (const observer of this.#commitObservers) observer.settled(settledRevision);
 		}
+	};
+
+	/** A refusal belongs to the page it was made on: showing another one drops it. */
+	showPage = (page: string): void => {
+		if (page === this.#page) return;
+		this.#page = page;
+		this.commitError = null;
+		this.commitRefusal = null;
 	};
 
 	/** A refusal is about one form: it goes only when that form is no longer what was refused. */

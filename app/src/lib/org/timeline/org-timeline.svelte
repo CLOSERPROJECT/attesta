@@ -142,7 +142,8 @@
 			forgetRefusal: (addr, seed) => {
 				const d = orgSession.draftAddress(addr, seed);
 				orgSession.clearCommitRefusal(d.taskPath, d.draftBagInstanceKey);
-			}
+			},
+			showPage: orgSession.showPage
 		}
 	});
 

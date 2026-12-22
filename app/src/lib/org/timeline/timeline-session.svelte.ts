@@ -49,6 +49,8 @@ export type TimelineDrafts = {
 	discard(addr: TaskAddress, seed: EmbedSeed): void;
 	/** Drops what a refused Commit of this form said. */
 	forgetRefusal(addr: TaskAddress, seed: EmbedSeed): void;
+	/** Drops what a refused Commit made on another page said. */
+	showPage(page: string): void;
 };
 
 export type TimelineSessionOptions = {
@@ -236,6 +238,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			loading = true;
 			error = '';
 			const key = timelineRouteKey(route);
+			drafts.showPage(key);
 			formCache.beginStream(key, {
 				preview: route.kind === 'preview'
 			});

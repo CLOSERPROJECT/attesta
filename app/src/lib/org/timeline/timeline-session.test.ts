@@ -217,7 +217,8 @@ function sessionDrafts(orgSession: OrgSession): TimelineDrafts {
 		edited: (addr, seed) => orgSession.hasDirtyDraft(...bag(addr, seed)),
 		dropPrefill: (addr, seed) => orgSession.dropSeededDraft(...bag(addr, seed)),
 		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed)),
-		forgetRefusal: (addr, seed) => orgSession.clearCommitRefusal(...bag(addr, seed))
+		forgetRefusal: (addr, seed) => orgSession.clearCommitRefusal(...bag(addr, seed)),
+		showPage: orgSession.showPage
 	};
 }
 
@@ -259,6 +260,7 @@ function harness(
 		dropPrefill: () => {},
 		discard: () => {},
 		forgetRefusal: () => {},
+		showPage: () => {},
 		...extras.drafts
 	};
 	const session = createTimelineSession({
@@ -1426,6 +1428,28 @@ describe('TimelineSession', () => {
 					}
 				};
 			};
+
+			test('survives the reload it causes, not another page', async () => {
+				const h = await refused();
+				await h.session.reload();
+				await h.session.load();
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.session.setRoute({ ...route, instance: '261102-2' });
+				await h.session.load();
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.orgSession.commitError).toBeNull();
+			});
+
+			test('leaves when another timeline opens on another stream', async () => {
+				const h = await refused();
+				const next = harness(
+					{ kind: 'boot', stream: 'recycling' },
+					sequencedTimeline([instanceView('recycling', '', 1)]),
+					{ drafts: sessionDrafts(h.orgSession) }
+				);
+				await next.session.load();
+				expect(h.orgSession.commitRefusal).toBeNull();
+			});
 
 			test('leaves when that form takes the newest data, not another one', async () => {
 				const h = await refused();

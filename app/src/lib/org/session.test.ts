@@ -312,6 +312,33 @@ describe('OrgSession', () => {
 		}
 	);
 
+	test('a refusal that arrives after the person left the page is not shown', async () => {
+		const session = new OrgSession({
+			load: { load: async () => sample },
+			commit: {
+				commit: async () => {
+					session.showPage('recycling|261102-2|instance');
+					throw new CommitDomainError('refused', 409, 'closed', {});
+				}
+			},
+			hydrate: false
+		});
+		session.setScope(hydrateScope);
+		session.showPage('recycling|261102-1|instance');
+
+		await session.commit({
+			stream: 'recycling',
+			instance: '261102-1',
+			taskPath: 'intake/register',
+			jobInstanceId: 'NIR-1',
+			value: {},
+			mint: { kind: 'none' }
+		});
+
+		expect(session.commitError).toBeNull();
+		expect(session.commitRefusal).toBeNull();
+	});
+
 	test('unsubscribing a commit observer stops further calls', async () => {
 		const started = vi.fn();
 		const settled = vi.fn();
