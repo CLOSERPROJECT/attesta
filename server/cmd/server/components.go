@@ -112,7 +112,7 @@ type MyHomeStreamGroupView struct {
 type PublicStreamCardView struct {
 	Name                  string
 	Description           string
-	Href                  string // /streams/:key when set; empty keeps a non-link article
+	Href                  string // empty keeps a non-link article
 	PassportEnabled       bool
 	InstanceCount         int
 	ActiveCount           int  // active instances (dashboard Active: not done, not terminated)
@@ -124,34 +124,25 @@ type PublicStreamCardView struct {
 	OrganizationsOverflow int // count beyond the first four avatars; 0 when none
 }
 
-// PublicStreamRunView is one recent completed DPP run on the public stream page.
-type PublicStreamRunView struct {
-	CompletedAt    string
-	CompletedAtISO string
-	DigitalLink    string
-}
-
-// PublicStreamPageView is the view model for templates/pages/public_stream.html.
-type PublicStreamPageView struct {
-	PageBase
-	HomeHref      string
-	Header        PublicStreamCardView
-	Start         *StartStreamInstanceView
-	Organizations []PublicStreamCardOrgView
-	RecentRuns    []PublicStreamRunView
-	Blueprint     StreamInstanceDetailView
-}
-
-// CategorySidebarLeafView is one subcategory row in category_sidebar.
-// If Href is set, render an anchor; otherwise render an HTMX button using PartialURL/PushURL.
+// CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
+// the streams of the home in place; without JavaScript the link still works.
 type CategorySidebarLeafView struct {
+	// ID brings the keyboard focus back to the link after a swap.
+	ID         string
 	Slug       string
 	Name       Message
 	IconURL    string
 	Active     bool
-	Href       string // /my anchors, e.g. #cat-supply-chain--procurement
-	PartialURL string // public home HTMX get
-	PushURL    string // public home hx-push-url
+	Href       string
+	PartialURL string
+	PushURL    string
+	Count      *CategorySidebarCountView
+}
+
+// CategorySidebarCountView shows no number for zero, which only a screen reader hears.
+type CategorySidebarCountView struct {
+	Number int
+	Spoken Message
 }
 
 // CategorySidebarCategoryView is one accordion category in category_sidebar.
@@ -160,6 +151,7 @@ type CategorySidebarCategoryView struct {
 	Name          Message
 	IconURL       string
 	Expanded      bool
+	Count         *CategorySidebarCountView
 	SubCategories []CategorySidebarLeafView
 }
 
@@ -167,18 +159,8 @@ type CategorySidebarCategoryView struct {
 type CategorySidebarView struct {
 	TitleKey      string
 	CloseTargetID string // popover id for mobile drawer close; empty = no close control
+	All           *CategorySidebarLeafView
 	Categories    []CategorySidebarCategoryView
-}
-
-// PublicHomeStreamResultsView is the HTMX swap target for landing stream cards.
-type PublicHomeStreamResultsView struct {
-	Streams                []ManagedPublicStreamCardView
-	CreateStreamHref       string
-	CategoryName           string
-	CategoryIconURL        string
-	SubCategoryName        string
-	SubCategoryIconURL     string
-	SubCategoryDescription string
 }
 
 // WorkflowProcessCounts holds process status totals shown on a stream card.

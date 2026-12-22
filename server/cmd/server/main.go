@@ -30,10 +30,10 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -300,7 +300,9 @@ type RoleMeta struct {
 }
 
 type PageBase struct {
-	Body                    string
+	Body string
+	// Title goes before "Attesta" in the browser tab.
+	Title                   string
 	BuildVersion            string
 	ViteDevServer           string
 	TurnstileSiteKey        string
@@ -2109,44 +2111,6 @@ func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, 
 		u.RawQuery = q.Encode()
 	}
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
-}
-
-func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-	base := s.pageBase(r, "public_home_body", "", "")
-	var user *AccountUser
-	signedIn := false
-	if u, _, err := s.currentUser(r); err == nil {
-		user = u
-		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
-		signedIn = true
-	}
-	categories, err := loadTaxonomyTree(r.Context(), s.store)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	cat, sub := resolvePublicHomeSelection(categories, r.URL.Query().Get("category"), r.URL.Query().Get("subCategory"))
-	streams, err := s.publicStreamCardsForPath(r.Context(), cat, sub, user)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	view := struct {
-		PageBase
-		Sidebar       CategorySidebarView
-		StreamResults PublicHomeStreamResultsView
-	}{
-		PageBase:      base,
-		Sidebar:       buildPublicHomeCategories(categories, cat, sub),
-		StreamResults: buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn)),
-	}
-	if err := s.render(w, r, "public_home.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
 }
 
 func organizationInitials(name string) string {

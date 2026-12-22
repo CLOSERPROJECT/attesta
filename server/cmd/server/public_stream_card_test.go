@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -494,9 +495,6 @@ func TestBuildPublicStreamCardViewFillsStepRoleOrgCounts(t *testing.T) {
 	if !card.PassportEnabled {
 		t.Fatal("PassportEnabled want true")
 	}
-	if card.Href != "/streams/counted" {
-		t.Fatalf("Href = %q, want /streams/counted", card.Href)
-	}
 }
 
 func TestPublicStreamCardRoleCountDistinctAcrossSubsteps(t *testing.T) {
@@ -551,5 +549,62 @@ func TestPublicStreamCardOrganizationsLimitsToFourWithOverflow(t *testing.T) {
 	}
 	if got[0].Initials != "AL" || got[3].Initials != "DE" {
 		t.Fatalf("initials = %#v", got)
+	}
+}
+
+func TestPublicStreamCardOrganizationsSkipsEmpty(t *testing.T) {
+	orgs, overflow := publicStreamCardOrganizations([]WorkflowOrganization{
+		{Slug: "", Name: ""},
+		{Slug: "alpha", Name: ""},
+		{Slug: "bravo", Name: "Bravo"},
+	}, map[string]string{"bravo": "/logo/bravo"})
+	if overflow != 0 {
+		t.Fatalf("overflow = %d", overflow)
+	}
+	if len(orgs) != 2 {
+		t.Fatalf("orgs = %#v", orgs)
+	}
+	if orgs[0].Name != "alpha" || orgs[1].LogoURL != "/logo/bravo" {
+		t.Fatalf("orgs = %#v", orgs)
+	}
+}
+
+func TestBuildPublicStreamCardViewCountsInstancesOfItsOwnStream(t *testing.T) {
+	store := NewMemoryStore()
+	for key, statuses := range map[string][]string{
+		"live":    {processStatusActive, processStatusTerminated, processStatusActive},
+		"settled": {processStatusDone, processStatusTerminated},
+	} {
+		for _, status := range statuses {
+			store.SeedProcess(Process{WorkflowKey: key, Status: status})
+		}
+	}
+	server := &Server{store: store}
+	cfg := RuntimeConfig{Workflow: WorkflowDef{Steps: []WorkflowStep{{StepID: "1", Substep: []WorkflowSub{{SubstepID: "1.1"}}}}}}
+	for key, want := range map[string]PublicStreamCardView{
+		"live":    {InstanceCount: 3, ActiveCount: 2},
+		"settled": {InstanceCount: 2, AllCompleted: true},
+		"unused":  {},
+	} {
+		got, err := server.buildPublicStreamCardView(t.Context(), key, cfg, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.InstanceCount != want.InstanceCount || got.ActiveCount != want.ActiveCount || got.AllCompleted != want.AllCompleted {
+			t.Errorf("%s = %+v, want %+v", key, got, want)
+		}
+	}
+}
+
+type unlistableProcessesStore struct{ Store }
+
+func (unlistableProcessesStore) ListRecentProcessesByWorkflow(context.Context, string, int64) ([]Process, error) {
+	return nil, errors.New("processes down")
+}
+
+func TestBuildPublicStreamCardViewReportsAStoreError(t *testing.T) {
+	server := &Server{store: unlistableProcessesStore{NewMemoryStore()}}
+	if _, err := server.buildPublicStreamCardView(t.Context(), "any", RuntimeConfig{}, nil); err == nil {
+		t.Fatal("a card without its counts must not look like an unused stream")
 	}
 }

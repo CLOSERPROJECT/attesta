@@ -319,8 +319,8 @@ func TestAdminStreamsListTellsWhatNeedsDoing(t *testing.T) {
 		}
 		b.says(page, "admin_stream_change_hidden_one", "organizations", "x")
 		b.says(page, "admin_stream_ready")
-		b.says(page, "admin_stream_stages_other", "count", 2)
-		b.says(page, "admin_stream_stages_one")
+		b.says(page, "stream_stages_other", "count", 2)
+		b.says(page, "stream_stages_one")
 		b.says(page, "admin_stream_missing_source", "stage", "X (x)", "source", "s (nobody)")
 		b.saysNot(page, "admin_streams_unplaced_heading")
 		for _, link := range []string{adminStreamPath("e--s"), adminStreamPath(b.record("Calm").ID)} {

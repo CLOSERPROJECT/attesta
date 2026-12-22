@@ -1,0 +1,105 @@
+/*
+ * Published stream card — a stream on the public home (full component).
+ *
+ * article.published-stream-card
+ *   .published-stream-card-text
+ *     p.published-stream-card-category?
+ *     h3.published-stream-card-title > a   (its ::after makes the whole card the link)
+ *     p.published-stream-card-description?
+ *   .published-stream-card-foot
+ *     .published-stream-facts              (also on the stream page)
+ *       span.stream-metric + span.stream-metric + span.stream-dpp-badge?
+ *     span.organization-mark               (one organization)
+ *     | .published-stream-card-logos > span > .organization-mark-logo, span.published-stream-card-more?
+ */
+
+.published-stream-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 2px 4px var(--shadow);
+  color: var(--secondary-foreground);
+}
+
+.published-stream-card:hover {
+  border-color: var(--primary);
+}
+
+.published-stream-card:has(a:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.published-stream-card-text,
+.published-stream-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.published-stream-card-foot {
+  gap: var(--space-4);
+}
+
+.published-stream-card-category {
+  margin: 0;
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+}
+
+.published-stream-card-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.published-stream-card-title a {
+  color: var(--foreground);
+  outline: none;
+  text-decoration: none;
+}
+
+.published-stream-card-title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.published-stream-card-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.published-stream-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.published-stream-card-logos {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.published-stream-card-logos > span {
+  display: flex;
+}
+
+.published-stream-card-more {
+  font-size: var(--text-sm);
+}

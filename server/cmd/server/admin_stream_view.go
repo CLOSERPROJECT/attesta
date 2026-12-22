@@ -197,7 +197,7 @@ func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
 	view := AdminStreamSummaryView{Name: r.Record.Names.In(p.locale)}
 	if len(stages) > 0 {
 		view.Organizations = p.organizationNames(stages)
-		view.Stages = catalogCount("admin_stream_stages", len(stages))
+		view.Stages = catalogCount("stream_stages", len(stages))
 	}
 	if len(r.Streams) == 1 {
 		view.Material = r.Streams[0].Material

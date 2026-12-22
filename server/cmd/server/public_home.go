@@ -1,14 +1,267 @@
 package main
 
 import (
-	"context"
+	"cmp"
 	"net/http"
-	"net/url"
+	"slices"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
-const publicHomeStreamCardLimit = 6
-const publicHomeStreamOrgAvatarLimit = 4
+// PublicHomeStreamsView is the part of the home that a choice in the sidebar replaces:
+// the categories with the published Streams of one of them, or of all.
+type PublicHomeStreamsView struct {
+	Sidebar CategorySidebarView
+	// SubCategory is nil while every Stream is listed.
+	SubCategory *PublicHomeSubCategoryView
+	Cards       []PublishedStreamCardView
+	// NothingPublished tells an empty sub-category from an empty platform.
+	NothingPublished bool
+	AllHref          string
+}
+
+type PublicHomeSubCategoryView struct {
+	Category    string
+	Name        string
+	Description string
+}
+
+// PublishedStreamCardView is the view model for templates/components/published_stream_card.html.
+type PublishedStreamCardView struct {
+	Href string
+	// SubCategory is empty where the page already says it.
+	SubCategory   string
+	Name          string
+	Description   string
+	Facts         PublishedStreamFactsView
+	Organizations []OrganizationMarkView
+	// MoreOrganizations is how many logos do not fit; OrganizationNames has every name.
+	MoreOrganizations int
+	OrganizationNames string
+}
+
+// PublishedStreamFactsView is what the card and the page of a Stream both say about it.
+type PublishedStreamFactsView struct {
+	Stages          Message
+	Organizations   Message
+	IssuesPassports bool
+}
+
+func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+	view := struct {
+		PageBase
+		Streams PublicHomeStreamsView
+	}{PageBase: s.publicPageBase(r, "public_home_body")}
+	var err error
+	if view.Streams, err = s.publicHomeStreams(r); err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public home")
+		return
+	}
+	if err := s.render(w, r, "public_home.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handlePublicStreamsPartial(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	view, err := s.publicHomeStreams(r)
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.render(w, r, "public_home_streams", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) publicPageBase(r *http.Request, body string) PageBase {
+	user, _, err := s.currentUser(r)
+	if err != nil {
+		return s.pageBase(r, body, "", "")
+	}
+	return s.pageBaseForUser(r, user, body, "", "")
+}
+
+func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {
+	s.ensureOrgStores()
+	published, err := s.streams.Published(r.Context())
+	if err != nil {
+		return PublicHomeStreamsView{}, err
+	}
+	taxonomy, err := loadTaxonomyTree(r.Context(), s.store)
+	if err != nil {
+		return PublicHomeStreamsView{}, err
+	}
+	// An address that names no sub-category, or one that is gone, lists every Stream.
+	selected := streams.SubCategory{
+		Category: strings.TrimSpace(r.URL.Query().Get("category")),
+		Slug:     strings.TrimSpace(r.URL.Query().Get("subCategory")),
+	}
+	if !taxonomyHasPath(taxonomy, selected.Category, selected.Slug) {
+		selected = streams.SubCategory{}
+	}
+	locale := localeFromRequest(r)
+	sortForReader(published, taxonomy, locale)
+	return buildPublicHomeStreams(published, taxonomy, s.organizationDirectory(r.Context()), locale, selected), nil
+}
+
+// sortForReader follows the sidebar, then the alphabet of locale. Streams whose
+// sub-category no longer exists come last.
+func sortForReader(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, locale string) {
+	position := map[streams.SubCategory]int{}
+	for _, category := range taxonomy {
+		for _, sub := range category.SubCategories {
+			position[streams.SubCategory{Category: category.Slug, Slug: sub.Slug}] = len(position)
+		}
+	}
+	at := func(p streams.PublicStream) int {
+		if i, ok := position[p.SubCategory]; ok {
+			return i
+		}
+		return len(position)
+	}
+	alphabet := collate.New(language.Make(locale))
+	slices.SortFunc(published, func(a, b streams.PublicStream) int {
+		return cmp.Or(
+			cmp.Compare(at(a), at(b)),
+			alphabet.CompareString(a.Names.In(locale), b.Names.In(locale)),
+			strings.Compare(a.Slug, b.Slug),
+		)
+	})
+}
+
+func buildPublicHomeStreams(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, organizations organizationDirectory, locale string, selected streams.SubCategory) PublicHomeStreamsView {
+	all := streams.SubCategory{}
+	view := PublicHomeStreamsView{
+		Sidebar:          publicHomeSidebar(published, taxonomy, selected),
+		NothingPublished: len(published) == 0,
+		AllHref:          publicHomeStreamsHref(all),
+	}
+	names := map[streams.SubCategory]string{}
+	for _, category := range taxonomy {
+		for _, sub := range category.SubCategories {
+			at := streams.SubCategory{Category: category.Slug, Slug: sub.Slug}
+			names[at] = sub.Name
+			if at == selected {
+				view.SubCategory = &PublicHomeSubCategoryView{Category: category.Name, Name: sub.Name, Description: sub.Description}
+			}
+		}
+	}
+	for _, p := range published {
+		if selected != all && p.SubCategory != selected {
+			continue
+		}
+		card := publishedStreamCard(p, organizations, locale)
+		if selected == all {
+			card.SubCategory = names[p.SubCategory]
+		}
+		view.Cards = append(view.Cards, card)
+	}
+	return view
+}
+
+func publicHomeSidebar(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, selected streams.SubCategory) CategorySidebarView {
+	count := map[streams.SubCategory]int{}
+	for _, p := range published {
+		count[p.SubCategory]++
+	}
+	leaf := func(at streams.SubCategory, name Message, iconURL string, n int) CategorySidebarLeafView {
+		home := publicHomePath(at.Category, at.Slug)
+		return CategorySidebarLeafView{
+			ID:         "streams-in-" + at.Category + "--" + at.Slug,
+			Slug:       at.Slug,
+			Name:       name,
+			IconURL:    iconURL,
+			Active:     at == selected,
+			Href:       publicHomeStreamsHref(at),
+			PartialURL: "/streams/public" + strings.TrimPrefix(home, "/"),
+			PushURL:    home,
+			Count:      streamCount(n),
+		}
+	}
+	all := leaf(streams.SubCategory{}, catalogMessage("public_streams_all"), "", len(published))
+	view := CategorySidebarView{
+		TitleKey:      "my_home_categories_title",
+		CloseTargetID: "public-home-categories",
+		All:           &all,
+	}
+	for _, category := range taxonomy {
+		node := CategorySidebarCategoryView{
+			Slug:     category.Slug,
+			Name:     literalMessage(category.Name),
+			IconURL:  category.IconURL,
+			Expanded: category.Slug == selected.Category,
+		}
+		total := 0
+		for _, sub := range category.SubCategories {
+			at := streams.SubCategory{Category: category.Slug, Slug: sub.Slug}
+			total += count[at]
+			node.SubCategories = append(node.SubCategories, leaf(at, literalMessage(sub.Name), sub.IconURL, count[at]))
+		}
+		node.Count = streamCount(total)
+		view.Categories = append(view.Categories, node)
+	}
+	return view
+}
+
+func streamCount(n int) *CategorySidebarCountView {
+	return &CategorySidebarCountView{Number: n, Spoken: catalogCount("public_streams_count", n)}
+}
+
+// cardLogos fits one line of the narrowest card.
+const cardLogos = 6
+
+func publishedStreamCard(p streams.PublicStream, organizations organizationDirectory, locale string) PublishedStreamCardView {
+	marks := organizationMarks(p, organizations)
+	var names []string
+	for _, mark := range marks {
+		names = append(names, mark.Name)
+	}
+	card := PublishedStreamCardView{
+		Href:              publicStreamPath(p.Slug),
+		Name:              p.Names.In(locale),
+		Description:       p.Descriptions.In(locale),
+		Facts:             publishedStreamFacts(p),
+		Organizations:     marks,
+		OrganizationNames: strings.Join(names, ", "),
+	}
+	if len(marks) > cardLogos {
+		shown := cardLogos - 1
+		card.Organizations, card.MoreOrganizations = marks[:shown], len(marks)-shown
+	}
+	return card
+}
+
+func organizationMarks(p streams.PublicStream, organizations organizationDirectory) []OrganizationMarkView {
+	var marks []OrganizationMarkView
+	for _, slug := range organizationsOf(p.Stages) {
+		marks = append(marks, organizations.mark(slug))
+	}
+	return marks
+}
+
+func publishedStreamFacts(p streams.PublicStream) PublishedStreamFactsView {
+	return PublishedStreamFactsView{
+		Stages:          catalogCount("stream_stages", len(p.Stages)),
+		Organizations:   catalogCount("stream_organizations", len(organizationsOf(p.Stages))),
+		IssuesPassports: len(productSources(p)) > 0,
+	}
+}
+
+func publicHomeStreamsHref(at streams.SubCategory) string {
+	return publicHomePath(at.Category, at.Slug) + "#streams"
+}
 
 func taxonomyHasPath(categories []TaxonomyCategoryNode, categorySlug, subCategorySlug string) bool {
 	cat := strings.TrimSpace(categorySlug)
@@ -28,234 +281,4 @@ func taxonomyHasPath(categories []TaxonomyCategoryNode, categorySlug, subCategor
 		return false
 	}
 	return false
-}
-
-func resolvePublicHomeSelection(categories []TaxonomyCategoryNode, categorySlug, subCategorySlug string) (string, string) {
-	if taxonomyHasPath(categories, categorySlug, subCategorySlug) {
-		return strings.TrimSpace(categorySlug), strings.TrimSpace(subCategorySlug)
-	}
-	if len(categories) == 0 || len(categories[0].SubCategories) == 0 {
-		return "", ""
-	}
-	return categories[0].Slug, categories[0].SubCategories[0].Slug
-}
-
-func buildPublicHomeStreamResultsView(categories []TaxonomyCategoryNode, cat, sub string, streams []ManagedPublicStreamCardView, createHref string) PublicHomeStreamResultsView {
-	view := PublicHomeStreamResultsView{
-		Streams:          streams,
-		CreateStreamHref: createHref,
-	}
-	for _, category := range categories {
-		if category.Slug != cat {
-			continue
-		}
-		view.CategoryName = category.Name
-		view.CategoryIconURL = category.IconURL
-		for _, leaf := range category.SubCategories {
-			if leaf.Slug != sub {
-				continue
-			}
-			view.SubCategoryName = leaf.Name
-			view.SubCategoryIconURL = leaf.IconURL
-			view.SubCategoryDescription = leaf.Description
-			break
-		}
-		break
-	}
-	return view
-}
-
-func buildPublicHomeCategories(categories []TaxonomyCategoryNode, selectedCat, selectedSub string) CategorySidebarView {
-	out := make([]CategorySidebarCategoryView, 0, len(categories))
-	for _, cat := range categories {
-		subs := make([]CategorySidebarLeafView, 0, len(cat.SubCategories))
-		for _, sub := range cat.SubCategories {
-			query := url.Values{
-				"category":    {cat.Slug},
-				"subCategory": {sub.Slug},
-			}
-			encoded := query.Encode()
-			subs = append(subs, CategorySidebarLeafView{
-				Slug:       sub.Slug,
-				Name:       literalMessage(sub.Name),
-				IconURL:    sub.IconURL,
-				Active:     cat.Slug == selectedCat && sub.Slug == selectedSub,
-				PartialURL: "/streams/public?" + encoded,
-				PushURL:    publicHomePath(cat.Slug, sub.Slug),
-			})
-		}
-		out = append(out, CategorySidebarCategoryView{
-			Slug:          cat.Slug,
-			Name:          literalMessage(cat.Name),
-			IconURL:       cat.IconURL,
-			Expanded:      cat.Slug == selectedCat,
-			SubCategories: subs,
-		})
-	}
-	return CategorySidebarView{
-		TitleKey:   "my_home_categories_title",
-		Categories: out,
-	}
-}
-
-func publicHomeCreateStreamHref(signedIn bool) string {
-	target := organizationPath("formata-builder?new=true")
-	if signedIn {
-		return target
-	}
-	return "/login?next=" + url.QueryEscape(target)
-}
-
-func (s *Server) publicStreamCardsForPath(ctx context.Context, categorySlug, subCategorySlug string, user *AccountUser) ([]ManagedPublicStreamCardView, error) {
-	cat := strings.TrimSpace(categorySlug)
-	sub := strings.TrimSpace(subCategorySlug)
-	if cat == "" || sub == "" {
-		return nil, nil
-	}
-	catalog, err := s.listableFormataStreams()
-	if err != nil {
-		return nil, err
-	}
-	keys := sortedWorkflowKeys(catalog)
-	logoURLs := organizationLogoURLMap(ctx, s.identity)
-	returnPath := publicHomePath(cat, sub)
-	cards := make([]ManagedPublicStreamCardView, 0, publicHomeStreamCardLimit)
-	for _, key := range keys {
-		cfg := catalog[key]
-		if !cfg.Workflow.IsCategorized() {
-			continue
-		}
-		if cfg.Workflow.CategorySlug != cat || cfg.Workflow.SubCategorySlug != sub {
-			continue
-		}
-		card, buildErr := s.buildPublicStreamCardView(ctx, key, cfg, logoURLs)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		managed := ManagedPublicStreamCardView{
-			Key:        key,
-			Card:       card,
-			ReturnPath: returnPath,
-		}
-		if streamIsStartable(user, cfg) {
-			managed.Startable = true
-			managed.StartAction = streamPath(key) + "/instance/start"
-		}
-		cards = append(cards, managed)
-		if len(cards) >= publicHomeStreamCardLimit {
-			break
-		}
-	}
-	return cards, nil
-}
-
-func (s *Server) handlePublicStreamsPartial(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	cat := strings.TrimSpace(r.URL.Query().Get("category"))
-	sub := strings.TrimSpace(r.URL.Query().Get("subCategory"))
-	categories, err := loadTaxonomyTree(r.Context(), s.store)
-	if err != nil {
-		http.Error(w, "failed to load categories", http.StatusInternalServerError)
-		return
-	}
-	if !taxonomyHasPath(categories, cat, sub) {
-		http.NotFound(w, r)
-		return
-	}
-	var user *AccountUser
-	signedIn := false
-	if u, _, err := s.currentUser(r); err == nil {
-		user = u
-		signedIn = true
-	}
-	streams, err := s.publicStreamCardsForPath(r.Context(), cat, sub, user)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	view := buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn))
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.render(w, r, "public_home_stream_results", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) buildPublicStreamCardView(ctx context.Context, key string, cfg RuntimeConfig, logoURLs map[string]string) (PublicStreamCardView, error) {
-	steps := sortedSteps(cfg.Workflow)
-	orgs, overflow := publicStreamCardOrganizations(cfg.Organizations, logoURLs)
-	orgCount := len(orgs) + overflow
-	instanceCount := 0
-	activeCount := 0
-	allCompleted := false
-	if !cfg.isOrgKind() && s.store != nil {
-		processes, listErr := s.store.ListRecentProcessesByWorkflow(ctx, key, 0)
-		if listErr != nil {
-			return PublicStreamCardView{}, listErr
-		}
-		instanceCount = len(processes)
-		if instanceCount > 0 {
-			for i := range processes {
-				processes[i].Progress = normalizeProgressKeys(processes[i].Progress)
-				if deriveProcessStatus(cfg.Workflow, &processes[i]) == processStatusActive {
-					activeCount++
-				}
-			}
-			allCompleted = activeCount == 0
-		}
-	}
-	return PublicStreamCardView{
-		Name:                  cfg.Workflow.Name,
-		Description:           normalizeOptionalText(cfg.Workflow.Description),
-		Href:                  publicStreamPath(key),
-		PassportEnabled:       cfg.DPP.Enabled,
-		InstanceCount:         instanceCount,
-		ActiveCount:           activeCount,
-		AllCompleted:          allCompleted,
-		StepCount:             len(steps),
-		RoleCount:             publicStreamCardRoleCount(cfg.Workflow),
-		OrganizationCount:     orgCount,
-		Organizations:         orgs,
-		OrganizationsOverflow: overflow,
-	}, nil
-}
-
-func publicStreamCardOrganizations(orgs []WorkflowOrganization, logoURLs map[string]string) ([]PublicStreamCardOrgView, int) {
-	out := make([]PublicStreamCardOrgView, 0, len(orgs))
-	for _, org := range orgs {
-		name := strings.TrimSpace(org.Name)
-		if name == "" {
-			name = strings.TrimSpace(org.Slug)
-		}
-		if name == "" {
-			continue
-		}
-		slug := strings.TrimSpace(org.Slug)
-		view := PublicStreamCardOrgView{
-			Name:     name,
-			Initials: organizationInitials(name),
-		}
-		if logoURLs != nil {
-			view.LogoURL = strings.TrimSpace(logoURLs[slug])
-		}
-		out = append(out, view)
-	}
-	if len(out) > publicHomeStreamOrgAvatarLimit {
-		return out[:publicHomeStreamOrgAvatarLimit], len(out) - publicHomeStreamOrgAvatarLimit
-	}
-	return out, 0
-}
-
-func publicStreamCardRoleCount(def WorkflowDef) int {
-	seen := map[string]struct{}{}
-	for _, step := range def.Steps {
-		for _, sub := range step.Substep {
-			for _, role := range substepRoles(sub) {
-				seen[role] = struct{}{}
-			}
-		}
-	}
-	return len(seen)
 }

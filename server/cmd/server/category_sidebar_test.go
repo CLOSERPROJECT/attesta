@@ -18,6 +18,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 				IconURL:    "/static/taxonomy/procurement-workflow.svg",
 				PartialURL: "/streams/public?category=supply-chain&subCategory=procurement",
 				PushURL:    "/?category=supply-chain&subCategory=procurement",
+				Href:       "/?category=supply-chain&subCategory=procurement#streams",
 			}},
 		}},
 	}
@@ -33,13 +34,12 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 		`class="category-sidebar-subcategory-icon"`,
 		`src="/static/taxonomy/procurement-workflow.svg"`,
 		`is-active`,
+		`aria-current="true"`,
+		`href="/?category=supply-chain&amp;subCategory=procurement#streams"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
-	}
-	if strings.Contains(body, `href="#`) {
-		t.Fatalf("HTMX leaf must not use href anchor, got %s", body)
 	}
 }
 
@@ -63,7 +63,7 @@ func TestCategorySidebarTemplateAnchorLeaf(t *testing.T) {
 	if !strings.Contains(body, `href="#cat-supply-chain--procurement"`) {
 		t.Fatalf("missing anchor href, got %s", body)
 	}
-	if strings.Contains(body, "hx-get=") || strings.Contains(body, "<button") {
-		t.Fatalf("anchor leaf must not render HTMX button, got %s", body)
+	if strings.Contains(body, "hx-get=") {
+		t.Fatalf("a link to a section must not load anything, got %s", body)
 	}
 }

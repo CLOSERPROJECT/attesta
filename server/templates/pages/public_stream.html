@@ -1,109 +1,107 @@
 {{ define "public_stream_body" }}
   <div class="public-stream">
-    <section class="page-header public-stream-header">
-      {{ template "back_link" (dict "Href" .HomeHref "LabelKey" "public_marketing_nav_home") }}
-      <div class="page-header-head">
-        <div class="page-header-body">
-          <div class="public-stream-title-wrapper">
-            <h1 class="public-stream-title">{{ .Header.Name }}</h1>
-            {{ if .Header.PassportEnabled }}
-              <span class="stream-dpp-badge public-stream-dpp-beside">
-                {{ t "public_marketing_dpp_badge" }} {{ template "icon-file-text" . }}
-              </span>
-            {{ end }}
-          </div>
-          {{ if .Header.Description }}
-            <p class="public-stream-description">{{ .Header.Description }}</p>
-          {{ end }}
-          {{ if .Header.PassportEnabled }}
-            <span class="stream-dpp-badge public-stream-dpp-below">
-              {{ t "public_marketing_dpp_badge" }} {{ template "icon-file-text" . }}
-            </span>
-          {{ end }}
-        </div>
-        {{ if .Start }}
-          <div class="page-header-actions">{{ template "start_stream_instance" .Start }}</div>
-        {{ end }}
-      </div>
-
-      <div class="public-stream-metrics">
-        {{ template "public_stream_metrics" (dict
-          "layout" "page"
-          "iconCtx" .
-          "instanceCount" .Header.InstanceCount
-          "activeCount" .Header.ActiveCount
-          "allCompleted" .Header.AllCompleted
-          "stepCount" .Header.StepCount
-          "roleCount" .Header.RoleCount
-          "organizationCount" .Header.OrganizationCount
-        ) }}
-      </div>
-    </section>
+    <header class="public-stream-header">
+      {{ template "breadcrumbs" .Breadcrumbs }}
+      <h1>{{ .Name }}</h1>
+      {{ if .Description }}
+        <p class="public-stream-description">{{ .Description }}</p>
+      {{ end }}
+      {{ template "published_stream_facts" .Facts }}
+    </header>
 
     <div class="public-stream-main">
-      <section class="public-stream-section public-stream-blueprint"
-               aria-labelledby="public-stream-blueprint-heading">
-        <h2 id="public-stream-blueprint-heading">{{ t "public_marketing_workflow_heading" }}</h2>
-        {{ template "stream_timeline" .Blueprint.StreamTimeline }}
+      <section class="public-stream-section"
+               aria-labelledby="public-stream-stages-heading">
+        <h2 id="public-stream-stages-heading">{{ t "admin_stream_map_heading" }}</h2>
+        {{ template "stream_map" .Map }}
       </section>
-
-      {{ if or .Organizations .Header.PassportEnabled }}
-        <aside class="public-stream-aside">
-          {{ if .Organizations }}
-            <section class="public-stream-section public-stream-orgs"
-                     aria-labelledby="public-stream-orgs-heading">
-              <h2 id="public-stream-orgs-heading">{{ t "public_marketing_orgs_heading" }}</h2>
-              <ul class="public-stream-orgs-list">
-                {{ range .Organizations }}
-                  <li class="public-stream-org">
-                    {{ if .LogoURL }}
-                      <img class="public-stream-org-mark"
-                           src="{{ .LogoURL }}"
-                           alt=""
-                           width="32"
-                           height="32" />
-                    {{ else }}
-                      <span class="public-stream-org-mark" aria-hidden="true">{{ .Initials }}</span>
-                    {{ end }}
-                    <span class="public-stream-org-name">{{ .Name }}</span>
-                  </li>
-                {{ end }}
-              </ul>
-            </section>
+      <section class="public-stream-section"
+               aria-labelledby="public-stream-organizations-heading">
+        <h2 id="public-stream-organizations-heading">{{ t "public_marketing_orgs_heading" }}</h2>
+        <ul class="public-stream-organizations">
+          {{ range .Organizations }}
+            <li>{{ template "organization_mark" . }}</li>
           {{ end }}
+        </ul>
+      </section>
+    </div>
 
-          {{ if .Header.PassportEnabled }}
-            <section class="public-stream-section public-stream-runs"
-                     aria-labelledby="public-stream-runs-heading">
-              <h2 id="public-stream-runs-heading">{{ t "public_marketing_recent_runs_heading" }}</h2>
-              {{ if .RecentRuns }}
-                <ul class="public-stream-runs-list">
-                  {{ range .RecentRuns }}
-                    <li class="public-stream-runs-item">
-                      <span class="public-stream-runs-time">{{ template "local_datetime" (dict "ISO" .CompletedAtISO "Human" .CompletedAt) }}</span>
-                      <span class="public-stream-runs-sep" aria-hidden="true">•</span>
-                      <a class="public-stream-runs-dpp"
-                         href="{{ .DigitalLink }}"
-                         target="_blank"
-                         rel="noopener noreferrer">
-                        {{ t "public_marketing_dpp_badge" }} {{ template "icon-arrow-up-right" $ }}
-                      </a>
-                    </li>
-                  {{ end }}
-                </ul>
+    {{ with .Products }}{{ template "public_stream_products" . }}{{ end }}
+  </div>
+{{ end }}
+
+{{ define "public_stream_products" }}
+  <section class="public-stream-section"
+           id="products"
+           aria-labelledby="public-stream-products-heading">
+    <h2 id="public-stream-products-heading">{{ t "public_stream_products" }}</h2>
+    {{ if .Items }}
+      <ul class="public-stream-products">
+        {{ range .Items }}
+          <li class="public-stream-product">
+            <a class="public-stream-product-name" href="{{ .Href }}">
+              {{ if .Name }}
+                {{ .Name }}
               {{ else }}
-                <div class="empty-state">
-                  {{ template "icon-layers-2" . }}
-                  <p class="empty-state-title">{{ t "public_marketing_empty_runs_title" }}</p>
-                  <p class="empty-state-hint">{{ t "public_marketing_empty_runs_hint" }}</p>
+                {{ t "public_stream_product_unnamed" }}
+              {{ end }}
+            </a>
+            <dl class="public-stream-product-facts">
+              <div>
+                <dt>{{ t "public_stream_product_lot" }}</dt>
+                <dd>
+                  {{ .Lot }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t "public_stream_product_serial" }}</dt>
+                <dd>
+                  {{ .Serial }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t "public_stream_product_issuer" }}</dt>
+                <dd>
+                  {{ .Organization }}
+                </dd>
+              </div>
+              {{ if .IssuedAt }}
+                <div>
+                  <dt>{{ t "public_stream_product_issued" }}</dt>
+                  <dd>
+                    {{ template "local_datetime" (dict "ISO" .IssuedAtISO "Human" .IssuedAt) }}
+                  </dd>
                 </div>
               {{ end }}
-            </section>
+            </dl>
+          </li>
+        {{ end }}
+      </ul>
+      {{ if or .NewestHref .OlderHref }}
+        <nav class="public-stream-pages"
+             aria-label="{{ t `public_stream_products_pages` }}">
+          {{ if .NewestHref }}
+            <a class="btn btn-secondary"
+               href="{{ .NewestHref }}">{{ template "icon-chevron-left" . }} {{ t "public_stream_products_newest" }}</a>
           {{ end }}
-        </aside>
+          {{ if .OlderHref }}
+            <a class="btn btn-secondary public-stream-older"
+               href="{{ .OlderHref }}">{{ t "public_stream_products_older" }} {{ template "icon-chevron-right" . }}</a>
+          {{ end }}
+        </nav>
       {{ end }}
-    </div>
-  </div>
+    {{ else }}
+      <div class="empty-state">
+        <p class="empty-state-title">
+          {{ if .Unavailable }}
+            {{ t "public_stream_products_unavailable" }}
+          {{ else }}
+            {{ t "public_stream_products_none" }}
+          {{ end }}
+        </p>
+      </div>
+    {{ end }}
+  </section>
 {{ end }}
 
 {{ define "public_stream.html" }}
