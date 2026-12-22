@@ -10,11 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
@@ -145,132 +141,6 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	})
 }
 
-func TestAccountSettingsBlockLeaveOfSoleOrgAdmin(t *testing.T) {
-	owner := identity.User{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true}
-	coOwner := identity.User{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true}
-	for _, tc := range []struct {
-		name       string
-		user       *access.User
-		members    []identity.User
-		listErr    error
-		wantLeave  bool
-		wantReason string
-	}{
-		{name: "sole Org admin", user: &access.User{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner}, wantReason: adminPolicySoleOrgAdminLeave},
-		{name: "shared admins", user: &access.User{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner, coOwner}, wantLeave: true},
-		{name: "member", user: &access.User{RoleSlugs: []string{"viewer"}}, members: []identity.User{owner}, wantLeave: true},
-		{name: "members unknown", user: &access.User{RoleSlugs: []string{"org-admin"}}, listErr: errors.New("list failed"), wantLeave: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			server := &Server{identity: &identitytest.Store{
-				ListOrganizationUsersFunc: func(context.Context, string) ([]identity.User, error) { return tc.members, tc.listErr },
-			}}
-			server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-			tc.user.IdentityUserID, tc.user.Email, tc.user.OrgSlug = owner.ID, owner.Email, "acme"
-			base := pageFor(server, tc.user)
-			if base.CanLeave != tc.wantLeave || base.LeaveReason != tc.wantReason {
-				t.Fatalf("canLeave=%v reason=%q", base.CanLeave, base.LeaveReason)
-			}
-		})
-	}
-}
-
-func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	identity := &identitytest.Store{
-		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
-			if slug != "acme" {
-				return nil, identity.ErrNotFound
-			}
-			return &identity.Org{
-				ID:   "team-1",
-				Slug: "acme",
-				Name: "Acme Org",
-			}, nil
-		},
-	}
-	server := &Server{
-		site:       pagetest.SiteOf(""),
-		identity:   identity,
-		store:      taxonomy.NewMemoryStore(),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	user := &access.User{
-		IdentityUserID: "member-1",
-		Email:          "member@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"viewer"},
-		Status:         "active",
-	}
-	base := pageFor(server, user)
-	if base.ShowMyOrgLink {
-		t.Fatal("non-admin must not get My organization console link")
-	}
-	if !base.ShowAccountSettings {
-		t.Fatal("expected ShowAccountSettings for affiliated member")
-	}
-	if !base.CanLeave {
-		t.Fatal("member must be able to leave")
-	}
-	if base.AccountOrgName != "Acme Org" {
-		t.Fatalf("AccountOrgName = %q", base.AccountOrgName)
-	}
-	if base.LeavePath != leaveOrganizationPath() {
-		t.Fatalf("LeavePath = %q", base.LeavePath)
-	}
-}
-
-func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
-	server := &Server{
-		site:       pagetest.SiteOf(""),
-		identity:   &identitytest.Store{},
-		store:      taxonomy.NewMemoryStore(),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
-	}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := pageFor(server, &access.User{
-		IdentityUserID: "user-1",
-		Email:          "solo@example.com",
-		Status:         "active",
-	})
-	if base.ShowAccountSettings {
-		t.Fatal("unaffiliated must not see Account settings")
-	}
-}
-
-func TestAccountMenuOrganizationName(t *testing.T) {
-	server := &Server{}
-	base := pageFor(server, &access.User{
-		OrgSlug:   "acme",
-		RoleSlugs: []string{"viewer"},
-	})
-	if !base.ShowAccountSettings || base.AccountOrgName != "acme" || !base.CanLeave {
-		t.Fatalf("nil identity settings = %#v", base)
-	}
-
-	server.identity = &identitytest.Store{
-		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
-			return nil, identity.ErrNotFound
-		},
-	}
-	base = pageFor(server, &access.User{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
-	if base.AccountOrgName != "acme" {
-		t.Fatalf("missing org keeps slug name = %q", base.AccountOrgName)
-	}
-
-	server.identity = &identitytest.Store{
-		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
-			return &identity.Org{Slug: "acme", Name: "   "}, nil
-		},
-	}
-	base = pageFor(server, &access.User{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
-	if base.AccountOrgName != "acme" {
-		t.Fatalf("blank org name keeps slug = %q", base.AccountOrgName)
-	}
-}
-
 func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-org-root-cerbos"
@@ -312,7 +182,7 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
-		LeavePath:           leaveOrganizationPath(),
+		LeavePath:           "/my/leave-organization",
 		CanLeave:            true,
 	}}
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {

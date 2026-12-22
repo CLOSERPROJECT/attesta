@@ -56,7 +56,7 @@ func (s *Server) guards() access.Guards {
 
 // greeting is who the site asks about a visitor.
 func (s *Server) greeting() (page.Members, page.Worklist) {
-	return siteMembers{people: s.identity, affiliation: s.affiliation, guards: s.guards()}, stagePages{s}
+	return s.accountPages(), stagePages{s}
 }
 
 func areaTemplateFuncs() []template.FuncMap {

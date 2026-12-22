@@ -66,7 +66,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		now:        func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -120,7 +120,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 		now:        func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -163,7 +163,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 		now:        func() time.Time { return now },
 	}
 
-	getReq := httptest.NewRequest(http.MethodGet, leaveOrganizationPath(), nil)
+	getReq := httptest.NewRequest(http.MethodGet, "/my/leave-organization", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(getRec, getReq)
@@ -171,7 +171,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 		t.Fatalf("get status=%d", getRec.Code)
 	}
 
-	postReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	postReq := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(postRec, postReq)
@@ -213,7 +213,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		now:        func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)

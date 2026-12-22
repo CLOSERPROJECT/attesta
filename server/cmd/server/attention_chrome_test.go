@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -14,10 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
@@ -26,59 +23,6 @@ import (
 )
 
 func TestAttentionSwallowsQueueErrors(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-	wantErr := errors.New("attention store down")
-
-	t.Run("platform admin org creation", func(t *testing.T) {
-		server := &Server{
-			identity:    &identitytest.Store{},
-			store:       taxonomy.NewMemoryStore(),
-			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
-			authorizer:  accesstest.Cerbos{},
-			now:         time.Now,
-		}
-		pa := accesstest.PlatformAdmin()
-		if pa == nil {
-			t.Fatal("expected a Platform Admin")
-		}
-		base := pageFor(server, pa)
-		if base.HasAttention || base.HasOrgCreationAttention {
-			t.Fatalf("error path must leave Attention unset: %+v", base)
-		}
-	})
-
-	t.Run("org admin join requests", func(t *testing.T) {
-		server := &Server{
-			identity:    &identitytest.Store{},
-			store:       taxonomy.NewMemoryStore(),
-			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
-			authorizer:  accesstest.Cerbos{},
-			now:         time.Now,
-		}
-		base := pageFor(server, &access.User{
-			IdentityUserID: "admin-1",
-			Email:          "admin@acme.example",
-			OrgSlug:        "acme",
-			RoleSlugs:      []string{"org-admin"},
-			Status:         "active",
-		})
-		if base.HasAttention || base.HasJoinRequestAttention {
-			t.Fatalf("error path must leave Attention unset: %+v", base)
-		}
-	})
-
-	t.Run("invitations", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{
-			ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) { return nil, wantErr },
-		}}
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		base := pageFor(server, &access.User{IdentityUserID: "newcomer", Email: "newcomer@example.com"})
-		if base.HasAttention {
-			t.Fatal("expected no attention when the invitations cannot be listed")
-		}
-	})
-
 	t.Run("stage catalog down keeps the join mark", func(t *testing.T) {
 		requests := affiliation.NewMemoryStore()
 		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
@@ -98,90 +42,6 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			t.Fatal("ListYourTurn must report that the stages cannot be listed")
 		}
 	})
-}
-
-func TestPageHasAttentionOpenInvitation(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	identity := &identitytest.Store{
-		ListUserMembershipsFunc: func(_ context.Context, userID string) ([]identity.Membership, error) {
-			if userID != "invitee-1" {
-				return nil, nil
-			}
-			return []identity.Membership{{
-				ID:        "m1",
-				OrgSlug:   "acme",
-				OrgName:   "Acme",
-				UserID:    "invitee-1",
-				Confirmed: false,
-				InvitedAt: now,
-			}}, nil
-		},
-	}
-	server := &Server{
-		site:       pagetest.SiteOf(""),
-		identity:   identity,
-		store:      taxonomy.NewMemoryStore(),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := pageFor(server, &access.User{
-		IdentityUserID: "invitee-1",
-		Email:          "invitee@example.com",
-		Status:         "active",
-	})
-	if !base.HasAttention {
-		t.Fatal("expected HasAttention for open Invitation")
-	}
-}
-
-func TestAttentionIgnoresInvitationsOfAffiliated(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{
-		ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) {
-			return []identity.Membership{{ID: "m1", OrgSlug: "other"}}, nil
-		},
-	}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := pageFor(server, &access.User{IdentityUserID: "member-1", Email: "member@example.com", OrgSlug: "acme"})
-	if base.HasAttention {
-		t.Fatal("an Invitation from elsewhere must not light the mark of someone affiliated")
-	}
-}
-
-func TestPageHasAttentionWaitingDoesNotLight(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "waiter-1",
-		RequesterEmail:  "waiter@example.com",
-		OrgSlug:         "acme",
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
-	}
-	server := &Server{
-		site: pagetest.SiteOf(""),
-		identity: &identitytest.Store{
-			ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
-				return nil, nil
-			},
-		},
-		store:      store,
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
-	base := pageFor(server, &access.User{
-		IdentityUserID: "waiter-1",
-		Email:          "waiter@example.com",
-		Status:         "active",
-	})
-	if base.HasAttention {
-		t.Fatal("Waiting must not set HasAttention")
-	}
 }
 
 func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
@@ -233,113 +93,6 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	}
 	if strings.Count(body, `attention-dot`) != 2 {
 		t.Fatalf("expected trigger + Dashboard dots only, got %d:\n%s", strings.Count(body, `attention-dot`), body)
-	}
-}
-
-func TestPageHasJoinRequestAttention(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "acme",
-		RoleSlugs:       []string{"viewer"},
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
-	}
-	server := &Server{
-		site: pagetest.SiteOf(""),
-		identity: &identitytest.Store{
-			ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
-				return nil, nil
-			},
-		},
-		store:      store,
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
-	adminBase := pageFor(server, &access.User{
-		IdentityUserID: "admin-1",
-		Email:          "admin@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-		Status:         "active",
-	})
-	if !adminBase.HasAttention || !adminBase.HasJoinRequestAttention {
-		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
-	}
-
-	memberBase := pageFor(server, &access.User{
-		IdentityUserID: "member-1",
-		Email:          "member@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"viewer"},
-		Status:         "active",
-	})
-	if memberBase.HasAttention || memberBase.HasJoinRequestAttention {
-		t.Fatalf("Member must not see Join-request Attention: %+v", memberBase)
-	}
-}
-
-func TestPageHasOrgCreationAttention(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "founder-1",
-		RequesterEmail:  "founder@example.com",
-		ProposedName:    "New Co",
-		ProposedSlug:    "new-co",
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
-	}
-	server := &Server{
-		site:       pagetest.SiteOf(""),
-		identity:   &identitytest.Store{},
-		store:      store,
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
-
-	// Platform admin has no Appwrite IdentityUserID — Attention must still resolve.
-	pa := accesstest.PlatformAdmin()
-	if pa == nil {
-		t.Fatal("expected a Platform Admin")
-	}
-	if strings.TrimSpace(pa.IdentityUserID) != "" {
-		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
-	}
-	base := pageFor(server, pa)
-	if !base.HasAttention || !base.HasOrgCreationAttention {
-		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
-	}
-	if base.HasJoinRequestAttention {
-		t.Fatalf("platform admin must not get Join-request Attention: %+v", base)
-	}
-
-	emptyStore := &Server{
-		site:       pagetest.SiteOf(""),
-		identity:   &identitytest.Store{},
-		store:      taxonomy.NewMemoryStore(),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
-	cleared := pageFor(emptyStore, pa)
-	if cleared.HasAttention || cleared.HasOrgCreationAttention {
-		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
 }
 

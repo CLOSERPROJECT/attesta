@@ -1,5 +1,5 @@
 // Package account is how somebody gets in: signing in and up, confirming the email,
-// invitations and password reset.
+// invitations and password reset. It also tells the site what to say to a visitor who is in.
 package account
 
 import (

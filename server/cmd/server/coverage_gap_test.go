@@ -98,7 +98,7 @@ func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
@@ -132,7 +132,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "cookie-secret"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)

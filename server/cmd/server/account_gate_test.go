@@ -122,7 +122,7 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 		t.Fatalf("stream page location = %q, want %s", loc, page.VerifyEmailPath)
 	}
 
-	postReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
+	postReq := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(postRec, postReq)

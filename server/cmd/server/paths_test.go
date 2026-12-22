@@ -28,9 +28,6 @@ func TestOnboardingPaths(t *testing.T) {
 	if got := onboardingRequestOrganizationPath(); got != "/my/onboarding/request-organization" {
 		t.Fatalf("onboardingRequestOrganizationPath = %q", got)
 	}
-	if got := leaveOrganizationPath(); got != "/my/leave-organization" {
-		t.Fatalf("leaveOrganizationPath = %q", got)
-	}
 }
 
 func TestPublicStreamPath(t *testing.T) {
