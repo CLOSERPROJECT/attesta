@@ -267,6 +267,36 @@ describe('OrgSession', () => {
 		expect(settled).toHaveBeenLastCalledWith(null);
 	});
 
+	test.each([
+		['closed', 1],
+		['invalid-value', 0]
+	])('a refusal (%s) tells observers whether the page is out of date', async (code, times) => {
+		const outOfDate = vi.fn();
+		const session = new OrgSession({
+			load: { load: async () => sample },
+			commit: {
+				commit: async () => {
+					throw new CommitDomainError('refused', 409, code);
+				}
+			},
+			hydrate: false
+		});
+		session.setScope(hydrateScope);
+		session.observeCommits({ started: vi.fn(), settled: vi.fn(), outOfDate });
+
+		await session.commit({
+			stream: 'recycling',
+			instance: '261102-1',
+			taskPath: 'intake/register',
+			jobInstanceId: 'NIR-1',
+			value: {},
+			mint: { kind: 'none' }
+		});
+
+		expect(outOfDate).toHaveBeenCalledTimes(times);
+		expect(session.commitRefusal?.code).toBe(code);
+	});
+
 	test('unsubscribing a commit observer stops further calls', async () => {
 		const started = vi.fn();
 		const settled = vi.fn();

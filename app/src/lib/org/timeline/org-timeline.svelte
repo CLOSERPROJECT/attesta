@@ -35,6 +35,9 @@
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
+	import { refusalText } from '../refusal-text.js';
+	import { timelineCards } from './timeline-held-cards.js';
+	import { timelineRoleBadgeLabel } from './timeline-role-badge-label.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { timelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import {
@@ -139,6 +142,16 @@
 	});
 
 	const view = $derived(session.view);
+	const commitError = $derived.by(() => {
+		const refused = orgSession.commitRefusal;
+		if (!refused) return orgSession.commitError;
+		const badges = [
+			...(orgSession.result?.roleBadges ?? []),
+			...(view ? timelineCards(view).flatMap((card) => card.sub.roleBadges ?? []) : [])
+		];
+		const names = new Map(badges.map((badge) => [badge.id, timelineRoleBadgeLabel(badge)]));
+		return refusalText(refused.code, refused.details, (slug) => names.get(slug) ?? slug);
+	});
 	const error = $derived(session.error);
 	const loading = $derived(session.loading);
 	const stream = $derived(route.stream);
@@ -639,7 +652,7 @@
 		{/if}
 	</div>
 
-	{#if orgSession.commitError}
+	{#if commitError}
 		<!-- It stands far above the button that was pressed, off a phone's screen. -->
 		<p
 			class="text-sm text-destructive"
@@ -647,7 +660,7 @@
 			role="alert"
 			{@attach (el) => scrollFormIntoView(el)}
 		>
-			{m.commit_denied()}: {orgSession.commitError}
+			{commitError}
 		</p>
 	{/if}
 

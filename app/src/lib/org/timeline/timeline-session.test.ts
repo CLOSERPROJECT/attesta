@@ -1010,6 +1010,21 @@ describe('TimelineSession', () => {
 		expect(orgSession.getDraft(draft.taskPath, draft.draftBagInstanceKey)).toBeNull();
 	});
 
+	test('a Commit refused as out of date reloads the timeline with no new revision', async () => {
+		const h = connectHarness([
+			instanceView('recycling', '261102-1'),
+			instanceView('recycling', '261102-1')
+		]);
+		await h.session.load();
+		h.session.connect();
+
+		h.observer!.started();
+		h.observer!.settled(null);
+		h.observer!.outOfDate!();
+
+		await vi.waitFor(() => expect(h.timeline.loads).toHaveLength(2));
+	});
+
 	describe('held forms', () => {
 		const route: TimelineRoute = {
 			kind: 'instance',

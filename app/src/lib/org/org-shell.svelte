@@ -102,7 +102,7 @@
 	{/if}
 	{#if orgSession.commitError}
 		<p class="text-sm text-destructive" data-testid="org-commit-error" role="alert">
-			{m.commit_denied()}: {orgSession.commitError}
+			{orgSession.commitError}
 		</p>
 	{/if}
 	{#if orgSession.committing}

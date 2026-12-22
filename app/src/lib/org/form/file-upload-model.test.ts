@@ -7,10 +7,10 @@ import {
 	acceptsImages,
 	parseFileUploadOptions,
 	refuseBeforeSending,
-	uploadFailure,
 	uploadHelp,
 	type FileUploadOptions
 } from './file-upload-model.js';
+import { uploadFailure } from '../refusal-text.js';
 
 const MB = 1024 * 1024;
 const photo: FileUploadOptions = {

@@ -382,7 +382,8 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			const unsubCommits =
 				opts.commits?.observeCommits({
 					started: () => tracker.commitStarted(),
-					settled: (r) => tracker.commitSettled(r)
+					settled: (r) => tracker.commitSettled(r),
+					outOfDate: () => void domainChanged({ origin: 'foreign', revision: tracker.known ?? 0 })
 				}) ?? (() => {});
 			return () => {
 				unsubEvents();

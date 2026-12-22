@@ -1,5 +1,3 @@
-import * as m from '#lib/paraglide/messages.js';
-
 import {
 	CommitDomainError,
 	type CommitDomainPort,
@@ -10,6 +8,7 @@ import {
 	type RefusalDetails
 } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
+import { refusalText } from './refusal-text.js';
 import { streamScopeQuery } from './stream-scope.js';
 import { emptyWorklist, type TaskFormBundle, type Worklist } from './types.js';
 
@@ -138,19 +137,24 @@ async function refusal(res: Response): Promise<CommitDomainError> {
 	} catch {
 		// Plain text.
 	}
-	const { code, message, ...details } = body as RefusalDetails & {
+	const {
+		code,
+		message: _inEnglish,
+		...details
+	} = body as RefusalDetails & {
 		code?: unknown;
 		message?: unknown;
 	};
 	const known = typeof code === 'string';
-	const serverText = known ? details.detail || (typeof message === 'string' ? message : '') : text;
-	return new CommitDomainError(
-		(res.status === 413 ? m.commit_too_large() : serverText) ||
-			m.org_commit_failed({ status: res.status }),
+	return refused(
 		res.status,
 		known ? code : (CODE_BY_STATUS[res.status] ?? 'failed'),
 		known ? details : {}
 	);
+}
+
+function refused(status: number, code: string, details: RefusalDetails = {}): CommitDomainError {
+	return new CommitDomainError(refusalText(code, details), status, code, details);
 }
 
 export function createHttpCommitDomainPort(
@@ -179,6 +183,8 @@ export function createHttpCommitDomainPort(
 					value: req.value,
 					mint: req.mint ?? { kind: 'none' }
 				})
+			}).catch(() => {
+				throw refused(0, 'connection');
 			});
 			if (!res.ok) throw await refusal(res);
 			return parseCommitResult(await res.json());

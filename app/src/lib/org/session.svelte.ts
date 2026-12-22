@@ -1,11 +1,13 @@
 import { SvelteMap } from 'svelte/reactivity';
 
-import type {
-	CommitDomainPort,
-	CommitOutcome,
-	CommitRequest,
-	HttpLinkItem
+import {
+	type CommitDomainPort,
+	type CommitOutcome,
+	type CommitRequest,
+	type HttpLinkItem,
+	CommitDomainError
 } from './commit-port.js';
+import { isPageOutOfDate } from './refusal-text.js';
 import { createHttpCommitDomainPort } from './http-commit-port.js';
 import {
 	draftKey,
@@ -62,6 +64,8 @@ export type CommitObserver = {
 	started(): void;
 	/** Revision the Commit wrote, or null when it failed or the server sent none. */
 	settled(revision: number | null): void;
+	/** The refusal showed that the page is no longer true, whatever the revision says. */
+	outOfDate?(): void;
 };
 
 export class OrgSession {
@@ -85,6 +89,8 @@ export class OrgSession {
 	committing = $state(false);
 	error = $state.raw<string | null>(null);
 	commitError = $state.raw<string | null>(null);
+	/** Set with `commitError` when there is a code to word it by. */
+	commitRefusal = $state.raw<CommitDomainError | null>(null);
 	/** Last Commit HttpPort links (FormPlan strip can wait for ticket 14). */
 	lastHttpLinks = $state.raw<HttpLinkItem[]>([]);
 	lastHttpErrors = $state.raw<string[]>([]);
@@ -367,6 +373,7 @@ export class OrgSession {
 		if (this.committing) return null;
 		this.committing = true;
 		this.commitError = null;
+		this.commitRefusal = null;
 		let settledRevision: number | null = null;
 		for (const observer of this.#commitObservers) observer.started();
 		try {
@@ -405,6 +412,10 @@ export class OrgSession {
 			};
 		} catch (err) {
 			this.commitError = err instanceof Error ? err.message : String(err);
+			this.commitRefusal = err instanceof CommitDomainError ? err : null;
+			if (this.commitRefusal && isPageOutOfDate(this.commitRefusal.code)) {
+				for (const observer of this.#commitObservers) observer.outOfDate?.();
+			}
 			this.lastHttpLinks = [];
 			this.lastHttpErrors = [];
 			await this.refreshKeepDrafts();

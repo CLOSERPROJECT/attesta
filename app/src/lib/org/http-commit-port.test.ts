@@ -277,7 +277,11 @@ describe('HttpCommitDomainPort', () => {
 				jobInstanceId: 'x',
 				value: {}
 			})
-		).rejects.toMatchObject({ status: 403, message: 'forbidden' });
+		).rejects.toMatchObject({
+			status: 403,
+			code: 'forbidden',
+			message: m.refusal_forbidden()
+		});
 	});
 
 	test('a body over the limit is said in the language of the person, whoever refused it', async () => {
@@ -292,6 +296,19 @@ describe('HttpCommitDomainPort', () => {
 		}
 	});
 
+	test('no answer at all is a refusal too', async () => {
+		const fetchFn = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		await expect(port.commit(req)).rejects.toMatchObject({
+			status: 0,
+			code: 'connection',
+			message: m.refusal_connection()
+		});
+	});
+
 	test.each([
 		[
 			'{"code":"not-ready","message":"This Task is not ready yet.","detail":"Seal the visit"}',
@@ -301,7 +318,7 @@ describe('HttpCommitDomainPort', () => {
 			'{"code":"file-too-many","message":"Reports: too many files","label":"Reports","row":[1],"max":2}',
 			{
 				code: 'file-too-many',
-				message: 'Reports: too many files',
+				message: `Reports (row 1): ${m.refusal_file_too_many({ max: 2 })}`,
 				details: { label: 'Reports', row: [1], max: 2 }
 			}
 		]
