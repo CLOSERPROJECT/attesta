@@ -1,6 +1,5 @@
 package main
 
-// StageCardOrgView is one participating organization avatar on a stage card.
 type StageCardOrgView struct {
 	Name     string
 	Initials string
@@ -12,7 +11,6 @@ type StartStreamInstanceView struct {
 	CardTrigger bool
 }
 
-// ManagedStageCardView wraps a stage card with its start button.
 type ManagedStageCardView struct {
 	Card        StageCardView
 	Key         string
@@ -57,7 +55,6 @@ type StreamTaxonomyCatalogView struct {
 	Results StreamTaxonomyResultsView
 }
 
-// StageCardView is the view model for templates/components/stage_card.html.
 type StageCardView struct {
 	Name              string
 	Description       string
@@ -165,7 +162,7 @@ type StreamActNowTaskView struct {
 type StreamHistoryView struct {
 	HeadingKey  string
 	EmptyKey    string
-	QueryBase   string // WorkflowPath for hx-get / links
+	QueryBase   string // base of the hx-get and link addresses
 	ViewOptions []StreamHistoryViewOptionView
 	View        string // rows | totals
 	// Rows view: the table's headers and legend, then its rows, split measures first.
@@ -281,7 +278,6 @@ type TimelineSubstep struct {
 	Submissions   []TimelineSubmissionView
 }
 
-// TimelineStep groups substeps under a blueprint step in the stream timeline.
 type TimelineStep struct {
 	Summary  StepSummaryView
 	Expanded bool

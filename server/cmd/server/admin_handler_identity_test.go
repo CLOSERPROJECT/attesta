@@ -3066,7 +3066,7 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 
 	rows := buildOrgAdminInviteRowsFromMemberships([]IdentityMembership{
 		{Email: "pending@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now().Add(-8 * 24 * time.Hour)},
-		{Email: "accepted@example.com", RoleSlugs: []string{"approver"}, Confirmed: true, JoinedAt: time.Now()},
+		{Email: "accepted@example.com", RoleSlugs: []string{"approver"}, Confirmed: true},
 		{Email: "waiting@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now()},
 	}, []Role{{Slug: "approver", Name: "Approver"}}, time.Now())
 	if len(rows) != 3 || rows[0].Status != "expired" || rows[1].Status != "accepted" || rows[2].Status != "pending" {

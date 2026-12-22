@@ -24,7 +24,7 @@ describe('hrefOrgTarget', () => {
 		expect(hrefOrgTarget({ kind: 'my' })).toBe('/my');
 	});
 
-	test('myStream uses org catalog key', () => {
+	test('myStream uses the stream key', () => {
 		expect(hrefOrgTarget({ kind: 'myStream', stream: 'pv-recovery' })).toBe(
 			'/my/streams/pv-recovery/'
 		);

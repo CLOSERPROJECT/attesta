@@ -109,10 +109,6 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 		if err != nil {
 			return nil, err
 		}
-		orgName := strings.TrimSpace(identityOrg.Name)
-		if orgName == "" {
-			orgName = orgSlug
-		}
 		for _, streamKey := range streams {
 			streamKey = strings.TrimSpace(streamKey)
 			if streamKey == "" {
@@ -129,7 +125,7 @@ func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, er
 				continue
 			}
 			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
-			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
+			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: identityOrg.Name}}
 			card, err := s.buildOrgStageCardView(ctx, orgSlug, nil, runtime)
 			if err != nil {
 				return nil, err

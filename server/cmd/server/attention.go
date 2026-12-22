@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// StreamAttentionItem is an active Stream instance whose next actionable Substep
+// StreamAttentionItem is an active Stream instance whose next actionable Task
 // is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
 type StreamAttentionItem struct {
 	WorkflowName string
@@ -124,7 +124,7 @@ func (a *Attention) hasStreamAttention(user IdentityUser) bool {
 
 // PendingStreamActions returns your-turn Stream Attention items for affiliated
 // Members and Org admins. Empty for platform admins, unaffiliated users, or when
-// no active instance has an actionable Substep for the user. Upcoming is excluded.
+// no active instance has an actionable Task for the user. Upcoming is excluded.
 func (a *Attention) PendingStreamActions(ctx context.Context, user IdentityUser) ([]StreamAttentionItem, error) {
 	if !a.hasStreamAttention(user) {
 		return nil, nil

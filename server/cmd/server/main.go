@@ -4152,7 +4152,7 @@ func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
 
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
-	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
+	PathBase        string // filter hx-get base (no trailing slash)
 	Present         orgStreamPageMode
 	Breadcrumbs     BreadcrumbsView
 	OrgEventsStream string

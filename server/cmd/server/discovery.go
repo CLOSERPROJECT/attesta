@@ -9,8 +9,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// StreamDiscoveryItem is a Stream blueprint the user's Organization can take
-// part in, for the affiliated Operator home discovery list.
 type StreamDiscoveryItem struct {
 	WorkflowKey     string
 	CategorySlug    string
