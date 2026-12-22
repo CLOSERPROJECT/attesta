@@ -48,7 +48,7 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Host = "attesta.local"
 	rec := httptest.NewRecorder()
-	server.handleResetRequest(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -75,7 +75,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
-	server.handleResetRequest(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -113,7 +113,7 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 	rec := httptest.NewRecorder()
-	server.handleInvite(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -150,7 +150,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "INVITE_PASSWORD") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -171,7 +171,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invite_error_password_mismatch") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -195,7 +195,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -215,7 +215,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -227,7 +227,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -239,7 +239,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -260,7 +260,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "invite-session"})
 		rec := httptest.NewRecorder()
 
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "auth_error_password_min_length") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -295,7 +295,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	server.handleResetSet(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -316,7 +316,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -329,7 +329,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
@@ -340,7 +340,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=short&confirm_password=short"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
@@ -358,7 +358,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=one&confirm_password=two"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -369,7 +369,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodPut, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -388,7 +388,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
@@ -410,7 +410,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
@@ -423,7 +423,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/reset/legacy-token", nil)
 		rec := httptest.NewRecorder()
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
@@ -439,7 +439,7 @@ func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/reset", nil)
 	rec := httptest.NewRecorder()
-	server.handleResetRequest(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -454,7 +454,7 @@ func TestHandleResetRequestMethodNotAllowed(t *testing.T) {
 	server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
 	req := httptest.NewRequest(http.MethodPut, "/reset", nil)
 	rec := httptest.NewRecorder()
-	server.handleResetRequest(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -466,7 +466,7 @@ func TestHandleResetRequestInvalidForm(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/reset", strings.NewReader("%zz"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
-	server.handleResetRequest(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -488,7 +488,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		server.handleResetRequest(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -512,7 +512,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		server.handleResetRequest(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
@@ -529,7 +529,7 @@ func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -542,7 +542,7 @@ func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		server.handleResetSet(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)

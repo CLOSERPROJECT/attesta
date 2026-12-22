@@ -70,7 +70,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, onboardingPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}

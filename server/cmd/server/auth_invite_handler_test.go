@@ -41,7 +41,7 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	server.handleInvite(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -83,7 +83,7 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	server.handleInvite(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -116,7 +116,7 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 	rec := httptest.NewRecorder()
-	server.handleInvite(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -137,7 +137,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		server := &Server{now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
@@ -147,7 +147,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
@@ -157,7 +157,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -175,7 +175,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}
@@ -193,7 +193,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
@@ -203,7 +203,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 		server := &Server{identity: &fakeIdentityStore{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/legacy-token", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}

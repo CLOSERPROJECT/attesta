@@ -58,7 +58,7 @@ func TestHandleAboutAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/about/team", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleAbout(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -70,7 +70,7 @@ func TestHandleAboutAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/about", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleAbout(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -82,7 +82,7 @@ func TestHandleAboutAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/about", nil)
 		rec := httptest.NewRecorder()
 
-		server.handleAbout(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)

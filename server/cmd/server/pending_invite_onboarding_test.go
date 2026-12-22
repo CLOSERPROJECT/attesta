@@ -41,7 +41,7 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-pending-invite"})
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status=%d body=%q OrgSlug=%q Status=%q IsOrgAdmin=%v (pending invite must not look affiliated)",

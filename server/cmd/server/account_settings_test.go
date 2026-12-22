@@ -40,7 +40,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -80,7 +80,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -111,7 +111,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -142,7 +142,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, organizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -351,7 +351,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != appHomePath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}

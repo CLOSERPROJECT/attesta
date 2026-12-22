@@ -75,7 +75,7 @@ func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -88,7 +88,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -154,7 +154,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history&view=rows", nil)
 	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	lotRec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(lotRec, lotReq)
+	server.newMux().ServeHTTP(lotRec, lotReq)
 	if lotRec.Code != http.StatusOK {
 		t.Fatalf("History tab status = %d", lotRec.Code)
 	}
@@ -205,7 +205,7 @@ func TestHandleAdminOrgStreamListLoadsActiveConfigOnce(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -245,7 +245,7 @@ func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/missing-org/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown org status = %d, want 404", rec.Code)
 	}
@@ -253,7 +253,7 @@ func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/missing-stream/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec = httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown stream status = %d, want 404", rec.Code)
 	}
@@ -266,7 +266,7 @@ func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -301,7 +301,7 @@ func TestHandleAdminOrgStreamInstanceMissingNotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/missing-instance/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreamRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
@@ -324,7 +324,7 @@ func TestHandleAdminOrgStreamMutationsFailClosed(t *testing.T) {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreamRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("%s %s status = %d, want 404 or 405", tc.method, tc.path, rec.Code)
 		}

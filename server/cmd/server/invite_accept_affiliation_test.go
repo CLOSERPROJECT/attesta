@@ -36,7 +36,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-other&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
@@ -75,7 +75,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -105,7 +105,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -135,7 +135,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-other&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
 		rec := httptest.NewRecorder()
-		server.handleInvite(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

@@ -35,7 +35,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/streams/pv-recovery/instance/"+truckID, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -76,7 +76,7 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("%s %s status = %d, want 404", tc.method, tc.path, rec.Code)
 		}

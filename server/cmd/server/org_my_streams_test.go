@@ -43,7 +43,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	ownerReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 	ownerReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: ownerSession})
 	ownerRec := httptest.NewRecorder()
-	server.handleHome(ownerRec, ownerReq)
+	server.newMux().ServeHTTP(ownerRec, ownerReq)
 	if ownerRec.Code != http.StatusOK {
 		t.Fatalf("owner status = %d", ownerRec.Code)
 	}
@@ -59,7 +59,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	otherReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 	otherReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: otherSession})
 	otherRec := httptest.NewRecorder()
-	server.handleHome(otherRec, otherReq)
+	server.newMux().ServeHTTP(otherRec, otherReq)
 	if otherRec.Code != http.StatusOK {
 		t.Fatalf("other status = %d", otherRec.Code)
 	}
@@ -153,7 +153,7 @@ func getOrgDashboard(t *testing.T, server *Server, session, target string) strin
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d body=%s", target, rec.Code, rec.Body.String())
 	}
@@ -400,7 +400,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	adminHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	adminHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: adminSession})
 	adminHomeRec := httptest.NewRecorder()
-	server.handleHome(adminHomeRec, adminHome)
+	server.newMux().ServeHTTP(adminHomeRec, adminHome)
 	adminHomeBody := adminHomeRec.Body.String()
 	if !strings.Contains(adminHomeBody, `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("administration must see Play, got:\n%s", adminHomeBody)
@@ -409,7 +409,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	lineHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	lineHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	lineHomeRec := httptest.NewRecorder()
-	server.handleHome(lineHomeRec, lineHome)
+	server.newMux().ServeHTTP(lineHomeRec, lineHome)
 	if strings.Contains(lineHomeRec.Body.String(), `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("line role must not see Play for intake start Task")
 	}
@@ -418,7 +418,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	startReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	startReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: adminSession})
 	startRec := httptest.NewRecorder()
-	server.handleMyRoutes(startRec, startReq)
+	server.newMux().ServeHTTP(startRec, startReq)
 	if startRec.Code != http.StatusSeeOther {
 		t.Fatalf("Play status = %d body=%s", startRec.Code, startRec.Body.String())
 	}
@@ -430,7 +430,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	denied.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	denied.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	deniedRec := httptest.NewRecorder()
-	server.handleMyRoutes(deniedRec, denied)
+	server.newMux().ServeHTTP(deniedRec, denied)
 	if deniedRec.Code != http.StatusForbidden {
 		t.Fatalf("line Play status = %d, want 403", deniedRec.Code)
 	}

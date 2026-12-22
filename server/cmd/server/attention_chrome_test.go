@@ -364,7 +364,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	homeRec := httptest.NewRecorder()
-	server.handleHome(homeRec, getHome)
+	server.newMux().ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
@@ -399,7 +399,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	membersReq := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
 	membersReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	membersRec := httptest.NewRecorder()
-	server.handleOrgAdminPage(membersRec, membersReq)
+	server.newMux().ServeHTTP(membersRec, membersReq)
 	if membersRec.Code != http.StatusOK {
 		t.Fatalf("members status=%d", membersRec.Code)
 	}
@@ -414,7 +414,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	approveRec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(approveRec, approve)
+	server.newMux().ServeHTTP(approveRec, approve)
 	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
 		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
 	}
@@ -422,7 +422,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	server.handleHome(afterRec, afterHome)
+	server.newMux().ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -511,7 +511,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	homeRec := httptest.NewRecorder()
-	server.handleHome(homeRec, getHome)
+	server.newMux().ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
@@ -547,7 +547,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	server.handleHome(afterRec, afterHome)
+	server.newMux().ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -622,7 +622,7 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -686,7 +686,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	homeRec := httptest.NewRecorder()
-	server.handleHome(homeRec, getHome)
+	server.newMux().ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
@@ -727,7 +727,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	adminReq := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 	adminReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	adminRec := httptest.NewRecorder()
-	server.handleAdminOrgs(adminRec, adminReq)
+	server.newMux().ServeHTTP(adminRec, adminReq)
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
@@ -742,7 +742,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	approveRec := httptest.NewRecorder()
-	server.handleAdminOrgs(approveRec, approve)
+	server.newMux().ServeHTTP(approveRec, approve)
 	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
 		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
 	}
@@ -750,7 +750,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	afterRec := httptest.NewRecorder()
-	server.handleHome(afterRec, afterHome)
+	server.newMux().ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -808,7 +808,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	getWithInvite := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getWithInvite.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	server.handleMyRoutes(getRec, getWithInvite)
+	server.newMux().ServeHTTP(getRec, getWithInvite)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", getRec.Code, getRec.Body.String())
 	}
@@ -820,7 +820,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	server.handleMyRoutes(rejectRec, rejectReq)
+	server.newMux().ServeHTTP(rejectRec, rejectReq)
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status=%d loc=%q body=%q", rejectRec.Code, rejectRec.Header().Get("Location"), rejectRec.Body.String())
 	}
@@ -828,7 +828,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	getAfter := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getAfter.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	server.handleMyRoutes(afterRec, getAfter)
+	server.newMux().ServeHTTP(afterRec, getAfter)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after status=%d body=%q", afterRec.Code, afterRec.Body.String())
 	}
@@ -880,7 +880,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}

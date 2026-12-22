@@ -62,7 +62,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -77,7 +77,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.handleOrgAdminPage(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -91,7 +91,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.handleOrgAdminPage(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -105,7 +105,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)

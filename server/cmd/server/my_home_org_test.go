@@ -50,7 +50,7 @@ func getMy(t *testing.T, server *Server, session, target string) string {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d body=%s", target, rec.Code, rec.Body.String())
 	}

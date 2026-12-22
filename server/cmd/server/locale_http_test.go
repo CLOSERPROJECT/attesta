@@ -75,7 +75,7 @@ func TestHandleLocaleMethodNotAllowed(t *testing.T) {
 	server := &Server{}
 	req := httptest.NewRequest(http.MethodPost, "/locale?lang=en", nil)
 	rec := httptest.NewRecorder()
-	server.handleLocale(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 	}
@@ -107,7 +107,7 @@ func TestHandleLocaleSetsCookieAndRedirects(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/locale?lang=en&next=/login", nil)
 	rec := httptest.NewRecorder()
 
-	server.handleLocale(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -148,7 +148,7 @@ func TestHandleLocaleRejectsBadLang(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/locale?lang=fr&next=/login", nil)
 	rec := httptest.NewRecorder()
 
-	server.handleLocale(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -168,7 +168,7 @@ func TestHandleLocaleSanitizesNext(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/locale?lang=it&next=https://evil.example/phish", nil)
 	rec := httptest.NewRecorder()
 
-	server.handleLocale(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)

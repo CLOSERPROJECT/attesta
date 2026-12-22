@@ -18,7 +18,7 @@ func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/your-turn?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -34,7 +34,7 @@ func TestMyHomeUpcomingBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/upcoming?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -51,7 +51,7 @@ func TestMyHomeYourTurnHTMXFragmentPaginatesAndClamps(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusOK, rec.Body.String())
@@ -88,7 +88,7 @@ func TestMyHomeUpcomingHTMXFragmentPageSlice(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -117,7 +117,7 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -210,7 +210,7 @@ func TestMyHomeJoinRequestsBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/join-requests?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -227,7 +227,7 @@ func TestMyHomeJoinRequestsHTMXFragmentPaginates(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -256,7 +256,7 @@ func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -285,7 +285,7 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
@@ -303,7 +303,7 @@ func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())

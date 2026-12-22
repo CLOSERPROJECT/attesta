@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,7 +72,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=0", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d", rec.Code)
 	}
@@ -92,9 +93,9 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	rec := httptest.NewRecorder()
-	server.handleLeaveOrganization(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("unauth status=%d", rec.Code)
+	server.newMux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
+		t.Fatalf("unauth status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
 
 	// enforceAuth off + no cookie → sessionSecretFromRequest fails
@@ -108,7 +109,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	}
 	openReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	openRec := httptest.NewRecorder()
-	open.handleLeaveOrganization(openRec, openReq)
+	open.newMux().ServeHTTP(openRec, openReq)
 	if openRec.Code != http.StatusUnauthorized {
 		t.Fatalf("empty session status=%d body=%q", openRec.Code, openRec.Body.String())
 	}
@@ -182,7 +183,7 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}
@@ -219,7 +220,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "cookie-secret"})
 	rec := httptest.NewRecorder()
-	server.handleLeaveOrganization(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	// empty AccountUser is unaffiliated → redirect onboarding
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath() {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
@@ -247,7 +248,7 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	}
 }
 
-func TestHandleOrganizationRootDirectUnauth(t *testing.T) {
+func TestHandleOrganizationRootUnauth(t *testing.T) {
 	server := &Server{
 		identity:    &fakeIdentityStore{},
 		store:       NewMemoryStore(),
@@ -258,7 +259,7 @@ func TestHandleOrganizationRootDirectUnauth(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	server.handleOrganizationRoot(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}

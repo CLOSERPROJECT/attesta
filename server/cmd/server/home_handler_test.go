@@ -22,7 +22,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
-	server.handlePublicHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -116,7 +116,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-public-home"})
 	rec := httptest.NewRecorder()
-	server.handlePublicHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -149,7 +149,7 @@ func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want redirect", rec.Code)
 	}
@@ -190,7 +190,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -241,7 +241,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my?category=uncategorized", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleHome(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -259,7 +259,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleHome(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 		}
@@ -289,7 +289,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req.Header.Set("HX-Target", homeDiscoveryResultsTargetID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		server.handleHome(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 		}
@@ -323,7 +323,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		paReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		paRec := httptest.NewRecorder()
-		paServer.handleHome(paRec, paReq)
+		paServer.newMux().ServeHTTP(paRec, paReq)
 		if paRec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
@@ -372,7 +372,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		emptyReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		emptyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		emptyRec := httptest.NewRecorder()
-		emptyServer.handleHome(emptyRec, emptyReq)
+		emptyServer.newMux().ServeHTTP(emptyRec, emptyReq)
 		if emptyRec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}

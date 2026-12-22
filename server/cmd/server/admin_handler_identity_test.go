@@ -450,17 +450,17 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handlePlatformAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
 	})
 
-	t.Run("missing logo id or identity returns not found", func(t *testing.T) {
+	t.Run("missing logo id returns not found", func(t *testing.T) {
 		server := &Server{
 			authorizer:  fakeAuthorizer{},
-			identity:    nil,
+			identity:    &fakeIdentityStore{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -468,7 +468,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handlePlatformAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -490,7 +490,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handlePlatformAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -512,7 +512,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handlePlatformAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -539,7 +539,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 		rec := httptest.NewRecorder()
 
-		server.handlePlatformAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -768,7 +768,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -824,7 +824,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if want := testCatalogInHTML(t, paErrorLogoTooLarge); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("response = %d, want %q in:\n%s", rec.Code, want, rec.Body.String())
@@ -883,7 +883,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -926,7 +926,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -941,7 +941,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1001,7 +1001,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1050,7 +1050,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1086,7 +1086,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1103,7 +1103,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -1117,7 +1117,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -1132,7 +1132,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgNameRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1157,7 +1157,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgSlugExists) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1171,7 +1171,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -1198,7 +1198,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1277,7 +1277,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1359,7 +1359,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1431,7 +1431,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -1488,7 +1488,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paConfirmationOrgAdminAccessAssigned) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1530,7 +1530,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailCrossOrg) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1548,7 +1548,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1566,7 +1566,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1594,7 +1594,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationNotFound) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1626,7 +1626,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1668,7 +1668,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1713,7 +1713,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1780,7 +1780,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
 
-	server.handleAdminOrgs(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -1828,7 +1828,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminErrorLogoType) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1859,7 +1859,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1909,7 +1909,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorLogoUploadFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -1962,7 +1962,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
 
-		server.handleAdminOrgs(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgUpdateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -2182,7 +2182,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2242,11 +2242,11 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/logo/logo-1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/my/organization/logo/logo-1", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminLogo(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -2309,7 +2309,7 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminRoles(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2361,7 +2361,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminRoles(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2438,7 +2438,7 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2456,7 +2456,7 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 	selfReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	selfRec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(selfRec, selfReq)
+	server.newMux().ServeHTTP(selfRec, selfReq)
 
 	if selfRec.Code != http.StatusSeeOther {
 		t.Fatalf("self status = %d, want %d body=%q", selfRec.Code, http.StatusSeeOther, selfRec.Body.String())
@@ -2516,7 +2516,7 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -2594,7 +2594,7 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -2670,7 +2670,7 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -2743,7 +2743,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2797,7 +2797,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -2857,7 +2857,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("existing member status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
@@ -2872,7 +2872,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	reqOther.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqOther.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recOther := httptest.NewRecorder()
-	server.handleOrgAdminUsers(recOther, reqOther)
+	server.newMux().ServeHTTP(recOther, reqOther)
 	if recOther.Code != http.StatusOK {
 		t.Fatalf("cross-org status = %d, want %d", recOther.Code, http.StatusOK)
 	}
@@ -2930,7 +2930,7 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
@@ -2994,7 +2994,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
@@ -3014,7 +3014,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -3031,7 +3031,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -3121,7 +3121,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	server.handleOrgAdminUsers(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -3170,7 +3170,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqDup.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqDup.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recDup := httptest.NewRecorder()
-	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []IdentityRole{{Slug: "qa-reviewer", Name: "QA Reviewer"}}}, nil).handleOrgAdminRoles(recDup, reqDup)
+	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []IdentityRole{{Slug: "qa-reviewer", Name: "QA Reviewer"}}}, nil).newMux().ServeHTTP(recDup, reqDup)
 	if recDup.Code != http.StatusOK || !strings.Contains(recDup.Body.String(), oaErrorRoleSlugExists) {
 		t.Fatalf("duplicate role response = %d %q", recDup.Code, recDup.Body.String())
 	}
@@ -3179,7 +3179,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqFail.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqFail.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recFail := httptest.NewRecorder()
-	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org"}, errors.New("boom")).handleOrgAdminRoles(recFail, reqFail)
+	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org"}, errors.New("boom")).newMux().ServeHTTP(recFail, reqFail)
 	if recFail.Code != http.StatusOK || !strings.Contains(recFail.Body.String(), oaErrorRoleCreateFailed) {
 		t.Fatalf("failed role response = %d %q", recFail.Code, recFail.Body.String())
 	}
@@ -3219,7 +3219,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || updated != 1 {
 			t.Fatalf("pending update response = %d updated=%d location=%q", rec.Code, updated, rec.Header().Get("Location"))
 		}
@@ -3237,7 +3237,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUserNotFound) {
 			t.Fatalf("set roles unknown user response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3254,7 +3254,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminPolicySelfDelete) {
 			t.Fatalf("delete self response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3268,7 +3268,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNotFound) {
 			t.Fatalf("invite unknown role response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3286,7 +3286,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteLoadUserFailed) {
 			t.Fatalf("invite lookup failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3306,7 +3306,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersUpdateRolesFailed) {
 			t.Fatalf("set roles update failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3326,7 +3326,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3352,7 +3352,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorOrgSlugExists) {
 			t.Fatalf("update org duplicate response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3373,7 +3373,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorOrgUpdateFailed) {
 			t.Fatalf("update org failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3397,7 +3397,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete cleanup failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3414,7 +3414,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteLoadUsersFailed) {
 			t.Fatalf("invite membership failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3434,7 +3434,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite update membership failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3454,7 +3454,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteUpdateRolesFailed) {
 			t.Fatalf("invite confirmed label failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3475,7 +3475,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite create failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3510,7 +3510,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite create failure response = %d %q", rec.Code, rec.Body.String())
@@ -3535,7 +3535,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNotFound) {
 			t.Fatalf("set roles unknown role response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3556,7 +3556,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete load user failure response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3573,7 +3573,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("update org not found response = %d", rec.Code)
 		}
@@ -3644,10 +3644,10 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		server := baseServer(&fakeIdentityStore{})
-		req := httptest.NewRequest(http.MethodPost, "/logo/logo-1", nil)
+		req := httptest.NewRequest(http.MethodPost, "/my/organization/logo/logo-1", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -3660,20 +3660,15 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 			identity *fakeIdentityStore
 		}{
 			{
-				name:     "blank id",
-				path:     "/logo/",
-				identity: &fakeIdentityStore{},
-			},
-			{
 				name: "org missing",
-				path: "/logo/logo-1",
+				path: "/my/organization/logo/logo-1",
 				identity: &fakeIdentityStore{
 					getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) { return nil, ErrIdentityNotFound },
 				},
 			},
 			{
 				name: "id mismatch",
-				path: "/logo/logo-1",
+				path: "/my/organization/logo/logo-1",
 				identity: &fakeIdentityStore{
 					getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
 						org := IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org", LogoFileID: "other-logo"}
@@ -3683,7 +3678,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 			},
 			{
 				name: "load error",
-				path: "/logo/logo-1",
+				path: "/my/organization/logo/logo-1",
 				identity: &fakeIdentityStore{
 					getOrganizationBySlugFunc: func(ctx context.Context, slug string) (*IdentityOrg, error) {
 						org := IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org", LogoFileID: "logo-1"}
@@ -3701,7 +3696,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 				req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 				req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 				rec := httptest.NewRecorder()
-				server.handleOrgAdminLogo(rec, req)
+				server.newMux().ServeHTTP(rec, req)
 				if rec.Code != http.StatusNotFound {
 					t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 				}
@@ -3719,10 +3714,10 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 				return IdentityFile{ID: fileID, Filename: "logo.bin", Data: []byte("BIN")}, nil
 			},
 		})
-		req := httptest.NewRequest(http.MethodGet, "/logo/logo-1", nil)
+		req := httptest.NewRequest(http.MethodGet, "/my/organization/logo/logo-1", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminLogo(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -3777,7 +3772,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/roles", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "ORG_ADMIN acme") {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3793,7 +3788,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath() {
 			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -3809,7 +3804,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameRequired) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3823,7 +3818,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req2.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec2 := httptest.NewRecorder()
-		notFound.handleOrgAdminRoles(rec2, req2)
+		notFound.newMux().ServeHTTP(rec2, req2)
 		if rec2.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec2.Code, http.StatusNotFound)
 		}
@@ -3839,7 +3834,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameInvalid) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -3856,7 +3851,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -3901,7 +3896,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -3955,7 +3950,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -4003,7 +3998,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), reasonLastCatalogRole) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -4051,7 +4046,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqEdit.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		reqEdit.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recEdit := httptest.NewRecorder()
-		server.handleOrgAdminRoles(recEdit, reqEdit)
+		server.newMux().ServeHTTP(recEdit, reqEdit)
 		if recEdit.Code != http.StatusOK || !strings.Contains(recEdit.Body.String(), reasonRoleInUse) {
 			t.Fatalf("edit response = %d %q", recEdit.Code, recEdit.Body.String())
 		}
@@ -4060,7 +4055,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqDelete.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		reqDelete.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recDelete := httptest.NewRecorder()
-		server.handleOrgAdminRoles(recDelete, reqDelete)
+		server.newMux().ServeHTTP(recDelete, reqDelete)
 		if recDelete.Code != http.StatusOK || !strings.Contains(recDelete.Body.String(), reasonRoleInUse) {
 			t.Fatalf("delete response = %d %q", recDelete.Code, recDelete.Body.String())
 		}
@@ -4075,7 +4070,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/my/organization/roles", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminRoles(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -4113,7 +4108,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		getReq := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
 		getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		getRec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(getRec, getReq)
+		server.newMux().ServeHTTP(getRec, getReq)
 		if getRec.Code != http.StatusSeeOther {
 			t.Fatalf("get status = %d, want %d", getRec.Code, http.StatusSeeOther)
 		}
@@ -4125,7 +4120,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		postRec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(postRec, postReq)
+		server.newMux().ServeHTTP(postRec, postReq)
 		if postRec.Code != http.StatusOK || !strings.Contains(postRec.Body.String(), oaErrorUsersUnsupported) {
 			t.Fatalf("post response = %d %q", postRec.Code, postRec.Body.String())
 		}
@@ -4147,7 +4142,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 			rec := httptest.NewRecorder()
-			server.handleOrgAdminUsers(rec, req)
+			server.newMux().ServeHTTP(rec, req)
 			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), tc.want) {
 				t.Fatalf("body=%q response=%d %q", tc.body, rec.Code, rec.Body.String())
 			}
@@ -4161,7 +4156,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		reqInvite.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		reqInvite.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recInvite := httptest.NewRecorder()
-		server.handleOrgAdminUsers(recInvite, reqInvite)
+		server.newMux().ServeHTTP(recInvite, reqInvite)
 		if recInvite.Code != http.StatusSeeOther || recInvite.Header().Get("Location") != onboardingPath() {
 			t.Fatalf("invite response = %d %q", recInvite.Code, recInvite.Header().Get("Location"))
 		}
@@ -4173,7 +4168,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersUnsupported) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -4243,7 +4238,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		t.Setenv("ORG_LOGO_MAX_BYTES", "64")
 		req := buildRequest(t, [][]byte{[]byte(strings.Repeat("a", 4096))}, []string{"logo.png"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorLogoTooLarge) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -4259,7 +4254,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 			[]string{"logo-one.png", "logo-two.png"},
 		)
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminErrorLogoUploadSingle) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -4270,7 +4265,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		req.Header.Set("Content-Type", "multipart/form-data; boundary=missing")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		server.handleOrgAdminUsers(rec, req)
+		server.newMux().ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}

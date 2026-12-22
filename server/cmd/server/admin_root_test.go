@@ -24,7 +24,7 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminRoot(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -48,7 +48,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
 	rec := httptest.NewRecorder()
-	server.handleAdminRoot(rec, req)
+	server.newMux().ServeHTTP(rec, req)
 
 	if loc := rec.Header().Get("Location"); loc == adminPath("organizations") {
 		t.Fatalf("must not redirect unauthenticated user to organizations, status=%d location=%q", rec.Code, loc)
