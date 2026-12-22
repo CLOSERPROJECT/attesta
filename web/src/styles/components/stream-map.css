@@ -7,7 +7,7 @@
  *     div.stream-map-stages
  *       article.stream-map-stage[data-mark=hidden|added|unconfirmed|gone]
  *         div.stream-map-stage-head > span.organization-mark + span.stream-map-mark?
- *         h3.stream-map-stage-title > a?
+ *         h3|h4.stream-map-stage-title > a?
  *         p.stream-map-stage-description?
  *         p.stream-map-stage-sources?
  */

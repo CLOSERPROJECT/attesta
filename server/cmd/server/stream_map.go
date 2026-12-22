@@ -11,6 +11,9 @@ import (
 // StreamMapView shows a Stream from its sources, at the top, to its products.
 type StreamMapView struct {
 	Rows []StreamMapRowView
+	// UnderSubheading means that the heading above the map is an h3, not an h2, so
+	// that the titles of the stages go one level deeper.
+	UnderSubheading bool
 }
 
 type StreamMapRowView struct {

@@ -97,6 +97,19 @@ func TestStreamMapRendersAnOrderedListOfStages(t *testing.T) {
 	}
 }
 
+func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
+	b := newAdminStreamsBench(t, "a")
+	b.publish("a--s", procurement, english("Glass"))
+	for target, want := range map[string]string{
+		"/streams/glass":                      `<h3 class="stream-map-stage-title">`,
+		adminStreamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
+	} {
+		if p := b.get(target); !strings.Contains(p.raw, want) {
+			t.Errorf("%s has no %s", target, want)
+		}
+	}
+}
+
 func TestStreamMapMarksHaveWords(t *testing.T) {
 	for locale, catalog := range loadTestCatalogs(t) {
 		for _, mark := range []StreamMapMark{StreamMapHidden, StreamMapAdded, StreamMapUnconfirmed, StreamMapGone} {

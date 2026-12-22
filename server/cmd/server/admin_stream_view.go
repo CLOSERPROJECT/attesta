@@ -534,6 +534,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 			}
 		}
 		view := AdminStreamMapView{Map: buildStreamMap(stages, links, p.organizations)}
+		view.Map.UnderSubheading = true
 		if len(r.Streams) > 1 {
 			view.Heading = catalogMessage("admin_stream_map_of", "stage", p.streamSummary(s).Name)
 		}

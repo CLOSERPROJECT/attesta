@@ -14,13 +14,11 @@
                 {{ template "organization_mark" .Organization }}
                 {{ if .Mark }}<span class="stream-map-mark">{{ t .Mark.LabelKey }}</span>{{ end }}
               </div>
-              <h3 class="stream-map-stage-title">
-                {{ if .Href }}
-                  <a href="{{ .Href }}">{{ .Title }}</a>
-                {{ else }}
-                  {{ .Title }}
-                {{ end }}
-              </h3>
+              {{ if $.UnderSubheading }}
+                <h4 class="stream-map-stage-title">{{ template "stream_map_stage_title" . }}</h4>
+              {{ else }}
+                <h3 class="stream-map-stage-title">{{ template "stream_map_stage_title" . }}</h3>
+              {{ end }}
               {{ if .Description }}
                 <p class="stream-map-stage-description">{{ .Description }}</p>
               {{ end }}
@@ -33,4 +31,12 @@
       </li>
     {{ end }}
   </ol>
+{{ end }}
+
+{{ define "stream_map_stage_title" }}
+  {{ if .Href }}
+    <a href="{{ .Href }}">{{ .Title }}</a>
+  {{ else }}
+    {{ .Title }}
+  {{ end }}
 {{ end }}
