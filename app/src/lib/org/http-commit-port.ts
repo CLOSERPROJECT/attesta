@@ -5,7 +5,8 @@ import {
 	type CommitResult,
 	type ContinueNavigation,
 	type HttpLinkItem,
-	type RefusalDetails
+	type RefusalDetails,
+	type SchemaRefusalField
 } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
 import { refusalText } from './refusal-text.js';
@@ -116,6 +117,33 @@ export function parseCommitResult(raw: unknown): CommitResult {
 	};
 }
 
+const isObject = (raw: unknown): raw is Record<string, unknown> =>
+	raw !== null && typeof raw === 'object' && !Array.isArray(raw);
+
+const isPosition = (raw: unknown, from: number): raw is number =>
+	Number.isInteger(raw) && (raw as number) >= from;
+
+function parseSchemaField(raw: unknown): SchemaRefusalField | null {
+	if (!isObject(raw)) return null;
+	const { path, keyword, params } = raw;
+	if (typeof keyword !== 'string' || !Array.isArray(path)) return null;
+	if (!path.every((step) => typeof step === 'string' || isPosition(step, 0))) return null;
+	return { path, keyword, params: isObject(params) ? params : {} };
+}
+
+/** Keeps what places a refusal in the form only in the shape the form can follow. */
+function parseDetails({ fields, field, row, ...rest }: Record<string, unknown>): RefusalDetails {
+	const details = rest as RefusalDetails;
+	if (Array.isArray(fields)) {
+		details.fields = fields.map(parseSchemaField).filter((parsed) => parsed !== null);
+	}
+	if (Array.isArray(field) && field.every((name) => typeof name === 'string')) {
+		details.field = field;
+	}
+	if (Array.isArray(row) && row.every((n) => isPosition(n, 1))) details.row = row;
+	return details;
+}
+
 // The session gate and proxies answer in plain text.
 const CODE_BY_STATUS: Record<number, string> = {
 	401: 'signed-out',
@@ -132,19 +160,12 @@ async function refusal(res: Response): Promise<CommitDomainError> {
 	} catch {
 		// Plain text.
 	}
-	const {
-		code,
-		message: _inEnglish,
-		...details
-	} = body as RefusalDetails & {
-		code?: unknown;
-		message?: unknown;
-	};
+	const { code, message: _inEnglish, ...details } = body;
 	const known = typeof code === 'string';
 	return refused(
 		res.status,
 		known ? code : (CODE_BY_STATUS[res.status] ?? 'failed'),
-		known ? details : {}
+		known ? parseDetails(details) : {}
 	);
 }
 

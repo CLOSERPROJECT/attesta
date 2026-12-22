@@ -81,6 +81,14 @@ export type CommitDomainPort = {
 	commit(req: CommitRequest): Promise<CommitResult>;
 };
 
+/** One place where the value breaks the form's schema, in Ajv's words; see `SchemaError` in Go. */
+export type SchemaRefusalField = {
+	/** Property names and 0-based list positions. */
+	path: Array<string | number>;
+	keyword: string;
+	params: Record<string, unknown>;
+};
+
 /** What the server says besides the code of a refusal; see `Refusal` in Go. */
 export type RefusalDetails = {
 	/** Property path without list positions, which are in `row`. */
@@ -98,6 +106,8 @@ export type RefusalDetails = {
 	id?: string;
 	/** Refused Digital Link. */
 	link?: string;
+	/** With code `schema`. */
+	fields?: SchemaRefusalField[];
 };
 
 export class CommitDomainError extends Error {

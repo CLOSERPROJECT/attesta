@@ -341,4 +341,31 @@ describe('HttpCommitDomainPort', () => {
 		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
 		await expect(port.commit(req)).rejects.toMatchObject({ status: 403, ...refused });
 	});
+
+	test('keeps the places of a schema refusal, and only those it can read', async () => {
+		const body = JSON.stringify({
+			code: 'schema',
+			message: 'the data does not fit the form',
+			fields: [
+				{ path: ['rows', 0, 'weight'], keyword: 'minimum', params: { limit: 0 } },
+				{ path: 'weight', keyword: 'minimum' },
+				{ path: ['weight'], keyword: 7 },
+				{ path: [-1], keyword: 'type' },
+				null,
+				{ path: [], keyword: 'required', params: 'x' }
+			],
+			row: 'first',
+			field: [1]
+		});
+		const fetchFn = vi.fn(async () => new Response(body, { status: 400 }));
+		const port = createHttpCommitDomainPort({ fetch: fetchFn });
+		const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+		const refused = await port.commit(req).catch((err: unknown) => err);
+		expect((refused as CommitDomainError).details).toEqual({
+			fields: [
+				{ path: ['rows', 0, 'weight'], keyword: 'minimum', params: { limit: 0 } },
+				{ path: [], keyword: 'required', params: {} }
+			]
+		});
+	});
 });

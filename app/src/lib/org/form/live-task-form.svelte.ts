@@ -107,6 +107,10 @@ export class LiveTaskForm {
 		this.#form = undefined;
 	};
 
+	showRefused = (errors: Parameters<NonNullable<LiveTaskFormPorts['onSubmitErrors']>>[0]): void => {
+		this.#form?.showRefused?.(errors);
+	};
+
 	chromeContext = (): ChromeContext => ({
 		get: (id) => this.chromeDisplay(id)
 	});

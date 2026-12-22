@@ -2,6 +2,7 @@
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 
 	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 
 	import type { CommitOutcome } from './commit-port.js';
 	import { orgSession } from './org-app.svelte.js';
@@ -20,6 +21,7 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import { serverErrors } from './form/server-errors.js';
 	import { openTaskForm } from './form/task-form-opening.js';
 	import {
 		forChrome,
@@ -225,8 +227,18 @@
 				draftBagInstanceKey: draftInstanceKey
 			})
 			.finally(() => (submitting = false));
-		if (outcome == null) return;
+		if (outcome == null) {
+			showRefused(value);
+			return;
+		}
 		onCommitted?.(outcome);
+	}
+
+	function showRefused(sent: Record<string, unknown>) {
+		const refused = orgSession.commitRefusal;
+		if (!refused) return;
+		const errors = serverErrors(refused.code, refused.details, sent, getLocale());
+		if (errors.length > 0) live?.showRefused(errors);
 	}
 
 	function ensureLive(compiled: ReturnType<typeof planFromTaskFormBundle>) {

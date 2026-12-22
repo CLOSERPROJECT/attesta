@@ -181,8 +181,11 @@ export function hasRefusalText(code: string): boolean {
 	return Object.hasOwn(REFUSALS, code);
 }
 
-export function isPageOutOfDate(code: string): boolean {
-	return OUT_OF_DATE.has(code);
+// A choice or a row that the form still offers is gone.
+const GONE_KEYWORDS = new Set(['enum', 'additionalProperties']);
+
+export function isPageOutOfDate(code: string, { fields }: RefusalDetails = {}): boolean {
+	return OUT_OF_DATE.has(code) || Boolean(fields?.some((f) => GONE_KEYWORDS.has(f.keyword)));
 }
 
 function entry(code: string): Entry {

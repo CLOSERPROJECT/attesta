@@ -1025,6 +1025,37 @@ describe('TimelineSession', () => {
 		await vi.waitFor(() => expect(h.timeline.loads).toHaveLength(2));
 	});
 
+	test('a role refusal brings the roles to offer into the open, edited form', async () => {
+		const actingRoles = [
+			{ slug: 'logistic', name: 'Logistic' },
+			{ slug: 'supervisor', name: 'Supervisor' }
+		];
+		const view = instanceView('recycling', '261102-1');
+		const commits = fakeCommitsPort();
+		const h = harness(
+			{ kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			sequencedTimeline([view, view]),
+			{
+				formFetch: vi.fn(async () => formBundle({ actingRoles })),
+				drafts: { edited: () => true },
+				events: fakeDomainEventsPort().port,
+				commits: commits.port
+			}
+		);
+		await h.session.load();
+		h.session.connect();
+		const addr = registerAddr({ stream: 'recycling' });
+		h.formCache.putReady(addr, formBundle());
+		h.model.setBodyOpen(addr, true);
+
+		commits.observer!.outOfDate!();
+
+		const key = taskAddressKey(addr);
+		await vi.waitFor(() => expect(h.formCache.get(key)?.bundle?.actingRoles).toEqual(actingRoles));
+		expect(h.formCache.get(key)?.stale).toBeFalsy();
+		expect(h.formCache.get(key)?.draftGeneration).toBe(0);
+	});
+
 	describe('held forms', () => {
 		const route: TimelineRoute = {
 			kind: 'instance',

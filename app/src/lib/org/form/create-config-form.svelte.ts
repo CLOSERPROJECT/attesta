@@ -71,6 +71,8 @@ export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<s
 export type CreateConfigFormResult<T extends Record<string, unknown>> = FormState<T> & {
 	configForm?: ConfigForm<T>;
 	liveTaskForm?: import('./live-task-form.svelte.js').LiveTaskForm;
+	/** Shows what the server refused in a value the form accepted. */
+	showRefused?: (errors: readonly SubmitValidationError[]) => void;
 	/** Stops the effects that follow the value (call from LiveTaskForm.dispose). */
 	stopFollowing?: () => void;
 };
@@ -184,6 +186,7 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			onSubmitError: ({ errors }) => submitErrors.set(errors)
 		}) as CreateConfigFormResult<T>;
 		form.configForm = engine;
+		form.showRefused = (errors) => submitErrors.refuse(form, errors, engine.value as T);
 		const stopSubmitErrors = submitErrors.follow(form, () => engine.value);
 		form.stopFollowing = () => {
 			disposeLocalDraftSync();
@@ -225,6 +228,7 @@ export function createConfigForm<T extends Record<string, unknown>>(
 		},
 		onSubmitError: ({ errors }) => submitErrors.set(errors)
 	}) as CreateConfigFormResult<T>;
+	form.showRefused = (errors) => submitErrors.refuse(form, errors, local);
 	const stopSubmitErrors = submitErrors.follow(form, () => local);
 	form.stopFollowing = () => {
 		disposeLocalDraftSync();

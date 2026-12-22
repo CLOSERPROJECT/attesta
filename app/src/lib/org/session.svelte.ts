@@ -416,7 +416,10 @@ export class OrgSession {
 		} catch (err) {
 			this.commitError = err instanceof Error ? err.message : String(err);
 			this.commitRefusal = err instanceof CommitDomainError ? err : null;
-			if (this.commitRefusal && isPageOutOfDate(this.commitRefusal.code)) {
+			if (
+				this.commitRefusal &&
+				isPageOutOfDate(this.commitRefusal.code, this.commitRefusal.details)
+			) {
 				for (const observer of this.#commitObservers) observer.outOfDate?.();
 			}
 			this.lastHttpLinks = [];
