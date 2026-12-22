@@ -271,10 +271,7 @@ type TimelineSubstep struct {
 	SubstepID     string
 	Title         string
 	Status        string // an Org Task status (ADR-0018)
-	Actionable    bool   // a Task to do now
-	SubmitMany    bool
 	BlockedReason string
-	Href          string // empty where the viewer cannot open the Task
 	Submissions   []TimelineSubmissionView
 }
 

@@ -2,10 +2,9 @@
   {{ $substepDomID := replace .SubstepID "." "-" }}
   {{ $statusLabel := taskStatus .Status }}
   <li class="substep" data-task-status="{{ .Status }}">
-    {{ if and .Actionable .Href }}
-      <a class="substep-card-link"
-         href="{{ .Href }}"
-         aria-labelledby="substep-{{ $substepDomID }}-heading">
+    <details class="substep-accordion"
+             aria-labelledby="substep-{{ $substepDomID }}-heading">
+      <summary class="substep-accordion-summary">
         <div class="substep-summary-main">
           <span class="pill pill-panel">{{ .SubstepID }}</span>
           <div class="substep-title">
@@ -15,46 +14,26 @@
         </div>
         <span class="status"
               aria-label="{{ t "stream_chrome_status_aria" "status" $statusLabel }}">{{ $statusLabel }}</span>
-      </a>
-      {{ if and .SubmitMany .Submissions }}
-        <details class="substep-org-submissions">
-          {{ template "substep_submissions" .Submissions }}
-        </details>
-      {{ end }}
-    {{ else }}
-      <details class="substep-accordion"
-               aria-labelledby="substep-{{ $substepDomID }}-heading">
-        <summary class="substep-accordion-summary">
-          <div class="substep-summary-main">
-            <span class="pill pill-panel">{{ .SubstepID }}</span>
-            <div class="substep-title">
-              <span class="substep-title-heading"
-                    id="substep-{{ $substepDomID }}-heading">{{ .Title }}</span>
-            </div>
+        <span class="substep-accordion-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
+      </summary>
+      <div class="substep-details">
+        {{ if or .BlockedReason .Submissions }}
+          <div class="substep-org-body stack u-gap-2">
+            {{ if .BlockedReason }}
+              <p class="muted u-m-0 u-pre-line">{{ .BlockedReason }}</p>
+            {{ end }}
+            {{ if .Submissions }}
+              <details class="substep-org-submissions"
+                       {{ if eq .Status "done" }}open{{ end }}>
+                {{ template "substep_submissions" .Submissions }}
+              </details>
+            {{ end }}
           </div>
-          <span class="status"
-                aria-label="{{ t "stream_chrome_status_aria" "status" $statusLabel }}">{{ $statusLabel }}</span>
-          <span class="substep-accordion-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
-        </summary>
-        <div class="substep-details">
-          {{ if or .BlockedReason .Submissions }}
-            <div class="substep-org-body stack u-gap-2">
-              {{ if .BlockedReason }}
-                <p class="muted u-m-0 u-pre-line">{{ .BlockedReason }}</p>
-              {{ end }}
-              {{ if .Submissions }}
-                <details class="substep-org-submissions"
-                         {{ if eq .Status "done" }}open{{ end }}>
-                  {{ template "substep_submissions" .Submissions }}
-                </details>
-              {{ end }}
-            </div>
-          {{ else }}
-            <p class="muted">{{ t "stream_chrome_no_substep_form" }}</p>
-          {{ end }}
-        </div>
-      </details>
-    {{ end }}
+        {{ else }}
+          <p class="muted">{{ t "stream_chrome_no_substep_form" }}</p>
+        {{ end }}
+      </div>
+    </details>
   </li>
 {{ end }}
 

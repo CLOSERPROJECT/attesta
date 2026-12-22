@@ -92,7 +92,6 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 		StepID: "1", Title: "Intake", SubstepCount: 1,
 		Substeps: []org.TimelineSubstepDTO{{
 			SubstepID: "intake.check", Title: "Check", Status: "todo", BlockedReason: "wait",
-			OrgActionable: true, SubmitMany: true, Href: "/app/s/i/T1/intake/T1/check",
 			Submissions: []org.TimelineSubmissionDTO{{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}},
 		}},
 	}, {
@@ -104,7 +103,6 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 	sub := got[0].Substeps[0]
 	if got[0].Summary != (StepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
 		sub.SubstepID != "intake.check" || sub.Title != "Check" || sub.Status != "todo" || sub.BlockedReason != "wait" ||
-		!sub.Actionable || !sub.SubmitMany || sub.Href != "/app/s/i/T1/intake/T1/check" ||
 		len(sub.Submissions) != 1 || sub.Submissions[0] != (TimelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}) {
 		t.Fatalf("once step = %#v", got[0])
 	}

@@ -14,12 +14,11 @@ Load order from `web/src/styles.css`:
 1. `breakpoints.css` — sole `@custom-media` definitions  
 2. `tokens.css` — `:root`, `[data-theme="dark"]`, type/spacing tokens  
 3. `role-palette.css` — `data-role-palette` / `data-stream-status` maps  
-4. `category-palette.css` — `data-category` → `--category-color`  
-5. `reset.css`  
-6. `utilities.css` — `u-*`  
-7. `layout/index.css` — chrome, grids (`.rail-layout`), responsive shell  
-8. `components.css` — barrel; live import list is the file itself  
-9. `pages.css` — barrel; live import list is the file itself  
+4. `reset.css`  
+5. `utilities.css` — `u-*`  
+6. `layout/index.css` — chrome, grids (`.rail-layout`), responsive shell  
+7. `components.css` — barrel; live import list is the file itself  
+8. `pages.css` — barrel; live import list is the file itself  
 
 **Placement:** token → utility → layout → component → page. A selector lives in exactly one layer.
 
