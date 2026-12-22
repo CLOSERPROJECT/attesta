@@ -57,23 +57,6 @@ type StreamTaxonomyCatalogView struct {
 	Results StreamTaxonomyResultsView
 }
 
-// MyHomeStreamGroupView is one taxonomy (or Uncategorized) block on /my.
-// CategoryName/CategoryIconURL are always set; ShowCategoryHeader is true only
-// on the first non-empty subcategory under a category so the h2 is not repeated.
-type MyHomeStreamGroupView struct {
-	CategoryName           string
-	CategoryIconURL        string
-	CategorySlug           string
-	SubCategorySlug        string
-	SubCategoryName        string
-	SubCategoryIconURL     string
-	SubCategoryDescription string
-	AnchorID               string
-	ShowCategoryHeader     bool
-	Uncategorized          bool
-	Streams                []ManagedPublicStreamCardView
-}
-
 // PublicStreamCardView is the view model for templates/components/public_stream_card.html.
 type PublicStreamCardView struct {
 	Name              string

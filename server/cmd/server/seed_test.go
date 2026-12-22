@@ -240,7 +240,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	}
 }
 
-func TestSeedEmptyStoreSeedsOrgsOneToThreeAndNoFormataStream(t *testing.T) {
+func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
@@ -257,10 +257,6 @@ func TestSeedEmptyStoreSeedsOrgsOneToThreeAndNoFormataStream(t *testing.T) {
 	cats, err := store.ListCategories(t.Context())
 	if err != nil || len(cats) == 0 {
 		t.Fatalf("categories=%v err=%v", cats, err)
-	}
-	streams, err := store.ListFormataBuilderStreams(t.Context())
-	if err != nil || len(streams) != 0 {
-		t.Fatalf("Formata streams=%v err=%v, want none", streams, err)
 	}
 	for n, wantRoles := range map[string][]string{
 		"1": {"chemist", "mechanic", "supervisor"},

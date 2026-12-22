@@ -19,8 +19,6 @@ func (s *Server) ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamA
 	items := make([]StreamAttentionItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, StreamAttentionItem{
-			ProcessID:    row.instanceID,
-			WorkflowKey:  row.workflowKey,
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
 			SubstepTitle: row.tasks,

@@ -3,9 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"html/template"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -109,26 +107,4 @@ func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 			t.Fatalf("upload=%#v errMsg=%q", upload, errMsg)
 		}
 	})
-
-	t.Run("generic save failure", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{},
-			store:      &failingSaveAttachmentStore{MemoryStore: NewMemoryStore(), err: errors.New("boom")},
-			now:        time.Now,
-		}
-		req := organizationLogoRequest(t, "logo.png", "", []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-		attachmentID, errMsg := server.parseOrganizationLogoUpload(context.Background(), req, "Acme Org")
-		if attachmentID != "" || errMsg != adminErrorLogoUploadFailed {
-			t.Fatalf("attachmentID=%q errMsg=%q", attachmentID, errMsg)
-		}
-	})
-}
-
-type failingSaveAttachmentStore struct {
-	*MemoryStore
-	err error
-}
-
-func (s *failingSaveAttachmentStore) SaveAttachment(ctx context.Context, upload AttachmentUpload, source io.Reader) (Attachment, error) {
-	return Attachment{}, s.err
 }

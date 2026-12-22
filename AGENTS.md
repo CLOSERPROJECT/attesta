@@ -33,4 +33,4 @@
 ## Invariants
 
 - **Dumb executor:** Org Go (`server/internal/org`) and `/app` evaluate Org Config; plant law (entity shapes, transforms, `readyWhen`, open/close) lives in Config, not Feragame- or domain-named branches in executors. See [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md) and Org Config authoring.
-- **Progress keys:** `.` → `_` at Mongo write, normalize on read. Same rule for Stream Process and Org Domain persistence.
+- **Progress keys:** `.` → `_` at Mongo write, normalize on read. It applies to the top-level fact keys of Org Domain records (ADR-0019).

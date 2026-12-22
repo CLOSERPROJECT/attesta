@@ -417,8 +417,7 @@ func TestListDiscoveryStreams(t *testing.T) {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
 	}
 	// alpha sorts first by key, but a stage the viewer can start goes before the rest.
-	if first := items[0]; !first.Startable || first.WorkflowName != "Later stage" ||
-		first.Href != "/my/streams/org-beta/" || first.StartAction != "/my/streams/org-beta/instance/start" {
+	if first := items[0]; !first.Startable || first.Href != "/my/streams/org-beta/" || first.StartAction != "/my/streams/org-beta/instance/start" {
 		t.Fatalf("first = %+v, want startable beta", first)
 	}
 	if second := items[1]; second.Startable || second.StartAction != "" || second.Href != "/my/streams/org-alpha/" {

@@ -21,17 +21,6 @@ func SetContentType(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/event-stream")
 }
 
-// PrepareResponse asserts http.Flusher and sets Content-Type: text/event-stream.
-// On failure it writes "streaming unsupported" and returns ok=false.
-func PrepareResponse(w http.ResponseWriter) (http.Flusher, bool) {
-	flusher, ok := RequireFlusher(w)
-	if !ok {
-		return nil, false
-	}
-	SetContentType(w)
-	return flusher, true
-}
-
 // WriteEvent writes one SSE event with the given name and data payload.
 func WriteEvent(w io.Writer, eventName, data string) {
 	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventName, data)

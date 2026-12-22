@@ -20,8 +20,6 @@ const (
 	collectionSubCategories        = "sub_categories"
 	collectionCategoriesStaging    = "categories__next"
 	collectionSubCategoriesStaging = "sub_categories__next"
-	collectionTaxonomyMeta         = "taxonomy_meta"
-	taxonomyRevisionDocID          = "revision"
 )
 
 // ErrCategoryHasSubCategories is returned when DeleteCategory is refused because
@@ -226,7 +224,6 @@ func (s *MemoryStore) CreateCategory(_ context.Context, category Category) (Cate
 	category.Slug, category.Names, category.Icon = slug, names, icon
 	category.SortOrder = maxOrder + 1
 	s.categories[slug] = cloneCategory(category)
-	s.taxonomyRevision++
 	return cloneCategory(category), nil
 }
 
@@ -249,7 +246,6 @@ func (s *MemoryStore) UpdateCategory(_ context.Context, slug string, names local
 	}
 	existing.Names, existing.Icon = names, icon
 	s.categories[trimmed] = cloneCategory(existing)
-	s.taxonomyRevision++
 	return cloneCategory(existing), nil
 }
 
@@ -266,7 +262,6 @@ func (s *MemoryStore) DeleteCategory(_ context.Context, slug string) error {
 		}
 	}
 	delete(s.categories, trimmed)
-	s.taxonomyRevision++
 	return nil
 }
 
@@ -301,7 +296,6 @@ func (s *MemoryStore) ReorderCategory(_ context.Context, slug, direction string)
 	a.SortOrder, b.SortOrder = b.SortOrder, a.SortOrder
 	s.categories[aSlug] = cloneCategory(a)
 	s.categories[bSlug] = cloneCategory(b)
-	s.taxonomyRevision++
 	return nil
 }
 
@@ -368,7 +362,6 @@ func (s *MemoryStore) CreateSubCategory(_ context.Context, sub SubCategory) (Sub
 	sub.Names, sub.Descriptions = names, descriptions
 	sub.SortOrder = maxOrder + 1
 	s.subCategories[key] = cloneSubCategory(sub)
-	s.taxonomyRevision++
 	return cloneSubCategory(sub), nil
 }
 
@@ -391,7 +384,6 @@ func (s *MemoryStore) UpdateSubCategory(_ context.Context, categorySlug, slug st
 	}
 	existing.Names, existing.Icon, existing.Descriptions = names, icon, descriptions
 	s.subCategories[key] = cloneSubCategory(existing)
-	s.taxonomyRevision++
 	return cloneSubCategory(existing), nil
 }
 
@@ -403,7 +395,6 @@ func (s *MemoryStore) DeleteSubCategory(_ context.Context, categorySlug, slug st
 		return mongo.ErrNoDocuments
 	}
 	delete(s.subCategories, key)
-	s.taxonomyRevision++
 	return nil
 }
 
@@ -441,18 +432,11 @@ func (s *MemoryStore) ReorderSubCategory(_ context.Context, categorySlug, slug, 
 	a.SortOrder, b.SortOrder = b.SortOrder, a.SortOrder
 	s.subCategories[aKey] = cloneSubCategory(a)
 	s.subCategories[bKey] = cloneSubCategory(b)
-	s.taxonomyRevision++
 	return nil
 }
 
 func (s *MemoryStore) EnsureTaxonomyIndexes(_ context.Context) error {
 	return nil
-}
-
-func (s *MemoryStore) TaxonomyRevision(_ context.Context) (int64, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.taxonomyRevision, nil
 }
 
 func (s *MemoryStore) ReplaceTaxonomy(_ context.Context, categories []Category, subCategories []SubCategory) error {
@@ -508,7 +492,6 @@ func (s *MemoryStore) ReplaceTaxonomy(_ context.Context, categories []Category, 
 
 	s.categories = nextCategories
 	s.subCategories = nextSubs
-	s.taxonomyRevision++
 	return nil
 }
 
@@ -587,9 +570,6 @@ func (s *MongoStore) CreateCategory(ctx context.Context, category Category) (Cat
 		}
 		return Category{}, err
 	}
-	if err := s.bumpTaxonomyRevision(ctx); err != nil {
-		return Category{}, err
-	}
 	return category, nil
 }
 
@@ -617,9 +597,6 @@ func (s *MongoStore) UpdateCategory(ctx context.Context, slug string, names loca
 	if err != nil {
 		return Category{}, err
 	}
-	if err := s.bumpTaxonomyRevision(ctx); err != nil {
-		return Category{}, err
-	}
 	return updated, nil
 }
 
@@ -644,7 +621,7 @@ func (s *MongoStore) DeleteCategory(ctx context.Context, slug string) error {
 	if result != nil && result.DeletedCount == 0 {
 		return mongo.ErrNoDocuments
 	}
-	return s.bumpTaxonomyRevision(ctx)
+	return nil
 }
 
 func (s *MongoStore) ListSubCategories(ctx context.Context, categorySlug string) ([]SubCategory, error) {
@@ -739,9 +716,6 @@ func (s *MongoStore) CreateSubCategory(ctx context.Context, sub SubCategory) (Su
 		}
 		return SubCategory{}, err
 	}
-	if err := s.bumpTaxonomyRevision(ctx); err != nil {
-		return SubCategory{}, err
-	}
 	return sub, nil
 }
 
@@ -770,9 +744,6 @@ func (s *MongoStore) UpdateSubCategory(ctx context.Context, categorySlug, slug s
 	if err != nil {
 		return SubCategory{}, err
 	}
-	if err := s.bumpTaxonomyRevision(ctx); err != nil {
-		return SubCategory{}, err
-	}
 	return updated, nil
 }
 
@@ -787,7 +758,7 @@ func (s *MongoStore) DeleteSubCategory(ctx context.Context, categorySlug, slug s
 	if result != nil && result.DeletedCount == 0 {
 		return mongo.ErrNoDocuments
 	}
-	return s.bumpTaxonomyRevision(ctx)
+	return nil
 }
 
 func (s *MongoStore) ReorderCategory(ctx context.Context, slug, direction string) error {
@@ -818,7 +789,7 @@ func (s *MongoStore) ReorderCategory(ctx context.Context, slug, direction string
 	if _, err := coll.UpdateOne(ctx, bson.M{"slug": b.Slug}, bson.M{"$set": bson.M{"sortOrder": a.SortOrder}}); err != nil {
 		return err
 	}
-	return s.bumpTaxonomyRevision(ctx)
+	return nil
 }
 
 func (s *MongoStore) ReorderSubCategory(ctx context.Context, categorySlug, slug, direction string) error {
@@ -850,7 +821,7 @@ func (s *MongoStore) ReorderSubCategory(ctx context.Context, categorySlug, slug,
 	if _, err := coll.UpdateOne(ctx, bson.M{"categorySlug": parent, "slug": b.Slug}, bson.M{"$set": bson.M{"sortOrder": a.SortOrder}}); err != nil {
 		return err
 	}
-	return s.bumpTaxonomyRevision(ctx)
+	return nil
 }
 
 func (s *MongoStore) EnsureTaxonomyIndexes(ctx context.Context) error {
@@ -958,35 +929,5 @@ func (s *MongoStore) ReplaceTaxonomy(ctx context.Context, categories []Category,
 	if err := db.RenameCollection(ctx, collectionCategoriesStaging, collectionCategories, true); err != nil {
 		return err
 	}
-	if err := db.RenameCollection(ctx, collectionSubCategoriesStaging, collectionSubCategories, true); err != nil {
-		return err
-	}
-	return s.bumpTaxonomyRevision(ctx)
-}
-
-func (s *MongoStore) TaxonomyRevision(ctx context.Context) (int64, error) {
-	var doc struct {
-		N int64 `bson:"n"`
-	}
-	err := s.database().Collection(collectionTaxonomyMeta).FindOne(
-		ctx,
-		bson.M{"_id": taxonomyRevisionDocID},
-	).Decode(&doc)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return doc.N, nil
-}
-
-func (s *MongoStore) bumpTaxonomyRevision(ctx context.Context) error {
-	_, err := s.database().Collection(collectionTaxonomyMeta).UpdateOne(
-		ctx,
-		bson.M{"_id": taxonomyRevisionDocID},
-		bson.M{"$inc": bson.M{"n": int64(1)}},
-		options.Update().SetUpsert(true),
-	)
-	return err
+	return db.RenameCollection(ctx, collectionSubCategoriesStaging, collectionSubCategories, true)
 }

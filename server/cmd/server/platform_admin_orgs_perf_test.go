@@ -193,8 +193,8 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
-	if view.MatchedOrganizations != 25 || view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
-		t.Fatalf("view paging = matched=%d pages=%d page=%d rows=%d", view.MatchedOrganizations, view.TotalPages, view.CurrentPage, len(view.Organizations))
+	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
+		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}
 }
 

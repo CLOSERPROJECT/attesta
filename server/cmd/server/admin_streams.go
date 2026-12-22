@@ -27,7 +27,7 @@ func (s *Server) handleAdminStreams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		PageBase:    s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
+		PageBase:    s.pageBaseForUser(r, admin, "platform_admin_body", ""),
 		ActivePanel: "streams",
 		Streams:     pages.list(),
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("streams"),
@@ -83,7 +83,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 	view := pages.detail(review, form)
 	view.Error = problem
 	s.renderAdminConsole(w, r, status, PlatformAdminView{
-		PageBase:     s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
+		PageBase:     s.pageBaseForUser(r, admin, "platform_admin_body", ""),
 		ActivePanel:  "streams",
 		Stream:       &view,
 		Breadcrumbs:  view.Breadcrumbs,
@@ -228,7 +228,7 @@ func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	s.renderAdminConsole(w, r, http.StatusNotFound, PlatformAdminView{
-		PageBase:       s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
+		PageBase:       s.pageBaseForUser(r, admin, "platform_admin_body", ""),
 		ActivePanel:    "streams",
 		StreamVanished: &view,
 		Breadcrumbs:    buildPlatformAdminBreadcrumbs("streams"),

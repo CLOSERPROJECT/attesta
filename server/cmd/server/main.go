@@ -37,110 +37,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const (
-	processStatusActive     = "active"
-	processStatusDone       = "done"
-	processStatusTerminated = "terminated"
-)
-
 type WorkflowDef struct {
-	ID              primitive.ObjectID `bson:"_id,omitempty" yaml:"-"`
-	Name            string             `bson:"name" yaml:"name"`
-	Description     string             `bson:"description,omitempty" yaml:"description,omitempty"`
-	CategorySlug    string             `bson:"categorySlug,omitempty" yaml:"categorySlug,omitempty"`
-	SubCategorySlug string             `bson:"subCategorySlug,omitempty" yaml:"subCategorySlug,omitempty"`
-	Steps           []WorkflowStep     `bson:"steps" yaml:"steps"`
-}
-
-type WorkflowStep struct {
-	StepID           string        `bson:"stepId" yaml:"id"`
-	Title            string        `bson:"title" yaml:"title"`
-	Order            int           `bson:"order" yaml:"order"`
-	OrganizationSlug string        `bson:"organization,omitempty" yaml:"organization"`
-	Substep          []WorkflowSub `bson:"substeps" yaml:"substeps"`
-}
-
-type WorkflowSub struct {
-	SubstepID string                 `bson:"substepId" yaml:"id"`
-	Title     string                 `bson:"title" yaml:"title"`
-	Order     int                    `bson:"order" yaml:"order"`
-	Role      string                 `bson:"role,omitempty" yaml:"role,omitempty"`
-	Roles     []string               `bson:"roles,omitempty" yaml:"roles,omitempty"`
-	InputKey  string                 `bson:"inputKey" yaml:"inputKey"`
-	InputType string                 `bson:"inputType" yaml:"inputType"`
-	Schema    map[string]interface{} `bson:"schema,omitempty" yaml:"schema,omitempty"`
-	UISchema  map[string]interface{} `bson:"uiSchema,omitempty" yaml:"uiSchema,omitempty"`
-}
-
-type Process struct {
-	ID            primitive.ObjectID         `bson:"_id,omitempty"`
-	WorkflowDefID primitive.ObjectID         `bson:"workflowDefId"`
-	WorkflowKey   string                     `bson:"workflowKey,omitempty"`
-	Name          string                     `bson:"name,omitempty"`
-	CreatedAt     time.Time                  `bson:"createdAt"`
-	CreatedBy     string                     `bson:"createdBy"`
-	Status        string                     `bson:"status"`
-	Progress      map[string]ProcessStep     `bson:"progress"`
-	Overrides     map[string]SubstepOverride `bson:"substepOverrides,omitempty"`
-	DPP           *ProcessDPP                `bson:"dpp,omitempty"`
-	Termination   *ProcessTermination        `bson:"termination,omitempty"`
-}
-
-type SubstepOverride struct {
-	SubstepID      string                 `bson:"substepId" json:"substepId"`
-	Schema         map[string]interface{} `bson:"schema" json:"schema"`
-	UISchema       map[string]interface{} `bson:"uiSchema,omitempty" json:"uiSchema,omitempty"`
-	Reason         string                 `bson:"reason" json:"reason"`
-	ModifiedBy     string                 `bson:"modifiedBy" json:"modifiedBy"`
-	ModifiedByOrg  string                 `bson:"modifiedByOrg,omitempty" json:"modifiedByOrg,omitempty"`
-	ModifiedByRole string                 `bson:"modifiedByRole,omitempty" json:"modifiedByRole,omitempty"`
-	CreatedAt      time.Time              `bson:"createdAt" json:"createdAt"`
-	UpdatedAt      time.Time              `bson:"updatedAt" json:"updatedAt"`
-}
-
-type ProcessDPP struct {
-	GTIN        string    `bson:"gtin"`
-	Lot         string    `bson:"lot"`
-	Serial      string    `bson:"serial"`
-	GeneratedAt time.Time `bson:"generatedAt"`
-}
-
-type ProcessTermination struct {
-	Reason    string    `bson:"reason"`
-	EndedAt   time.Time `bson:"endedAt"`
-	Actor     *Actor    `bson:"actor,omitempty"`
-	SubstepID string    `bson:"substepId,omitempty"`
-}
-
-type ProcessStep struct {
-	State       string                 `bson:"state"`
-	Description *string                `bson:"description,omitempty"`
-	DoneAt      *time.Time             `bson:"doneAt,omitempty"`
-	DoneBy      *Actor                 `bson:"doneBy,omitempty"`
-	Data        map[string]interface{} `bson:"data,omitempty"`
-}
-
-type Actor struct {
-	ID          string   `bson:"id"`
-	Role        string   `bson:"role"`
-	OrgSlug     string   `bson:"orgSlug,omitempty"`
-	RoleSlugs   []string `bson:"roleSlugs,omitempty"`
-	WorkflowKey string   `bson:"workflowKey,omitempty"`
-}
-
-type Notarization struct {
-	ID         primitive.ObjectID     `bson:"_id,omitempty"`
-	ProcessID  primitive.ObjectID     `bson:"processId"`
-	SubstepID  string                 `bson:"substepId"`
-	Payload    map[string]interface{} `bson:"payload"`
-	Actor      Actor                  `bson:"actor"`
-	CreatedAt  time.Time              `bson:"createdAt"`
-	FakeNotary FakeNotary             `bson:"fakeNotary"`
-}
-
-type FakeNotary struct {
-	Method string `bson:"method"`
-	Digest string `bson:"digest"`
+	Name        string `bson:"name" yaml:"name"`
+	Description string `bson:"description,omitempty" yaml:"description,omitempty"`
 }
 
 type Server struct {
@@ -154,13 +53,6 @@ type Server struct {
 	catalogs           Catalogs
 	authorizer         Authorizer
 	now                func() time.Time
-	configProvider     func() (RuntimeConfig, error)
-	workflowDefID      primitive.ObjectID
-	configDir          string
-	configMu           sync.Mutex
-	catalogModTime     map[string]time.Time
-	catalogTaxonomyRev int64
-	catalog            map[string]RuntimeConfig
 	viteDevServer      string
 	appDevServer       string
 	enforceAuth        bool
@@ -180,48 +72,15 @@ type Server struct {
 	streams            *streams.Catalog
 }
 
-type Department struct {
-	ID   string `yaml:"id"`
-	Name string `yaml:"name"`
-}
-
-type User struct {
-	ID           string `yaml:"id"`
-	Name         string `yaml:"name"`
-	DepartmentID string `yaml:"departmentId"`
-}
-
 type RuntimeConfig struct {
 	OrgStreamKey  string                 `yaml:"-"`
 	Workflow      WorkflowDef            `yaml:"workflow"`
 	Organizations []WorkflowOrganization `yaml:"organizations"`
-	Roles         []WorkflowRole         `yaml:"roles"`
-	Departments   []Department           `yaml:"departments"`
-	Users         []User                 `yaml:"users"`
-	DPP           DPPConfig              `yaml:"dpp"`
 }
 
 type WorkflowOrganization struct {
 	Slug string `yaml:"slug"`
 	Name string `yaml:"name"`
-}
-
-type WorkflowRole struct {
-	OrgSlug string `yaml:"orgSlug"`
-	Slug    string `yaml:"slug"`
-	Name    string `yaml:"name"`
-}
-
-type DPPConfig struct {
-	Enabled            bool   `yaml:"enabled"`
-	GTIN               string `yaml:"gtin"`
-	LotInputKey        string `yaml:"lotInputKey"`
-	LotDefault         string `yaml:"lotDefault"`
-	SerialInputKey     string `yaml:"serialInputKey"`
-	SerialStrategy     string `yaml:"serialStrategy"`
-	ProductName        string `yaml:"productName"`
-	ProductDescription string `yaml:"productDescription"`
-	OwnerName          string `yaml:"ownerName"`
 }
 
 type PageBase struct {
@@ -231,9 +90,7 @@ type PageBase struct {
 	BuildVersion            string
 	ViteDevServer           string
 	TurnstileSiteKey        string
-	WorkflowKey             string
 	WorkflowName            string
-	WorkflowPath            string
 	UserEmail               string
 	IsPlatformAdmin         bool
 	ShowAdminLink           bool
@@ -252,11 +109,7 @@ type PageBase struct {
 
 type HomeWorkflowPickerView struct {
 	PageBase
-	Groups                     []MyHomeStreamGroupView
-	Sidebar                    CategorySidebarView
-	DiscoveryStreams           []ManagedPublicStreamCardView
 	DiscoveryCatalog           *StreamTaxonomyCatalogView
-	Unaffiliated               bool
 	PendingJoinRequests        []OrgAdminJoinRequestRow
 	PendingStreamActions       []StreamAttentionItem
 	UpcomingStreams            []StreamUpcomingItem
@@ -307,16 +160,14 @@ type InviteView struct {
 type ResetRequestView struct {
 	PageBase
 	Email        string
-	ResetLink    string
 	Confirmation string
 	ErrorKey     string
 }
 
 type ResetSetView struct {
 	PageBase
-	Token      string
-	ErrorKey   string
-	ActionPath string
+	Token    string
+	ErrorKey string
 }
 
 type VerifyEmailView struct {
@@ -329,17 +180,10 @@ type VerifyEmailView struct {
 	ResendRemainingSeconds int
 }
 
-type AboutView struct {
-	PageBase
-}
-
 type PlatformAdminView struct {
 	PageBase
 	ActivePanel                string
-	Categories                 []TaxonomyCategoryNode
 	CategoriesEditor           CategoriesEditorView
-	Groups                     []MyHomeStreamGroupView
-	Sidebar                    CategorySidebarView
 	StreamCatalog              StreamTaxonomyCatalogView
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
@@ -350,10 +194,8 @@ type PlatformAdminView struct {
 	CurrentPage                int
 	TotalPages                 int
 	Pagination                 PaginationView
-	MatchedOrganizations       int
 	Organizations              []PlatformAdminOrganizationRow
 	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
-	InviteLink                 string
 	Confirmation               string
 	OrganizationError          string
 	OrganizationDialogAction   string
@@ -409,7 +251,6 @@ type OrgAdminView struct {
 	InviteError         string
 	UsersError          string
 	Roles               []Role
-	RolePills           []OrgAdminRoleOption
 	RoleRows            []OrgAdminRoleRow
 	Users               []OrgAdminUserRow
 	Invites             []OrgAdminInviteRow
@@ -470,11 +311,8 @@ type OrgAdminInviteRow struct {
 	Email          string
 	RoleSlugs      []string
 	Roles          []OrgAdminRoleOption
-	InviteLink     string
 	CreatedAt      time.Time
 	CreatedAtLabel string
-	ExpiresAt      time.Time
-	UsedAt         *time.Time
 	Status         string
 }
 
@@ -496,7 +334,6 @@ type ProcessPageView struct {
 	Breadcrumbs  BreadcrumbsView
 	ProcessID    string
 	InstanceName string
-	Status       string
 	Timeline     []TimelineStep
 }
 
@@ -583,8 +420,6 @@ func main() {
 		catalogs:           catalogs,
 		authorizer:         NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
 		now:                time.Now,
-		workflowDefID:      primitive.NewObjectID(),
-		configDir:          configDir,
 		viteDevServer:      strings.TrimRight(strings.TrimSpace(os.Getenv("VITE_DEV_SERVER")), "/"),
 		appDevServer:       strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
 		enforceAuth:        true,
@@ -837,7 +672,7 @@ func platformAdminAccountUser() *AccountUser {
 	}
 }
 
-func platformAdminStreamUserID() string {
+func platformAdminUserID() string {
 	if user := platformAdminAccountUser(); user != nil {
 		email := strings.TrimSpace(user.Email)
 		if email != "" {
@@ -847,19 +682,6 @@ func platformAdminStreamUserID() string {
 	return "platform-admin"
 }
 
-func formataStreamUserID(user *AccountUser) string {
-	if user == nil {
-		return ""
-	}
-	if trimmed := strings.TrimSpace(user.IdentityUserID); trimmed != "" {
-		return trimmed
-	}
-	if user.IsPlatformAdmin {
-		return platformAdminStreamUserID()
-	}
-	return ""
-}
-
 func (s *Server) platformAdminSession() (*IdentitySession, *AccountUser, bool) {
 	user := platformAdminAccountUser()
 	if user == nil {
@@ -867,7 +689,7 @@ func (s *Server) platformAdminSession() (*IdentitySession, *AccountUser, bool) {
 	}
 	session := &IdentitySession{
 		Secret:    platformAdminSessionValue(),
-		UserID:    platformAdminStreamUserID(),
+		UserID:    platformAdminUserID(),
 		ExpiresAt: s.nowUTC().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
 	}
 	return session, user, true
@@ -1241,20 +1063,15 @@ func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Reques
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }
 
-func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName string) PageBase {
-	base := PageBase{
+func (s *Server) pageBase(r *http.Request, body, workflowName string) PageBase {
+	return PageBase{
 		Body:             body,
 		BuildVersion:     s.buildVersion,
 		ViteDevServer:    s.viteDevServer,
 		TurnstileSiteKey: s.configuredTurnstileSiteKey(),
-		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
 		LocaleNext:       localeNextFromRequest(r),
 	}
-	if base.WorkflowKey != "" {
-		base.WorkflowPath = streamPath(base.WorkflowKey)
-	}
-	return base
 }
 
 func userIsOrgAdmin(user *AccountUser) bool {
@@ -1311,8 +1128,8 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	log.Printf(message+": %v", append(args, err)...)
 }
 
-func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workflowKey, workflowName string) PageBase {
-	base := s.pageBase(r, body, workflowKey, workflowName)
+func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workflowName string) PageBase {
+	base := s.pageBase(r, body, workflowName)
 	if user == nil {
 		return base
 	}
@@ -1436,10 +1253,9 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
-	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
+	base := s.pageBaseForUser(r, user, "home_picker_body", "")
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
-		DiscoveryStreams:           discoveryStreams,
 		DiscoveryCatalog:           discoveryCatalog,
 		PendingJoinRequests:        joinRequestsBand.PendingJoinRequests,
 		PendingStreamActions:       yourTurnBand.PendingStreamActions,
@@ -1758,7 +1574,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view := LoginView{
-			PageBase:     s.pageBase(r, "login_body", "", ""),
+			PageBase:     s.pageBase(r, "login_body", ""),
 			Next:         safeNextPath(r, appHomePath),
 			Confirmation: s.flashCodeFromURL(r, "notice"),
 			ShowSignup:   anyoneCanCreateAccount(),
@@ -1778,7 +1594,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify login turnstile response")
 			view := LoginView{
-				PageBase:   s.pageBase(r, "login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", ""),
 				Email:      email,
 				Next:       next,
 				ErrorKey:   "login_error_verification_failed",
@@ -1791,7 +1607,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
 			if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 				view := LoginView{
-					PageBase:   s.pageBase(r, "login_body", "", ""),
+					PageBase:   s.pageBase(r, "login_body", ""),
 					Email:      email,
 					Next:       next,
 					ErrorKey:   "login_error_invalid_credentials",
@@ -1820,7 +1636,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
 		if isLoginCredentialError(err) {
 			view := LoginView{
-				PageBase:   s.pageBase(r, "login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", ""),
 				Email:      email,
 				Next:       next,
 				ErrorKey:   "login_error_invalid_credentials",
@@ -1864,7 +1680,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		view := SignupView{PageBase: s.pageBase(r, "signup_body", "", "")}
+		view := SignupView{PageBase: s.pageBase(r, "signup_body", "")}
 		if err := s.render(w, r, "signup.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
@@ -1884,7 +1700,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if name == "" {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", ""),
 				Email:    email,
 				Name:     name,
 				ErrorKey: "signup_error_name_required",
@@ -1893,7 +1709,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(name) > 128 {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", ""),
 				Email:    email,
 				Name:     name,
 				ErrorKey: "signup_error_name_too_long",
@@ -1902,7 +1718,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if password != confirmPassword {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", ""),
 				Email:    email,
 				Name:     name,
 				ErrorKey: "signup_error_password_mismatch",
@@ -1911,7 +1727,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", ""),
 				Email:    email,
 				Name:     name,
 				ErrorKey: passwordPolicyErrorKey(err),
@@ -1921,7 +1737,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify signup turnstile response")
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-				PageBase: s.pageBase(r, "signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", ""),
 				Email:    email,
 				Name:     name,
 				ErrorKey: "signup_error_verification_failed",
@@ -2071,7 +1887,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := InviteView{
-			PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
+			PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -2090,7 +1906,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
+				PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
@@ -2101,7 +1917,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
+				PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
@@ -2169,7 +1985,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetRequestView{
-			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
+			PageBase:     s.pageBase(r, "reset_request_body", ""),
 			Confirmation: s.flashCodeFromURL(r, "notice"),
 		}
 		if err := s.render(w, r, "reset_request.html", view); err != nil {
@@ -2191,7 +2007,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 				}
 				logRequestError(r, err, "failed to create password recovery for %s", email)
 				_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
-					PageBase: s.pageBase(r, "reset_request_body", "", ""),
+					PageBase: s.pageBase(r, "reset_request_body", ""),
 					Email:    email,
 					ErrorKey: "reset_request_error_send_failed",
 				})
@@ -2226,7 +2042,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetSetView{
-			PageBase: s.pageBase(r, "reset_set_body", "", ""),
+			PageBase: s.pageBase(r, "reset_set_body", ""),
 			Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 		}
 		if err := s.render(w, r, "reset_set.html", view); err != nil {
@@ -2242,7 +2058,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				PageBase: s.pageBase(r, "reset_set_body", ""),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: "reset_set_error_password_mismatch",
 			})
@@ -2250,7 +2066,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				PageBase: s.pageBase(r, "reset_set_body", ""),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: passwordPolicyErrorKey(err),
 			})
@@ -2366,19 +2182,6 @@ func isSameAccount(a, b *AccountUser) bool {
 	return !a.ID.IsZero() && !b.ID.IsZero() && a.ID == b.ID
 }
 
-func accountActorID(user *AccountUser) string {
-	if user == nil {
-		return "legacy-user"
-	}
-	if actorID := appwriteActorID(user.IdentityUserID); actorID != "" {
-		return actorID
-	}
-	if user.ID.IsZero() {
-		return "legacy-user"
-	}
-	return user.ID.Hex()
-}
-
 func stableObjectID(seed string) primitive.ObjectID {
 	sum := sha1.Sum([]byte(strings.TrimSpace(seed)))
 	var id primitive.ObjectID
@@ -2388,16 +2191,6 @@ func stableObjectID(seed string) primitive.ObjectID {
 
 func stableOrgObjectID(slug string) primitive.ObjectID {
 	return stableObjectID("org:" + canonifySlug(slug))
-}
-
-const appwriteActorPrefix = "appwrite:"
-
-func appwriteActorID(userID string) string {
-	trimmed := strings.TrimSpace(userID)
-	if trimmed == "" {
-		return ""
-	}
-	return appwriteActorPrefix + trimmed
 }
 
 func organizationFromIdentityOrg(org IdentityOrg) Organization {
@@ -2529,30 +2322,6 @@ func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoU
 		ContentType: contentType,
 		Data:        data,
 	}, ""
-}
-
-func (s *Server) parseOrganizationLogoUpload(ctx context.Context, r *http.Request, orgSlug string) (string, string) {
-	upload, errMsg := s.readOrganizationLogoUpload(r)
-	if errMsg != "" || upload == nil {
-		return "", errMsg
-	}
-	attachment, saveErr := s.store.SaveAttachment(ctx, AttachmentUpload{
-		ProcessID:   primitive.NilObjectID,
-		SubstepID:   "organization-logo:" + canonifySlug(orgSlug),
-		Filename:    upload.Filename,
-		ContentType: upload.ContentType,
-		MaxBytes:    organizationLogoMaxBytes(),
-		UploadedAt:  s.nowUTC(),
-	}, bytes.NewReader(upload.Data))
-	if saveErr != nil {
-		switch {
-		case errors.Is(saveErr, ErrAttachmentTooLarge):
-			return "", paErrorLogoTooLarge
-		default:
-			return "", adminErrorLogoUploadFailed
-		}
-	}
-	return attachment.ID.Hex(), ""
 }
 
 func isAllowedOrganizationLogo(contentType, filename string) bool {
@@ -2866,7 +2635,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		confirmationOut = s.flashMessage(r, confirmationKey)
 	}
 	view := PlatformAdminView{
-		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
+		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", ""),
 		ActivePanel: "organizations",
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
 		SearchQuery: errs.SearchQuery,
@@ -2883,7 +2652,6 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 			HxSelect:        "#platform-admin-results",
 			PushURL:         true,
 		},
-		MatchedOrganizations:       orgPage.Total,
 		Organizations:              rows,
 		PendingOrgCreationRequests: pendingRows,
 		Confirmation:               confirmationOut,
@@ -3440,15 +3208,6 @@ func buildOrgAdminInviteRowsFromMemberships(memberships []IdentityMembership, ro
 		if membership.IsOrgAdmin {
 			roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
 		}
-		expiresAt := time.Time{}
-		if !membership.InvitedAt.IsZero() {
-			expiresAt = membership.InvitedAt.Add(7 * 24 * time.Hour)
-		}
-		var usedAt *time.Time
-		if !membership.JoinedAt.IsZero() {
-			joinedAt := membership.JoinedAt
-			usedAt = &joinedAt
-		}
 		orgInvites = append(orgInvites, OrgAdminInviteRow{
 			MembershipID:   strings.TrimSpace(membership.ID),
 			Email:          membership.Email,
@@ -3456,8 +3215,6 @@ func buildOrgAdminInviteRowsFromMemberships(memberships []IdentityMembership, ro
 			Roles:          roleOptionsForSlugs(roles, roleSlugs),
 			CreatedAt:      membership.InvitedAt,
 			CreatedAtLabel: humanReadableTraceabilityTime(membership.InvitedAt),
-			ExpiresAt:      expiresAt,
-			UsedAt:         usedAt,
 			Status:         status,
 		})
 	}
@@ -3587,7 +3344,6 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		http.Error(w, "organization not found", http.StatusNotFound)
 		return
 	}
-	rolePills := buildOrgAdminRolePills(roles)
 	roleRows := buildOrgAdminRoleRows(roles, orgUsers, orgInvites)
 	pendingInvites := pendingOrgAdminInviteRows(orgInvites)
 
@@ -3599,7 +3355,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 
 	view := OrgAdminView{
-		PageBase:            s.pageBaseForUser(r, user, "org_admin_body", "", ""),
+		PageBase:            s.pageBaseForUser(r, user, "org_admin_body", ""),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        org,
@@ -3613,7 +3369,6 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		InviteError:         errs.Invite,
 		UsersError:          errs.Users,
 		Roles:               roles,
-		RolePills:           rolePills,
 		RoleRows:            roleRows,
 		Users:               orgUsers,
 		Invites:             pendingInvites,
@@ -4439,8 +4194,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
 	}
 
-	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
-	base.WorkflowPath = path
+	base := s.pageBaseForUser(r, user, "home_body", cfg.Workflow.Name)
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         opts.Breadcrumbs,
@@ -4601,39 +4355,11 @@ func intersectRoles(allowed []string, owned []string) []string {
 	return matches
 }
 
-type ProcessAttachmentExport struct {
-	SubstepID    string `json:"substep_id"`
-	AttachmentID string `json:"attachment_id"`
-	Filename     string `json:"filename"`
-	ContentType  string `json:"content_type,omitempty"`
-	SizeBytes    int64  `json:"size_bytes,omitempty"`
-	SHA256       string `json:"sha256,omitempty"`
-}
-
 func writeJSON(w http.ResponseWriter, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
 	_ = encoder.Encode(value)
-}
-
-func encodeProgressKey(key string) string {
-	return strings.ReplaceAll(key, ".", "_")
-}
-
-func normalizeSubstepOverrideKeys(overrides map[string]SubstepOverride) map[string]SubstepOverride {
-	if overrides == nil {
-		return map[string]SubstepOverride{}
-	}
-	normalized := make(map[string]SubstepOverride, len(overrides))
-	for key, value := range overrides {
-		decoded := strings.ReplaceAll(key, "_", ".")
-		if strings.TrimSpace(value.SubstepID) != "" {
-			decoded = strings.TrimSpace(value.SubstepID)
-		}
-		normalized[decoded] = value
-	}
-	return normalized
 }
 
 func isHTMXRequest(r *http.Request) bool {

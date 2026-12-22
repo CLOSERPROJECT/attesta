@@ -96,7 +96,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
-	}, "onboarding_body", "", "")
+	}, "onboarding_body", "")
 	if !base.HasAttention {
 		t.Fatal("expected HasAttention for open Invitation")
 	}
@@ -131,7 +131,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
-	}, "onboarding_body", "", "")
+	}, "onboarding_body", "")
 	if base.HasAttention {
 		t.Fatal("Waiting must not set HasAttention")
 	}
@@ -225,7 +225,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
-	}, "home_picker_body", "", "")
+	}, "home_picker_body", "")
 	if !adminBase.HasAttention || !adminBase.HasJoinRequestAttention {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
@@ -236,7 +236,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-	}, "home_picker_body", "", "")
+	}, "home_picker_body", "")
 	if memberBase.HasAttention || memberBase.HasJoinRequestAttention {
 		t.Fatalf("Member must not see Join-request Attention: %+v", memberBase)
 	}
@@ -276,7 +276,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, pa, "home_picker_body", "")
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -291,7 +291,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "", "")
+	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -452,12 +452,12 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	for role, want := range map[string]bool{"operator": true, "reviewer": false} {
 		base := server.pageBaseForUser(nil, &AccountUser{
 			IdentityUserID: role, OrgSlug: "acme", RoleSlugs: []string{role}, Status: "active",
-		}, "home_picker_body", "", "")
+		}, "home_picker_body", "")
 		if base.HasAttention != want {
 			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
 		}
 	}
-	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body", "", "").HasAttention {
+	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body", "").HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
 }

@@ -6,9 +6,10 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/mongo"

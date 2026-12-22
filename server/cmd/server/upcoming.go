@@ -9,8 +9,6 @@ import (
 // StreamUpcomingItem is an active stream instance the user cannot act on yet, from the
 // Later group of Act now. A watchlist, not an Attention item: it lights no dot.
 type StreamUpcomingItem struct {
-	ProcessID    string
-	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
 	// The viewer's own next Tasks: Act now does not know who they wait on.
@@ -29,8 +27,6 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 	items := make([]StreamUpcomingItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, StreamUpcomingItem{
-			ProcessID:    row.instanceID,
-			WorkflowKey:  row.workflowKey,
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
 			Detail:       catalogMessage("my_home_upcoming_next", "tasks", row.tasks),

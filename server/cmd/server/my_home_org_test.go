@@ -263,7 +263,7 @@ func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 	}
 	card := func() PublicStreamCardView {
 		t.Helper()
-		view, err := server.buildOrgPublicStreamCardView(t.Context(), scope.Org, nil, orgCatalogKey(scope.Stream), runtimeConfigFromOrgStream(cfg, scope.Org))
+		view, err := server.buildOrgPublicStreamCardView(t.Context(), scope.Org, nil, runtimeConfigFromOrgStream(cfg, scope.Org))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +306,7 @@ func TestOrgStreamCardLoadsConfigOnce(t *testing.T) {
 	counted := &countingConfigStore{ConfigStore: server.orgConfigs}
 	server.orgConfigs = counted
 
-	if _, err := server.buildOrgPublicStreamCardView(t.Context(), "feragame", nil, orgCatalogKey("pv-recovery"), RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
+	if _, err := server.buildOrgPublicStreamCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
 		t.Fatal(err)
 	}
 	if counted.gets != 1 {

@@ -8,20 +8,6 @@ import (
 	"testing"
 )
 
-func TestPrepareResponseSetsContentType(t *testing.T) {
-	rec := httptest.NewRecorder()
-	flusher, ok := PrepareResponse(rec)
-	if !ok {
-		t.Fatal("expected ok")
-	}
-	if flusher == nil {
-		t.Fatal("expected flusher")
-	}
-	if got := rec.Header().Get("Content-Type"); got != "text/event-stream" {
-		t.Fatalf("Content-Type = %q", got)
-	}
-}
-
 func TestRequireFlusherDoesNotSetContentType(t *testing.T) {
 	rec := httptest.NewRecorder()
 	flusher, ok := RequireFlusher(rec)
@@ -37,9 +23,9 @@ func TestRequireFlusherDoesNotSetContentType(t *testing.T) {
 	}
 }
 
-func TestPrepareResponseStreamingUnsupported(t *testing.T) {
+func TestRequireFlusherStreamingUnsupported(t *testing.T) {
 	w := &nonFlusher{header: make(http.Header)}
-	flusher, ok := PrepareResponse(w)
+	flusher, ok := RequireFlusher(w)
 	if ok || flusher != nil {
 		t.Fatalf("expected failure, got flusher=%v ok=%v", flusher, ok)
 	}

@@ -106,9 +106,6 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := OrgAdminView{
 		ActivePanel: "members",
-		RolePills: []OrgAdminRoleOption{
-			{Slug: "approver", Name: "Approver"},
-		},
 		Users: []OrgAdminUserRow{
 			{
 				UserID:                 "user-1",

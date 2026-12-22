@@ -22,7 +22,6 @@ type OrgDPPPageView struct {
 	ProductName  string
 	Description  string
 	Org          string
-	SubjectID    string
 	SnapshotJSON string
 	// Inputs is the public upstream DAG below this Passport; UsedIn is set only
 	// for viewers allowed to see consumers (ShowUsedIn).
@@ -77,7 +76,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		}
 	}
 	view := OrgDPPPageView{
-		PageBase:     s.pageBase(r, "org_dpp_body", "", productName),
+		PageBase:     s.pageBase(r, "org_dpp_body", productName),
 		DigitalLink:  link,
 		GTIN:         rec.GTIN,
 		Lot:          rec.Lot,
@@ -86,7 +85,6 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		ProductName:  productName,
 		Description:  strings.TrimSpace(rec.Description),
 		Org:          rec.Org,
-		SubjectID:    rec.SubjectID,
 		SnapshotJSON: snapshotJSON,
 	}
 	view.Inputs, view.UsedIn, view.ShowUsedIn = s.orgDPPChainView(r, rec)

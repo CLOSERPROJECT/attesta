@@ -19,12 +19,12 @@ func testTemplates() *template.Template {
   {{else if eq .Body "org_dpp_body"}}{{template "org_dpp_body" .}}
   {{else if eq .Body "about_body"}}{{template "about_body" .}}{{end}}
 {{end}}
-	{{define "home_picker_body"}}HOME_PICKER GROUPS {{len .Groups}}{{end}}
+	{{define "home_picker_body"}}HOME_PICKER{{end}}
 	{{define "public_home_body"}}PUBLIC_HOME{{end}}
 	{{define "public_home.html"}}{{template "layout.html" .}}{{end}}
 	{{define "signup_body"}}SIGNUP {{.Email}} {{.ErrorKey}}{{end}}
 	{{define "signup.html"}}{{template "layout.html" .}}{{end}}
-	{{define "platform_admin_body"}}PLATFORM_ADMIN {{.ActivePanel}} {{len .Organizations}} {{.Confirmation}}{{range .Categories}} CAT {{.Name}} {{.IconURL}}{{range .SubCategories}} SUB {{.Name}} {{.IconURL}}{{end}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
+	{{define "platform_admin_body"}}PLATFORM_ADMIN {{.ActivePanel}} {{len .Organizations}} {{.Confirmation}}{{if .Error}} {{.Error}}{{end}}{{end}}
 	{{define "admin_console"}}ADMIN_CONSOLE {{.Title}} {{.Subtitle}}{{end}}
 	{{define "platform_admin_results"}}PLATFORM_ADMIN_RESULTS ORGS {{len .Organizations}} {{.Confirmation}}{{if .Error}} {{.Error}}{{end}}{{end}}
 	{{define "platform_admin.html"}}{{template "layout.html" .}}{{end}}
@@ -96,15 +96,7 @@ func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[
 }
 
 type fakeAuthorizer struct {
-	decide       func(actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error)
 	accessDecide func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
-}
-
-func (f fakeAuthorizer) CanComplete(ctx context.Context, actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error) {
-	if f.decide == nil {
-		return true, nil
-	}
-	return f.decide(actor, processID, workflowKey, sub, stepOrder, stepOrgSlug, sequenceOK)
 }
 
 func (f fakeAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {

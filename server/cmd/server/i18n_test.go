@@ -159,7 +159,7 @@ func TestRenderVariesByLocaleHeaders(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
 		req := httptest.NewRequest(http.MethodGet, "/account", nil)
 		rec := httptest.NewRecorder()
-		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "")); err != nil {
 			t.Fatalf("renderStatus(%d) error = %v", status, err)
 		}
 		if rec.Code != status {
@@ -200,7 +200,7 @@ func TestRenderPersistsDetectedLocale(t *testing.T) {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
 			rec := httptest.NewRecorder()
-			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "")); err != nil {
 				t.Fatalf("renderStatus() error = %v", err)
 			}
 			var got string
@@ -303,7 +303,6 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		store:        store,
-		configDir:    t.TempDir(),
 		tmplByLocale: byLocale,
 		catalogs:     cats,
 	}
@@ -366,7 +365,7 @@ func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/account", nil)
 	rec := httptest.NewRecorder()
-	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "")); err != nil {
 		t.Fatalf("render() error = %v", err)
 	}
 	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {

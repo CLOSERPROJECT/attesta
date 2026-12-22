@@ -8,8 +8,6 @@ import (
 // StreamAttentionItem is an active Stream instance whose next actionable Substep
 // is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
 type StreamAttentionItem struct {
-	ProcessID    string
-	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
 	SubstepTitle string
@@ -17,7 +15,6 @@ type StreamAttentionItem struct {
 }
 
 // yourTurnStreamSource lists your-turn Stream Attention items for an affiliated user.
-// Implementations must reuse existing actionable-Substep helpers (not invent eligibility).
 type yourTurnStreamSource interface {
 	ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error)
 	// Must agree with ListYourTurn being non-empty.

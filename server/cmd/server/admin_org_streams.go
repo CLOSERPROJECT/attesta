@@ -128,17 +128,11 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 	steps := timelineStepsFromDTO(view.Steps, view.Status == org.StreamInstanceDone)
 
 	label := view.Label
-	status := view.Status
-	if strings.TrimSpace(status) == "" {
-		status = processStatusActive
-	}
 
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
-	base := s.pageBaseForUser(r, admin, "process_body", streamKey, cfg.Workflow.Name)
-	base.WorkflowPath = pathBase
 
 	return ProcessPageView{
-		PageBase: base,
+		PageBase: s.pageBaseForUser(r, admin, "process_body", cfg.Workflow.Name),
 		Breadcrumbs: buildAdminChromeBreadcrumbs(
 			pathBase,
 			cfg.Workflow.Name,
@@ -149,7 +143,6 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		),
 		ProcessID:    instanceID,
 		InstanceName: label,
-		Status:       status,
 		Timeline:     steps,
 	}
 }

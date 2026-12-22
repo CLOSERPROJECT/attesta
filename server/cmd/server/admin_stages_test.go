@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -320,20 +321,23 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 		},
 	}
 
-	_, cardsByKey, _, err := server.adminStages(t.Context())
+	stages, err := server.adminStages(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	managed, ok := cardsByKey[adminOrgCatalogKey("feragame", "pv-recovery")]
-	if !ok {
-		t.Fatalf("missing stage card in %#v", cardsByKey)
+	i := slices.IndexFunc(stages, func(stage streamTaxonomyCandidate) bool {
+		return stage.Card.Card.Href == adminOrgStreamPath("feragame", "pv-recovery")
+	})
+	if i < 0 {
+		t.Fatalf("no card links to the admin page in %#v", stages)
 	}
+	managed := stages[i].Card
 	// The matrix fixture stages two active trucks.
 	if managed.Card.InstanceCount != 2 || managed.Card.ActiveCount != 2 {
 		t.Fatalf("card counts = %+v, want 2 instances, 2 active", managed.Card)
 	}
-	if managed.Card.Href != adminOrgStreamPath("feragame", "pv-recovery") || managed.Startable {
-		t.Fatalf("admin card = %+v, want a read-only link to the admin page", managed)
+	if managed.Startable {
+		t.Fatalf("admin card = %+v, want a read-only card", managed)
 	}
 }
 
@@ -373,4 +377,42 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
+}
+
+func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
+	categories := []TaxonomyCategoryNode{{
+		Slug: "supply-chain",
+		SubCategories: []TaxonomySubCategoryNode{
+			{Slug: "procurement"},
+			{Slug: "order-fulfillment"},
+			{Slug: "no-stage-here"},
+		},
+	}}
+	stage := func(name, category, sub string) streamTaxonomyCandidate {
+		return streamTaxonomyCandidate{
+			Card:            ManagedPublicStreamCardView{Card: PublicStreamCardView{Name: name}},
+			CategorySlug:    category,
+			SubCategorySlug: sub,
+		}
+	}
+
+	got := orderByTaxonomy(categories, []streamTaxonomyCandidate{
+		stage("A", "supply-chain", "order-fulfillment"),
+		stage("B", "supply-chain", "procurement"),
+		stage("C", "", ""),
+		stage("D", "supply-chain", "not-in-the-taxonomy"),
+	})
+
+	var names []string
+	for _, candidate := range got {
+		names = append(names, candidate.Card.Card.Name)
+	}
+	if !slices.Equal(names, []string{"B", "A", "C", "D"}) {
+		t.Fatalf("order = %v", names)
+	}
+	for _, unknown := range got[2:] {
+		if unknown.CategorySlug != "" || unknown.SubCategorySlug != "" {
+			t.Fatalf("stage outside the taxonomy keeps a category: %+v", unknown)
+		}
+	}
 }

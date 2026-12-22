@@ -27,12 +27,6 @@ func parseOrgCatalogKey(key string) (streamKey string, ok bool) {
 	return streamKey, true
 }
 
-// adminOrgCatalogKey is collision-safe for Platform Admin catalog maps only
-// (not a /my URL; href uses adminOrgStreamPath).
-func adminOrgCatalogKey(org, stream string) string {
-	return "admin-org-" + strings.TrimSpace(org) + "--" + strings.TrimSpace(stream)
-}
-
 func appOrgStreamNewPath(streamKey string) string {
 	return "/app/" + strings.TrimSpace(streamKey) + "/new"
 }
@@ -45,10 +39,8 @@ func runtimeConfigFromOrgStream(cfg org.OrgConfig, owningOrg string) RuntimeConf
 	out := RuntimeConfig{
 		OrgStreamKey: strings.TrimSpace(stream.Key),
 		Workflow: WorkflowDef{
-			Name:            strings.TrimSpace(stream.Title),
-			Description:     strings.TrimSpace(stream.Description),
-			CategorySlug:    strings.TrimSpace(stream.CategorySlug),
-			SubCategorySlug: strings.TrimSpace(stream.SubCategorySlug),
+			Name:        strings.TrimSpace(stream.Title),
+			Description: strings.TrimSpace(stream.Description),
 		},
 	}
 	orgSlug := strings.TrimSpace(owningOrg)
@@ -120,19 +112,19 @@ func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {
 
 // adminStages lists the stages of every Organization, in the order of the
 // Organizations. Platform Admin only reads, so no card can start work.
-func (s *Server) adminStages(ctx context.Context) (keys []string, cardsByKey map[string]ManagedPublicStreamCardView, catalog map[string]RuntimeConfig, err error) {
-	cardsByKey, catalog = map[string]ManagedPublicStreamCardView{}, map[string]RuntimeConfig{}
+func (s *Server) adminStages(ctx context.Context) ([]streamTaxonomyCandidate, error) {
 	if s == nil || s.identity == nil {
-		return keys, cardsByKey, catalog, nil
+		return nil, nil
 	}
 	s.ensureOrgStores()
 	if s.orgConfigs == nil {
-		return keys, cardsByKey, catalog, nil
+		return nil, nil
 	}
 	orgs, err := s.identity.ListOrganizations(ctx)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
+	var stages []streamTaxonomyCandidate
 	for _, identityOrg := range orgs {
 		orgSlug := strings.TrimSpace(identityOrg.Slug)
 		if orgSlug == "" {
@@ -140,7 +132,7 @@ func (s *Server) adminStages(ctx context.Context) (keys []string, cardsByKey map
 		}
 		streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, err
 		}
 		orgName := strings.TrimSpace(identityOrg.Name)
 		if orgName == "" {
@@ -156,32 +148,34 @@ func (s *Server) adminStages(ctx context.Context) (keys []string, cardsByKey map
 				continue
 			}
 			if err != nil {
-				return nil, nil, nil, err
+				return nil, err
 			}
 			if cfg.Stream == nil {
 				continue
 			}
 			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
 			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
-			key := adminOrgCatalogKey(orgSlug, streamKey)
-			card, err := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, key, runtime)
+			card, err := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, runtime)
 			if err != nil {
-				return nil, nil, nil, err
+				return nil, err
 			}
 			card.Href = adminOrgStreamPath(orgSlug, streamKey)
-			cardsByKey[key] = ManagedPublicStreamCardView{Key: key, Card: card}
-			catalog[key] = runtime
-			keys = append(keys, key)
+			stages = append(stages, streamTaxonomyCandidate{
+				Card:            ManagedPublicStreamCardView{Card: card},
+				CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
+				SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
+			})
 		}
 	}
-	return keys, cardsByKey, catalog, nil
+	return stages, nil
 }
 
-func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
+// buildOrgPublicStreamCardView leaves Href to the caller: a member and Platform Admin
+// open a stage at different addresses.
+func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, cfg RuntimeConfig) (PublicStreamCardView, error) {
 	view := PublicStreamCardView{
 		Name:              cfg.Workflow.Name,
 		Description:       normalizeOptionalText(cfg.Workflow.Description),
-		Href:              streamPath(key) + "/",
 		OrganizationCount: len(cfg.Organizations),
 		Organizations:     publicStreamCardOrgViews(cfg.Organizations),
 	}

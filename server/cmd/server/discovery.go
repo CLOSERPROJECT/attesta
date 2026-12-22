@@ -13,8 +13,6 @@ import (
 // part in, for the affiliated Operator home discovery list.
 type StreamDiscoveryItem struct {
 	WorkflowKey     string
-	WorkflowName    string
-	Description     string
 	CategorySlug    string
 	SubCategorySlug string
 	Href            string
@@ -57,8 +55,6 @@ func (s *Server) listDiscoveryStreams(ctx context.Context, user *AccountUser) ([
 		canStart := orgStreamIsStartable(user, cfg)
 		item := StreamDiscoveryItem{
 			WorkflowKey:     key,
-			WorkflowName:    strings.TrimSpace(cfg.Stream.Title),
-			Description:     normalizeOptionalText(cfg.Stream.Description),
 			CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
 			SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
 			Href:            streamPath(key) + "/",

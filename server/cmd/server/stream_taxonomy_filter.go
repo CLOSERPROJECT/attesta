@@ -208,21 +208,6 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 	}
 }
 
-func streamTaxonomyCandidatesFromGroups(groups []MyHomeStreamGroupView) []streamTaxonomyCandidate {
-	var candidates []streamTaxonomyCandidate
-	for _, group := range groups {
-		for _, card := range group.Streams {
-			candidate := streamTaxonomyCandidate{Card: card}
-			if !group.Uncategorized {
-				candidate.CategorySlug = group.CategorySlug
-				candidate.SubCategorySlug = group.SubCategorySlug
-			}
-			candidates = append(candidates, candidate)
-		}
-	}
-	return candidates
-}
-
 func streamTaxonomyCandidatesFromDiscovery(items []StreamDiscoveryItem, cards []ManagedPublicStreamCardView) []streamTaxonomyCandidate {
 	taxonomyByKey := make(map[string]StreamDiscoveryItem, len(items))
 	for _, item := range items {

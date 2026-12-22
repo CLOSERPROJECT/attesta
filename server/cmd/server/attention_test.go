@@ -414,8 +414,6 @@ func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 	ctx := context.Background()
 	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)
 	item := StreamAttentionItem{
-		ProcessID:    "proc-1",
-		WorkflowKey:  "workflow",
 		WorkflowName: "Main workflow",
 		InstanceName: "Batch A",
 		SubstepTitle: "Input",
@@ -428,7 +426,7 @@ func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PendingStreamActions: %v", err)
 	}
-	if len(items) != 1 || items[0].ProcessID != "proc-1" || items[0].Href != item.Href {
+	if len(items) != 1 || items[0] != item {
 		t.Fatalf("PendingStreamActions = %+v", items)
 	}
 
@@ -468,7 +466,7 @@ func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
 	}
 
 	attention = NewAttention(NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)).
-		WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{{ProcessID: "p1", Href: "/x"}}})
+		WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{{Href: "/x"}}})
 	has, err = attention.HasAttention(ctx, IdentityUser{ID: "member-1", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("dep1")}})
 	if err != nil || !has {
 		t.Fatalf("stream-only Attention: has=%v err=%v", has, err)
@@ -477,7 +475,7 @@ func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
 
 func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
 	ctx := context.Background()
-	item := StreamAttentionItem{ProcessID: "p1", Href: "/x"}
+	item := StreamAttentionItem{Href: "/x"}
 	source := &stubYourTurnStreams{items: []StreamAttentionItem{item}}
 	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)
 	attention := NewAttention(aff).WithYourTurnStreams(source)

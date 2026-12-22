@@ -2,13 +2,10 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
-	"time"
 )
 
 func organizationLogoRequest(t *testing.T, filename, contentType string, data []byte) *http.Request {
@@ -57,41 +54,6 @@ func TestReadOrganizationLogoUpload(t *testing.T) {
 			t.Fatalf("upload = %#v, want nil", upload)
 		}
 		if errMsg != adminErrorLogoType {
-			t.Fatalf("errMsg = %q", errMsg)
-		}
-	})
-}
-
-func TestParseOrganizationLogoUpload(t *testing.T) {
-	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
-
-	t.Run("saves attachment", func(t *testing.T) {
-		server := &Server{
-			store: NewMemoryStore(),
-			now:   func() time.Time { return now },
-		}
-		req := organizationLogoRequest(t, "logo.png", "", []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-		attachmentID, errMsg := server.parseOrganizationLogoUpload(context.Background(), req, "Acme Org")
-		if errMsg != "" {
-			t.Fatalf("errMsg = %q", errMsg)
-		}
-		if strings.TrimSpace(attachmentID) == "" {
-			t.Fatal("expected attachment id")
-		}
-	})
-
-	t.Run("rejects oversized upload", func(t *testing.T) {
-		t.Setenv("ORG_LOGO_MAX_BYTES", "4")
-		server := &Server{
-			store: NewMemoryStore(),
-			now:   func() time.Time { return now },
-		}
-		req := organizationLogoRequest(t, "logo.png", "", []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-		attachmentID, errMsg := server.parseOrganizationLogoUpload(context.Background(), req, "Acme Org")
-		if attachmentID != "" {
-			t.Fatalf("attachmentID = %q, want empty", attachmentID)
-		}
-		if errMsg != paErrorLogoTooLarge {
 			t.Fatalf("errMsg = %q", errMsg)
 		}
 	})

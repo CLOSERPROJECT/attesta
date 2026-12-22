@@ -81,7 +81,6 @@ const (
 	adminErrorLogoEmpty        = "admin_error_logo_empty"
 	adminErrorLogoInvalid      = "admin_error_logo_invalid"
 	adminErrorLogoType         = "admin_error_logo_type"
-	adminErrorLogoUploadFailed = "admin_error_logo_upload_failed"
 )
 
 const (

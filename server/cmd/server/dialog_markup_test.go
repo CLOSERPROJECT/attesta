@@ -55,8 +55,6 @@ func TestStreamPreviewDialogMarkup(t *testing.T) {
 	var out bytes.Buffer
 	view := HomeView{
 		PageBase: PageBase{
-			WorkflowKey:  "org-pv-recovery",
-			WorkflowPath: "/my/streams/org-pv-recovery",
 			WorkflowName: "Org stream",
 		},
 		PreviewIframeSrc: "/app/pv-recovery/preview",

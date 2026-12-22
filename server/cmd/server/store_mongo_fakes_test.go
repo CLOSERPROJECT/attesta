@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -12,9 +11,6 @@ import (
 
 type fakeMongoDatabase struct {
 	collections map[string]*fakeMongoCollection
-	bucket      gridFSBucketPort
-	bucketErr   error
-	bucketNames []string
 	renameCalls []struct {
 		from       string
 		to         string
@@ -32,17 +28,6 @@ func (db *fakeMongoDatabase) Collection(name string) mongoCollectionPort {
 	collection := &fakeMongoCollection{}
 	db.collections[name] = collection
 	return collection
-}
-
-func (db *fakeMongoDatabase) NewGridFSBucket(name string) (gridFSBucketPort, error) {
-	db.bucketNames = append(db.bucketNames, name)
-	if db.bucketErr != nil {
-		return nil, db.bucketErr
-	}
-	if db.bucket == nil {
-		return nil, errors.New("missing fake bucket")
-	}
-	return db.bucket, nil
 }
 
 func (db *fakeMongoDatabase) RenameCollection(_ context.Context, from, to string, dropTarget bool) error {
@@ -90,8 +75,6 @@ type fakeMongoCollection struct {
 	findOneAndUpdUpdate []interface{}
 	createIndexesFn     func(ctx context.Context, models []mongo.IndexModel) error
 	createIndexesModels [][]mongo.IndexModel
-	dropIndexFn         func(ctx context.Context, name string) error
-	dropIndexNames      []string
 }
 
 func (c *fakeMongoCollection) InsertOne(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
@@ -165,14 +148,6 @@ func (c *fakeMongoCollection) CreateIndexes(ctx context.Context, models []mongo.
 	return nil
 }
 
-func (c *fakeMongoCollection) DropIndex(ctx context.Context, name string) error {
-	c.dropIndexNames = append(c.dropIndexNames, name)
-	if c.dropIndexFn != nil {
-		return c.dropIndexFn(ctx, name)
-	}
-	return nil
-}
-
 type fakeSingleResult struct {
 	decodeFn func(v interface{}) error
 	err      error
@@ -183,46 +158,6 @@ func (r fakeSingleResult) Decode(v interface{}) error {
 		return r.decodeFn(v)
 	}
 	return r.err
-}
-
-func (r fakeSingleResult) Err() error {
-	return r.err
-}
-
-type fakeCursor struct {
-	docs        []Process
-	decodeErrAt map[int]error
-	index       int
-	closed      bool
-	closeErr    error
-	err         error
-}
-
-func (c *fakeCursor) Next(ctx context.Context) bool {
-	return c.index < len(c.docs)
-}
-
-func (c *fakeCursor) Decode(val interface{}) error {
-	if err, ok := c.decodeErrAt[c.index]; ok {
-		c.index++
-		return err
-	}
-	target, ok := val.(*Process)
-	if !ok {
-		return errors.New("unsupported decode target")
-	}
-	*target = c.docs[c.index]
-	c.index++
-	return nil
-}
-
-func (c *fakeCursor) Err() error {
-	return c.err
-}
-
-func (c *fakeCursor) Close(ctx context.Context) error {
-	c.closed = true
-	return c.closeErr
 }
 
 type fakeAnyCursor struct {
@@ -258,16 +193,6 @@ func (c *fakeAnyCursor) Decode(val interface{}) error {
 		}
 	case *AccountUser:
 		if v, ok := item.(AccountUser); ok {
-			*target = v
-			return nil
-		}
-	case *Process:
-		if v, ok := item.(Process); ok {
-			*target = v
-			return nil
-		}
-	case *FormataBuilderStream:
-		if v, ok := item.(FormataBuilderStream); ok {
 			*target = v
 			return nil
 		}
@@ -307,40 +232,4 @@ func (c *fakeAnyCursor) Err() error {
 func (c *fakeAnyCursor) Close(ctx context.Context) error {
 	c.closed = true
 	return c.closeErr
-}
-
-type fakeGridFSBucket struct {
-	uploadFn      func(id interface{}, filename string, source io.Reader, opts ...*options.UploadOptions) error
-	openFn        func(fileID interface{}) (io.ReadCloser, error)
-	deleteFn      func(fileID interface{}) error
-	uploadedIDs   []interface{}
-	uploadedNames []string
-	uploadOptions [][]*options.UploadOptions
-	deletedIDs    []interface{}
-}
-
-func (b *fakeGridFSBucket) UploadFromStreamWithID(id interface{}, filename string, source io.Reader, opts ...*options.UploadOptions) error {
-	b.uploadedIDs = append(b.uploadedIDs, id)
-	b.uploadedNames = append(b.uploadedNames, filename)
-	b.uploadOptions = append(b.uploadOptions, opts)
-	if b.uploadFn != nil {
-		return b.uploadFn(id, filename, source, opts...)
-	}
-	_, err := io.Copy(io.Discard, source)
-	return err
-}
-
-func (b *fakeGridFSBucket) OpenDownloadStream(fileID interface{}) (io.ReadCloser, error) {
-	if b.openFn != nil {
-		return b.openFn(fileID)
-	}
-	return nil, errors.New("download stream not configured")
-}
-
-func (b *fakeGridFSBucket) Delete(fileID interface{}) error {
-	b.deletedIDs = append(b.deletedIDs, fileID)
-	if b.deleteFn != nil {
-		return b.deleteFn(fileID)
-	}
-	return nil
 }
