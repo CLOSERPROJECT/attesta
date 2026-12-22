@@ -115,7 +115,7 @@ describe('the control', () => {
 		const id = input.match(/ id="([^"]+)"/)?.[1];
 		expect(html.match(new RegExp(` for="${id}"`, 'g'))).toHaveLength(2);
 		const help = html.match(new RegExp(`<p id="${id}-upload-help"[^>]*>([^<]*)`))?.[1];
-		expect(help).toBe('Photos and PDF, up to 5 MB.');
+		expect(help).toBe('Images and PDF, up to 5 MB.');
 		expect(input).toContain(`${id}-upload-help`);
 		expect(html).toContain('capture="environment"');
 	});

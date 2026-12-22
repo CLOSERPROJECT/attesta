@@ -40,13 +40,13 @@ describe('options from the bundle', () => {
 
 describe('help', () => {
 	test('says types and size in words', () => {
-		expect(uploadHelp(photo)).toBe('Photos and PDF, up to 25 MB.');
+		expect(uploadHelp(photo)).toBe('Images and PDF, up to 25 MB.');
 		expect(uploadHelp({ ...photo, many: true, max: 3 })).toBe(
-			'Photos and PDF, up to 25 MB each. Files: 3 at most.'
+			'Images and PDF, up to 25 MB each. Files: 3 at most.'
 		);
 		expect(uploadHelp({ field: 'x', many: false, accept: [] })).toBe('Any type of file.');
 		overwriteGetLocale(() => 'it');
-		expect(uploadHelp(photo)).toBe('Foto e PDF, fino a 25 MB.');
+		expect(uploadHelp(photo)).toBe('Immagini e PDF, fino a 25 MB.');
 	});
 
 	test('names each type once', () => {
@@ -71,7 +71,7 @@ describe('checks before sending', () => {
 			'big.jpg is 25.1 MB. The limit is 25 MB.'
 		);
 		expect(refuse({ name: 'v.mp4', type: 'video/mp4' })).toBe(
-			'v.mp4 is not a type of file accepted here. Accepted: photos and PDF.'
+			'v.mp4 is not a type of file accepted here. Accepted: images and PDF.'
 		);
 		expect(refuse({ name: 'zero.jpg', size: 0 })).toBe('zero.jpg is empty.');
 	});
