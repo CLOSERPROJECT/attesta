@@ -217,3 +217,42 @@ func TestSessionCookieNameIsPortScoped(t *testing.T) {
 		t.Fatalf("host-only cookie name = %q, want %q", got, want)
 	}
 }
+
+func TestEndSessionSignsOutEvenWhenIdentityFails(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	for _, tc := range []struct {
+		name, cookie string
+		forgotten    []string
+	}{
+		{"signed in", "session-1", []string{"session-1"}},
+		{"Platform Admin, unknown to identity", platformAdminSessionValue(), nil},
+		{"signed out", "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var forgotten []string
+			guards := NewGuards(&identitytest.Store{DeleteSessionFunc: func(_ context.Context, secret string) error {
+				forgotten = append(forgotten, secret)
+				return errors.New("down")
+			}}, nil, nil, time.Now)
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:3000/logout", nil)
+			if tc.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: "attesta_session_3000", Value: tc.cookie})
+			}
+			rec := httptest.NewRecorder()
+			guards.EndSession(rec, req)
+			if !slices.Equal(forgotten, tc.forgotten) {
+				t.Errorf("identity was told to forget %q, want %q", forgotten, tc.forgotten)
+			}
+			var cleared []string
+			for _, cookie := range rec.Result().Cookies() {
+				if cookie.Value == "" && cookie.MaxAge < 0 {
+					cleared = append(cleared, cookie.Name)
+				}
+			}
+			if want := []string{"attesta_session_3000", "attesta_session"}; !slices.Equal(cleared, want) {
+				t.Errorf("cleared %q, want %q", cleared, want)
+			}
+		})
+	}
+}
