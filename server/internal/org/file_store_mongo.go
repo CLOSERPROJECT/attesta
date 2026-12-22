@@ -34,18 +34,19 @@ func NewMongoFileStore(db *mongo.Database) *MongoFileStore {
 }
 
 type uploadDoc struct {
-	ID         string    `bson:"_id"`
-	Org        string    `bson:"org"`
-	Stream     string    `bson:"stream"`
-	JobID      string    `bson:"jobId"`
-	TaskID     string    `bson:"taskId"`
-	Field      string    `bson:"field"`
-	UserID     string    `bson:"userId"`
-	Name       string    `bson:"name"`
-	Type       string    `bson:"type"`
-	Size       int64     `bson:"size"`
-	SHA256     string    `bson:"sha256,omitempty"`
-	UploadedAt time.Time `bson:"uploadedAt"`
+	ID            string    `bson:"_id"`
+	Org           string    `bson:"org"`
+	Stream        string    `bson:"stream"`
+	JobID         string    `bson:"jobId"`
+	JobInstanceID string    `bson:"jobInstanceId,omitempty"`
+	TaskID        string    `bson:"taskId"`
+	Field         string    `bson:"field"`
+	UserID        string    `bson:"userId"`
+	Name          string    `bson:"name"`
+	Type          string    `bson:"type"`
+	Size          int64     `bson:"size"`
+	SHA256        string    `bson:"sha256,omitempty"`
+	UploadedAt    time.Time `bson:"uploadedAt"`
 }
 
 func (d uploadDoc) upload() Upload {

@@ -210,7 +210,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	wantsPassport := taskOnSubmitDPP(task)
 
 	clock := c.clock()
-	value, files, err := c.takeFiles(ctx, scope, op, ref, task, req.Value, clock)
+	value, files, err := c.takeFiles(ctx, scope, op, ref, jobInstanceID, task, req.Value, clock)
 	if err != nil {
 		return CommitResult{}, err
 	}

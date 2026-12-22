@@ -20,14 +20,14 @@ const (
 // takeFiles checks every file value of a Commit against its File field and replaces it with
 // what the server knows about the upload. It returns a new value and the ids it holds. Whether
 // another Submission took one of them already is decided by the Domain write (ErrFileTaken).
-func (c *TaskCommitter) takeFiles(ctx context.Context, scope Scope, op OperatorIdentity, ref TaskPathRef, task, value map[string]any, now time.Time) (map[string]any, []string, error) {
+func (c *TaskCommitter) takeFiles(ctx context.Context, scope Scope, op OperatorIdentity, ref TaskPathRef, jobInstanceID string, task, value map[string]any, now time.Time) (map[string]any, []string, error) {
 	shape, err := taskFileShape(task)
 	if err != nil {
 		return nil, nil, &CommitError{Kind: "prep", Message: err.Error()}
 	}
 	t := &fileTaker{
 		ctx: ctx, files: c.Files, maxBytes: c.MaxFileBytes, now: now,
-		want: Upload{Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, TaskID: ref.TaskID, UserID: op.UserID},
+		want: Upload{Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, JobInstanceID: jobInstanceID, TaskID: ref.TaskID, UserID: op.UserID},
 	}
 	value, err = t.object(shape, value, "", nil)
 	if err != nil {
@@ -167,7 +167,7 @@ func (t *fileTaker) take(field fileField, raw any, rows []int) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("org: read upload: %w", err)
 	}
-	madeFor := Upload{Org: u.Org, Stream: u.Stream, JobID: u.JobID, TaskID: u.TaskID, UserID: u.UserID}
+	madeFor := Upload{Org: u.Org, Stream: u.Stream, JobID: u.JobID, JobInstanceID: u.JobInstanceID, TaskID: u.TaskID, UserID: u.UserID}
 	if madeFor != t.want || u.Field != field.Path {
 		return nil, unavailable
 	}

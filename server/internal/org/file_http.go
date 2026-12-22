@@ -137,7 +137,8 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	if !ok {
 		return fail(refuseFile(http.StatusBadRequest, "unknown-field", "This Task has no such file field."))
 	}
-	if refusal := a.uploadInstance(ctx, scope, cfg, job, ref, q); refusal != nil {
+	jobInstanceID := NormalizeJobInstanceID(q.Get("jobInstanceId"))
+	if refusal := a.uploadInstance(ctx, scope, cfg, job, ref, jobInstanceID, q.Get("instance")); refusal != nil {
 		return fail(refusal)
 	}
 	allowed, err := a.Authorizer.AllowCommit(ctx, AuthorizeCommit{
@@ -160,14 +161,13 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 		return fail(refuseFile(http.StatusForbidden, "forbidden", "Your role cannot complete this Task."))
 	}
 	return Upload{
-		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, TaskID: ref.TaskID,
+		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, JobInstanceID: jobInstanceID, TaskID: ref.TaskID,
 		Field: field.Path, UserID: op.UserID, UploadedAt: a.clock(),
 	}, field, nil
 }
 
 // uploadInstance holds an upload to the instance rules of handleCommit and Commit.
-func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, q url.Values) *fileRefusal {
-	jobInstanceID := NormalizeJobInstanceID(q.Get("jobInstanceId"))
+func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, jobInstanceID, instanceID string) *fileRefusal {
 	if jobInstanceID == "" {
 		if IsAnchorStartTask(cfg, ref.JobID, ref.TaskID) {
 			return nil
@@ -176,7 +176,7 @@ func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgCon
 			return badUpload("jobInstanceId is required: this Task does not start its Job.")
 		}
 	}
-	instanceID := strings.TrimSpace(q.Get("instance"))
+	instanceID = strings.TrimSpace(instanceID)
 	if instanceID == "" {
 		return badUpload("instance is required.")
 	}

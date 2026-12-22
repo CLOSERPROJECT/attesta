@@ -399,21 +399,7 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 		scope := Scope{Org: s.Org, Stream: s.Stream}
 		roles := demoRoles(set, s)
 		op := OperatorIdentity{UserID: s.Org + "@demo.attesta.test", DisplayName: s.Org + "@demo.attesta.test", Org: s.Org, Roles: roles}
-		value := map[string]any{}
-		if s.Values != nil {
-			ref, err := ParseTaskPath(s.Task)
-			if err != nil {
-				return fmt.Errorf("%s: %w", where, err)
-			}
-			resolver := demoResolver{passports: passports, done: done, files: files,
-				upload: Upload{Org: s.Org, Stream: s.Stream, JobID: ref.JobID, TaskID: ref.TaskID, UserID: op.UserID}}
-			resolved, err := resolver.resolve(ctx, s.Values, "")
-			if err != nil {
-				return fmt.Errorf("%s: %w", where, err)
-			}
-			value = resolved.(map[string]any)
-		}
-		req := CommitRequest{TaskPath: s.Task, JobInstanceID: s.Instance.ID, Value: value}
+		req := CommitRequest{TaskPath: s.Task, JobInstanceID: s.Instance.ID, Value: map[string]any{}}
 		if s.Instance.Ref != nil {
 			id, err := s.Instance.Ref.resolve(done)
 			if err != nil {
@@ -430,6 +416,19 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 				return fmt.Errorf("%s: of %q names no earlier step", where, s.Of)
 			}
 			req.JobInstanceID = prior.instance
+		}
+		if s.Values != nil {
+			ref, err := ParseTaskPath(s.Task)
+			if err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+			resolver := demoResolver{passports: passports, done: done, files: files,
+				upload: Upload{Org: s.Org, Stream: s.Stream, JobID: ref.JobID, JobInstanceID: req.JobInstanceID, TaskID: ref.TaskID, UserID: op.UserID}}
+			resolved, err := resolver.resolve(ctx, s.Values, "")
+			if err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+			req.Value = resolved.(map[string]any)
 		}
 		res, err := committer.Commit(ctx, scope, op, req)
 		if err != nil {

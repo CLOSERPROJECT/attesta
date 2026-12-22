@@ -61,7 +61,7 @@ func runFileStoreContract(t *testing.T, newStore func(t *testing.T) FileStore) {
 // Years apart from the other cases, so each case lists only its own uploads.
 func contractUpload(year int) Upload {
 	return Upload{
-		Org: "acme", Stream: "jobs", JobID: "job", TaskID: "inspect", Field: "panels[].photo", UserID: "ada",
+		Org: "acme", Stream: "jobs", JobID: "job", JobInstanceID: "J.1", TaskID: "inspect", Field: "panels[].photo", UserID: "ada",
 		Name: "Fot\u00f2 1.jpg", Type: "image/jpeg", UploadedAt: time.Date(year, 3, 4, 5, 6, 7, 8_900_000, time.UTC),
 	}
 }

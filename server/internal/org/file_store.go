@@ -26,7 +26,9 @@ type Upload struct {
 	Org    string
 	Stream string
 	JobID  string
-	TaskID string
+	// JobInstanceID is empty for a Task that starts one.
+	JobInstanceID string
+	TaskID        string
 	// Field is the path of the File field (fileField.Path).
 	Field      string
 	UserID     string

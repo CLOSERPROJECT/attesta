@@ -50,7 +50,7 @@ func TestUploadStoresWhatTheServerSaw(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantUpload := Upload{
-		ID: id, Org: "acme", Stream: "file-fields", JobID: "job", TaskID: "inspect", Field: "panels[].thermography", UserID: "ivan",
+		ID: id, Org: "acme", Stream: "file-fields", JobID: "job", JobInstanceID: job, TaskID: "inspect", Field: "panels[].thermography", UserID: "ivan",
 		Name: "Termò 1.jpg", Type: "image/jpeg", Size: int64(len(content)), SHA256: want["sha256"].(string), UploadedAt: fileClock,
 	}
 	if stored != wantUpload {

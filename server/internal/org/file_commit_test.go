@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -128,6 +129,8 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 		{"of another Organization", map[string]any{"photo": save(func(u *Upload) { u.Org = "globex" })}, gone},
 		{"of another stream", map[string]any{"photo": save(func(u *Upload) { u.Stream = "other" })}, gone},
 		{"of another Job", map[string]any{"photo": save(func(u *Upload) { u.JobID = "other" })}, gone},
+		{"for another Job instance", map[string]any{"photo": h.upload(fileInspect, "inspect", h.open("J2"), "photo", "p.png", pngHead)}, gone},
+		{"for a start", map[string]any{"photo": save(func(u *Upload) { u.JobInstanceID = "" })}, gone},
 		{"for another Task", map[string]any{"photo": approvePhoto}, gone},
 		{"for another field", map[string]any{"photo": report}, gone},
 		{"unknown", map[string]any{"photo": fileRef(strings.Repeat("0", 32))}, gone},
@@ -159,7 +162,7 @@ func TestCommitRefusesAFileItMayNotTake(t *testing.T) {
 			wantCommitError(t, err, "file", tc.want)
 		})
 	}
-	if n := len(h.submissions()); n != 1 {
+	if n := len(h.submissions()); n != 2 {
 		t.Fatalf("%d Submissions after refused Commits", n)
 	}
 	h.committer.MaxFileBytes = 2
@@ -183,24 +186,95 @@ func TestAForgedReferenceIsRefusedInATaskWithoutFileFields(t *testing.T) {
 
 func TestAFileIsTakenByOneSubmission(t *testing.T) {
 	eachFileHarness(t, func(t *testing.T, h *fileHarness) {
-		first, second := h.open("J1"), h.open("J2")
-		photo := h.upload(fileInspect, "inspect", first, "photo", "p.png", pngHead)
-		if _, err := h.commit(fileInspect, "inspect", first, map[string]any{"photo": photo}); err != nil {
+		cover := h.upload(fileOperator, "open", "", "cover", "c.png", pngHead)
+		if _, err := h.commit(fileOperator, "open", "", map[string]any{"code": "J1", "cover": cover}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := h.commit(fileInspect, "inspect", second, map[string]any{"photo": photo})
+		_, err := h.commit(fileOperator, "open", "", map[string]any{"code": "J2", "cover": cover})
 		wantCommitError(t, err, "file-taken", "already part of another submission")
 	})
 }
 
+// visitConfig adds a Job that is not the anchor: its first Task starts it, with a photo.
+func visitConfig(t *testing.T) OrgConfig {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/file-fields.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(raw), "        - job: job\n", "        - job: job\n        - {job: visit, each: visit}\n", 1)
+	text = strings.Replace(text, "        panel:\n", "        visit: {refs: {jobId: job}, fields: [photo, left]}\n        panel:\n", 1)
+	cfg, err := ParseOrgConfigYAML([]byte(text + `
+    visit:
+        repeatable: true
+        title: Visit
+        startLabel: Start visit
+        seedField: code
+        instanceId: $visit.id
+        label: $visit.id
+        substeps:
+            - id: arrive
+              roles: [inspector]
+              schema:
+                  type: object
+                  required: [code]
+                  properties:
+                      code: {type: string}
+                      jobId: {type: string}
+                      photo: {type: string, format: file}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: visit, as: visit, id: $.code, set: {jobId: $.jobId, photo: $.photo}}
+            - id: leave
+              roles: [inspector]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: visit, id: $instance.id, set: {left: 'true'}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func TestTheFirstTaskOfAnotherJobTakesItsFile(t *testing.T) {
+	h := newFileHarness(t)
+	if err := h.committer.Configs.Put(t.Context(), fileScope, "1", visitConfig(t)); err != nil {
+		t.Fatal(err)
+	}
+	job := h.open("J1")
+	path := strings.Replace(uploadPath("arrive", job, "photo"), "jobId=job", "jobId=visit", 1)
+	start := strings.Replace(path, "&jobInstanceId="+job, "", 1)
+	upload := func(path string) map[string]any {
+		t.Helper()
+		rec := h.post(fileInspect, path, filePart{"p.png", "", pngHead})
+		var value map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &value); err != nil || rec.Code != http.StatusCreated {
+			t.Fatalf("upload = %d %s", rec.Code, rec.Body)
+		}
+		return value
+	}
+	commit := func(code string, photo map[string]any) error {
+		_, err := h.committer.Commit(t.Context(), fileScope, fileInspect, CommitRequest{
+			TaskPath: "visit/arrive", StreamInstanceID: job, Mint: startingNewMint(), Value: map[string]any{"code": code, "jobId": job, "photo": photo},
+		})
+		return err
+	}
+	if err := commit("V1", upload(start)); err != nil {
+		t.Fatal(err)
+	}
+	forV1 := upload(strings.Replace(path, "jobInstanceId="+job, "jobInstanceId=V1", 1))
+	wantCommitError(t, commit("V2", forV1), "file", "no longer available")
+}
+
 func TestOfTwoConcurrentCommitsOneTakesTheFile(t *testing.T) {
 	eachFileHarness(t, func(t *testing.T, h *fileHarness) {
-		jobs := []string{h.open("J1"), h.open("J2")}
-		photo := h.upload(fileInspect, "inspect", jobs[0], "photo", "p.png", pngHead)
+		cover := h.upload(fileOperator, "open", "", "cover", "c.png", pngHead)
 		done := make(chan error)
-		for _, job := range jobs {
+		for _, code := range []string{"J1", "J2"} {
 			go func() {
-				_, err := h.commit(fileInspect, "inspect", job, map[string]any{"photo": photo})
+				_, err := h.commit(fileOperator, "open", "", map[string]any{"code": code, "cover": cover})
 				done <- err
 			}()
 		}
