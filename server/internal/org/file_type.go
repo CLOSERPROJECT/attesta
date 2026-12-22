@@ -34,21 +34,60 @@ var zipTypeByExtension = map[string]string{
 	".odp":  "application/vnd.oasis.opendocument.presentation",
 }
 
+const oleSignature = "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+// The Office formats before 2007 share one container, as the newer ones share zip.
+var oleTypeByExtension = map[string]string{
+	".doc": "application/msword",
+	".xls": "application/vnd.ms-excel",
+	".ppt": "application/vnd.ms-powerpoint",
+}
+
 var textTypeByExtension = map[string]string{
 	".csv":  "text/csv",
 	".json": "application/json",
 	".xml":  mimeXML,
 }
 
+// reportedTypes are all the types detectFileType can return: a Config that names another one
+// would refuse every file.
+var reportedTypes = func() map[string]bool {
+	out := map[string]bool{}
+	for _, byExtension := range []map[string]string{zipTypeByExtension, oleTypeByExtension, textTypeByExtension} {
+		for _, mimeType := range byExtension {
+			out[mimeType] = true
+		}
+	}
+	for _, mimeType := range []string{
+		mimeBinary, mimeHTML, mimeSVG, mimeXML, mimePDF, "image/tiff",
+		"image/avif", "image/heic", "image/heif", "video/quicktime", "video/3gpp", "video/3gpp2", "audio/mp4",
+		// The rest is what http.DetectContentType knows.
+		"text/plain", "application/postscript", "application/ogg", "application/wasm",
+		"application/zip", "application/x-gzip", "application/x-rar-compressed",
+		"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/x-icon",
+		"audio/aiff", "audio/mpeg", "audio/midi", "audio/wave", "video/avi", "video/mp4", "video/webm",
+		"application/vnd.ms-fontobject", "font/ttf", "font/otf", "font/collection", "font/woff", "font/woff2",
+	} {
+		out[mimeType] = true
+	}
+	return out
+}()
+
 // detectFileType decides from head, the first fileSniffBytes. name only refines a type that
 // the content leaves open; it never makes an image or a safe type out of something else.
 func detectFileType(head []byte, name string) string {
-	if brand := isoImageType(head); brand != "" {
-		return brand
+	if t := isoMediaType(head); t != "" {
+		return t
 	}
 	sniffed, _, _ := mime.ParseMediaType(http.DetectContentType(head))
 	ext := strings.ToLower(path.Ext(name))
 	switch {
+	case bytes.HasPrefix(head, []byte(oleSignature)):
+		if t, ok := oleTypeByExtension[ext]; ok {
+			return t
+		}
+	case bytes.HasPrefix(head, []byte("II*\x00")), bytes.HasPrefix(head, []byte("MM\x00*")):
+		return "image/tiff"
 	case sniffed == "application/zip":
 		if t, ok := zipTypeByExtension[ext]; ok {
 			return t
@@ -83,9 +122,9 @@ func activeTextType(head []byte) string {
 	return ""
 }
 
-// isoImageType reads the brands of an ISO media file: phones save photos as HEIC, which
-// http.DetectContentType does not know.
-func isoImageType(head []byte) string {
+// isoMediaType reads the brands of an ISO media file, the container of most photos and videos
+// that phones make. http.DetectContentType knows only some MP4 files.
+func isoMediaType(head []byte) string {
 	if len(head) < 12 || string(head[4:8]) != "ftyp" {
 		return ""
 	}
@@ -105,6 +144,21 @@ func isoImageType(head []byte) string {
 		if slices.ContainsFunc(brands, func(b string) bool { return slices.Contains(known.brands, b) }) {
 			return known.mimeType
 		}
+	}
+	// Android lists 3gp4 among the compatible brands of its MP4 videos, and a voice note lists
+	// mp42, so only the first brand tells these apart.
+	major := brands[0]
+	switch {
+	case major == "qt  ":
+		return "video/quicktime"
+	case major == "M4A ", major == "M4B ":
+		return "audio/mp4"
+	case strings.HasPrefix(major, "3g2"):
+		return "video/3gpp2"
+	case strings.HasPrefix(major, "3g"):
+		return "video/3gpp"
+	case strings.HasPrefix(major, "iso"), strings.HasPrefix(major, "mp4"), major == "avc1", major == "M4V ":
+		return "video/mp4"
 	}
 	return ""
 }

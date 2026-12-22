@@ -227,6 +227,9 @@ func fileLeaf(node map[string]any, at string) (accept []string, err error) {
 		if !acceptEntryRE.MatchString(entry) {
 			return nil, fmt.Errorf("%s.accept[%d]: %v is not a MIME type such as application/pdf, or image/*", at, i, item)
 		}
+		if !strings.HasSuffix(entry, "/*") && !reportedTypes[entry] {
+			return nil, fmt.Errorf("%s.accept[%d]: the server never reports %s for a file, so no file would match; name a type it knows, or use type/*", at, i, entry)
+		}
 		accept = append(accept, entry)
 	}
 	return accept, nil

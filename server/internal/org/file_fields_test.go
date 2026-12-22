@@ -108,6 +108,8 @@ func TestValidateRefusesMisplacedFileFields(t *testing.T) {
 		{"accept empty", `schema: {properties: {a: {type: string, format: file, accept: []}}}`, "schema.properties.a.accept: must be a list"},
 		{"accept anything", `schema: {properties: {a: {type: string, format: file, accept: ['*/*']}}}`, "schema.properties.a.accept[0]: */* is not a MIME type"},
 		{"accept extension", `schema: {properties: {a: {type: string, format: file, accept: [application/pdf, .pdf]}}}`, "accept[1]: .pdf is not a MIME type"},
+		{"accept a type the server never reports", `schema: {properties: {a: {type: string, format: file, accept: [image/*, model/*, image/jpg]}}}`,
+			"schema.properties.a.accept[2]: the server never reports image/jpg"},
 		{"accept in a list item", `schema: {properties: {a: {type: array, items: {type: string, format: file, accept: [1]}}}}`,
 			"schema.properties.a.items.accept[0]: 1 is not a MIME type"},
 		{"minItems", `schema: {properties: {a: {type: array, minItems: -1, items: ` + file + `}}}`, "schema.properties.a.minItems"},
