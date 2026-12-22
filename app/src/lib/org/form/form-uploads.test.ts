@@ -115,7 +115,7 @@ describe('uploads of a form', () => {
 		expect(uploads.running).toBe(true);
 	});
 
-	test('a failed one stays visible, holds nothing up and can be sent again', async () => {
+	test('a failed one stays visible and can be sent again', async () => {
 		const { uploads, field, sent, value } = form();
 		field.choose([picked('a.jpg')]);
 		sent[0].fail(new FileUploadError('connection'));
@@ -137,6 +137,23 @@ describe('uploads of a form', () => {
 		expect(field.rows[0].failure).toMatchObject({ canRetry: false });
 		expect([sent.length, uploads.running]).toEqual([0, false]);
 		expect(onStart).not.toHaveBeenCalled();
+	});
+
+	test('every file shown must be stored or removed before the form is sent', async () => {
+		const { uploads, field, sent } = form();
+		expect(uploads.submitHold).toBeNull();
+		field.choose([picked('a.jpg'), picked('big.jpg', '123456')]);
+		expect(uploads.submitHold).toBe('Wait for the upload to finish, then submit the form.');
+		sent[0].fail(new FileUploadError('connection'));
+		await settled();
+		expect(uploads.submitHold).toBe(
+			'Not uploaded: a.jpg, big.jpg. Try again or remove these files, then submit the form.'
+		);
+		field.drop(field.rows[1]);
+		field.retry(field.rows[0]);
+		sent[1].done(stored('a'));
+		await settled();
+		expect(uploads.submitHold).toBeNull();
 	});
 
 	test('an answer after a cancel changes nothing', async () => {

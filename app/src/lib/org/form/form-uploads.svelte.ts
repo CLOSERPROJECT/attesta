@@ -97,6 +97,13 @@ export class FormUploads {
 		return this.#rows.some((row) => row.failure === null);
 	}
 
+	/** Why the form cannot be sent yet, or null: every file it shows must be stored first. */
+	get submitHold(): string | null {
+		if (this.running) return m.file_wait_for_upload();
+		const failed = [...this.#fields].flatMap((field) => field.rows.map((row) => row.file.name));
+		return failed.length > 0 ? m.file_not_uploaded({ names: failed.join(', ') }) : null;
+	}
+
 	get empty(): boolean {
 		return this.#rows.length === 0;
 	}

@@ -141,7 +141,10 @@
 
 	let submitError = $state.raw<string | null>(null);
 	let submittedTooEarly = $state(false);
-	const waitingForUpload = $derived(submittedTooEarly && uploads.running);
+	const submitHold = $derived(submittedTooEarly ? uploads.submitHold : null);
+	$effect(() => {
+		if (uploads.submitHold === null) submittedTooEarly = false;
+	});
 	let live: LiveTaskForm | null = $state(null);
 	/** Locks fixed at mount, matching the value the live form read then. */
 	let seededFields = $state.raw<readonly string[]>([]);
@@ -340,7 +343,7 @@
 
 	/** Runs before the form library sees the event, so Enter in a field waits too. */
 	function holdSubmitForUploads(event: SubmitEvent) {
-		submittedTooEarly = uploads.running;
+		submittedTooEarly = uploads.submitHold !== null;
 		if (!submittedTooEarly) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -398,9 +401,9 @@
 
 	<p class="sr-only" role="status">{submitting ? m.committing() : ''}</p>
 
-	{#if waitingForUpload}
+	{#if submitHold}
 		<p class="text-sm" data-testid="task-submit-waits" role="alert">
-			{m.file_wait_for_upload()}
+			{submitHold}
 		</p>
 	{/if}
 

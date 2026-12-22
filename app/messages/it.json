@@ -172,5 +172,6 @@
 	"file_error_not_configured": "{name} non è stato caricato: questo server non può salvare file.",
 	"file_error_failed": "{name} non è stato caricato per un problema del server. Riprova.",
 	"file_error_form_closed": "Il modulo è stato chiuso prima che {name} fosse caricato. Riprova.",
-	"file_wait_for_upload": "Aspetta la fine del caricamento, poi invia il modulo."
+	"file_wait_for_upload": "Aspetta la fine del caricamento, poi invia il modulo.",
+	"file_not_uploaded": "Non caricati: {names}. Riprova o rimuovi questi file, poi invia il modulo."
 }
