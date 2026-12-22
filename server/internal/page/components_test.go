@@ -612,3 +612,11 @@ func TestOrganizationInitials(t *testing.T) {
 		}
 	}
 }
+
+func TestNumber(t *testing.T) {
+	for raw, want := range map[string]int{"3": 3, " 2 ": 2, "": 7, "0": 7, "-1": 7, "two": 7} {
+		if got := page.Number(raw, 7); got != want {
+			t.Errorf("Number(%q) = %d, want %d", raw, got, want)
+		}
+	}
+}

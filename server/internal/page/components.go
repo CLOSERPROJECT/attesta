@@ -2,6 +2,7 @@ package page
 
 import (
 	"html/template"
+	"strconv"
 	"strings"
 )
 
@@ -43,6 +44,15 @@ func (p Pagination) Numbered(current, total int, href func(number int) string) P
 	p.HasPreviousPage, p.PreviousURL = current > 1, href(max(current-1, 1))
 	p.HasNextPage, p.NextURL = current < total, href(min(current+1, total))
 	return p
+}
+
+// Number reads a page number out of a request; fallback stands in for what is none.
+func Number(raw string, fallback int) int {
+	number, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || number < 1 {
+		return fallback
+	}
+	return number
 }
 
 type paginationLinkAttrsView struct {

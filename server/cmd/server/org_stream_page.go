@@ -74,7 +74,7 @@ func (s stagePages) presentTab(ctx context.Context, stage Stage, roles []string,
 	switch tab {
 	case orgStreamTabPastInstances:
 		past, err := org.PresentPastInstances(ctx, s.records.Domains, cfg, scope, org.PastInstancesQuery{
-			Page: parsePositiveInt(qv.Get("page"), 1),
+			Page: page.Number(qv.Get("page"), 1),
 		})
 		out.PastInstances = mapOrgPastInstancesView(past, paths)
 		return out, err

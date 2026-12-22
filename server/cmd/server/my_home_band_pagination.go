@@ -161,6 +161,10 @@ func buildMyHomeOrgCreationBand(items []page.OrganizationRequestRow, page int) M
 	}
 }
 
+func bandPage(r *http.Request) int {
+	return page.Number(r.URL.Query().Get("page"), 1)
+}
+
 // onlyForHTMX sends a browser that opens a band by itself to the page it belongs to.
 func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
 	if !page.IsHTMX(r) {
@@ -186,8 +190,7 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor acc
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
+	s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, bandPage(r)))
 }
 
 func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -200,8 +203,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor acc
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
+	s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, bandPage(r)))
 }
 
 func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -214,8 +216,7 @@ func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
+	s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, bandPage(r)))
 }
 
 func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -227,6 +228,5 @@ func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	items := s.organizationRequestRows(r.Context())
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
+	s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, bandPage(r)))
 }

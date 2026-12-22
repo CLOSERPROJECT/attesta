@@ -215,7 +215,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
-	shownPage := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	shownPage := page.Number(r.URL.Query().Get("page"), 1)
 	if page.Swaps(r, "join-org-dialog-body") {
 		s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, shownPage)
 		return
@@ -232,7 +232,7 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor ac
 	orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
 	roles := requestedRoleSlugs(r.Form)
 	searchQuery := strings.TrimSpace(r.FormValue("q"))
-	shownPage := parsePositiveInt(r.FormValue("page"), 1)
+	shownPage := page.Number(r.FormValue("page"), 1)
 	err := s.affiliation.RequestToJoin(r.Context(), access.ForAffiliation(user), orgSlug, roles)
 	if err != nil {
 		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, shownPage)

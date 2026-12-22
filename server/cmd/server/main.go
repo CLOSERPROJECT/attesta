@@ -618,27 +618,19 @@ func normalizePlatformAdminPage(raw int, totalItems int) int {
 	return raw
 }
 
-func parsePositiveInt(raw string, fallback int) int {
-	value, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || value < 1 {
-		return fallback
-	}
-	return value
-}
-
 func platformAdminListStateFromRequest(r *http.Request) (string, int) {
 	if r == nil {
 		return "", 1
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	shownPage := page.Number(r.URL.Query().Get("page"), 1)
 	if r.Method == http.MethodPost {
 		if value := strings.TrimSpace(r.FormValue("q")); value != "" || query == "" {
 			query = value
 		}
-		page = parsePositiveInt(firstNonEmpty(strings.TrimSpace(r.FormValue("page")), strconv.Itoa(page)), page)
+		shownPage = page.Number(r.FormValue("page"), shownPage)
 	}
-	return query, page
+	return query, shownPage
 }
 
 func platformAdminPath(query string, shownPage int) string {
