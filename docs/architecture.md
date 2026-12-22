@@ -34,6 +34,21 @@ browser
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.
 - After Commit, the executor publishes the new **Domain revision** on an in-process, stream-scoped change feed; `/app` timelines subscribe per stream and refresh through the same Load path as after their own submit ([ADR-0015](adr/0015-org-domain-change-feed.md)).
 
+## Calculated Streams
+
+What the public sees as a Stream is calculated, never stored ([ADR-0026](adr/0026-calculated-streams.md)).
+
+```text
+org_active_config ─► org.PassportLinks ─► streams.Catalog ─┬─► /admin/streams  name, categorize, publish
+stream_records ─────────────────────────►                  └─► /, /streams/{slug}  published only
+                                                                 └─ finished products ◄─ org_dpps
+```
+
+- **`org.PassportLinks`** reads from the Active Configs which stage takes the Passports of which other stage.
+- **`streams.Catalog`** joins linked stages into Streams, matches them to `stream_records` (name, description, sub-category, status and the map the Platform Admin confirmed) and decides what is public. A stage of an Organization that was not confirmed stays out of every public answer, counts included.
+- **Admin surface** `/admin/streams` writes only through the Catalog. So does the demo seed (`server/config/streams.yaml`).
+- **Public surface** `/` lists published Streams by sub-category and `/streams/{slug}` shows one with its finished products, which are the Passports of its last stages. A draft, a vanished Stream and an unknown address give the same 404.
+
 ## Shared infrastructure seams
 
 ```text
@@ -46,6 +61,7 @@ Mongo    ──one DB, split collections────► Formata: processes, form
                                                  org_domain_job_instances,
                                                  org_configs, org_active_config,
                                                  org_dpps, org_submission_links
+                                         Streams: stream_records
                                                  (keys include stream; Active
                                                   Config and Domain are per
                                                   (org, stream))
@@ -60,6 +76,7 @@ Organization role slugs (Appwrite) should align with Config role slugs where Cer
 ```text
 Seed / prepare
   ├─ Formata catalog (+ demo Stream instances)  → Formata /my runtime
+  ├─ names of the demo Streams, after the Org Configs → streams.Catalog
   └─ Org Active Config + Domain per stream (+ identity) → Org runtime
          ▲
          │ authored plant payload (e.g. Feragame YAML with stream section)

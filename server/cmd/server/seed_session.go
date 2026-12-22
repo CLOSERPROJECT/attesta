@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -152,6 +153,11 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 				return err
 			}
 			deps.OrgDPPs = dpps
+			records := streams.NewMongoRecords(ms.db)
+			if err := records.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.StreamRecords = records
 		}
 		if err := Seed(ctx, deps); err != nil {
 			return err

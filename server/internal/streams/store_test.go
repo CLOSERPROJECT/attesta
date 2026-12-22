@@ -114,6 +114,17 @@ func runRecordsContract(t *testing.T, records Records) {
 	if got := list()[1]; !reflect.DeepEqual(got, saved) {
 		t.Errorf("stored = %+v, want %+v", got, saved)
 	}
+
+	if err := records.Clear(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); len(got) != 0 {
+		t.Errorf("cleared store lists %+v", got)
+	}
+	second.ID, second.Revision = "9", 0
+	if _, err := records.Save(ctx, second); err != nil {
+		t.Errorf("a slug is still taken after Clear: %v", err)
+	}
 }
 
 func TestMongoRecordsReportFailures(t *testing.T) {

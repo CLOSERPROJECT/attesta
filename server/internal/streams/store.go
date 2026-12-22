@@ -19,6 +19,8 @@ type Records interface {
 	// it with its new Revision. It fails with ErrRecordChanged when the stored
 	// Revision is another one, or when another record has the Slug.
 	Save(ctx context.Context, record Record) (Record, error)
+	// Clear removes every record.
+	Clear(ctx context.Context) error
 }
 
 var _ Records = (*MemoryRecords)(nil)
@@ -57,6 +59,13 @@ func (m *MemoryRecords) Save(_ context.Context, record Record) (Record, error) {
 	record.Revision++
 	m.byID[record.ID] = cloneText(record)
 	return record, nil
+}
+
+func (m *MemoryRecords) Clear(context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	clear(m.byID)
+	return nil
 }
 
 // cloneText keeps an edit of a returned record's text out of the store.

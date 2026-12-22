@@ -389,6 +389,9 @@ func TestIsWorkflowCatalogConfigFile(t *testing.T) {
 	if isWorkflowCatalogConfigFile("categories.yml") {
 		t.Fatal("categories.yml should be skipped")
 	}
+	if isWorkflowCatalogConfigFile("streams.yaml") {
+		t.Fatal("streams.yaml should be skipped")
+	}
 	if isWorkflowCatalogConfigFile("readme.md") {
 		t.Fatal("non-yaml should be skipped")
 	}

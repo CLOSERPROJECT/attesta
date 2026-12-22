@@ -67,3 +67,10 @@ func (m *MongoRecords) Save(ctx context.Context, record Record) (Record, error) 
 	}
 	return record, nil
 }
+
+func (m *MongoRecords) Clear(ctx context.Context) error {
+	if _, err := m.records.DeleteMany(ctx, bson.M{}); err != nil {
+		return fmt.Errorf("streams mongo clear: %w", err)
+	}
+	return nil
+}

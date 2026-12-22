@@ -138,6 +138,13 @@ func (c *Catalog) UsedSubCategories(ctx context.Context) ([]SubCategory, error) 
 	return out, nil
 }
 
+// Clear forgets every name and publication, for a demo that starts over.
+func (c *Catalog) Clear(ctx context.Context) error {
+	c.writes.Lock()
+	defer c.writes.Unlock()
+	return c.records.Clear(ctx)
+}
+
 // SaveText replaces the whole text of ref, which is a Review.Ref. For a Stream
 // without a record it creates a draft, with revision zero. The text of a published
 // Stream is public at once. It confirms no Organization.
