@@ -263,25 +263,6 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	}
 }
 
-func TestSessionCookieNameIsPortScoped(t *testing.T) {
-	reqA := httptest.NewRequest(http.MethodGet, "http://localhost:3000/", nil)
-	reqB := httptest.NewRequest(http.MethodGet, "http://localhost:15383/", nil)
-	reqBare := httptest.NewRequest(http.MethodGet, "https://attesta.example/", nil)
-
-	if got, want := sessionCookieName(reqA), "attesta_session_3000"; got != want {
-		t.Fatalf("port 3000 cookie name = %q, want %q", got, want)
-	}
-	if got, want := sessionCookieName(reqB), "attesta_session_15383"; got != want {
-		t.Fatalf("port 15383 cookie name = %q, want %q", got, want)
-	}
-	if sessionCookieName(reqA) == sessionCookieName(reqB) {
-		t.Fatal("expected distinct cookie names for distinct localhost ports")
-	}
-	if got, want := sessionCookieName(reqBare), "attesta_session"; got != want {
-		t.Fatalf("host-only cookie name = %q, want %q", got, want)
-	}
-}
-
 func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")

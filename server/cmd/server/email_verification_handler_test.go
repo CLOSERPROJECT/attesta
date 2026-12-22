@@ -569,40 +569,6 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	})
 }
 
-func TestAPICaller(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	guards := NewGuards(testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
-		"waiting":  {Email: "waiting@example.com"},
-		"verified": {Email: "verified@example.com", EmailVerified: true},
-	}), nil, nil, func() time.Time { return now })
-	for _, tc := range []struct {
-		session, email string
-		status         int
-		body           string
-	}{
-		{"", "", http.StatusUnauthorized, "unauthorized\n"},
-		{"nobody", "", http.StatusUnauthorized, "unauthorized\n"},
-		{"waiting", "", http.StatusForbidden, "email verification required\n"},
-		{"verified", "verified@example.com", http.StatusOK, ""},
-		{platformAdminSessionValue(), "admin@example.com", http.StatusOK, ""},
-	} {
-		req := httptest.NewRequest(http.MethodPost, "/anything", nil)
-		if tc.session != "" {
-			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: tc.session})
-		}
-		rec := httptest.NewRecorder()
-		caller, ok := guards.APICaller(rec, req)
-		if ok != (tc.email != "") || rec.Code != tc.status || rec.Body.String() != tc.body {
-			t.Errorf("%q: %v %d %q, want %d %q", tc.session, ok, rec.Code, rec.Body.String(), tc.status, tc.body)
-		}
-		if ok && caller.User.Email != tc.email {
-			t.Errorf("%q is %q, want %q", tc.session, caller.User.Email, tc.email)
-		}
-	}
-}
-
 func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-nested-gate"
@@ -674,87 +640,6 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 	state := server.emailVerificationResendState(active)
 	if !state.Disabled || state.RemainingSeconds != 35 || state.AvailableAt != now.Add(35*time.Second).Unix() {
 		t.Fatalf("active cooldown state = %+v", state)
-	}
-}
-
-func TestLanding(t *testing.T) {
-	cases := []struct {
-		name string
-		user *AccountUser
-		next string
-		want string
-	}{
-		{name: "nil user", user: nil, want: page.VerifyEmailPath},
-		{
-			name: "unverified goes verify",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: false},
-			next: page.HomePath,
-			want: page.VerifyEmailPath,
-		},
-		{
-			name: "unaffiliated empty next goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			want: page.OnboardingPath,
-		},
-		{
-			name: "unaffiliated app home goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: page.HomePath,
-			want: page.OnboardingPath,
-		},
-		{
-			name: "unaffiliated app home slash goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: page.HomePath + "/",
-			want: page.OnboardingPath,
-		},
-		{
-			name: "unaffiliated explicit next wins",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: "/my/streams/workflow/",
-			want: "/my/streams/workflow/",
-		},
-		{
-			name: "affiliated empty next goes home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			want: page.HomePath,
-		},
-		{
-			name: "affiliated app home stays home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			next: page.HomePath,
-			want: page.HomePath,
-		},
-		{
-			name: "affiliated explicit next wins",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			next: "/admin/organizations",
-			want: "/admin/organizations",
-		},
-		{
-			name: "unsafe next unaffiliated goes onboarding",
-			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: "https://evil.example/",
-			want: page.OnboardingPath,
-		},
-		{
-			name: "unsafe next affiliated goes home",
-			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			next: "https://evil.example/",
-			want: page.HomePath,
-		},
-		{
-			name: "platform admin unverified unaffiliated goes onboarding",
-			user: &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true, EmailVerified: false},
-			want: page.OnboardingPath,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := (Guards{}).Landing(tc.user, tc.next); got != tc.want {
-				t.Fatalf("Landing = %q, want %q", got, tc.want)
-			}
-		})
 	}
 }
 

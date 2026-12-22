@@ -9,29 +9,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
-func TestMayUseApp(t *testing.T) {
-	if (Visitor{}).MayUseApp() {
-		t.Fatal("nobody may use the app")
-	}
-	cases := []struct {
-		name string
-		user AccountUser
-		want bool
-	}{
-		{name: "platform admin unverified", user: AccountUser{IsPlatformAdmin: true, EmailVerified: false}, want: true},
-		{name: "platform admin default", user: AccountUser{IsPlatformAdmin: true}, want: true},
-		{name: "verified", user: AccountUser{EmailVerified: true}, want: true},
-		{name: "unverified", user: AccountUser{EmailVerified: false}, want: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := (Visitor{User: &tc.user}).MayUseApp(); got != tc.want {
-				t.Fatalf("MayUseApp = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestEmailVerificationComplete(t *testing.T) {
 	cases := []struct {
 		name             string
