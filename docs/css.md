@@ -191,5 +191,4 @@ Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then 
 
 ## Out of scope
 
-- Formata embed shadow-DOM styling in `web/src/main.js`
 - New palette key → `server/internal/palette`, `role-palette.css`, and the org-admin picker (not Go string passthrough)
