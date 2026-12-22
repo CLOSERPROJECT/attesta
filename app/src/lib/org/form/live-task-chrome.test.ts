@@ -3,8 +3,9 @@ import { describe, expect, test } from 'vitest';
 import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
 
 import * as m from '#lib/paraglide/messages.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
-import { forChrome, transitionLiveNumbering } from './live-numbering.js';
+import { forChrome, settleLiveNumberingPeek, transitionLiveNumbering } from './live-numbering.js';
 import {
 	evaluateChromeEntry,
 	formatChromeEvalValue,
@@ -25,6 +26,29 @@ describe('formatChromeEvalValue', () => {
 	test('string value paints', () => {
 		expect(formatChromeEvalValue('Ada')).toEqual({ value: 'Ada', error: null });
 	});
+});
+
+describe('a form value that cannot be shown', () => {
+	test.each(['en', 'it'] as const)(
+		'a failed numbering request reads as a sentence, not a code (%s)',
+		async (locale) => {
+			overwriteGetLocale(() => locale);
+			const got = await evaluateChromeEntry(
+				'$next.lot',
+				{},
+				{},
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				forChrome(settleLiveNumberingPeek(undefined))
+			);
+			for (const text of [got.error, m.chrome_display_missing()]) {
+				expect(text).toMatch(/^\p{Lu}.+ .+\.$/u);
+				expect(text).not.toMatch(/chrome/i);
+			}
+		}
+	);
 });
 
 describe('evaluateChromeEntry $operator', () => {
