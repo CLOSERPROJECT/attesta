@@ -18,6 +18,8 @@ stream:
         entity: outputBatch
     steps:
         - job: outputBatch
+    outcomes:
+        rejected: {label: Respinto}
     measures:
         netto: {label: Netto, sum: outputBatch.netKg, unit: kg}
         contributi: {label: Contributi campagne, sum: campaignContribution.contributionKg, unit: kg}
@@ -469,7 +471,7 @@ steps:
                   (
                     $b := $lookup($domain.outputBatch, $instance.id);
                     $type($b.genealogyReviewedOn) = "string"
-                    and $not($b.releaseDecision = "released" or $b.releaseDecision = "rejected")
+                    and $not($b.releaseDecision = "released")
                   )
               recap:
                   entity: outputBatch
@@ -493,7 +495,7 @@ steps:
                           type: array
                           title: Riferimenti analisi e prove
                           items: {type: string, minLength: 1, title: Riferimento}
-                      notes: {type: string, title: Note}
+                      notes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza DPP: collega prima analisi e documenti."}
                   dependencies:
                       legalStatus:
                           oneOf:
@@ -567,6 +569,10 @@ steps:
                             intendedUse: $.intendedUse
                             productSpecificationReference: $.productSpecificationReference
                             conformityDeclarationReference: $.conformityDeclarationReference
+                  close:
+                      outcome: rejected
+                      when: '$.releaseDecision = "rejected"'
+                      reason: notes
             # Legacy 6.2.
             - id: evidence
               roles: [responsabilequalitaeconformita]
@@ -574,7 +580,7 @@ steps:
               readyWhen: >-
                   (
                     $b := $lookup($domain.outputBatch, $instance.id);
-                    $type($b.legalStatus) = "string" and $not($type($b.evidenceRecordedOn) = "string")
+                    $type($b.genealogyReviewedOn) = "string" and $not($type($b.evidenceRecordedOn) = "string")
                   )
               schema:
                   type: object

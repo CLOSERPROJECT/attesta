@@ -2,7 +2,8 @@
 # Passport is only issued on a positive outcome). The register entry is bound
 # twice downstream, by the access-certificate request and by the
 # registration-certificate request, so the trace from the Trusted List entry
-# reaches it by two paths.
+# reaches it by two paths. A second provider's application is rejected, which
+# closes its registration without a register entry Passport.
 steps:
   - id: app
     org: pid-eaa-provider
@@ -53,6 +54,45 @@ steps:
       publishedAt: "2026-11-30"
       signatureStatus: sealed
   - {org: provider-registration-authority, stream: pid-eaa-onboarding-registration, task: registration/lock, of: reg}
+
+  - id: app2
+    org: pid-eaa-provider
+    stream: pid-eaa-onboarding-application
+    task: application/apply
+    start: true
+    values:
+      officialName: Borealis Attestations AB
+      officialIdentifiers: "Org.nr 556000-1234"
+      memberState: SE
+      contactEmail: onboarding@borealis-attest.example.org
+      providerTypes: [QEAA Provider]
+      serviceDescription: Issues qualified electronic attestations of professional qualifications.
+      intendedUse: Wallet-based proof of professional qualifications.
+      websiteUrl: https://example.org/borealis
+      entitlementEvidence: {file: "borealis-entitlement.pdf"}
+  - {org: pid-eaa-provider, stream: pid-eaa-onboarding-application, task: application/lock, of: app2}
+
+  - id: reg2
+    org: provider-registration-authority
+    stream: pid-eaa-onboarding-registration
+    task: registration/review
+    start: true
+    values:
+      application: {passportOf: app2}
+      completeness: complete
+      identityCheck: passed
+      entitlementCheck: failed
+      reviewOutcome: recommend_rejection
+      reviewNotes: The evidence does not show a qualified trust service listing.
+  - org: provider-registration-authority
+    stream: pid-eaa-onboarding-registration
+    task: registration/decide
+    of: reg2
+    values:
+      decision: rejected
+      decisionDate: "2026-11-27"
+      providerNotified: true
+      rejectionReason: The provider is not entitled to issue qualified attestations.
 
   - id: acr
     org: pid-eaa-provider

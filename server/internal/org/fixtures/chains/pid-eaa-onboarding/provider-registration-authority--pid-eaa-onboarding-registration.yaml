@@ -15,6 +15,8 @@ stream:
     instance: {job: registration, entity: registration}
     steps:
         - job: registration
+    outcomes:
+        rejected: {label: Rejected}
 domain:
     entities:
         registration:
@@ -156,7 +158,7 @@ steps:
                           enum: [accepted, rejected]
                       decisionDate: {type: string, format: date, title: Decision date, default: $today}
                       providerNotified: {type: boolean, title: Provider notified, default: false}
-                      rejectionReason: {type: string, title: Rejection or restriction reason}
+                      rejectionReason: {type: string, title: Rejection or restriction reason, description: Needed when rejecting. Rejecting ends this registration without a Passport.}
                       decisionRecord: {type: string, format: file, title: Decision record, accept: [application/pdf, image/*]}
               uiSchema:
                   decision: {ui:components: {selectWidget: radioWidget}}
@@ -172,14 +174,15 @@ steps:
                             providerNotified: $.providerNotified
                             rejectionReason: $.rejectionReason
                             decisionRecord: $.decisionRecord
+                  close:
+                      outcome: rejected
+                      when: '$.decision = "rejected"'
+                      reason: rejectionReason
             - id: publish
               roles: [registrarofficer]
               title: Publish provider in register
               readyWhen: '$lookup($domain.registration, $instance.id).decision = "accepted"'
-              blockedReason: >-
-                $lookup($domain.registration, $instance.id).decision = "rejected"
-                ? "Registration rejected: the provider is not published and no Passport is issued"
-                : "Confirm the registration decision first"
+              blockedReason: '"Confirm the registration decision first"'
               schema:
                   type: object
                   required: [registryEntryId, registryUrl, apiUrl, publishedAt, signatureStatus]

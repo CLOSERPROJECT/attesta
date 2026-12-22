@@ -14,6 +14,8 @@ stream:
     instance: {job: issuance, entity: accessCertificate}
     steps:
         - job: issuance
+    outcomes:
+        rejected: {label: Rejected}
 domain:
     entities:
         accessCertificate:
@@ -99,7 +101,7 @@ steps:
                       subjectValidation: {type: string, title: Subject and SAN validation, enum: [passed, failed]}
                       policyValidation: {type: string, title: CP/CPS validation, enum: [passed, failed]}
                       reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
-                      reviewNotes: {type: string, title: Review notes}
+                      reviewNotes: {type: string, title: Review notes, description: "Needed when rejecting. Rejecting ends this review: no certificate and no Passport is issued."}
               uiSchema:
                   registryMatch: {ui:components: {selectWidget: radioWidget}}
                   subjectValidation: {ui:components: {selectWidget: radioWidget}}
@@ -118,6 +120,10 @@ steps:
                             policyValidation: $.policyValidation
                             reviewOutcome: $.reviewOutcome
                             reviewNotes: $.reviewNotes
+                  close:
+                      outcome: rejected
+                      when: '$.reviewOutcome = "reject"'
+                      reason: reviewNotes
             - id: issue
               roles: [accesscaofficer]
               title: Issue access certificate

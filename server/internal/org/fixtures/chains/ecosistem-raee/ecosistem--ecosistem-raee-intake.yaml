@@ -25,6 +25,8 @@ stream:
         entity: inboundLoad
     steps:
         - job: load
+    outcomes:
+        rejected: {label: Respinto}
     measures:
         dichiarato: {label: Dichiarato, sum: inboundLoad.totalDeclaredWeightKg, unit: kg}
         accettato: {label: Accettato, sum: incomingBatch.acceptedWeightKg, by: raeeGroup, unit: kg}
@@ -281,7 +283,7 @@ steps:
                                   visibleContents: {type: string, title: Contenuto visibile}
                                   discrepancyNotes: {type: string, title: Difformità e note}
                       rejectedWeightKg: {type: number, minimum: 0, title: Peso respinto (kg)}
-                      acceptanceNotes: {type: string, title: Note di accettazione}
+                      acceptanceNotes: {type: string, title: Note di accettazione, description: "Obbligatorie se il carico è respinto. Respingere chiude il carico senza passaporto: carica prima documenti e fotografie."}
               uiSchema:
                   acceptanceOutcome:
                       ui:components:
@@ -331,6 +333,10 @@ steps:
                             transportDocumentReference: $.incomingBatches[$index].transportDocumentReference
                             visibleContents: $.incomingBatches[$index].visibleContents
                             discrepancyNotes: $.incomingBatches[$index].discrepancyNotes
+                  close:
+                      outcome: rejected
+                      when: '$.acceptanceOutcome = "REJECTED"'
+                      reason: acceptanceNotes
             - id: evidence
               roles: [operatorepesaeingresso, responsabileaccettazione]
               title: Caricare documenti e fotografie di ingresso
@@ -367,16 +373,7 @@ steps:
             - id: sorting
               roles: [responsabileaccettazione]
               title: Registrare split, merge e classificazione dei lotti
-              readyWhen: >-
-                (
-                  $l := $lookup($domain.inboundLoad, $instance.id);
-                  $l.acceptanceOutcome != "REJECTED"
-                  and $count($domain.incomingBatch.*[loadId = $instance.id]) >= 1
-                )
-              blockedReason: >-
-                $lookup($domain.inboundLoad, $instance.id).acceptanceOutcome = "REJECTED"
-                  ? 'Carico respinto: nessun lotto da smistare'
-                  : ''
+              readyWhen: $count($domain.incomingBatch.*[loadId = $instance.id]) >= 1
               recap:
                   entity: sortedBatch
                   columns:

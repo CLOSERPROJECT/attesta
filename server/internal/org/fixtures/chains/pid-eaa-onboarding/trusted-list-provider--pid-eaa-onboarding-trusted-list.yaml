@@ -15,6 +15,8 @@ stream:
     instance: {job: publication, entity: trustedListEntry}
     steps:
         - job: publication
+    outcomes:
+        rejected: {label: Rejected}
 domain:
     entities:
         trustedListEntry:
@@ -29,6 +31,7 @@ domain:
                 - publicationStatus
                 - publishedAt
                 - trustedListUrl
+                - rejectionReason
                 - locked
             number:
                 id: "'TL-' & $string($n)"
@@ -142,8 +145,10 @@ steps:
                       publicationStatus: {type: string, title: Publication status, enum: [published, pending, rejected]}
                       publishedAt: {type: string, format: date, title: Published at, default: $today}
                       trustedListUrl: {type: string, format: uri, title: Trusted List URL}
+                      rejectionReason: {type: string, title: Rejection reason, description: Needed when rejecting. Rejecting ends this entry without a Passport.}
               uiSchema:
                   publicationStatus: {ui:components: {selectWidget: radioWidget}}
+                  rejectionReason: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
                       - op: patch
@@ -155,6 +160,11 @@ steps:
                             publicationStatus: $.publicationStatus
                             publishedAt: $.publishedAt
                             trustedListUrl: $.trustedListUrl
+                            rejectionReason: $.rejectionReason
+                  close:
+                      outcome: rejected
+                      when: '$.publicationStatus = "rejected"'
+                      reason: rejectionReason
             - id: lock
               roles: [trustedlistoperator]
               title: Issue Trusted List entry Passport
