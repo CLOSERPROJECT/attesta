@@ -60,8 +60,9 @@ jobs:
           docker logs cerbos
           exit 1
         shell: bash
-      - name: 🛂 Go tests against the Cerbos policies
-        run: cd server && go test -tags=integration ./internal/org -run IntegrationCerbosPolicy -v
+      - name: 🛂 Go integration tests (Mongo and Cerbos)
+        run: cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test -tags=integration ./internal/org ./cmd/server
         shell: bash
         env:
+          MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
           CERBOS_URL: http://localhost:3592
