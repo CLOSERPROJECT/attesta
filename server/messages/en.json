@@ -297,7 +297,7 @@
 	"platform_admin_stages_heading": "Stages",
 	"platform_admin_stages_lead": "Each stage is one organization's part of a stream. Open one to see its work.",
 	"platform_admin_categories_heading": "Categories",
-	"platform_admin_categories_lead": "Manage stream discovery taxonomy",
+	"platform_admin_categories_lead": "Organize the categories and sub-categories that streams and stages use.",
 	"platform_admin_add_category": "Add category",
 	"platform_admin_taxonomy_meta": "{groups} categories · {leaves} subcategories",
 	"platform_admin_add_subcategory_aria": "Add subcategory",

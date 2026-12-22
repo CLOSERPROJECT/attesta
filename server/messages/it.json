@@ -297,7 +297,7 @@
 	"platform_admin_stages_heading": "Fasi",
 	"platform_admin_stages_lead": "Ogni fase è la parte di un'organizzazione in un flusso. Aprine una per vedere il lavoro.",
 	"platform_admin_categories_heading": "Categorie",
-	"platform_admin_categories_lead": "Gestisci la tassonomia di scoperta degli stream",
+	"platform_admin_categories_lead": "Organizza le categorie e sottocategorie usate da flussi e fasi.",
 	"platform_admin_add_category": "Aggiungi categoria",
 	"platform_admin_taxonomy_meta": "{groups} categorie · {leaves} sottocategorie",
 	"platform_admin_add_subcategory_aria": "Aggiungi sottocategoria",
