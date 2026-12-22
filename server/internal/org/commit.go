@@ -163,7 +163,25 @@ func (t taskCommit) on(domain Domain) *exprDomain {
 //   - After it, once and in this order: next form, HTTP calls, links, change notification. None is
 //     tried again.
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
-	asked, err := c.resolve(ctx, scope, op, req)
+	scope, err := scope.Normalize()
+	if err != nil {
+		return CommitResult{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
+	}
+	if c.Configs == nil {
+		return CommitResult{}, errCommitterIncomplete
+	}
+	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
+	if err != nil {
+		return CommitResult{}, err
+	}
+	return c.commitUnder(ctx, scope, cfg, op, req)
+}
+
+var errCommitterIncomplete = errors.New("org: commit stores/authorizer required")
+
+// commitUnder is Commit for a caller that has read the Active Config of a normalized scope.
+func (c *TaskCommitter) commitUnder(ctx context.Context, scope Scope, cfg OrgConfig, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
+	asked, err := c.resolve(scope, cfg, op, req)
 	if err != nil {
 		return CommitResult{}, err
 	}
@@ -210,19 +228,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	return result, nil
 }
 
-func (c *TaskCommitter) resolve(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (taskCommit, error) {
-	scope, err := scope.Normalize()
-	if err != nil {
-		return taskCommit{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
-	}
-	if c.Domains == nil || c.Configs == nil || c.Authorizer == nil {
-		return taskCommit{}, fmt.Errorf("org: commit stores/authorizer required")
+func (c *TaskCommitter) resolve(scope Scope, cfg OrgConfig, op OperatorIdentity, req CommitRequest) (taskCommit, error) {
+	if c.Domains == nil || c.Authorizer == nil {
+		return taskCommit{}, errCommitterIncomplete
 	}
 	act, err := req.act()
-	if err != nil {
-		return taskCommit{}, err
-	}
-	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
 	if err != nil {
 		return taskCommit{}, err
 	}

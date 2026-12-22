@@ -651,7 +651,7 @@ func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {
 	req.StreamInstanceID = instanceID
 	req.Locale = h.locale(r)
 
-	result, err := h.TaskCommitter.Commit(r.Context(), scope, op, req)
+	result, err := h.TaskCommitter.commitUnder(r.Context(), scope, cfg, op, req)
 	if err != nil {
 		writeCommitError(w, err)
 		return
