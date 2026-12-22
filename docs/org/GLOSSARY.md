@@ -122,7 +122,7 @@ _Avoid_: Submission; Domain
 **File field** (it: campo file): A Task form field that stores one or more files, declared in the Org Config like any other field. See [ADR-0027](../adr/0027-org-task-form-files.md).\
 _Avoid_: Evidence field; attachment (legacy Formata); link field
 
-**Upload**: A file sent from a **File field** that no **Submission** has taken yet. It is removed if none does. See [ADR-0027](../adr/0027-org-task-form-files.md).\
+**Upload**: A file sent from a **File field**. A **Submission** takes it, and one that none takes is removed. See [ADR-0027](../adr/0027-org-task-form-files.md).\
 _Avoid_: Draft; attachment
 
 ### Roles

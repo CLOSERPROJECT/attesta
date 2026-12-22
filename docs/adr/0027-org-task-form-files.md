@@ -8,7 +8,7 @@ A Task form could only ask for a link, because Org had nowhere to put a file. A 
 
 - **The Submission is the only record of what a file belongs to.** It lists the uploads it took, and the facts hold a reference: id, name, type, size and SHA-256. The upload itself carries no "in use" mark, so the two can never disagree.
 - **The server writes the reference.** A Commit sends the ids; the server looks up the rest and ignores what the client says about a file.
-- **An upload is taken once.** The check runs with the other Commit gates, so it is repeated when the Domain changed in between. A failed Commit takes nothing, and the same form can be sent again.
+- **An upload is taken once.** The write that saves the Submission checks it, so of two Submissions sent at the same moment only one gets the file. A failed Commit takes nothing, and the same form can be sent again.
 - **An upload belongs to the person, Task, Job instance and field it was made for.** Another person cannot take it, and neither can another Task or the same Task of another Job instance. A form that starts a Job instance has none yet, so its uploads fit only a start.
 - **Uploads that no Submission took are removed.** A Commit accepts an upload for 3 days, and the clean-up deletes it after 4. The day in between means that the clean-up never meets a Commit that is still running. Taking a file out of a form before sending it only drops it from the form.
 - **To upload, a person needs a role that may complete the Task.** Whether the Task may be completed now is still decided at Commit.
