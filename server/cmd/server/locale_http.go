@@ -67,3 +67,14 @@ func (s sitePages) SetLanguage(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
+
+func safeNextPath(r *http.Request, fallback string) string {
+	next := strings.TrimSpace(r.URL.Query().Get("next"))
+	if r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		if formNext := strings.TrimSpace(r.FormValue("next")); formNext != "" {
+			next = formNext
+		}
+	}
+	return safeRelativePath(next, fallback)
+}

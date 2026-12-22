@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 
@@ -622,4 +623,9 @@ func suggestedSubCategory(r streams.Review) streams.SubCategory {
 
 func (p adminStreamPages) hasSubCategory(chosen streams.SubCategory) bool {
 	return taxonomyHasPath(p.taxonomy, chosen.Category, chosen.Slug)
+}
+
+// adminStreamPath takes a streams.Review Ref.
+func adminStreamPath(ref string) string {
+	return adminPath("streams/calculated/" + url.PathEscape(ref))
 }

@@ -311,40 +311,6 @@ func (s *Server) msg(r *http.Request, key string, args ...any) string {
 	return cat.T(key, args...)
 }
 
-const (
-	homeErrorQueryKey        = "home_error"
-	homeConfirmationQueryKey = "home_confirmation"
-	flashDetailQueryKey      = "flash_detail"
-)
-
-// Flash codes arrive in the URL, so only catalog keys count: anything else
-// would let a crafted link put its own text in a toast.
-func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	code := strings.TrimSpace(r.URL.Query().Get(param))
-	if code == "" {
-		return ""
-	}
-	cat, ok := s.catalogFor(r)
-	if !ok || !cat.Has(code) {
-		return ""
-	}
-	return code
-}
-
-func (s *Server) flashMessage(r *http.Request, code string) string {
-	code = strings.TrimSpace(code)
-	if code == "" {
-		return ""
-	}
-	if detail := s.flashCodeFromURL(r, flashDetailQueryKey); detail != "" {
-		return s.message(r, catalogMessage(code, "detail", s.message(r, catalogMessage(detail))))
-	}
-	return s.message(r, catalogMessage(code))
-}
-
 func hasLocaleCookie(r *http.Request) bool {
 	c, err := r.Cookie(localeCookie)
 	if err != nil {

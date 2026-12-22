@@ -239,3 +239,7 @@ func (s *Server) setEmailVerificationResendCookie(w http.ResponseWriter, r *http
 		Secure:   shouldSecureCookie(r),
 	})
 }
+
+func emailVerificationConfirmPath() string {
+	return "/verify/confirm"
+}

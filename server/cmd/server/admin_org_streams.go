@@ -96,3 +96,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		Timeline:     steps,
 	}
 }
+
+func adminOrgStreamInstancePath(org, stream, instance string) string {
+	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
+}

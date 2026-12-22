@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -275,4 +276,18 @@ func taxonomyHasPath(categories []taxonomy.CategoryNode, categorySlug, subCatego
 		return false
 	}
 	return false
+}
+
+// publicHomePath is the landing URL for a taxonomy leaf filter.
+// Both slugs required; otherwise returns "/".
+func publicHomePath(categorySlug, subCategorySlug string) string {
+	cat := strings.TrimSpace(categorySlug)
+	sub := strings.TrimSpace(subCategorySlug)
+	if cat == "" || sub == "" {
+		return "/"
+	}
+	return "/?" + url.Values{
+		"category":    {cat},
+		"subCategory": {sub},
+	}.Encode()
 }

@@ -591,7 +591,10 @@ func roleLabelsForSlugs(roles []identity.Role, slugs []string) string {
 	return strings.Join(labels, ", ")
 }
 
-func isAppHomePath(path string) bool {
-	path = strings.TrimSpace(path)
-	return path == appHomePath || path == appHomePath+"/"
+func onboardingJoinPath() string {
+	return "/my/onboarding/join"
+}
+
+func onboardingRequestOrganizationPath() string {
+	return "/my/onboarding/request-organization"
 }

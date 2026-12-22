@@ -27,7 +27,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
@@ -487,27 +486,6 @@ func sessionTTLDays() int {
 	return days
 }
 
-func safeNextPath(r *http.Request, fallback string) string {
-	next := strings.TrimSpace(r.URL.Query().Get("next"))
-	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
-		if formNext := strings.TrimSpace(r.FormValue("next")); formNext != "" {
-			next = formNext
-		}
-	}
-	return safeRelativePath(next, fallback)
-}
-
-func shouldSecureCookie(r *http.Request) bool {
-	if boolEnvOr("COOKIE_SECURE", false) {
-		return true
-	}
-	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
-		return true
-	}
-	return r.TLS != nil
-}
-
 // sessionCookieBaseName is the production/default cookie when the request Host has no
 // port (typical reverse-proxy deployments). Local worktrees listen on distinct
 // localhost ports; browsers do not isolate cookies by port, so the name is suffixed
@@ -564,22 +542,6 @@ func clearCookie(w http.ResponseWriter, r *http.Request, name string) {
 		SameSite: http.SameSiteLaxMode,
 		Secure:   shouldSecureCookie(r),
 	})
-}
-
-func requestNotice(r *http.Request) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get("notice"))
-}
-
-func pathWithNotice(path, notice string) string {
-	path = strings.TrimSpace(path)
-	notice = strings.TrimSpace(notice)
-	if path == "" || notice == "" {
-		return path
-	}
-	return path + "?notice=" + url.QueryEscape(notice)
 }
 
 func anyoneCanCreateAccount() bool {
@@ -823,27 +785,6 @@ func logRequests(next http.Handler) http.Handler {
 	})
 }
 
-func logRequestError(r *http.Request, err error, message string, args ...interface{}) {
-	if err == nil {
-		return
-	}
-	summary := fmt.Sprintf(message, args...)
-	if r == nil {
-		log.Printf("%s: %v", summary, err)
-		return
-	}
-	path := ""
-	if r.URL != nil {
-		path = r.URL.Path
-	}
-	log.Printf("%s %s: %s: %v", r.Method, path, summary, err)
-}
-
-func logAndHTTPError(w http.ResponseWriter, r *http.Request, status int, userMessage string, err error, message string, args ...interface{}) {
-	logRequestError(r, err, message, args...)
-	http.Error(w, userMessage, status)
-}
-
 func (s *Server) logAndRenderPlatformAdminError(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors, err error, message string, args ...interface{}) {
 	logRequestError(r, err, message, args...)
 	s.renderPlatformAdmin(w, r, user, confirmation, errs)
@@ -944,16 +885,6 @@ func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workf
 	}
 	s.populateAttention(ctx, &base, user)
 	return base
-}
-
-func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, queryKey, catalogCode string) {
-	target := appHomePath
-	trimmedKey := strings.TrimSpace(queryKey)
-	trimmedCode := strings.TrimSpace(catalogCode)
-	if trimmedKey != "" && trimmedCode != "" {
-		target += "?" + url.Values{trimmedKey: []string{trimmedCode}}.Encode()
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 func organizationInitials(name string) string {
@@ -1572,25 +1503,6 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	http.Redirect(w, r, appHomePath, http.StatusSeeOther)
-}
-
-func requestBaseURL(r *http.Request) string {
-	scheme := "http"
-	if shouldSecureCookie(r) {
-		scheme = "https"
-	}
-	host := strings.TrimSpace(r.Host)
-	if host == "" {
-		host = "localhost:3000"
-	}
-	return scheme + "://" + host
-}
-
-func redirectBaseURL(r *http.Request) string {
-	if base := publicorigin.FromEnv(); base != "" {
-		return base
-	}
-	return requestBaseURL(r)
 }
 
 func resetRedirectURL(r *http.Request) string {
@@ -3728,13 +3640,6 @@ func writeJSON(w http.ResponseWriter, value interface{}) {
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
 	_ = encoder.Encode(value)
-}
-
-func isHTMXRequest(r *http.Request) bool {
-	if r == nil {
-		return false
-	}
-	return strings.EqualFold(r.Header.Get("HX-Request"), "true")
 }
 
 func prefersJSONResponse(r *http.Request) bool {
