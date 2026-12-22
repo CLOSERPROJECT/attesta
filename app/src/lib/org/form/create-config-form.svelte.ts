@@ -1,5 +1,6 @@
 import {
 	createForm,
+	type Config,
 	type FailureValidationResult,
 	type FormState,
 	type Schema,
@@ -8,7 +9,7 @@ import {
 } from '@sjsf/form';
 import { createFormIdBuilder } from '@sjsf/form/id-builders/modern';
 import { createFormMerger } from '@sjsf/form/mergers/modern';
-import { fromRecord } from '@sjsf/form/lib/resolver';
+import { chain, fromFactories, fromRecord } from '@sjsf/form/lib/resolver';
 import { resolver } from '@sjsf/form/resolvers/compat';
 import { icons } from '@sjsf/lucide-icons';
 import * as m from '#lib/paraglide/messages.js';
@@ -114,10 +115,17 @@ export function createConfigForm<T extends Record<string, unknown>>(
 	);
 	const locale = getLocale();
 	const translation = getSjsfTranslation(locale);
-	const extraUiOptions = fromRecord({
-		shadcn4ComboboxEmptyText: m.form_combobox_empty({}, { locale }),
-		shadcn4DateRangePickerPlaceholder: m.form_date_range_placeholder({}, { locale })
-	});
+	const extraUiOptions = chain(
+		// The label on screen points at a single control, and a group is none; the group also
+		// overwrites aria-required with its own `required`.
+		fromFactories({
+			shadcn4RadioGroup: ({ title, required }: Config) => ({ 'aria-label': title, required })
+		}),
+		fromRecord({
+			shadcn4ComboboxEmptyText: m.form_combobox_empty({}, { locale }),
+			shadcn4DateRangePickerPlaceholder: m.form_date_range_placeholder({}, { locale })
+		})
+	);
 	const validator = (factoryOptions?: ValidatorFactoryOptions) =>
 		createAjvFormValidator<T>(factoryOptions, locale);
 

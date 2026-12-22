@@ -47,6 +47,21 @@ describe('required yes/no without a default', () => {
 		expect((got.value() as { done?: boolean }).done).toBeUndefined();
 	});
 
+	test.each([
+		['its title', boolean, {}, 'Done'],
+		[
+			'the title the Config gives the control',
+			boolean,
+			{ 'ui:options': { title: 'All done' } },
+			'All done'
+		],
+		['the property name', { type: 'boolean' } as Schema, {}, 'done']
+	])('the group is announced with %s, as required', (_, property, fieldUi, name) => {
+		const group = paint(property, true, fieldUi).body.match(/<[^>]*role="radiogroup"[^>]*>/)?.[0];
+		expect(group).toContain(`aria-label="${name}"`);
+		expect(group).toContain('aria-required="true"');
+	});
+
 	test('inside an array item too', () => {
 		let value: Record<string, unknown> = { rows: [{}] };
 		const form = createConfigForm(
