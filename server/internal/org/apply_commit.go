@@ -1,11 +1,9 @@
 package org
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 )
 
 // appliedCommit is the Domain outcome of applying one Task Commit
@@ -17,6 +15,8 @@ type appliedCommit struct {
 	TaskID        string
 	Facts         map[string]any
 	Bindings      ExprBindings
+	// Outcome is set by close when the Commit ended the instance early.
+	Outcome Outcome
 }
 
 func (a appliedCommit) submissionAddress() SubmissionAddress {
@@ -75,7 +75,7 @@ func applyConfigCommit(domain Domain, t taskCommit) (appliedCommit, error) {
 	req.Timestamp = t.submissionID()
 	req.CreatedAt = t.at
 	req.UserID = t.op.UserID
-	req.UserName = cmp.Or(strings.TrimSpace(t.op.DisplayName), strings.TrimSpace(t.op.UserID))
+	req.UserName = t.userName()
 	req.Role = t.role
 	req.ConfigVersion = cfg.Version
 	req.Files = t.files

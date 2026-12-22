@@ -198,6 +198,7 @@
 	"refusal_unknown_row": "Una riga di questo modulo non fa più parte di questo Task. Ricarica la pagina.",
 	"refusal_rows_missing": "Compila tutte le righe, poi invia.",
 	"refusal_rows_missing_id": "Compila tutte le righe, poi invia. Mancano: {id}.",
+	"refusal_reason_required": "Per chiudere il lavoro con questo esito serve un motivo. Scrivilo, poi invia di nuovo.",
 	"refusal_too_large": "Questo file è troppo grande. Scegline uno più piccolo.",
 	"refusal_too_large_limit": "Questo file è troppo grande. Il limite è {limit}.",
 	"refusal_wrong_type": "Questo tipo di file non è accettato qui. Scegli un altro file.",

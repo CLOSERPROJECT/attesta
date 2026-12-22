@@ -108,6 +108,7 @@ const REFUSALS: Record<string, Entry> = {
 	'invalid-value': onValue(() => m.refusal_invalid_value()),
 	'nothing-to-submit': { commit: () => m.refusal_nothing_to_submit() },
 	'unknown-row': { commit: () => m.refusal_unknown_row() },
+	'reason-required': onValue(() => m.refusal_reason_required()),
 	'rows-missing': {
 		commit: ({ id }) => (id ? m.refusal_rows_missing_id({ id }) : m.refusal_rows_missing())
 	},

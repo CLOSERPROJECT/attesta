@@ -44,6 +44,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTaskSchemas(cfg); err != nil {
 		return err
 	}
+	if err := validateSubmitCloses(cfg); err != nil {
+		return err
+	}
 	if err := validateReferencing(cfg); err != nil {
 		return err
 	}

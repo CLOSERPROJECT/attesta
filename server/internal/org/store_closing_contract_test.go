@@ -229,6 +229,45 @@ func contractClosingRefusesRestamp(t *testing.T, s DomainStore, org string) {
 	}
 }
 
+func contractOutcome(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	if err := s.Put(t.Context(), scope, closingFixture()); err != nil {
+		t.Fatal(err)
+	}
+	late := Outcome{Key: "late", Reason: "after hours", UserName: "Ada"}
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		d.JobInstances[2].Outcome = late
+		return d, nil
+	}); err == nil {
+		t.Fatal("an outcome on open work: want it refused")
+	}
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		d, err := closeTruckT1(d)
+		d.JobInstances[0].Outcome = late
+		d.JobInstances = append(d.JobInstances, JobInstance{JobID: "intake", ID: "T3", Closing: Closing{Instance: "T3", At: closeT1}, Outcome: late})
+		return d, err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"T1", "T3"} {
+		owned, err := s.GetInstance(t.Context(), scope, id)
+		if err != nil || owned.JobInstances[0].Outcome != late {
+			t.Fatalf("%s = %+v err=%v, want its outcome", id, owned.JobInstances, err)
+		}
+	}
+	copied, err := s.GetInstance(t.Context(), scope, "T1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(t.Context(), Scope{Org: org, Stream: "copy"}, copied); err != nil {
+		t.Fatal(err)
+	}
+	listed, _, err := s.ListClosedJobInstances(t.Context(), Scope{Org: org, Stream: "copy"}, "intake", 0, 1)
+	if err != nil || len(listed) != 1 || listed[0].Outcome != late {
+		t.Fatalf("put and listed = %+v err=%v, want its outcome", listed, err)
+	}
+}
+
 func contractClosedRecordsAreOutOfReach(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
 	if err := s.Put(t.Context(), scope, closingFixture()); err != nil {

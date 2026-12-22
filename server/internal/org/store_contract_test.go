@@ -71,6 +71,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"scopes are independent", contractIndependentScopes},
 		{"closing splits the open read from the instance read", contractClosingSplitsOpenFromInstance},
 		{"closing stamps are never unset or reassigned", contractClosingRefusesRestamp},
+		{"an outcome is stored with the closing and only then", contractOutcome},
 		{"closed records are out of reach of a write", contractClosedRecordsAreOutOfReach},
 		{"put keeps closing stamps", contractPutKeepsStamps},
 		{"update may mutate its argument in place", contractUpdateMayMutateItsArgument},

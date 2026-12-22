@@ -48,6 +48,8 @@ const (
 	CodeNothingToSubmit RefusalCode = "nothing-to-submit"
 	CodeUnknownRow      RefusalCode = "unknown-row"
 	CodeRowsMissing     RefusalCode = "rows-missing"
+	// CodeReasonRequired: the outcome chosen closes the work, and Field, which says why, is blank.
+	CodeReasonRequired RefusalCode = "reason-required"
 
 	CodeTooLarge        RefusalCode = "too-large"
 	CodeWrongType       RefusalCode = "wrong-type"

@@ -27,6 +27,7 @@ func TestParseOrgConfigYAMLRejectsUnknownStreamKeys(t *testing.T) {
 		"each":     {"  steps: [{job: intake, each: {kind: lot, where: x}}]\n", "stream.steps[0].each.where"},
 		"measure":  {"  measures: {netto: {label: N, sume: a.b}}\n", "stream.measures.netto.sume"},
 		"rest":     {"  measures: {netto: {label: N, rest: {label: R, color: red}}}\n", "stream.measures.netto.rest.color"},
+		"outcome":  {"  outcomes: {rejected: {label: L, color: red}}\n", "stream.outcomes.rejected.color"},
 		"card":     {"  card: {shows: [netto]}\n", "stream.card.shows"},
 		"items":    {"  card: {items: {step: intake, progres: a}}\n", "stream.card.items.progres"},
 		"history":  {"  history: {entity: lot, closedWen: x}\n", "stream.history.closedWen"},

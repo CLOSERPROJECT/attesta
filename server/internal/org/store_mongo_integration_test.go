@@ -292,6 +292,25 @@ func TestMongoTheCommitThatClosesIssuesItsPassport(t *testing.T) {
 	testTheCommitThatClosesIssuesItsPassport(t, mongoParcelStores)
 }
 
+func TestMongoDeclaredOutcomeClosesUnfinishedWork(t *testing.T) {
+	db := livingTestMongoDB(t)
+	store := NewMongoDomainStore(db)
+	testDeclaredOutcomeClosesUnfinishedWork(t, store)
+	for collection, want := range map[*mongo.Collection]int64{store.entities(): 0, store.submissions(): 0, store.jobInstances(): 1} {
+		stamped, err := collection.CountDocuments(t.Context(), bson.D{{Key: "outcome", Value: bson.D{{Key: "$exists", Value: true}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stamped != want {
+			t.Errorf("%s has %d records with an outcome, want %d", collection.Name(), stamped, want)
+		}
+	}
+}
+
+func TestMongoFirstTaskCanStartAndEndAnInstance(t *testing.T) {
+	testFirstTaskCanStartAndEndAnInstance(t, NewMongoDomainStore(livingTestMongoDB(t)))
+}
+
 func TestMongoAttemptThatLostLeavesNoPassport(t *testing.T) {
 	domains, passports := mongoParcelStores(t)
 	attempts := 0

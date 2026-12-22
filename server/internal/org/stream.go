@@ -1,6 +1,7 @@
 package org
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -33,6 +34,22 @@ type StreamConfig struct {
 	History         *StreamHistory           `json:"history,omitempty" yaml:"history,omitempty"`
 	// Materials is what the stream is about; empty means it fits every material (ADR-0026).
 	Materials []string `json:"materials,omitempty" yaml:"materials,omitempty"`
+	// Outcomes are the ways onSubmit.close may end an instance before its work is finished.
+	Outcomes map[string]StreamOutcome `json:"outcomes,omitempty" yaml:"outcomes,omitempty"`
+}
+
+// StreamOutcome is one named stream.outcomes entry.
+type StreamOutcome struct {
+	Label string `json:"label" yaml:"label"`
+}
+
+// OutcomeLabel falls back to the key: the Config may have dropped an outcome that closed work
+// still names.
+func (s *StreamConfig) OutcomeLabel(key string) string {
+	if s == nil {
+		return key
+	}
+	return cmp.Or(strings.TrimSpace(s.Outcomes[key].Label), key)
 }
 
 // StreamMeasure is one named stream.measures entry (ADR-0022).
@@ -225,6 +242,9 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 		return fmt.Errorf("org: stream.title is required")
 	}
 	if err := validateStreamMaterials(s.Materials); err != nil {
+		return err
+	}
+	if err := validateStreamOutcomes(s.Outcomes); err != nil {
 		return err
 	}
 	anchor := strings.TrimSpace(s.Instance.Job)

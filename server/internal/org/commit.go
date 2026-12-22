@@ -144,6 +144,10 @@ func (t taskCommit) today() string { return plantDay(t.cfg, t.at) }
 
 func (t taskCommit) submissionID() string { return t.at.Format(time.RFC3339Nano) }
 
+func (t taskCommit) userName() string {
+	return cmp.Or(strings.TrimSpace(t.op.DisplayName), strings.TrimSpace(t.op.UserID))
+}
+
 func (t taskCommit) on(domain Domain) *exprDomain {
 	return newExprDomain(domain, t.cfg.Catalogs, t.today())
 }
@@ -413,11 +417,19 @@ func refuseStore(err error) error {
 }
 
 // destination is the result of a stored Commit without its effects: where the person goes next, on
-// the Worklist they now see. Without a next form that is home.
+// the Worklist they now see. Without a next form that is home. Work ended early still has open
+// Tasks, which nobody may do any more, so it leads home and offers none.
 func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied appliedCommit) CommitResult {
 	streamInstanceID := t.act.StreamInstanceID
 	if streamInstanceID == "" && t.mint == MintKindStartingNew && isAnchorJob(t.cfg, t.act.Ref.JobID) {
 		streamInstanceID = applied.JobInstanceID
+	}
+	if !applied.Outcome.isZero() {
+		wl := Worklist{Jobs: []WorklistJob{}}
+		if streamInstanceID == "" {
+			wl = projectWorklistUnfiltered(t.cfg, openDomain(applied.Domain), t.op)
+		}
+		return t.result(applied, wl)
 	}
 	var wl Worklist
 	if streamInstanceID == "" {
@@ -425,21 +437,24 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 	} else {
 		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
+	result := t.result(applied, wl)
 	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
-	var failed []FailedEffect
+	result.Navigation, result.ContinueNavigation, result.NextTaskFormBundle = nav, continueNav, nextBundle
 	if err != nil {
-		failed = append(failed, t.effectFailed(EffectNextFormFailed, err))
+		result.FailedEffects = append(result.FailedEffects, t.effectFailed(EffectNextFormFailed, err))
 	}
+	return result
+}
+
+// result sends the person home.
+func (t taskCommit) result(applied appliedCommit, wl Worklist) CommitResult {
 	return CommitResult{
-		Org:                t.scope.Org,
-		JobInstanceID:      applied.JobInstanceID,
-		SubmissionID:       t.submissionID(),
-		Domain:             applied.Domain,
-		Worklist:           wl,
-		Navigation:         nav,
-		ContinueNavigation: continueNav,
-		NextTaskFormBundle: nextBundle,
-		FailedEffects:      failed,
+		Org:           t.scope.Org,
+		JobInstanceID: applied.JobInstanceID,
+		SubmissionID:  t.submissionID(),
+		Domain:        applied.Domain,
+		Worklist:      wl,
+		Navigation:    CommitNextHome,
 	}
 }
 

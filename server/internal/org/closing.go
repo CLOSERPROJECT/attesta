@@ -7,18 +7,22 @@ import (
 
 // close is the step of a Commit between its write and its Passport (ADR-0020): it closes the
 // carried entities the write patched whose openWhile ended, then the Org stream instance the write
-// finished. before is the Domain the Commit started from. Membership is evaluated once, here.
+// finished, or that the Task declares ended. before is the Domain the Commit started from.
+// Membership is evaluated once, here.
 func (t taskCommit) close(before Domain, applied appliedCommit) (appliedCommit, error) {
 	next, err := closeCarriedEntities(t.cfg, applied.Domain, touchedSince(applied.Domain, before), t.at)
 	if err != nil {
+		return appliedCommit{}, err
+	}
+	if applied.Outcome, err = t.declaredOutcome(applied); err != nil {
 		return appliedCommit{}, err
 	}
 	ev := t.on(next)
 	if streamID := resolveStreamInstanceIDWith(t.cfg, ev, applied.JobID, applied.JobInstanceID); streamID != "" {
 		members := resolveStreamMembers(t.cfg, ev, streamID)
 		finished := func(jobID, id string) bool { return jobInstanceFinished(t.cfg, ev, jobID, id) }
-		if streamInstanceFinished(members, finished) {
-			if next, err = closeInstance(t.cfg, next, members, t.at); err != nil {
+		if !applied.Outcome.isZero() || streamInstanceFinished(members, finished) {
+			if next, err = closeInstance(t.cfg, next, members, t.at, applied.Outcome); err != nil {
 				return appliedCommit{}, err
 			}
 		}
@@ -38,11 +42,12 @@ func touchedSince(next, before Domain) []EntityTouch {
 
 // closeInstance stamps the instance's Job instances and the entities its Submissions minted at
 // {S, at}; the stores stamp the Submissions with their Job instance. An entity whose openWhile
-// still holds is carried: owned by S, with no closing time. It does not ask whether the instance
-// is finished.
-func closeInstance(cfg OrgConfig, next Domain, members *streamMembers, at time.Time) (Domain, error) {
+// still holds is carried: owned by S, with no closing time. The outcome goes on the anchor alone.
+// It does not ask whether the instance is finished.
+func closeInstance(cfg OrgConfig, next Domain, members *streamMembers, at time.Time, outcome Outcome) (Domain, error) {
 	closing := Closing{Instance: members.id, At: at}
-	owned := map[jobKey]struct{}{{members.anchorJob, members.id}: {}}
+	anchor := jobKey{members.anchorJob, members.id}
+	owned := map[jobKey]struct{}{anchor: {}}
 	for _, step := range members.steps {
 		if step.Each == nil {
 			continue
@@ -54,6 +59,9 @@ func closeInstance(cfg OrgConfig, next Domain, members *streamMembers, at time.T
 	for i, inst := range next.JobInstances {
 		if _, ok := owned[inst.key()]; ok {
 			next.JobInstances[i].Closing = closing
+		}
+		if inst.key() == anchor {
+			next.JobInstances[i].Outcome = outcome
 		}
 	}
 	for _, sub := range next.Submissions {

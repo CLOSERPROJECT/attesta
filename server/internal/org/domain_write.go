@@ -23,6 +23,7 @@ type domainWrite struct {
 type jobInstanceClose struct {
 	JobID, ID string
 	Closing   Closing
+	Outcome   Outcome
 }
 
 type entityClose struct {
@@ -130,7 +131,7 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 	}
 	write.ClosedEntities = closedEntities
 	for _, inst := range write.JobInstances {
-		if err := checkJobInstanceStamp(inst.Closing); err != nil {
+		if err := checkJobInstanceStamp(inst); err != nil {
 			return domainWrite{}, fmt.Errorf("org: update appended Job instance %s/%s: %w", inst.JobID, inst.ID, err)
 		}
 	}
@@ -138,9 +139,13 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 }
 
 // checkJobInstanceStamp: a Job instance is never carried, so a stamp has a time.
-func checkJobInstanceStamp(c Closing) error {
+func checkJobInstanceStamp(inst JobInstance) error {
+	c, o := inst.Closing, inst.Outcome
 	if !c.isZero() && !c.Closed() {
 		return fmt.Errorf("a Job instance closes with a closing time")
+	}
+	if !o.isZero() && (!c.Closed() || o.Key == "" || o.Reason == "") {
+		return fmt.Errorf("an outcome has a key and a reason, and comes with a closing")
 	}
 	return checkClosingStamp(c)
 }
@@ -184,12 +189,15 @@ func deriveJobInstanceCloses(before, after []JobInstance) ([]jobInstanceClose, e
 			return nil, fmt.Errorf("org: update of Job instance %s/%s: %w", was.JobID, was.ID, err)
 		}
 		if !changed {
+			if was.Outcome != now.Outcome {
+				return nil, fmt.Errorf("org: update of Job instance %s/%s: an outcome is set by the write that closes, and never changes", was.JobID, was.ID)
+			}
 			continue
 		}
-		if err := checkJobInstanceStamp(now.Closing); err != nil {
+		if err := checkJobInstanceStamp(now); err != nil {
 			return nil, fmt.Errorf("org: update of Job instance %s/%s: %w", was.JobID, was.ID, err)
 		}
-		out = append(out, jobInstanceClose{JobID: was.JobID, ID: was.ID, Closing: now.Closing})
+		out = append(out, jobInstanceClose{JobID: was.JobID, ID: was.ID, Closing: now.Closing, Outcome: now.Outcome})
 	}
 	return out, nil
 }
@@ -314,7 +322,7 @@ func (w domainWrite) apply(d *Domain) {
 		}
 		for _, c := range w.ClosedJobInstances {
 			if i, ok := at[jobKey{c.JobID, c.ID}]; ok {
-				d.JobInstances[i].Closing = c.Closing
+				d.JobInstances[i].Closing, d.JobInstances[i].Outcome = c.Closing, c.Outcome
 			}
 		}
 	}

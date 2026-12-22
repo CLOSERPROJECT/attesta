@@ -41,6 +41,17 @@ func (c Closing) isZero() bool { return c.Instance == "" && c.At.IsZero() }
 
 func (c Closing) equal(o Closing) bool { return c.Instance == o.Instance && c.At.Equal(o.At) }
 
+// Outcome is how somebody ended an Org stream instance with onSubmit.close: a key of
+// stream.outcomes, why, and who. It sits on the anchor's Job instance alone. Zero on a closed one
+// means that the work was finished.
+type Outcome struct {
+	Key      string
+	Reason   string
+	UserName string
+}
+
+func (o Outcome) isZero() bool { return o == Outcome{} }
+
 func (m EntityMeta) isZero() bool {
 	return m.CreatedAt.IsZero() && m.Closing.isZero() && len(m.Refs) == 0
 }
@@ -79,6 +90,7 @@ type JobInstance struct {
 	ID      string  `json:"id"`
 	Label   string  `json:"label"`
 	Closing Closing `json:"-"`
+	Outcome Outcome `json:"-"`
 }
 
 type jobKey struct{ jobID, id string }

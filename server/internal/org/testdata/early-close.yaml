@@ -1,0 +1,130 @@
+# Every Task here that declares onSubmit.close can end its load before the work is done.
+id: acme--loads
+org: acme
+timezone: UTC
+roles:
+    - {slug: operator, name: Operator}
+stream:
+    key: loads
+    title: Loads
+    instance: {job: load, entity: load}
+    outcomes:
+        rejected: {label: Respinto}
+        withdrawn: {label: Ritirato}
+    steps:
+        - job: load
+        - {job: pallet, each: pallet}
+domain:
+    entities:
+        load:
+            fields: [sampled, decision, shipped]
+        permit:
+            fields: [open]
+            openWhile: open
+        pallet:
+            refs: {loadId: load}
+            fields: [weight]
+        tag:
+            fields: [note]
+steps:
+    load:
+        repeatable: true
+        title: Load
+        startLabel: Open load
+        instanceId: $load.id
+        label: $load.id
+        substeps:
+            - id: register
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [code]
+                  properties:
+                      code: {type: string}
+                      refuse: {type: boolean}
+                      why: {type: string}
+                      photo: {type: string, format: file}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: load, as: load, id: $.code, set: {decision: '""'}}
+                      - {op: mint, entity: permit, id: '"PERMIT-" & $load.id', set: {open: 'true'}}
+                  close: {outcome: withdrawn, when: $.refuse, reason: why}
+            - id: plan
+              roles: [operator]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: pallet, id: '$instance.id & "-P1"', set: {loadId: $instance.id}}
+                      - {op: mint, entity: pallet, id: '$instance.id & "-P2"', set: {loadId: $instance.id}}
+            - id: sample
+              submit: many
+              doneWhen: $lookup($domain.load, $instance.id).sampled = true
+              roles: [operator]
+              schema:
+                  type: object
+                  properties:
+                      last: {type: boolean}
+                      bad: {type: boolean}
+                      note: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: load, id: $instance.id, set: {sampled: $.last}}
+                  close: {outcome: rejected, when: $.bad, reason: note}
+            - id: decide
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [decision]
+                  properties:
+                      decision: {type: string}
+                      rejectionReason: {type: string, title: Reason}
+                      photo: {type: string, format: file}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: load, id: $instance.id, set: {decision: $.decision}}
+                  close:
+                      outcome: rejected
+                      when: |-
+                          $.decision = "no rule" ? $error("nobody decides that")
+                          : $.decision = "broken" ? $number("x") > 1
+                          : $lookup($domain.load, $instance.id).decision = "rejected"
+                      reason: rejectionReason
+                  http:
+                      - {method: '"POST"', url: '"/effects/letter"', label: '"Letter"', action: link}
+            - id: ship
+              roles: [operator]
+              schema:
+                  type: object
+                  properties:
+                      lost: {type: boolean}
+                      note: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: load, id: $instance.id, set: {shipped: 'true'}}
+                  close: {outcome: withdrawn, when: $.lost, reason: note}
+    pallet:
+        repeatable: true
+        title: Pallet
+        startLabel: Open pallet
+        instanceId: $.palletId
+        label: $.palletId
+        substeps:
+            - id: open
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [palletId]
+                  properties:
+                      palletId: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: tag, id: '"TAG-" & $.palletId', set: {note: '"new"'}}
+            - id: weigh
+              roles: [operator]
+              schema:
+                  type: object
+                  properties:
+                      weight: {type: number}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: pallet, id: $instance.id, set: {weight: $.weight}}

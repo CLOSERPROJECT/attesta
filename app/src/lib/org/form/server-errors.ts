@@ -8,11 +8,12 @@ import type { SubmitValidationError } from './submit-validation.js';
 type Path = SubmitValidationError['path'];
 
 /** Codes of `refusal.go` whose `field` is a property path of the form. */
-const FILE_CODES = new Set([
+const FIELD_CODES = new Set([
 	'too-large',
 	'wrong-type',
 	'empty',
 	'invalid-value',
+	'reason-required',
 	'file-required',
 	'file-too-few',
 	'file-too-many',
@@ -54,7 +55,7 @@ export function serverErrors(
 	if (code === 'schema') return wordSchemaErrors(details.fields ?? [], value, locale);
 	const { field, row = [], id, link } = details;
 	// A refused Passport input has a `field` too, which names an entity kind and not a place here.
-	if (!FILE_CODES.has(code) || !field?.length || id !== undefined || link !== undefined) return [];
+	if (!FIELD_CODES.has(code) || !field?.length || id !== undefined || link !== undefined) return [];
 	const { label: _label, row: _row, ...about } = details;
 	return [{ path: formPath(field, row, value), message: refusalText(code, about) }];
 }

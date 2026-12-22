@@ -198,6 +198,7 @@
 	"refusal_unknown_row": "A row of this form is no longer part of this Task. Reload the page.",
 	"refusal_rows_missing": "Fill in every row, then submit.",
 	"refusal_rows_missing_id": "Fill in every row, then submit. Missing: {id}.",
+	"refusal_reason_required": "A reason is needed to close this work with this outcome. Write it, then submit again.",
 	"refusal_too_large": "This file is too large. Choose a smaller one.",
 	"refusal_too_large_limit": "This file is too large. The limit is {limit}.",
 	"refusal_wrong_type": "This type of file is not accepted here. Choose another file.",

@@ -545,11 +545,12 @@ func (s *MongoDomainStore) patchEntities(sc context.Context, scope Scope, write 
 
 // closingSet is the $set that stamps a record. A carried record has an owner and
 // no closing time.
-func closingSet(c Closing) bson.D {
+func closingSet(c Closing, more ...bson.E) bson.D {
 	set := bson.D{{Key: "instance", Value: c.Instance}}
 	if c.Closed() {
 		set = append(set, bson.E{Key: "closedAt", Value: c.At})
 	}
+	set = append(set, more...)
 	return bson.D{{Key: "$set", Value: set}}
 }
 
@@ -566,9 +567,13 @@ func (s *MongoDomainStore) closeEntities(sc context.Context, scope Scope, closes
 func (s *MongoDomainStore) closeJobInstances(sc context.Context, scope Scope, closes []jobInstanceClose) error {
 	models := make([]mongo.WriteModel, len(closes))
 	for i, c := range closes {
+		var outcome []bson.E
+		if doc := outcomeDocOf(c.Outcome); doc != nil {
+			outcome = append(outcome, bson.E{Key: "outcome", Value: doc})
+		}
 		models[i] = mongo.NewUpdateOneModel().
 			SetFilter(openRecordFilter(scope, bson.E{Key: "jobId", Value: c.JobID}, bson.E{Key: "id", Value: c.ID})).
-			SetUpdate(closingSet(c.Closing))
+			SetUpdate(closingSet(c.Closing, outcome...))
 	}
 	return bulkUpdateAll(sc, s.jobInstances(), models, "closed")
 }

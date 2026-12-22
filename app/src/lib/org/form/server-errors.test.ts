@@ -110,6 +110,16 @@ describe('server errors of a file refusal', () => {
 	});
 });
 
+test('a missing reason goes on its field', () => {
+	const told = serverErrors(
+		'reason-required',
+		{ field: ['rejectionReason'], label: 'Reason' },
+		{ decision: 'rejected' },
+		'en'
+	);
+	expect(told).toEqual([{ path: ['rejectionReason'], message: m.refusal_reason_required() }]);
+});
+
 describe('holding what the server refused', () => {
 	const errors = [
 		{ path: ['weight'], message: 'too low' },
