@@ -29,7 +29,7 @@ func TestTaskFileShapeFindsFieldsByPath(t *testing.T) {
 	if err := ValidateOrgConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
-	_, task, err := lookupTask(cfg, "job", "inspect")
+	_, task, err := lookupLeafTask(cfg, TaskPathRef{JobID: "job", TaskID: "inspect"})
 	if err != nil {
 		t.Fatal(err)
 	}

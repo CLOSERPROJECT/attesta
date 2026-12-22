@@ -1,7 +1,6 @@
 package org
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -239,26 +238,6 @@ func TestPassportValidateAndOptInErrorEdges(t *testing.T) {
 		t.Fatal("passport non-bool non-map")
 	}
 }
-
-type createErrDPPStore struct{ err error }
-
-func (s *createErrDPPStore) Get(context.Context, Scope, string) (DPPRecord, error) {
-	return DPPRecord{}, ErrNotFound
-}
-func (s *createErrDPPStore) GetByIdentity(context.Context, string, string, string) (DPPRecord, error) {
-	return DPPRecord{}, ErrNotFound
-}
-func (s *createErrDPPStore) Create(context.Context, DPPRecord) error { return s.err }
-func (s *createErrDPPStore) List(context.Context, PassportQuery) (PassportPage, error) {
-	return PassportPage{}, nil
-}
-func (s *createErrDPPStore) ListConsumers(context.Context, PassportKey) ([]DPPRecord, error) {
-	return nil, nil
-}
-func (s *createErrDPPStore) CountConsumers(context.Context, PassportKey) (int, error) {
-	return 0, nil
-}
-func (s *createErrDPPStore) DeleteByScope(context.Context, Scope) error { return nil }
 
 func TestFreezePassportErrorEdges(t *testing.T) {
 	cfg := syntheticDPPConfig()

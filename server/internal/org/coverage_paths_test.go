@@ -1726,19 +1726,19 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if _, ok := taskOnSubmitTransform(map[string]any{}); ok {
 		t.Fatal("no onSubmit")
 	}
-	_, _, err = lookupTask(OrgConfig{}, "missing", "t")
+	_, _, err = lookupLeafTask(OrgConfig{}, TaskPathRef{JobID: "missing", TaskID: "t"})
 	if err == nil {
 		t.Fatal("unknown job")
 	}
 	badJobs := newOrderedObject()
 	badJobs.Set("j", "not-a-job")
-	_, _, err = lookupTask(OrgConfig{Jobs: badJobs}, "j", "t")
+	_, _, err = lookupLeafTask(OrgConfig{Jobs: badJobs}, TaskPathRef{JobID: "j", TaskID: "t"})
 	if err == nil {
 		t.Fatal("invalid job")
 	}
 	goodJobs := newOrderedObject()
 	goodJobs.Set("j", Job{Tasks: []TaskConfig{{"id": "only"}}})
-	_, _, err = lookupTask(OrgConfig{Jobs: goodJobs}, "j", "missing")
+	_, _, err = lookupLeafTask(OrgConfig{Jobs: goodJobs}, TaskPathRef{JobID: "j", TaskID: "missing"})
 	if err == nil {
 		t.Fatal("unknown task")
 	}

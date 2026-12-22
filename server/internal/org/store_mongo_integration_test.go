@@ -147,9 +147,9 @@ func TestMongoStoresSurviveReconnect(t *testing.T) {
 	if _, typed := intakeVal.(Job); !typed {
 		t.Fatalf("Get should normalize Job, got %T", intakeVal)
 	}
-	_, task, err := lookupTask(loaded, "intake", "register")
+	_, task, err := lookupLeafTask(loaded, TaskPathRef{JobID: "intake", TaskID: "register"})
 	if err != nil {
-		t.Fatalf("lookupTask after Mongo Get: %v", err)
+		t.Fatalf("lookupLeafTask after Mongo Get: %v", err)
 	}
 	if task == nil {
 		t.Fatal("register task nil")

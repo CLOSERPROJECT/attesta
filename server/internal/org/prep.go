@@ -225,19 +225,3 @@ func taskOnSubmitTransform(task map[string]any) (any, bool) {
 	transform, ok := onSubmit["transform"]
 	return transform, ok
 }
-
-func lookupTask(cfg OrgConfig, jobID, taskID string) (Job, map[string]any, error) {
-	jobVal, ok := cfg.Jobs.Get(jobID)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("unknown Job %q", jobID)
-	}
-	job, ok := AsJob(jobVal)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("invalid Job %q", jobID)
-	}
-	task, ok := TaskByID(job.Tasks, taskID)
-	if !ok {
-		return Job{}, nil, fmt.Errorf("unknown Task %q", jobID+"/"+taskID)
-	}
-	return job, map[string]any(task), nil
-}

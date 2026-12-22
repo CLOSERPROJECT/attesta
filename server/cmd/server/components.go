@@ -268,7 +268,6 @@ type TimelineSubmissionView struct {
 	Timestamp      string
 	TimestampHuman string
 	UserID         string
-	Role           string
 	RoleName       string
 }
 
