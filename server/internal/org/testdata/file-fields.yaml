@@ -1,0 +1,118 @@
+# File fields in every allowed position; tools stay open after their job, so one instance can show another's file.
+id: acme--file-fields
+org: acme
+timezone: UTC
+roles:
+    - {slug: operator, name: Operator}
+    - {slug: inspector, name: Inspector}
+stream:
+    key: file-fields
+    title: Jobs with files
+    instance: {job: job, entity: job}
+    steps:
+        - job: job
+domain:
+    entities:
+        job:
+            fields: [cover, photo, reports, plan, note, approval]
+        panel:
+            refs: {jobId: job}
+            fields: [thermography, reports]
+        tool:
+            fields: [photo, uses]
+            openWhile: 'true'
+steps:
+    job:
+        repeatable: true
+        title: Job
+        startLabel: Open job
+        instanceId: $job.id
+        label: $job.id
+        substeps:
+            - id: open
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [code]
+                  properties:
+                      code: {type: string}
+                      cover: {type: string, format: file, title: Cover, accept: [image/*]}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: job, as: job, id: $.code, set: {cover: $.cover}}
+            - id: inspect
+              roles: [inspector]
+              schema:
+                  type: object
+                  required: [photo]
+                  properties:
+                      photo: {type: string, format: file, title: Photo, accept: [image/*, application/pdf]}
+                      reports:
+                          type: array
+                          title: Reports
+                          items: {type: string, format: file}
+                          minItems: 1
+                          maxItems: 2
+                      site:
+                          type: object
+                          required: [plan]
+                          properties:
+                              plan: {type: string, format: file, title: Plan}
+                      panels:
+                          type: array
+                          title: Panels
+                          items:
+                              type: object
+                              required: [panelId, thermography]
+                              properties:
+                                  panelId: {type: string}
+                                  thermography: {type: string, format: file, title: Thermography, accept: [image/jpeg]}
+                                  reports:
+                                      type: array
+                                      title: Panel reports
+                                      items: {type: string, format: file, accept: [application/pdf]}
+                      note: {type: string}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: job
+                        id: $instance.id
+                        set: {photo: $.photo, reports: $.reports, plan: $.site.plan, note: $.note}
+                      - op: mintMany
+                        entity: panel
+                        count: $count($.panels)
+                        id: $instance.id & '.' & $.panels[$index].panelId
+                        set:
+                            jobId: $instance.id
+                            thermography: $.panels[$index].thermography
+                            reports: $.panels[$index].reports
+            - id: approve
+              roles: [inspector]
+              schema:
+                  type: object
+                  properties:
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: job, id: $instance.id, set: {approval: $.photo}}
+            - id: tool
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [toolId]
+                  properties:
+                      toolId: {type: string}
+                      photo: {type: string, format: file, title: Tool photo}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: tool, id: $.toolId, set: {photo: $.photo}}
+            - id: use
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [toolId]
+                  properties:
+                      toolId: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: tool, id: $.toolId, set: {uses: 'true'}}
