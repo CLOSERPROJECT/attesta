@@ -151,11 +151,6 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, pa
 				reasonKey = "stream_substep_completed_with_adaptation"
 			}
 		}
-		canAdaptForm := status == "available" && !disabled && substepSupportsLocalOverride(sub)
-		adaptURL := ""
-		if canAdaptForm {
-			adaptURL = pathBase + "/instance/" + processIDString(process) + "/substep/" + sub.SubstepID + "/override"
-		}
 		actions = append(actions, withSubstepBodyMode(SubstepBodyView{
 			WorkflowKey:    workflowKey,
 			WorkflowPath:   pathBase,
@@ -182,9 +177,6 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, pa
 			Disabled:       disabled,
 			ReasonKey:      reasonKey,
 			Detail:         detail,
-			CanAdaptForm:   canAdaptForm,
-			AdaptURL:       adaptURL,
-			FormataArchURL: "",
 			OverrideReason: overrideReason,
 			HasOverride:    hasOverride,
 		}))

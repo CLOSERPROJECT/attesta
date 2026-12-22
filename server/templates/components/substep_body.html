@@ -24,28 +24,14 @@
 
 {{ define "substep_body_form" }}
   {{ $formataDisabled := or .ReadOnly .Disabled }}
-  {{ if not $formataDisabled }}
+  {{ if and (not $formataDisabled) .HasOverride }}
     <div class="local-adaptation-tools">
-      {{ if .HasOverride }}
-        <span class="muted u-m-0 u-pre-line">
-          {{- t "stream_substep_adaptation_saved" -}}
-          {{- if .OverrideReason -}}
-            {{ " " }}{{ t "stream_substep_adaptation_reason" "reason" .OverrideReason }}
-          {{- end -}}
-        </span>
-      {{ end }}
-      {{ if .CanAdaptForm }}
-        <div class="local-adaptation-actions">
-          {{ if not .HasOverride }}
-            <span class="muted">{{ t "stream_substep_adapt_hint" }}</span>
-          {{ end }}
-          <button type="button"
-                  class="js-open-substep-override"
-                  data-override-url="{{ .AdaptURL }}">
-            {{ template "icon-pencil-small" . }} {{ t "stream_substep_edit" }}
-          </button>
-        </div>
-      {{ end }}
+      <span class="muted u-m-0 u-pre-line">
+        {{- t "stream_substep_adaptation_saved" -}}
+        {{- if .OverrideReason -}}
+          {{ " " }}{{ t "stream_substep_adaptation_reason" "reason" .OverrideReason }}
+        {{- end -}}
+      </span>
     </div>
   {{ end }}
   <form id="substep-body-form-{{ .ProcessID }}-{{ .SubstepID }}" class="substep-body-form" {{ if not .ReadOnly }} method="post" action="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}" data-formata-substep="true" data-formata-post="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}" {{ if and .MatchingRoles (gt (len .MatchingRoles) 1) }} data-active-role-dialog="active-role-dialog-{{ .ProcessID }}-{{ .SubstepID }}" {{ end }} {{ end }}>

@@ -147,15 +147,6 @@ a img {
   --border: var(--foreground);
 }
 
-.local-adaptation-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-left: auto;
-  font-size: var(--text-xs);
-  gap: var(--space-1);
-}
-
 .impersonate {
   display: flex;
   flex-wrap: wrap;

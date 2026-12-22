@@ -686,19 +686,6 @@ type DPPIntegrityLeafView struct {
 	Hash      DPPIntegrityHashView
 }
 
-type SubstepOverrideEditorView struct {
-	ProcessID      string
-	WorkflowKey    string
-	SubstepID      string
-	Title          string
-	Schema         string
-	UISchema       string
-	Reason         string
-	FormataArchURL string
-	SaveURL        string
-	Error          string
-}
-
 func defaultRolePaletteFromInput(raw string) string {
 	normalized := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(raw)), " "))
 	if normalized == "" || len(palette.Keys) == 0 {
@@ -5815,17 +5802,6 @@ func (s *Server) handleProcessRoutes(w http.ResponseWriter, r *http.Request) {
 		s.handleCompleteSubstep(w, r, processID, parts[2])
 		return
 	}
-	if len(parts) == 4 && parts[1] == "substep" && parts[3] == "override" {
-		switch r.Method {
-		case http.MethodGet:
-			s.handleGetSubstepOverride(w, r, processID, parts[2])
-		case http.MethodPost:
-			s.handleSaveSubstepOverride(w, r, processID, parts[2])
-		default:
-			http.NotFound(w, r)
-		}
-		return
-	}
 	if len(parts) == 4 && parts[1] == "attachment" && parts[3] == "file" && r.Method == http.MethodGet {
 		s.handleDownloadProcessAttachment(w, r, processID, parts[2])
 		return
@@ -6456,172 +6432,6 @@ func actorForSubstepUser(user *AccountUser, workflowKey string) Actor {
 		actor.Role = user.RoleSlugs[0]
 	}
 	return actor
-}
-
-func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, processID, substepID string) (*Process, WorkflowSub, WorkflowStep, Actor, int, Message, bool) {
-	actor := actorForSubstepUser(user, workflowKey)
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), false
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), false
-	}
-	canonical, step, err := findSubstep(cfg.Workflow, substepID)
-	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), false
-	}
-	if !substepSupportsLocalOverride(canonical) {
-		return process, canonical, step, actor, http.StatusBadRequest, catalogMessage("stream_override_error_unsupported"), false
-	}
-	if progress, ok := process.Progress[substepID]; ok && progress.State == "done" {
-		return process, canonical, step, actor, http.StatusConflict, catalogMessage("stream_override_error_completed"), false
-	}
-	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
-	if !sequenceOK {
-		return process, canonical, step, actor, http.StatusConflict, catalogMessage("stream_action_error_step_locked"), false
-	}
-	allowedRoles := substepRoles(canonical)
-	ownedRoles := append([]string(nil), actor.RoleSlugs...)
-	if len(ownedRoles) == 0 && strings.TrimSpace(actor.Role) != "" {
-		ownedRoles = []string{strings.TrimSpace(actor.Role)}
-	}
-	matchingRoles := intersectRoles(allowedRoles, ownedRoles)
-	if !s.enforceAuth && len(matchingRoles) == 0 && len(allowedRoles) > 0 {
-		matchingRoles = []string{allowedRoles[0]}
-		actor.RoleSlugs = append([]string(nil), allowedRoles...)
-	}
-	if len(matchingRoles) == 0 {
-		return process, canonical, step, actor, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), false
-	}
-	actor.Role = matchingRoles[0]
-	if s.authorizer == nil {
-		return process, canonical, step, actor, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), false
-	}
-	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, canonical, step.Order, step.OrganizationSlug, sequenceOK)
-	if err != nil {
-		logRequestError(r, err, "cerbos check failed for process %s substep %s override", processID, substepID)
-		return process, canonical, step, actor, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), false
-	}
-	if !allowed {
-		return process, canonical, step, actor, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), false
-	}
-	return process, canonical, step, actor, http.StatusOK, Message{}, true
-}
-
-func (s *Server) handleGetSubstepOverride(w http.ResponseWriter, r *http.Request, processID, substepID string) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, selected := s.selectedWorkflowOrRedirectHome(w, r)
-	if !selected {
-		return
-	}
-	process, canonical, _, _, status, errMsg, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
-	if !ok {
-		http.Error(w, s.message(r, errMsg), status)
-		return
-	}
-	override := process.Overrides[strings.TrimSpace(substepID)]
-	effective := effectiveSubstep(canonical, &override)
-	if strings.TrimSpace(override.SubstepID) == "" {
-		effective = canonical
-	}
-	view := SubstepOverrideEditorView{
-		ProcessID:      process.ID.Hex(),
-		WorkflowKey:    workflowKey,
-		SubstepID:      canonical.SubstepID,
-		Title:          canonical.Title,
-		Schema:         marshalJSONCompact(effective.Schema),
-		UISchema:       marshalJSONCompact(effective.UISchema),
-		Reason:         strings.TrimSpace(override.Reason),
-		FormataArchURL: "",
-		SaveURL:        streamInstancePath(workflowKey, process.ID.Hex()) + "/substep/" + canonical.SubstepID + "/override",
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.render(w, r, "substep_override_editor.html", view); err != nil {
-		logRequestError(r, err, "failed to render substep override editor for process %s substep %s", processID, substepID)
-	}
-}
-
-func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Request, processID, substepID string) {
-	user, _, ok := s.requireVerifiedPost(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, selected := s.selectedWorkflowOrRedirectHome(w, r)
-	if !selected {
-		return
-	}
-	process, canonical, _, actor, status, errMsg, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
-	if !ok {
-		http.Error(w, s.message(r, errMsg), status)
-		return
-	}
-	var body struct {
-		Schema       json.RawMessage `json:"schema"`
-		UISchema     json.RawMessage `json:"uiSchema"`
-		ChangeReason string          `json:"changeReason"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&body); err != nil {
-		http.Error(w, s.message(r, catalogMessage("stream_override_error_invalid_payload")), http.StatusBadRequest)
-		return
-	}
-	reason := strings.TrimSpace(body.ChangeReason)
-	if reason == "" {
-		http.Error(w, s.message(r, catalogMessage("stream_override_error_reason_required")), http.StatusBadRequest)
-		return
-	}
-	schema, err := decodeJSONObject(body.Schema)
-	if err != nil || len(schema) == 0 {
-		http.Error(w, s.message(r, catalogMessage("stream_override_error_schema_object")), http.StatusBadRequest)
-		return
-	}
-	uiSchema := map[string]interface{}{}
-	if len(body.UISchema) > 0 && string(body.UISchema) != "null" {
-		uiSchema, err = decodeJSONObject(body.UISchema)
-		if err != nil {
-			http.Error(w, s.message(r, catalogMessage("stream_override_error_ui_schema_object")), http.StatusBadRequest)
-			return
-		}
-	}
-	now := s.nowUTC()
-	override := SubstepOverride{
-		SubstepID:      canonical.SubstepID,
-		Schema:         schema,
-		UISchema:       uiSchema,
-		Reason:         reason,
-		ModifiedBy:     actor.ID,
-		ModifiedByOrg:  actor.OrgSlug,
-		ModifiedByRole: actor.Role,
-		CreatedAt:      now,
-		UpdatedAt:      now,
-	}
-	if err := s.store.SaveSubstepOverride(r.Context(), process.ID, workflowKey, canonical.SubstepID, override); err != nil {
-		logRequestError(r, err, "failed to save substep override for process %s substep %s", process.ID.Hex(), canonical.SubstepID)
-		http.Error(w, s.message(r, catalogMessage("stream_override_error_save_failed")), http.StatusInternalServerError)
-		return
-	}
-	if s.sse != nil {
-		s.sse.Broadcast("process:"+workflowKey+":"+process.ID.Hex(), "process-updated")
-	}
-	writeJSON(w, map[string]interface{}{"ok": true})
-}
-
-func decodeJSONObject(raw json.RawMessage) (map[string]interface{}, error) {
-	if len(raw) == 0 {
-		return nil, errors.New("missing object")
-	}
-	var decoded interface{}
-	if err := json.Unmarshal(raw, &decoded); err != nil {
-		return nil, err
-	}
-	object, ok := decoded.(map[string]interface{})
-	if !ok {
-		return nil, errors.New("not an object")
-	}
-	return object, nil
 }
 
 func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, processID, substepID string) {
@@ -8136,10 +7946,6 @@ func normalizeSubstepOverrideKeys(overrides map[string]SubstepOverride) map[stri
 		normalized[decoded] = value
 	}
 	return normalized
-}
-
-func substepSupportsLocalOverride(sub WorkflowSub) bool {
-	return normalizeInputTypeForCheck(sub.InputType) == "formata" && len(sub.Schema) > 0
 }
 
 func normalizeInputTypeForCheck(value string) string {

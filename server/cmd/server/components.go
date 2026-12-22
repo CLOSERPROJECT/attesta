@@ -413,9 +413,6 @@ type SubstepBodyView struct {
 	ReadOnly       bool
 	ReasonKey      string
 	Detail         Message
-	CanAdaptForm   bool
-	AdaptURL       string
-	FormataArchURL string
 	OverrideReason string
 	HasOverride    bool
 	Digest         string
