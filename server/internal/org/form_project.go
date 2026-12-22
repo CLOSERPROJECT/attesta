@@ -13,6 +13,23 @@ type projectedForm struct {
 	Columns  *FormColumns
 }
 
+// projectTaskInput is the form a person fills in, without its Chrome. Commit checks what was
+// sent against the same schema, so whatever changes that schema belongs in here.
+func projectTaskInput(ev *exprDomain, task map[string]any, jobInstanceID, jobInstanceLabel string, stream *streamBinding, maxFileBytes int64) (projectedForm, *fileShape, error) {
+	projected, err := projectTaskForm(ev, task, jobInstanceID, jobInstanceLabel, stream)
+	if err != nil {
+		return projectedForm{}, nil, err
+	}
+	files, err := taskFileShape(task)
+	if err != nil {
+		return projectedForm{}, nil, err
+	}
+	// Before the File fields are compiled: afterwards their parts look like fields to type in.
+	projected.UiSchema = withDefaultPlaceholders(projected.UiSchema, projected.Schema)
+	compileFileShape(files, projected.Schema, projected.UiSchema, maxFileBytes)
+	return projected, files, nil
+}
+
 func projectTaskForm(ev *exprDomain, task map[string]any, jobInstanceID, jobInstanceLabel string, streamRef *streamBinding) (projectedForm, error) {
 	schemaRaw, _ := task["schema"].(map[string]any)
 	if schemaRaw == nil {

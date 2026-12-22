@@ -20,17 +20,26 @@ func prepTaskSubmission(task map[string]any, value map[string]any, rowIDs []stri
 }
 
 func stripNonFactFields(task map[string]any, value map[string]any) map[string]any {
-	rules := readChromeRules(task)
+	value = withoutChrome(task, value)
 	nonSubmit := nonSubmitFieldIDs(task)
-	if len(rules) == 0 && len(nonSubmit) == 0 && !taskOnSubmitDPP(task) {
+	if len(nonSubmit) == 0 {
+		return value
+	}
+	out := cloneFacts(value)
+	for id := range nonSubmit {
+		delete(out, id)
+	}
+	return out
+}
+
+func withoutChrome(task map[string]any, value map[string]any) map[string]any {
+	rules := readChromeRules(task)
+	if len(rules) == 0 && !taskOnSubmitDPP(task) {
 		return value
 	}
 	out := cloneFacts(value)
 	for _, rule := range rules {
 		delete(out, rule.ID)
-	}
-	for id := range nonSubmit {
-		delete(out, id)
 	}
 	// Injected on Load when onSubmit.passport — not present in authored chrome map.
 	if taskOnSubmitDPP(task) {
@@ -94,7 +103,7 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if r := validateCellFacts(filled, rowIDs); r != nil {
+		if r := validateRowIDs(filled, rowIDs); r != nil {
 			return prepResult{}, r
 		}
 		facts = filled
@@ -103,7 +112,7 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		if err != nil {
 			return prepResult{}, err
 		}
-		if r := validateObjectRowFacts(filled, rowIDs, addSchema); r != nil {
+		if r := validateRowIDs(filled, rowIDs); r != nil {
 			return prepResult{}, r
 		}
 		facts = filled

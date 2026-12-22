@@ -179,7 +179,7 @@ func TestWithDefaultPlaceholdersNestedItemsWeight(t *testing.T) {
 		},
 	}
 
-	ui := withDefaultPlaceholders(map[string]any{}, schema, nil)
+	ui := withDefaultPlaceholders(map[string]any{}, schema)
 
 	plastica, _ := ui["plastica"].(map[string]any)
 	items, _ := plastica["items"].(map[string]any)
@@ -233,7 +233,7 @@ func TestWithDefaultPlaceholdersAuthoredWins(t *testing.T) {
 		},
 	}
 
-	ui := withDefaultPlaceholders(authored, schema, nil)
+	ui := withDefaultPlaceholders(authored, schema)
 
 	name, _ := ui["name"].(map[string]any)
 	if got := placeholderFromFieldUI(name); got != "Nome custom…" {
@@ -263,7 +263,7 @@ func TestWithDefaultPlaceholdersEnumSelect(t *testing.T) {
 		},
 	}
 
-	ui := withDefaultPlaceholders(map[string]any{}, schema, nil)
+	ui := withDefaultPlaceholders(map[string]any{}, schema)
 
 	source, _ := ui["sourceLotId"].(map[string]any)
 	if got := placeholderFromFieldUI(source); got != "Seleziona Carico sorgente…" {
@@ -292,7 +292,7 @@ func TestWithDefaultPlaceholdersExpandsAuthoredToShadcn(t *testing.T) {
 		},
 	}
 
-	ui := withDefaultPlaceholders(authored, schema, nil)
+	ui := withDefaultPlaceholders(authored, schema)
 	progress, _ := ui["progress"].(map[string]any)
 	opts, _ := progress["ui:options"].(map[string]any)
 	if opts["placeholder"] != "–" {

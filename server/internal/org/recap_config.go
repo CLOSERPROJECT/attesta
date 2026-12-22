@@ -41,6 +41,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTaskFileFields(cfg); err != nil {
 		return err
 	}
+	if err := validateTaskSchemas(cfg); err != nil {
+		return err
+	}
 	if err := validateReferencing(cfg); err != nil {
 		return err
 	}

@@ -451,7 +451,6 @@ func TestCommitNumbersContainersAcrossLots(t *testing.T) {
 		}
 	}
 	_ = plantCommitFirstWeigh(t, c, lot2)
-	_ = plantCommitWeigh(t, c, lot2, lot2+".1", 11)
 	_ = plantCommitWeigh(t, c, lot2, lot2+".2", 22)
 	second := commitContainerReg(t, c, lot2, containerRegValue("plastica", 20.0))
 	if _, ok := second.Domain.Kind("container")["C-2"]; !ok || len(second.Domain.Kind("container")) != 2 {

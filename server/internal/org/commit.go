@@ -270,15 +270,7 @@ func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Doma
 	if err := commitInstanceError(checkTaskInstance(t.cfg, ev, t.job, t.act)); err != nil {
 		return "", err
 	}
-	ref := t.act.Ref
-	at := TaskInstance{
-		Ref:           ref,
-		JobInstanceID: t.act.JobInstanceID,
-		Stream:        streamBindingFrom(t.cfg, EffectiveStreamInstanceID(t.cfg, domain, ref.JobID, t.act.JobInstanceID, t.act.StreamInstanceID)),
-	}
-	if t.mint == MintKindStartingNew {
-		at.StartID = seedBindingOf(t.job).startingNewSeed(ev, t.value, at.Stream)
-	}
+	ref, at := t.act.Ref, t.instanceIn(ev)
 	gates := EvaluateTaskEligibility(t.cfg, ev, at)
 	roles := rolesAllowedForPath(t.cfg, ref)
 	matching := matchingRoles(t.op.Roles, roles)
@@ -319,6 +311,19 @@ func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Doma
 	return role, nil
 }
 
+func (t taskCommit) instanceIn(ev *exprDomain) TaskInstance {
+	ref := t.act.Ref
+	at := TaskInstance{
+		Ref:           ref,
+		JobInstanceID: t.act.JobInstanceID,
+		Stream:        streamBindingFrom(t.cfg, EffectiveStreamInstanceID(t.cfg, ev.Domain, ref.JobID, t.act.JobInstanceID, t.act.StreamInstanceID)),
+	}
+	if t.mint == MintKindStartingNew {
+		at.StartID = seedBindingOf(t.job).startingNewSeed(ev, t.value, at.Stream)
+	}
+	return at
+}
+
 func (t taskCommit) actingAs(role string) taskCommit {
 	t.role = role
 	return t
@@ -337,6 +342,9 @@ func matchingRoles(held, allowed []string) []string {
 
 // applyTo works out the Domain to write and refuses what may not be written.
 func (t taskCommit) applyTo(ctx context.Context, domain Domain, inputs *inputResolver) (appliedCommit, error) {
+	if err := t.checkValue(domain); err != nil {
+		return appliedCommit{}, err
+	}
 	applied, err := applyConfigCommit(domain, t)
 	if err != nil {
 		return appliedCommit{}, err
@@ -348,6 +356,42 @@ func (t taskCommit) applyTo(ctx context.Context, domain Domain, inputs *inputRes
 		return appliedCommit{}, err
 	}
 	return applied, nil
+}
+
+// maxSchemaErrors keeps the answer to a nonsense request small.
+const maxSchemaErrors = 50
+
+// checkValue holds the value to the form as it is now: rows and choices follow the Domain. The
+// File fields hold what takeFiles put there, which names its own problems better than a schema.
+func (t taskCommit) checkValue(domain Domain) error {
+	ev := t.on(domain)
+	at := t.instanceIn(ev)
+	seed := at.JobInstanceID
+	if seed == "" && seedBindingOf(t.job).bound() {
+		seed = at.StartID
+	}
+	form, _, err := projectTaskInput(ev, t.task, seed, jobInstanceLabel(domain, at.Ref.JobID, seed), at.Stream, 0)
+	if err != nil {
+		return refuseExpr(err)
+	}
+	broken, err := checkFormValue(form.Schema, withoutChrome(t.task, t.value))
+	if err != nil {
+		return refuseExpr(err)
+	}
+	if len(broken) == 0 {
+		return nil
+	}
+	first := make([]string, min(len(broken), 3))
+	for i := range first {
+		first[i] = broken[i].String()
+	}
+	message := "the data does not fit the form: " + strings.Join(first, "; ")
+	if more := len(broken) - len(first); more > 0 {
+		message += fmt.Sprintf(" and %d more", more)
+	}
+	refusal := refuse(http.StatusBadRequest, CodeSchema, message)
+	refusal.Fields = broken[:min(len(broken), maxSchemaErrors)]
+	return refusal
 }
 
 func refuseStore(err error) error {

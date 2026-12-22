@@ -39,6 +39,7 @@ steps:
     of: reg
     values:
       decision: accepted
+      decisionDate: "2026-11-27"
       providerNotified: true
       decisionRecord: {file: "aurora-identity.pdf"}
   - org: provider-registration-authority
@@ -49,6 +50,7 @@ steps:
       registryEntryId: NL-PRV-000123
       registryUrl: https://example.org/registry/providers/NL-PRV-000123
       apiUrl: https://example.org/registry/api/providers/NL-PRV-000123
+      publishedAt: "2026-11-30"
       signatureStatus: sealed
   - {org: provider-registration-authority, stream: pid-eaa-onboarding-registration, task: registration/lock, of: reg}
 
@@ -123,6 +125,8 @@ steps:
     of: rc
     values:
       certificateId: RC-NL-2026-0042
+      jwtType: rc-wrp+jwt
+      issuedAt: "2026-12-02"
       statusEndpoint: https://example.org/rc/status/RC-NL-2026-0042
       certificateFile: {file: "RC-NL-2026-0042.jwt"}
   - {org: provider-registration-certificates, stream: pid-eaa-onboarding-reg-cert, task: issuance/lock, of: rc}
@@ -143,6 +147,7 @@ steps:
     task: publication/publish
     of: tl
     values:
+      publishedAt: "2026-12-03"
       trustedListType: EU PID Provider TL
       trustAnchorReference: https://example.org/tl/trust-anchor.cer
       publicationStatus: published

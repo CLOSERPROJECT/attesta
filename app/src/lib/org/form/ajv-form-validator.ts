@@ -12,6 +12,9 @@ import localizeIt from 'ajv-i18n/localize/it';
 import * as m from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
+/** The server checks a Commit with the same rules; `form-schema-parity.test.ts` holds both to them. */
+export const FORM_AJV_OPTIONS = { ...DEFAULT_AJV_CONFIG, $data: true, messages: false } as const;
+
 /**
  * Draft validator: real Ajv (not noop) so JSON Schema `if`/`then` and
  * related keywords apply. `$data` is on for cheap cross-field rules later;
@@ -28,7 +31,7 @@ export function createAjvFormValidator<T>(
 ): Validator & FormValueValidator<T> & FieldValueValidator {
 	const localize = locale === 'en' ? localizeEn : localizeIt;
 	const validator = createFormValidator<T>({
-		ajvOptions: { ...DEFAULT_AJV_CONFIG, $data: true, messages: false },
+		ajvOptions: FORM_AJV_OPTIONS,
 		localize: (errors) => {
 			localize(errors);
 			// Left empty here: the library puts the title in place of the property name wherever it

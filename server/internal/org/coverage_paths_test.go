@@ -888,15 +888,11 @@ func TestWeighFilterAndValidateEdges(t *testing.T) {
 	if row["weight"] != 2.0 {
 		t.Fatalf("filled = %#v", filled)
 	}
-	if r := validateObjectRowFacts(nil, []string{"ok"}, schema); r == nil {
+	if r := validateRowIDs(nil, []string{"ok"}); r == nil {
 		t.Fatal("empty facts")
 	}
-	if r := validateObjectRowFacts(filled, []string{"other"}, schema); r == nil || r.Code != CodeUnknownRow {
+	if r := validateRowIDs(filled, []string{"other"}); r == nil || r.Code != CodeUnknownRow {
 		t.Fatalf("not in rows = %v", r)
-	}
-	filled["ok"] = map[string]any{"weight": 0.0, "tareKind": "euro", "idoneita": "IR", "panelCount": 1.0}
-	if r := validateObjectRowFacts(filled, []string{"ok"}, schema); r == nil || r.Code != CodeOutOfBounds {
-		t.Fatalf("weight>0 = %v", r)
 	}
 	if isEmptyScalar("  ") != true || isEmptyScalar(1) {
 		t.Fatal("isEmptyScalar")
@@ -1208,10 +1204,10 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 	if err == nil {
 		t.Fatal("missing enum must not silently accept progress")
 	}
-	if r := validateCellFacts(nil, []string{"a"}); r == nil {
+	if r := validateRowIDs(nil, []string{"a"}); r == nil {
 		t.Fatal("empty progress facts")
 	}
-	if r := validateCellFacts(map[string]any{"z": "done"}, []string{"a"}); r == nil {
+	if r := validateRowIDs(map[string]any{"z": "done"}, []string{"a"}); r == nil {
 		t.Fatal("progress not in rows")
 	}
 	if rowMapValue(nil, map[string]any{"a": 1}, "")["a"] != 1 {
@@ -1382,7 +1378,7 @@ func TestCommitErrorWrappingViaApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".1", 11), Mint: startingNewMint(),
+		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".2", 11), Mint: startingNewMint(),
 		StreamInstanceID: truckID,
 	})
 	if !asRefusal(err, &ce) || ce.Code != CodeAlreadyExists {

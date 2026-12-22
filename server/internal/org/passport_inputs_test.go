@@ -256,6 +256,23 @@ func TestCommitBindsIssuedUpstreamPassport(t *testing.T) {
 	}
 }
 
+// The form's schema refuses these when a person sends them; a transform can still compute them.
+func TestInputLinksRejectsOtherShapes(t *testing.T) {
+	for _, tc := range []struct {
+		in    PassportInputSpec
+		value any
+		want  string
+	}{
+		{PassportInputSpec{}, 42.0, "must be one Digital Link path"},
+		{PassportInputSpec{Many: true}, chainLink("B1"), "must be a list of Digital Link paths"},
+		{PassportInputSpec{Many: true}, []any{chainLink("B1"), 7.0}, "must be a list of Digital Link paths"},
+	} {
+		if _, err := inputLinks(tc.in, tc.value); err == nil || err.Error() != tc.want {
+			t.Errorf("%v: err = %v, want %q", tc.value, err, tc.want)
+		}
+	}
+}
+
 func TestCommitRejectsBadPassportInputs(t *testing.T) {
 	h := newChainHarness(t)
 	for _, id := range []string{"B1", "B2", "B3"} {
@@ -279,9 +296,9 @@ func TestCommitRejectsBadPassportInputs(t *testing.T) {
 		code  RefusalCode
 		want  string
 	}{
-		{"single not a string", map[string]any{"sourceBatch": 42}, CodeInvalidValue, "sample.sourceBatch: must be one Digital Link path"},
-		{"many not a list", map[string]any{"references": chainLink("B1")}, CodeInvalidValue, "sample.references: must be a list of Digital Link paths"},
-		{"many with a non-string", map[string]any{"references": []any{chainLink("B1"), 7}}, CodeInvalidValue, "must be a list of Digital Link paths"},
+		{"single not a string", map[string]any{"sourceBatch": 42}, CodeSchema, "/sourceBatch type type string"},
+		{"many not a list", map[string]any{"references": chainLink("B1")}, CodeSchema, "/references type type array"},
+		{"many with a non-string", map[string]any{"references": []any{chainLink("B1"), 7}}, CodeSchema, "/references/1 type type string"},
 		{"short gtin", map[string]any{"sourceBatch": "/01/9506000999012/10/B1/21/B1"}, CodeInputNotPassport, "not in canonical form " + chainLink("B1")},
 		{"absolute url", map[string]any{"sourceBatch": "https://example.test" + chainLink("B1")}, CodeInputNotPassport, "not a Digital Link path"},
 		{"over max", map[string]any{"references": []any{chainLink("B1"), chainLink("B2"), chainLink("B3")}}, CodeInputTooMany, "holds 3 Passports, more than max 2"},

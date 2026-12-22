@@ -104,8 +104,8 @@ const REFUSALS: Record<string, Entry> = {
 	'passport-exists': { commit: () => m.refusal_passport_exists() },
 	'config-rule': { commit: ({ detail }) => detail || m.refusal_general() },
 
+	schema: { commit: () => m.refusal_schema() },
 	'invalid-value': onValue(() => m.refusal_invalid_value()),
-	'out-of-bounds': onValue(() => m.refusal_out_of_bounds()),
 	'nothing-to-submit': { commit: () => m.refusal_nothing_to_submit() },
 	'unknown-row': { commit: () => m.refusal_unknown_row() },
 	'rows-missing': {

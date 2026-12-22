@@ -100,9 +100,9 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	// Projection seed ≠ Commit JobInstanceID: provisional opens keep wire
 	// JobInstanceID empty (startingNew) while projection seed binds $instance.id for reads.
 	projectionSeedID := ref.ProjectionSeedID(job)
-	projected, err := projectTaskForm(ev, payload, projectionSeedID, jobInstanceLabel(domain, ref.JobID, projectionSeedID), stream)
+	projected, files, err := projectTaskInput(ev, payload, projectionSeedID, jobInstanceLabel(domain, ref.JobID, projectionSeedID), stream, deps.MaxFileBytes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
 	}
 	if err := injectPassportPickers(cfg.Domain.Entities, payload, projected.UiSchema); err != nil {
 		return nil, err
@@ -127,12 +127,6 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	for i, c := range chrome {
 		chromeFieldIDs[i] = c.ID
 	}
-	uiSchema = withDefaultPlaceholders(uiSchema, schema, chromeFieldIDs)
-	files, err := taskFileShape(payload)
-	if err != nil {
-		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
-	}
-	compileFileShape(files, schema, uiSchema, deps.MaxFileBytes)
 	paintHideRootFormTitle(uiSchema)
 	expandFormLayout(uiSchema)
 

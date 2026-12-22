@@ -521,9 +521,8 @@ func TestProjectWorklistFlatRegisterMintsLotWithoutGroup(t *testing.T) {
 func TestProjectWorklistFlatWeighTouchesPallet(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitFirstWeigh(t, c, loadID)
 	palletID := loadID + ".1"
-	result := commitWeigh(t, c, loadID, palletID, 400)
+	result := commitFirstWeigh(t, c, loadID)
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}
 	wl := projectWorklistUnfiltered(mustActiveConfig(t, c), result.Domain, op)
 	inst, ok := worklistInstance(worklistMustJob(t, wl, "lot_processing"), loadID)

@@ -1023,7 +1023,6 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 				"items": map[string]any{"type": "string"},
 			},
 		}},
-		nil,
 	)
 	itemsUi, _ := ui["arr"].(map[string]any)["items"].(map[string]any)
 	if itemsUi == nil {

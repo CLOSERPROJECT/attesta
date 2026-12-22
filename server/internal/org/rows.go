@@ -108,48 +108,6 @@ func coerceSchemaValue(raw any, prop map[string]any, key, id string) (any, error
 	return raw, nil
 }
 
-func validateObjectRowFacts(facts map[string]any, rowIDs []string, rowSchema map[string]any) *Refusal {
-	if len(facts) == 0 {
-		return refuse(http.StatusBadRequest, CodeNothingToSubmit, "nothing to submit — fill at least one row")
-	}
-	allowed := make(map[string]struct{}, len(rowIDs))
-	for _, id := range rowIDs {
-		allowed[id] = struct{}{}
-	}
-	props, _ := rowSchema["properties"].(map[string]any)
-	for id, raw := range facts {
-		if _, ok := allowed[id]; !ok {
-			return refuseUnknownRow(id)
-		}
-		row, _ := raw.(map[string]any)
-		if row == nil {
-			continue
-		}
-		for key, val := range row {
-			prop, _ := props[key].(map[string]any)
-			if prop == nil {
-				continue
-			}
-			if n, ok := val.(float64); ok && numberViolatesBounds(n, prop) {
-				r := refuseCell(id, key, fmt.Sprintf("%s must be > 0 for %s", key, id))
-				r.Code = CodeOutOfBounds
-				return r
-			}
-		}
-	}
-	return nil
-}
-
-func numberViolatesBounds(v float64, prop map[string]any) bool {
-	if ex, ok := floatFromAny(prop["exclusiveMinimum"]); ok {
-		return !(v > ex)
-	}
-	if min, ok := floatFromAny(prop["minimum"]); ok {
-		return v < min
-	}
-	return false
-}
-
 func isEmptyScalar(cell any) bool {
 	if cell == nil {
 		return true
@@ -225,7 +183,7 @@ func anyOfObjectBranches(schema map[string]any) []map[string]any {
 	return out
 }
 
-func validateCellFacts(facts map[string]any, rowIDs []string) *Refusal {
+func validateRowIDs(facts map[string]any, rowIDs []string) *Refusal {
 	if len(facts) == 0 {
 		return refuse(http.StatusBadRequest, CodeNothingToSubmit, "nothing to submit — fill at least one row")
 	}

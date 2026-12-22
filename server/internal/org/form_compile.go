@@ -265,28 +265,19 @@ func appendCSSClass(prev, add string) string {
 	return strings.TrimSpace(prev) + " " + add
 }
 
-func withDefaultPlaceholders(uiSchema, schema map[string]any, chromeFieldIDs []string) map[string]any {
-	skip := make(map[string]struct{}, len(chromeFieldIDs))
-	for _, id := range chromeFieldIDs {
-		skip[id] = struct{}{}
-	}
+func withDefaultPlaceholders(uiSchema, schema map[string]any) map[string]any {
 	out := cloneMapJSON(uiSchema)
-	applyDefaultPlaceholders(out, schema, skip, true)
+	applyDefaultPlaceholders(out, schema)
 	return out
 }
 
-func applyDefaultPlaceholders(uiNode, schemaNode map[string]any, skipRoot map[string]struct{}, atRoot bool) bool {
+func applyDefaultPlaceholders(uiNode, schemaNode map[string]any) bool {
 	props, _ := schemaNode["properties"].(map[string]any)
 	if len(props) == 0 {
 		return false
 	}
 	changed := false
 	for key, raw := range props {
-		if atRoot {
-			if _, hit := skipRoot[key]; hit {
-				continue
-			}
-		}
 		prop, _ := raw.(map[string]any)
 		if prop == nil {
 			continue
@@ -307,7 +298,7 @@ func applyDefaultPlaceholders(uiNode, schemaNode map[string]any, skipRoot map[st
 			fieldChanged = true
 		}
 		if _, ok := prop["properties"].(map[string]any); ok {
-			if applyDefaultPlaceholders(fieldUi, prop, nil, false) {
+			if applyDefaultPlaceholders(fieldUi, prop) {
 				fieldChanged = true
 			}
 		}
@@ -320,7 +311,7 @@ func applyDefaultPlaceholders(uiNode, schemaNode map[string]any, skipRoot map[st
 			}
 			itemsChanged := false
 			if _, ok := items["properties"].(map[string]any); ok {
-				itemsChanged = applyDefaultPlaceholders(itemsUi, items, nil, false)
+				itemsChanged = applyDefaultPlaceholders(itemsUi, items)
 			} else if fieldHasPlaceholder(itemsUi) {
 				itemsChanged = expandPlaceholderToShadcn(itemsUi)
 			} else if acceptsPlaceholder(items) {

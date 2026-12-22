@@ -42,8 +42,9 @@ const (
 	CodeConfigRule  RefusalCode = "config-rule"
 	CodeConfigError RefusalCode = "config-error"
 
+	// CodeSchema lists in Fields what the form would have said.
+	CodeSchema          RefusalCode = "schema"
 	CodeInvalidValue    RefusalCode = "invalid-value"
-	CodeOutOfBounds     RefusalCode = "out-of-bounds"
 	CodeNothingToSubmit RefusalCode = "nothing-to-submit"
 	CodeUnknownRow      RefusalCode = "unknown-row"
 	CodeRowsMissing     RefusalCode = "rows-missing"
@@ -91,6 +92,8 @@ type Refusal struct {
 	ID string `json:"id,omitempty"`
 	// Link is the refused Digital Link.
 	Link string `json:"link,omitempty"`
+	// Fields are the places where the value breaks the form's schema.
+	Fields []SchemaError `json:"fields,omitempty"`
 }
 
 func (r *Refusal) Error() string {

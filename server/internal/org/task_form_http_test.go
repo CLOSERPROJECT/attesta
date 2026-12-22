@@ -194,7 +194,7 @@ func TestCommitNextTaskFormBundleAdvanceHandoffFinished(t *testing.T) {
 	pw, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
 		TaskPath:      "lot_processing/weigh",
 		JobInstanceID: loadID,
-		Value:         weighValue(loadID+".1", 11),
+		Value:         weighValue(loadID+".2", 11),
 	})
 	if err != nil {
 		t.Fatal(err)
