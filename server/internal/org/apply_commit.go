@@ -1,10 +1,11 @@
 package org
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
+	"strings"
 )
 
 // appliedCommit is the Domain outcome of applying one Task Commit
@@ -16,6 +17,8 @@ type appliedCommit struct {
 	TaskID        string
 	Facts         map[string]any
 	Bindings      ExprBindings
+	// PassportInputs are what the Passport this Task issues will name.
+	PassportInputs []passportInputView
 }
 
 func (a appliedCommit) submissionAddress() SubmissionAddress {
@@ -31,34 +34,21 @@ func (a appliedCommit) submissionAddress() SubmissionAddress {
 // transform op parsing, mint.startingNew, and Mutate stay behind this seam;
 // callers see Refusals, not TransformError / InstanceExprError / MutateError.
 // The caller has asked checkTaskInstance first.
-func applyConfigCommit(
-	domain Domain,
-	cfg OrgConfig,
-	job Job,
-	task map[string]any,
-	ref TaskPathRef,
-	jobInstanceID, userID, userName string,
-	value map[string]any,
-	files []string,
-	transform any,
-	now time.Time,
-	mintKind MintKind,
-) (appliedCommit, error) {
-	jobID := ref.JobID
-	taskID := ref.TaskID
-	today := plantDay(cfg, now)
+func applyConfigCommit(domain Domain, t taskCommit) (appliedCommit, error) {
+	cfg, task := t.cfg, t.task
+	jobID, taskID, jobInstanceID := t.act.Ref.JobID, t.act.Ref.TaskID, t.act.JobInstanceID
 
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
 	if needsRowProjection(task) {
-		ids, err := rowIDsForTask(newExprDomain(domain, cfg.Catalogs, today), jobID, task, jobInstanceID, stream)
+		ids, err := rowIDsForTask(t.on(domain), jobID, task, jobInstanceID, stream)
 		if err != nil {
 			return appliedCommit{}, refuseExpr(err)
 		}
 		rowIDs = ids
 	}
 
-	prep, err := prepTaskSubmission(task, value, rowIDs, cfg.Catalogs)
+	prep, err := prepTaskSubmission(task, t.value, rowIDs, cfg.Catalogs)
 	if err != nil {
 		var refusal *Refusal
 		if errors.As(err, &refusal) {
@@ -71,12 +61,12 @@ func applyConfigCommit(
 		JobID:         jobID,
 		TaskID:        taskID,
 		JobInstanceID: jobInstanceID,
-		UserID:        userID,
+		UserID:        t.op.UserID,
 		Facts:         prep.Facts,
-		Transform:     transform,
+		Transform:     t.transform,
 		Entities:      cfg.Domain.Entities,
 		Catalogs:      cfg.Catalogs,
-		Today:         today,
+		Today:         t.today(),
 		Stream:        stream,
 	})
 	if err != nil {
@@ -84,15 +74,15 @@ func applyConfigCommit(
 	}
 
 	req := run.Request
-	req.Timestamp = now.Format(time.RFC3339Nano)
-	req.CreatedAt = now
-	req.UserID = userID
-	req.UserName = userName
-	req.Files = files
+	req.Timestamp = t.submissionID()
+	req.CreatedAt = t.at
+	req.UserID = t.op.UserID
+	req.UserName = cmp.Or(strings.TrimSpace(t.op.DisplayName), strings.TrimSpace(t.op.UserID))
+	req.Files = t.files
 
 	resultInstanceID := jobInstanceID
-	if mintKind == MintKindStartingNew {
-		id, label, err := EvaluateJobInstanceExprs(job, prep.Facts, run.Bindings)
+	if t.mint == MintKindStartingNew {
+		id, label, err := EvaluateJobInstanceExprs(t.job, prep.Facts, run.Bindings)
 		if err != nil {
 			return appliedCommit{}, mapApplyCommitError(err)
 		}
@@ -110,7 +100,7 @@ func applyConfigCommit(
 	if err != nil {
 		return appliedCommit{}, mapApplyCommitError(err)
 	}
-	next, err = closeAfterCommit(cfg, next, domain, jobID, resultInstanceID, now)
+	next, err = closeAfterCommit(cfg, next, domain, jobID, resultInstanceID, t.at)
 	if err != nil {
 		return appliedCommit{}, mapApplyCommitError(err)
 	}

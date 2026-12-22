@@ -116,216 +116,270 @@ func (c *TaskCommitter) clock() time.Time {
 	return c.Now().UTC()
 }
 
+// taskCommit is what one Commit asks, before any Domain is read.
+type taskCommit struct {
+	scope     Scope
+	op        OperatorIdentity
+	cfg       OrgConfig
+	job       Job
+	task      map[string]any
+	transform any
+	act       taskAct
+	mint      MintKind
+	locale    string
+	at        time.Time
+	// value is req.Value once takeFiles has checked it; files are the uploads it holds.
+	value map[string]any
+	files []string
+}
+
+func (t taskCommit) today() string { return plantDay(t.cfg, t.at) }
+
+func (t taskCommit) submissionID() string { return t.at.Format(time.RFC3339Nano) }
+
+func (t taskCommit) on(domain Domain) *exprDomain {
+	return newExprDomain(domain, t.cfg.Catalogs, t.today())
+}
+
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
-	scope, err := scope.Normalize()
-	if err != nil {
-		return CommitResult{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
-	}
-	org := scope.Org
-	if c.Domains == nil || c.Configs == nil || c.Authorizer == nil {
-		return CommitResult{}, fmt.Errorf("org: commit stores/authorizer required")
-	}
-
-	taskPath := strings.TrimSpace(req.TaskPath)
-	ref, err := ParseTaskPath(taskPath)
-	if err != nil {
-		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, err.Error())
-	}
-	mintKind := req.mintKind()
-	switch mintKind {
-	case MintKindNone, MintKindStartingNew:
-	default:
-		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "mint.kind must be startingNew or none")
-	}
-	jobInstanceID := strings.TrimSpace(req.JobInstanceID)
-	if jobInstanceID == "_new" {
-		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId")
-	}
-	switch mintKind {
-	case MintKindStartingNew:
-		// Client id is ignored; authorize with empty instance (first Task only).
-		jobInstanceID = ""
-	case MintKindNone:
-		if jobInstanceID == "" {
-			return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "jobInstanceId required")
-		}
-	}
-	if req.Value == nil {
-		return CommitResult{}, refuse(http.StatusBadRequest, CodeBadRequest, "value required")
-	}
-
-	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
+	asked, err := c.resolve(ctx, scope, op, req)
 	if err != nil {
 		return CommitResult{}, err
 	}
-	job, task, err := lookupLeafTask(cfg, ref)
-	if err != nil {
-		return CommitResult{}, refuse(http.StatusBadRequest, CodeTaskNotFound, err.Error())
-	}
-	transform, hasTransform := taskOnSubmitTransform(task)
-	if !hasTransform {
-		return CommitResult{}, refuseExpr(fmt.Errorf("Task %q has no onSubmit.transform", taskPath))
-	}
-	act := taskAct{
-		Ref:              ref,
-		JobInstanceID:    jobInstanceID,
-		StreamInstanceID: strings.TrimSpace(req.StreamInstanceID),
-	}
-	act.Unscoped = act.StreamInstanceID == ""
-
-	wantsPassport := taskOnSubmitDPP(task)
-
-	clock := c.clock()
-	value, files, err := c.takeFiles(ctx, scope, op, ref, jobInstanceID, task, req.Value, clock)
+	asked.value, asked.files, err = c.takeFiles(ctx, asked, req.Value)
 	if err != nil {
 		return CommitResult{}, err
 	}
-	ts := clock.Format(time.RFC3339Nano)
-	today := plantDay(cfg, clock)
 
-	// Instance rules and gates are re-evaluated on each retry, so a concurrent Commit cannot
-	// slip past them.
+	// The rules run again on each retry, so a concurrent Commit cannot slip past them.
 	var applied appliedCommit
-	var passportInputs []passportInputView
 	inputs := newInputResolver(c.DPPs)
-	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
-		ev := newExprDomain(domain, cfg.Catalogs, today)
-		if err := commitInstanceError(checkTaskInstance(cfg, ev, job, act)); err != nil {
+	_, revision, err := c.Domains.Update(ctx, asked.scope, func(domain Domain) (Domain, error) {
+		if err := c.authorize(ctx, asked, domain); err != nil {
 			return Domain{}, err
 		}
-		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
-		stream := streamBindingFrom(cfg, streamID)
-		at := TaskInstance{Ref: ref, JobInstanceID: jobInstanceID, Stream: stream}
-		if mintKind == MintKindStartingNew {
-			at.StartID = seedBindingOf(job).startingNewSeed(ev, value, stream)
-		}
-		gates := EvaluateTaskEligibility(cfg, ev, at)
-		roles := rolesAllowedForPath(cfg, ref)
-		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
-			Operator:      op,
-			Org:           org,
-			Stream:        scope.Stream,
-			TaskPath:      taskPath,
-			JobID:         ref.JobID,
-			TaskID:        ref.TaskID,
-			JobInstanceID: jobInstanceID,
-			RolesAllowed:  roles,
-			SequenceOk:    !gates.Done && gates.StartsWhenOk,
-			ReadyWhenOk:   gates.ReadyWhenOk,
-		})
-		if err != nil {
-			return Domain{}, err
-		}
-		if !allowed {
-			code := explainDenial(rolesIntersect(op.Roles, roles), gates)
-			refusal := refuse(http.StatusForbidden, code, denialMessages[code])
-			switch code {
-			case CodeRoleNotAllowed:
-				refusal.Roles = roles
-			case CodeNotReady:
-				refusal.Detail = evaluateBlockedReason(ev, task, cmp.Or(at.JobInstanceID, at.StartID), at.Stream)
-			}
-			return Domain{}, refusal
-		}
-		if mintKind == MintKindStartingNew && jobStartSpent(ev, ref.JobID, job) {
-			return Domain{}, refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
-		}
-		userName := strings.TrimSpace(op.DisplayName)
-		if userName == "" {
-			userName = strings.TrimSpace(op.UserID)
-		}
-		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, value, files, transform, clock, mintKind)
-		if err != nil {
-			return Domain{}, err
-		}
-		after := newExprDomain(applied.Domain, cfg.Catalogs, today)
-		if err := commitInstanceError(checkStartedInstance(cfg, after, act, applied.JobInstanceID)); err != nil {
-			return Domain{}, err
-		}
-		if err := checkInputWrites(ctx, cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
-			return Domain{}, err
-		}
-		if wantsPassport {
-			if c.DPPs == nil {
-				return Domain{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
-			}
-			// Fail closed before the Domain write so a second lock does not rewrite Domain then error.
-			if _, err := c.DPPs.Get(ctx, scope, applied.JobInstanceID); err == nil {
-				return Domain{}, refusePassportExists()
-			} else if !errors.Is(err, ErrNotFound) {
-				return Domain{}, err
-			}
-			passportInputs, err = gatherPassportInputs(ctx, cfg, after, applied.JobInstanceID, inputs, true)
-			if err != nil {
-				return Domain{}, err
-			}
-		}
-		return applied.Domain, nil
+		var err error
+		applied, err = c.apply(ctx, asked, domain, inputs)
+		return applied.Domain, err
 	})
-	if errors.Is(err, ErrDomainConflict) {
-		return CommitResult{}, refuse(http.StatusConflict, CodeDataChanged, "the data changed while saving; please retry")
-	}
-	if errors.Is(err, ErrFileTaken) {
-		return CommitResult{}, refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
-	}
-	if errors.Is(err, ErrClosedRecord) {
-		return CommitResult{}, refuse(http.StatusConflict, CodeAlreadyExists, err.Error())
-	}
 	if err != nil {
-		return CommitResult{}, err
+		return CommitResult{}, refuseStore(err)
 	}
 	if c.Changes != nil {
 		// Deferred so remote boards refetch after DPP/link side records exist, and
 		// still hear about the write if a later step fails.
-		defer c.Changes.DomainChanged(scope, revision)
+		defer c.Changes.DomainChanged(asked.scope, revision)
 	}
 
-	streamInstanceID := strings.TrimSpace(req.StreamInstanceID)
-	if streamInstanceID == "" && mintKind == MintKindStartingNew && cfg.Stream != nil && ref.JobID == cfg.Stream.Instance.Job {
+	result, err := c.destination(ctx, asked, applied)
+	if err != nil {
+		return CommitResult{}, err
+	}
+	result.Revision = revision
+	if err := c.runEffects(ctx, asked, applied, &result); err != nil {
+		return CommitResult{}, err
+	}
+	return result, nil
+}
+
+func (c *TaskCommitter) resolve(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (taskCommit, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return taskCommit{}, refuse(http.StatusForbidden, CodeForbidden, "organization and stream required")
+	}
+	if c.Domains == nil || c.Configs == nil || c.Authorizer == nil {
+		return taskCommit{}, fmt.Errorf("org: commit stores/authorizer required")
+	}
+	act, err := req.act()
+	if err != nil {
+		return taskCommit{}, err
+	}
+	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
+	if err != nil {
+		return taskCommit{}, err
+	}
+	job, task, err := lookupLeafTask(cfg, act.Ref)
+	if err != nil {
+		return taskCommit{}, refuse(http.StatusBadRequest, CodeTaskNotFound, err.Error())
+	}
+	transform, ok := taskOnSubmitTransform(task)
+	if !ok {
+		return taskCommit{}, refuseExpr(fmt.Errorf("Task %q has no onSubmit.transform", act.Ref))
+	}
+	return taskCommit{
+		scope: scope, op: op, cfg: cfg, job: job, task: task, transform: transform,
+		act: act, mint: req.mintKind(), locale: req.Locale, at: c.clock(),
+	}, nil
+}
+
+func (req CommitRequest) act() (taskAct, error) {
+	malformed := func(message string) (taskAct, error) {
+		return taskAct{}, refuse(http.StatusBadRequest, CodeBadRequest, message)
+	}
+	ref, err := ParseTaskPath(strings.TrimSpace(req.TaskPath))
+	if err != nil {
+		return malformed(err.Error())
+	}
+	mint := req.mintKind()
+	if mint != MintKindNone && mint != MintKindStartingNew {
+		return malformed("mint.kind must be startingNew or none")
+	}
+	jobInstanceID := strings.TrimSpace(req.JobInstanceID)
+	if jobInstanceID == "_new" {
+		return malformed("jobInstanceId _new is not allowed; use mint.startingNew with empty jobInstanceId")
+	}
+	if mint == MintKindStartingNew {
+		// The Config names the new Job instance, so the client's id is ignored.
+		jobInstanceID = ""
+	} else if jobInstanceID == "" {
+		return malformed("jobInstanceId required")
+	}
+	if req.Value == nil {
+		return malformed("value required")
+	}
+	act := taskAct{Ref: ref, JobInstanceID: jobInstanceID, StreamInstanceID: strings.TrimSpace(req.StreamInstanceID)}
+	act.Unscoped = act.StreamInstanceID == ""
+	return act, nil
+}
+
+// authorize holds the Commit to the instance rules, then to the Authorizer, then to "starts only
+// once", which no Authorizer may lift.
+func (c *TaskCommitter) authorize(ctx context.Context, t taskCommit, domain Domain) error {
+	ev := t.on(domain)
+	if err := commitInstanceError(checkTaskInstance(t.cfg, ev, t.job, t.act)); err != nil {
+		return err
+	}
+	ref := t.act.Ref
+	at := TaskInstance{
+		Ref:           ref,
+		JobInstanceID: t.act.JobInstanceID,
+		Stream:        streamBindingFrom(t.cfg, EffectiveStreamInstanceID(t.cfg, domain, ref.JobID, t.act.JobInstanceID, t.act.StreamInstanceID)),
+	}
+	if t.mint == MintKindStartingNew {
+		at.StartID = seedBindingOf(t.job).startingNewSeed(ev, t.value, at.Stream)
+	}
+	gates := EvaluateTaskEligibility(t.cfg, ev, at)
+	roles := rolesAllowedForPath(t.cfg, ref)
+	allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
+		Operator:      t.op,
+		Org:           t.scope.Org,
+		Stream:        t.scope.Stream,
+		TaskPath:      ref.String(),
+		JobID:         ref.JobID,
+		TaskID:        ref.TaskID,
+		JobInstanceID: t.act.JobInstanceID,
+		RolesAllowed:  roles,
+		SequenceOk:    !gates.Done && gates.StartsWhenOk,
+		ReadyWhenOk:   gates.ReadyWhenOk,
+	})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return refuseDenied(ev, t, at, gates, roles)
+	}
+	if t.mint == MintKindStartingNew && jobStartSpent(ev, ref.JobID, t.job) {
+		return refuse(http.StatusConflict, CodeJobStartsOnce, "this Job starts only once, and it has started")
+	}
+	return nil
+}
+
+// apply works out the Domain to write and refuses what may not be written.
+func (c *TaskCommitter) apply(ctx context.Context, t taskCommit, domain Domain, inputs *inputResolver) (appliedCommit, error) {
+	applied, err := applyConfigCommit(domain, t)
+	if err != nil {
+		return appliedCommit{}, err
+	}
+	after := t.on(applied.Domain)
+	if err := commitInstanceError(checkStartedInstance(t.cfg, after, t.act, applied.JobInstanceID)); err != nil {
+		return appliedCommit{}, err
+	}
+	if err := checkInputWrites(ctx, t.cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
+		return appliedCommit{}, err
+	}
+	if !taskOnSubmitDPP(t.task) {
+		return applied, nil
+	}
+	if c.DPPs == nil {
+		return appliedCommit{}, refuse(http.StatusBadRequest, CodeNotConfigured, "passport store not configured")
+	}
+	// Fail closed before the Domain write so a second lock does not rewrite Domain then error.
+	if _, err := c.DPPs.Get(ctx, t.scope, applied.JobInstanceID); err == nil {
+		return appliedCommit{}, refusePassportExists()
+	} else if !errors.Is(err, ErrNotFound) {
+		return appliedCommit{}, err
+	}
+	applied.PassportInputs, err = gatherPassportInputs(ctx, t.cfg, after, applied.JobInstanceID, inputs, true)
+	if err != nil {
+		return appliedCommit{}, err
+	}
+	return applied, nil
+}
+
+func refuseStore(err error) error {
+	switch {
+	case errors.Is(err, ErrDomainConflict):
+		return refuse(http.StatusConflict, CodeDataChanged, "the data changed while saving; please retry")
+	case errors.Is(err, ErrFileTaken):
+		return refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
+	case errors.Is(err, ErrClosedRecord):
+		return refuse(http.StatusConflict, CodeAlreadyExists, err.Error())
+	default:
+		return err
+	}
+}
+
+// destination is the result of a stored Commit without its effects: where the person goes next, on
+// the Worklist they now see.
+func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied appliedCommit) (CommitResult, error) {
+	streamInstanceID := t.act.StreamInstanceID
+	if streamInstanceID == "" && t.mint == MintKindStartingNew && isAnchorJob(t.cfg, t.act.Ref.JobID) {
 		streamInstanceID = applied.JobInstanceID
 	}
 	var wl Worklist
 	if streamInstanceID == "" {
-		wl = projectWorklistUnfiltered(cfg, applied.Domain, op)
+		wl = projectWorklistUnfiltered(t.cfg, applied.Domain, t.op)
 	} else {
-		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
+		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
 	if err != nil {
 		return CommitResult{}, err
 	}
-	result := CommitResult{
-		Org:                org,
+	return CommitResult{
+		Org:                t.scope.Org,
 		JobInstanceID:      applied.JobInstanceID,
-		SubmissionID:       ts,
-		Revision:           revision,
+		SubmissionID:       t.submissionID(),
 		Domain:             applied.Domain,
 		Worklist:           wl,
 		Navigation:         nav,
 		ContinueNavigation: continueNav,
 		NextTaskFormBundle: nextBundle,
-	}
-	if wantsPassport {
-		issued, err := issueDPP(ctx, c.DPPs, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, applied.Bindings, ts, passportInputs)
+	}, nil
+}
+
+func (c *TaskCommitter) runEffects(ctx context.Context, t taskCommit, applied appliedCommit, result *CommitResult) error {
+	if taskOnSubmitDPP(t.task) {
+		issued, err := issueDPP(ctx, c.DPPs, t.cfg, t.on(applied.Domain), applied.JobInstanceID, applied.Bindings, t.submissionID(), applied.PassportInputs)
 		if err != nil {
-			return CommitResult{}, err
+			return err
 		}
 		result.Links = append(result.Links, issued.Links...)
 	}
 	if c.HttpPort != nil {
-		if effects := taskOnSubmitHTTP(task); len(effects) > 0 {
+		if effects := taskOnSubmitHTTP(t.task); len(effects) > 0 {
 			httpBindings := mergeBindings(applied.Bindings, c.SubmitBindings)
-			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(c.PublicOrigin, scope.Stream))
-			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, org)
+			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(c.PublicOrigin, t.scope.Stream))
+			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, t.on(applied.Domain), applied.JobInstanceID, t.scope.Org)
 			result.Links = append(result.Links, httpResult.Links...)
 			result.HttpErrors = httpResult.Errors
 		}
 	}
 	if c.LinkStore != nil && len(result.Links) > 0 {
 		// Side record only — never roll back Domain or fail Commit on store error.
-		_ = c.LinkStore.Put(ctx, scope, applied.submissionAddress(), ts, result.Links)
+		_ = c.LinkStore.Put(ctx, t.scope, applied.submissionAddress(), t.submissionID(), result.Links)
 	}
-	return result, nil
+	return nil
 }
 
 // commitInstanceError words an answer given over the Open Domain, where closed work and work that
@@ -437,6 +491,18 @@ func explainDenial(hasRole bool, gates TaskEligibility) RefusalCode {
 	default:
 		return CodeForbidden
 	}
+}
+
+func refuseDenied(ev *exprDomain, t taskCommit, at TaskInstance, gates TaskEligibility, roles []string) *Refusal {
+	code := explainDenial(rolesIntersect(t.op.Roles, roles), gates)
+	refusal := refuse(http.StatusForbidden, code, denialMessages[code])
+	switch code {
+	case CodeRoleNotAllowed:
+		refusal.Roles = roles
+	case CodeNotReady:
+		refusal.Detail = evaluateBlockedReason(ev, t.task, cmp.Or(at.JobInstanceID, at.StartID), at.Stream)
+	}
+	return refusal
 }
 
 var denialMessages = map[RefusalCode]string{

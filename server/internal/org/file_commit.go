@@ -27,20 +27,23 @@ const maxUnusedUploads = 100
 // takeFiles checks every file value of a Commit against its File field and replaces it with
 // what the server knows about the upload. It returns a new value and the ids it holds. Whether
 // another Submission took one of them already is decided by the Domain write (ErrFileTaken).
-func (c *TaskCommitter) takeFiles(ctx context.Context, scope Scope, op OperatorIdentity, ref TaskPathRef, jobInstanceID string, task, value map[string]any, now time.Time) (map[string]any, []string, error) {
-	shape, err := taskFileShape(task)
+func (c *TaskCommitter) takeFiles(ctx context.Context, t taskCommit, value map[string]any) (map[string]any, []string, error) {
+	shape, err := taskFileShape(t.task)
 	if err != nil {
 		return nil, nil, refuseExpr(err)
 	}
-	t := &fileTaker{
-		ctx: ctx, files: c.Files, maxBytes: c.MaxFileBytes, now: now,
-		want: Upload{Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, JobInstanceID: jobInstanceID, TaskID: ref.TaskID, UserID: op.UserID},
+	taker := &fileTaker{
+		ctx: ctx, files: c.Files, maxBytes: c.MaxFileBytes, now: t.at,
+		want: Upload{
+			Org: t.scope.Org, Stream: t.scope.Stream, UserID: t.op.UserID,
+			JobID: t.act.Ref.JobID, JobInstanceID: t.act.JobInstanceID, TaskID: t.act.Ref.TaskID,
+		},
 	}
-	value, err = t.object(shape, value, "", nil)
+	value, err = taker.object(shape, value, "", nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	return value, t.taken, nil
+	return value, taker.taken, nil
 }
 
 type fileTaker struct {

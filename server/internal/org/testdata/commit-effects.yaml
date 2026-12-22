@@ -1,0 +1,64 @@
+# One Task per thing a Commit causes beside its Domain write: links, HTTP calls, a next form, a Passport.
+id: acme--parcels
+org: acme
+timezone: UTC
+roles:
+    - {slug: operator, name: Operator}
+    - {slug: inspector, name: Inspector}
+stream:
+    key: parcels
+    title: Parcels
+    instance: {job: parcel, entity: parcel}
+    steps:
+        - job: parcel
+domain:
+    entities:
+        parcel:
+            fields: [serial, broken, sealed, locked]
+dpp:
+    subject: {entity: parcel}
+    identity:
+        gtin: '"09506000999012"'
+        lot: '"A"'
+        serial: $lookup($domain.parcel, $subjectId).serial
+    snapshot:
+        expr: '{"parcel": $subjectId, "locked": $lookup($domain.parcel, $subjectId).locked}'
+steps:
+    parcel:
+        repeatable: true
+        title: Parcel
+        startLabel: Open parcel
+        instanceId: $parcel.id
+        label: $parcel.id
+        substeps:
+            - id: open
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [code]
+                  properties:
+                      code: {type: string}
+                      serial: {type: string}
+                      broken: {type: boolean}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: parcel, as: parcel, id: $.code, set: {serial: $.serial, broken: $.broken}}
+            - id: seal
+              roles: [operator]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: parcel, id: $instance.id, set: {sealed: true}}
+                  http:
+                      - {method: '"POST"', url: '"/effects/label"', label: '"Label"', action: link}
+                      - {method: '"POST"', url: '"/effects/manifest"', label: '"Manifest"', action: link}
+            - id: lock
+              roles: [operator]
+              initialData: '$lookup($domain.parcel, $instance.id).broken ? $error("no form") : {}'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: parcel, id: $instance.id, set: {locked: true}}
+                  passport: {}
+                  http:
+                      - {method: '"POST"', url: '"/effects/archive"', label: '"Archive"', action: link}
