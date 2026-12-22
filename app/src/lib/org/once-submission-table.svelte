@@ -20,30 +20,36 @@
 	const view = $derived(buildRecapOnceView(columns, row));
 </script>
 
-<div class="once-submission-table grid w-max max-w-full gap-3" data-testid={resolvedTestId}>
+<div class="once-submission-table grid grid-cols-1 gap-3" data-testid={resolvedTestId}>
 	<table class="w-max max-w-full border-collapse text-sm">
 		<tbody>
 			{#each view.columns as column, i (column.key)}
 				<tr class="border-b border-border">
-					<th class="py-2 pr-6 text-left font-semibold whitespace-nowrap text-foreground">
+					<th
+						class="py-2 pr-3 text-left align-top font-semibold text-foreground sm:pr-6 sm:whitespace-nowrap"
+					>
 						{column.title}
 					</th>
-					<td class="py-2 text-left whitespace-nowrap text-foreground">
+					<td class="py-2 text-left wrap-anywhere text-foreground">
 						<RecapCell cell={view.row.cells[i]!} {fileScope} />
 					</td>
 				</tr>
 			{/each}
 			<tr class="border-b border-border">
-				<th class="py-2 pr-6 text-left font-semibold whitespace-nowrap text-foreground">
+				<th
+					class="py-2 pr-3 text-left align-top font-semibold text-foreground sm:pr-6 sm:whitespace-nowrap"
+				>
 					{m.recap_timestamp()}
 				</th>
-				<td class="py-2 text-left whitespace-nowrap text-foreground">{view.row.timestamp}</td>
+				<td class="py-2 text-left wrap-anywhere text-foreground">{view.row.timestamp}</td>
 			</tr>
 			<tr class="border-b border-border last:border-0">
-				<th class="py-2 pr-6 text-left font-semibold whitespace-nowrap text-foreground">
+				<th
+					class="py-2 pr-3 text-left align-top font-semibold text-foreground sm:pr-6 sm:whitespace-nowrap"
+				>
 					{m.recap_user()}
 				</th>
-				<td class="py-2 text-left whitespace-nowrap text-foreground">{view.row.user}</td>
+				<td class="py-2 text-left wrap-anywhere text-foreground">{view.row.user}</td>
 			</tr>
 		</tbody>
 	</table>

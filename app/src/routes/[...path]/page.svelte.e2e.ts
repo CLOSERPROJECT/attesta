@@ -668,3 +668,56 @@ test('a held submit shows its message on a phone, on every press', async ({ page
 		await expect(waits).toBeInViewport({ ratio: 1 });
 	}
 });
+
+test('a recap with files fits a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const file = {
+		fileId: 'f1',
+		name: `${'fotografia_dell_imballaggio_'.repeat(4)}0001.jpg`,
+		type: 'image/jpeg',
+		size: 3,
+		sha256: 'ab'
+	};
+	const done = structuredClone(timelineStub);
+	Object.assign(done.steps[0].substeps[0], {
+		status: 'done',
+		statusLabel: 'done',
+		orgActionable: false,
+		submissions: [{ submissionId: 's1', timestamp: '2026-12-22T06:50:00Z', userName: 'Ada' }]
+	});
+	await page.unroute('**/api/org/timeline**');
+	await page.route('**/api/org/timeline**', (route) => route.fulfill({ json: done }));
+	await page.route('**/api/org/task-recap**', (route) =>
+		route.fulfill({
+			json: {
+				mode: 'submission',
+				columns: [
+					{ key: 'photo', title: 'Foto' },
+					{ key: 'panels', title: 'Pannelli' }
+				],
+				rows: [
+					{
+						key: 's1',
+						cells: { photo: file, panels: [{ id: 'P1', thermography: file }] },
+						submissionId: 's1',
+						timestamp: '2026-12-22T06:50:00Z',
+						userId: 'u1',
+						userName: 'Ada'
+					}
+				]
+			}
+		})
+	);
+	await page.goto(homePath);
+	await page.getByRole('checkbox', { name: 'Show all' }).click();
+	await page.getByText('Registrazione').first().click();
+	const links = page.getByTestId('recap-file');
+	await expect(links).toHaveCount(2);
+	for (const link of await links.all()) {
+		await link.scrollIntoViewIfNeeded();
+		await expect(link).toBeInViewport({ ratio: 1 });
+	}
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+	expect(await page.evaluate(() => scrollX)).toBe(0);
+});
