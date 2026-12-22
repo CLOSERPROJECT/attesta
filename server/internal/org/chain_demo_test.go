@@ -511,3 +511,33 @@ func TestEmbeddedChainsUploadEvidenceBeforeTheDecision(t *testing.T) {
 		}
 	}
 }
+
+func TestEmbeddedRejectedLoadKeepsNoAcceptedBatch(t *testing.T) {
+	ctx := context.Background()
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.Demos = slices.DeleteFunc(set.Demos, func(d ChainDemo) bool { return !strings.Contains(d.File, "ecosistem-raee/") })
+	if len(set.Demos) != 1 {
+		t.Fatalf("raee demos = %d", len(set.Demos))
+	}
+	rejected := 0
+	for _, step := range set.Demos[0].Steps {
+		if step.Values["acceptanceOutcome"] == "REJECTED" {
+			rejected++
+			step.Values["incomingBatches"] = []any{map[string]any{"incomingBatchId": "IB-X", "physicalUnitId": "U-1", "raeeGroup": "R4", "declaredEerCode": "20 01 36", "hazardous": false, "acceptedWeightKg": 10}}
+		}
+	}
+	if rejected != 1 {
+		t.Fatalf("rejected steps = %d", rejected)
+	}
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	err = ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set)
+	if err == nil || !strings.Contains(err.Error(), "Un carico respinto non può avere lotti accettati") {
+		t.Fatalf("replay = %v", err)
+	}
+}

@@ -344,6 +344,11 @@ steps:
                           textWidget: textareaWidget
               onSubmit:
                   transform:
+                      - op: bind
+                        expr: >-
+                          $.acceptanceOutcome = "REJECTED" and $count($.incomingBatches) > 0
+                            ? $error("Un carico respinto non può avere lotti accettati: togli i lotti in ingresso")
+                            : $
                       - op: patch
                         entity: inboundLoad
                         id: $instance.id
