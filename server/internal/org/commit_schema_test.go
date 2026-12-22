@@ -153,11 +153,39 @@ func TestSchemaRefusalOnTheWire(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if rec.Code != http.StatusBadRequest || body.Code != "schema" || len(body.Fields) != maxSchemaErrors || !strings.HasSuffix(body.Message, "and 77 more") {
+	if rec.Code != http.StatusBadRequest || body.Code != "schema" || len(body.Fields) != maxSchemaErrors || !strings.HasSuffix(body.Message, "and many more") {
 		t.Fatalf("%d %s %q with %d fields", rec.Code, body.Code, body.Message, len(body.Fields))
 	}
 	if got := string(body.Fields[0]); got != `{"path":["rows",0],"keyword":"type","params":{"type":"string"}}` {
 		t.Fatalf("field = %s", got)
+	}
+}
+
+// A megabyte of empty rows has two million problems. Naming them all kept the transaction open
+// for seconds.
+func TestSchemaErrorsAreCappedInAStableOrder(t *testing.T) {
+	text := map[string]any{"type": "string"}
+	row := map[string]any{"type": "object", "additionalProperties": false, "required": []any{"a", "b", "c"},
+		"properties": map[string]any{"a": text, "b": text, "c": text, "d": text, "e": text}}
+	schema := map[string]any{"type": "object", "properties": map[string]any{"rows": map[string]any{"type": "array", "items": row}}}
+	list := make([]any, 330_000)
+	for i := range list {
+		list[i] = map[string]any{}
+	}
+	list[2] = map[string]any{"a": 1.0, "b": 1.0, "c": 1.0, "d": 1.0, "e": 1.0, "2": 1.0, "10": 1.0, "1a": 1.0}
+
+	first, err := checkFormValue(schema, map[string]any{"rows": list})
+	if err != nil || len(first) != maxSchemaErrors+1 {
+		t.Fatalf("%d errors, %v", len(first), err)
+	}
+	if last := first[maxSchemaErrors].Path[1]; last != 15 {
+		t.Errorf("the last error is on row %v, want the rows in their order", last)
+	}
+	for range 20 {
+		again, err := checkFormValue(schema, map[string]any{"rows": list[:20]})
+		if err != nil || !reflect.DeepEqual(again, first) {
+			t.Fatalf("%v, then %v (%v)", first, again, err)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package org
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -39,7 +40,8 @@ func (e SchemaError) String() string {
 
 // checkFormValue decides as the form does (ajv-form-validator.ts), which testdata/form_schema.json
 // holds both to: the same values pass, and the errors differ only as knownDifferences in the test
-// says. An error means that the schema itself is broken.
+// says. An error means that the schema itself is broken. A nonsense value has millions of
+// problems: only the first maxSchemaErrors are returned, and one more to show that there were more.
 func checkFormValue(schema, value map[string]any) ([]SchemaError, error) {
 	value = cloneMapJSON(value)
 	compiled, err := compileFormSchema(schema, value)
@@ -50,10 +52,9 @@ func checkFormValue(schema, value map[string]any) ([]SchemaError, error) {
 	if broken == nil {
 		return nil, nil
 	}
-	errs := schemaErrors(value, broken)
-	// The library walks properties in random order.
-	slices.SortStableFunc(errs, func(a, b SchemaError) int { return strings.Compare(a.String(), b.String()) })
-	return errs, nil
+	found := schemaErrors{form: value, max: maxSchemaErrors + 1}
+	found.collect(broken)
+	return found.list, nil
 }
 
 // validateTaskSchemas refuses a schema the server cannot check, which would refuse every Commit.
@@ -298,14 +299,27 @@ func (b *brokenLimit) params() map[string]any {
 	return map[string]any{"comparison": numberLimits[b.keyword].comparison, "limit": b.limit}
 }
 
-func schemaErrors(form any, e *jsonschema.ValidationError) []SchemaError {
-	var out []SchemaError
+type schemaErrors struct {
+	form any
+	max  int
+	list []SchemaError
+}
+
+func (s *schemaErrors) collect(e *jsonschema.ValidationError) {
+	// The library walks properties in random order.
+	slices.SortStableFunc(e.Causes, compareValidationErrors)
+	first := len(s.list)
 	for _, cause := range e.Causes {
-		out = append(out, schemaErrors(form, cause)...)
+		if len(s.list) >= s.max {
+			return
+		}
+		s.collect(cause)
 	}
-	path := formPath(form, e.InstanceLocation)
+	path := formPath(s.form, e.InstanceLocation)
 	add := func(keyword string, params map[string]any) {
-		out = append(out, SchemaError{Path: path, Keyword: keyword, Params: params})
+		if len(s.list) < s.max {
+			s.list = append(s.list, SchemaError{Path: path, Keyword: keyword, Params: params})
+		}
 	}
 	limit := func(keyword string, want int) { add(keyword, map[string]any{"limit": want}) }
 	bound := func(keyword string, want interface{ Float64() (float64, bool) }) {
@@ -334,7 +348,7 @@ func schemaErrors(form any, e *jsonschema.ValidationError) []SchemaError {
 	case *kind.MaxItems:
 		limit("maxItems", k.Want)
 	case *kind.AdditionalItems:
-		list, _ := valueAt(form, e.InstanceLocation)
+		list, _ := valueAt(s.form, e.InstanceLocation)
 		items, _ := list.([]any)
 		limit("additionalItems", len(items)-k.Count)
 	case *kind.MinProperties:
@@ -367,13 +381,14 @@ func schemaErrors(form any, e *jsonschema.ValidationError) []SchemaError {
 			})
 		}
 	case *kind.AdditionalProperties:
+		slices.Sort(k.Properties)
 		for _, name := range k.Properties {
 			add("additionalProperties", map[string]any{"additionalProperty": name})
 		}
 	case *kind.PropertyNames:
 		// A name is no place in the form.
-		for i := range out {
-			out[i].Path = path
+		for i := range s.list[first:] {
+			s.list[first+i].Path = path
 		}
 		add("propertyNames", map[string]any{"propertyName": k.Property})
 	case *kind.OneOf:
@@ -391,7 +406,40 @@ func schemaErrors(form any, e *jsonschema.ValidationError) []SchemaError {
 	default:
 		add(strings.Join(e.ErrorKind.KeywordPath(), "/"), map[string]any{})
 	}
-	return out
+}
+
+func compareValidationErrors(a, b *jsonschema.ValidationError) int {
+	if at := slices.CompareFunc(a.InstanceLocation, b.InstanceLocation, compareSteps); at != 0 {
+		return at
+	}
+	if at := strings.Compare(a.SchemaURL, b.SchemaURL); at != 0 {
+		return at
+	}
+	if at := slices.Compare(a.ErrorKind.KeywordPath(), b.ErrorKind.KeywordPath()); at != 0 {
+		return at
+	}
+	nameA, _ := a.ErrorKind.(*kind.PropertyNames)
+	nameB, _ := b.ErrorKind.(*kind.PropertyNames)
+	if nameA == nil || nameB == nil {
+		return 0
+	}
+	return strings.Compare(nameA.Property, nameB.Property)
+}
+
+// compareSteps puts entry 2 of a list before entry 10, and positions before names: mixed names
+// such as 2, 10 and 1a have no order otherwise.
+func compareSteps(a, b string) int {
+	i, errA := strconv.Atoi(a)
+	j, errB := strconv.Atoi(b)
+	switch {
+	case errA == nil && errB == nil && i != j:
+		return cmp.Compare(i, j)
+	case errA == nil && errB != nil:
+		return -1
+	case errA != nil && errB == nil:
+		return 1
+	}
+	return strings.Compare(a, b)
 }
 
 func formPath(form any, location []string) []any {

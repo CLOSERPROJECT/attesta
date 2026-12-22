@@ -394,7 +394,9 @@ func (t taskCommit) checkValue(domain Domain) error {
 		first[i] = broken[i].String()
 	}
 	message := "the data does not fit the form: " + strings.Join(first, "; ")
-	if more := len(broken) - len(first); more > 0 {
+	if more := len(broken) - len(first); len(broken) > maxSchemaErrors {
+		message += " and many more"
+	} else if more > 0 {
 		message += fmt.Sprintf(" and %d more", more)
 	}
 	refusal := refuse(http.StatusBadRequest, CodeSchema, message)
