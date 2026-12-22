@@ -617,6 +617,58 @@ test('a refused form says what is missing, and each error goes once its field is
 		.toMatchObject({ value: { checks: ['Firmato'], done: false, photo: { fileId: 'f1' } } });
 });
 
+test('a multi-choice can be emptied again where the Config allows it', async ({ page }) => {
+	await stubOrgApis(page);
+	const boxes = (title: string, more = {}) => ({
+		type: 'array',
+		title,
+		uniqueItems: true,
+		items: { type: 'string', enum: [`${title} 1`, `${title} 2`] },
+		...more
+	});
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					required: ['any', 'some'],
+					properties: {
+						any: boxes('Any', { minItems: 0 }),
+						some: boxes('Some'),
+						optional: boxes('Optional', { minItems: 1 }),
+						site: { type: 'object', required: ['inside'], properties: { inside: boxes('Inside') } }
+					}
+				},
+				uiSchema: {}
+			}
+		})
+	);
+	let sent: { value: Record<string, unknown> } | undefined;
+	await page.route('**/api/org/commit**', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 403, body: 'forbidden' });
+	});
+	await page.goto(homePath);
+	for (const title of ['Any', 'Some', 'Optional', 'Inside']) {
+		const box = page.getByRole('checkbox', { name: `${title} 1` });
+		await box.click();
+		await expect(box).toBeChecked();
+		await box.click();
+		await expect(box).not.toBeChecked();
+	}
+	const submit = page.locator('form button[type=submit]');
+	await submit.click();
+	await expect(page.getByTestId('task-submit-error').getByRole('listitem')).toHaveText([
+		'Some: This field is required.'
+	]);
+	await page.getByRole('checkbox', { name: 'Some 2' }).click();
+	await submit.click();
+	await expect.poll(() => sent?.value).toEqual({ any: [], some: ['Some 2'] });
+});
+
 test('a held submit shows its message on a phone, on every press', async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 667 });
 	await stubOrgApis(page);
