@@ -28,14 +28,11 @@ func TestBoolEnvOrAndSessionTTLDays(t *testing.T) {
 	})
 }
 
-func TestAttachmentAndCompletionFormMaxBytes(t *testing.T) {
+func TestAttachmentMaxBytes(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		t.Setenv("ATTACHMENT_MAX_BYTES", "")
 		if got := attachmentMaxBytes(); got != 25*1024*1024 {
 			t.Fatalf("attachmentMaxBytes = %d, want default", got)
-		}
-		if got := completionFormMaxBytes(); got != 25*1024*1024*4+1<<20 {
-			t.Fatalf("completionFormMaxBytes = %d, want encoded form allowance", got)
 		}
 	})
 
@@ -43,9 +40,6 @@ func TestAttachmentAndCompletionFormMaxBytes(t *testing.T) {
 		t.Setenv("ATTACHMENT_MAX_BYTES", "1024")
 		if got := attachmentMaxBytes(); got != 1024 {
 			t.Fatalf("attachmentMaxBytes = %d, want 1024", got)
-		}
-		if got := completionFormMaxBytes(); got != 1024*4+1<<20 {
-			t.Fatalf("completionFormMaxBytes = %d, want custom encoded form allowance", got)
 		}
 	})
 

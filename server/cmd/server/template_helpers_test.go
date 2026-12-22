@@ -78,17 +78,3 @@ func parseTestTemplatesWith(t testing.TB, cats Catalogs) *template.Template {
 	}
 	return tmpl
 }
-
-func testHomeFilterOptions(items ...StreamInstanceCard) []ProcessStatusGroup {
-	return buildHomeFilterOptions(items)
-}
-
-func testHomeActiveProcessGroups(items []StreamInstanceCard, statusFilter, sortKey string, page int) []ProcessStatusGroup {
-	if sortKey == "" {
-		sortKey = "time_desc"
-	}
-	if statusFilter == "" {
-		statusFilter = "all"
-	}
-	return []ProcessStatusGroup{buildHomeActiveProcessGroup("/my/streams/workflow", items, statusFilter, sortKey, page)}
-}

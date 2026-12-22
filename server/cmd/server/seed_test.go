@@ -525,7 +525,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 }
 
-func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
+func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 	store := NewMemoryStore()
 	identity := newSeedFakeIdentity()
 	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
@@ -564,7 +564,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -688,7 +688,7 @@ func TestSeedFeragameDomainDays0StagesMatrix(t *testing.T) {
 	}
 }
 
-func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testing.T) {
+func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
@@ -751,7 +751,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testin
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	version, err := configs.ActiveVersion(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -838,7 +838,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(cats) != 0 {
-		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
+		t.Fatalf("taxonomy must be skipped: %d categories", len(cats))
 	}
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {

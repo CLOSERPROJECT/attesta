@@ -49,16 +49,16 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
 	}
 	if linkType := strings.TrimSpace(r.URL.Query().Get("linkType")); linkType != "" {
-		scope, ok := untpLinksetScope(linkType)
+		scope, ok := untp.LinksetScope(linkType)
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		s.serveUNTPLinkset(w, r, link, scope, untp.LinksetOptions{})
+		serveUNTPLinkset(w, r, link, scope)
 		return
 	}
-	if prefersLinksetResponse(r) {
-		s.serveUNTPLinkset(w, r, link, "all", untp.LinksetOptions{})
+	if untp.PrefersLinkset(r) {
+		serveUNTPLinkset(w, r, link, "all")
 		return
 	}
 	if prefersJSONResponse(r) {
@@ -94,6 +94,22 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 	if err := s.render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+func serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
+	linkset := untp.BuildLinkset(requestBaseURL(r), link)
+	if scope != "all" {
+		filtered, ok := untp.FilterLinkset(linkset, scope)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		linkset = filtered
+	}
+	w.Header().Set("Content-Type", "application/linkset+json")
+	encoder := json.NewEncoder(w)
+	encoder.SetIndent("", "  ")
+	_ = encoder.Encode(linkset)
 }
 
 // usedInVisibility is the ADR-0025 visibility rule for the downstream direction,
@@ -178,8 +194,4 @@ func absolutizePassportLinks(n *org.PassportNode, base string) {
 	for _, c := range n.Children {
 		absolutizePassportLinks(c, base)
 	}
-}
-
-func (s *Server) serveOrgDPPEventsGone(w http.ResponseWriter) {
-	http.Error(w, "org dpp events not available", http.StatusGone)
 }

@@ -297,8 +297,6 @@
           {{ template "home_body" . }}
         {{ else if eq .Body "process_body" }}
           {{ template "process_body" . }}
-        {{ else if eq .Body "dpp_body" }}
-          {{ template "dpp_body" . }}
         {{ else if eq .Body "org_dpp_body" }}
           {{ template "org_dpp_body" . }}
         {{ else if eq .Body "onboarding_body" }}
@@ -310,9 +308,6 @@
         {{ end }}
       </main>
       {{ template "site_footer" . }}
-      {{ if .ToastError }}
-        <p class="error" data-toast>{{ .ToastError }}</p>
-      {{ end }}
       <div id="toast-host" class="toast-host" aria-live="polite"></div>
     </body>
   </html>

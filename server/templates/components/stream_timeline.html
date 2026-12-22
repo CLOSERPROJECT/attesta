@@ -2,34 +2,34 @@
 
 {{ define "stream_timeline" }}
   <div class="stream-timeline-list">
-    {{ range .Timeline }}
-      {{ template "stream_timeline_step" (streamTimelineStep . $.HideStatus) }}
+    {{ range . }}
+      {{ template "stream_timeline_step" . }}
     {{ end }}
   </div>
 {{ end }}
 
 {{ define "stream_timeline_step" }}
-  {{ $stepDomID := printf "stream-timeline-step-%s" .Step.Summary.StepID }}
+  {{ $stepDomID := printf "stream-timeline-step-%s" .Summary.StepID }}
   {{ $summaryDomID := printf "%s-summary" $stepDomID }}
   <details class="stream-timeline-step"
            id="{{ $stepDomID }}"
-           {{ if .Step.Expanded }}open{{ end }}>
+           {{ if .Expanded }}open{{ end }}>
     <summary class="stream-timeline-step-summary"
              id="{{ $summaryDomID }}"
              aria-labelledby="{{ $summaryDomID }}">
-      {{ template "stream_step_summary" .Step.Summary }}
+      {{ template "stream_step_summary" .Summary }}
       <span class="stream-timeline-step-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
     </summary>
-    {{ if .Step.Rows }}
+    {{ if .Rows }}
       <ul class="stream-timeline-rows">
-        {{ range .Step.Rows }}
-          {{ template "stream_timeline_row" (dict "Row" . "HideStatus" $.HideStatus) }}
+        {{ range .Rows }}
+          {{ template "stream_timeline_row" . }}
         {{ end }}
       </ul>
     {{ else }}
       <ul class="stream-timeline-substeps">
-        {{ range .Step.Substeps }}
-          {{ template "substep_shell" (streamTimelineSubstep . $.HideStatus) }}
+        {{ range .Substeps }}
+          {{ template "substep_shell" . }}
         {{ end }}
       </ul>
     {{ end }}
@@ -37,18 +37,18 @@
 {{ end }}
 
 {{ define "stream_timeline_row" }}
-  {{ $rowDomID := printf "stream-timeline-row-%s" (replace .Row.ID "." "-") }}
+  {{ $rowDomID := printf "stream-timeline-row-%s" (replace .ID "." "-") }}
   <li class="stream-timeline-row">
     <details class="stream-timeline-row-accordion"
              id="{{ $rowDomID }}"
-             {{ if .Row.Expanded }}open{{ end }}>
+             {{ if .Expanded }}open{{ end }}>
       <summary class="stream-timeline-row-summary">
-        <span class="stream-timeline-row-label">{{ .Row.Label }}</span>
+        <span class="stream-timeline-row-label">{{ .Label }}</span>
         <span class="stream-timeline-row-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
       </summary>
       <ul class="stream-timeline-substeps">
-        {{ range .Row.Substeps }}
-          {{ template "substep_shell" (streamTimelineSubstep . $.HideStatus) }}
+        {{ range .Substeps }}
+          {{ template "substep_shell" . }}
         {{ end }}
       </ul>
     </details>

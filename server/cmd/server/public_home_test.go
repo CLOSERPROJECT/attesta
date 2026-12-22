@@ -202,9 +202,6 @@ func TestPublicHomeEmptyStates(t *testing.T) {
 			p := b.visit(target)
 			b.says(p, "public_streams_none")
 			b.saysNot(p, "public_streams_see_all")
-			if strings.Contains(p.raw, "formata-builder") {
-				t.Errorf("%s leads to the Builder", target)
-			}
 		}
 
 		b.publish("a--s", procurement, english("Glass"))
@@ -290,19 +287,6 @@ func TestPublicHomeAsksTheIdentityStoreOnce(t *testing.T) {
 		if b.visit(target); calls != 1 {
 			t.Errorf("%s asked %d times", target, calls)
 		}
-	}
-}
-
-func TestPublicPagesNeverShowFormataStreams(t *testing.T) {
-	b := newAdminStreamsBench(t)
-	dir := t.TempDir()
-	writePublicHomeWorkflowConfig(t, dir+"/old.yaml", "Old formata stream", "string", "Old")
-	key := mustPackCatalogKey(t, b.store, dir, "Old formata stream")
-	if p := b.visit("/"); strings.Contains(p.raw, "Old formata stream") {
-		t.Error("the home shows a Formata stream")
-	}
-	if rec := b.do(http.MethodGet, "/streams/"+key, "", nil); rec.Code != http.StatusNotFound {
-		t.Errorf("the page of a Formata stream = %d", rec.Code)
 	}
 }
 

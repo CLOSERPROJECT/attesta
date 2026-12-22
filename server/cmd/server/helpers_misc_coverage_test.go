@@ -9,7 +9,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -33,58 +32,6 @@ func TestHelperCoverageBranches(t *testing.T) {
 		orgID := primitive.NewObjectID()
 		if userHasOrganizationContext(&AccountUser{OrgID: &orgID}) {
 			t.Fatal("user without org slug should not have org context")
-		}
-	})
-
-	t.Run("selected workflow falls back and errors", func(t *testing.T) {
-		server := &Server{
-			authorizer: fakeAuthorizer{}, configProvider: func() (RuntimeConfig, error) {
-				return RuntimeConfig{}, errors.New("boom")
-			}}
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req = req.WithContext(context.WithValue(req.Context(), workflowContextKey{}, "wrong-type"))
-		if _, _, err := server.selectedWorkflow(req); err == nil || !strings.Contains(err.Error(), "boom") {
-			t.Fatalf("selectedWorkflow error = %v, want boom", err)
-		}
-	})
-
-	t.Run("catalog and role helpers", func(t *testing.T) {
-		now := time.Now().UTC()
-		if sameCatalogModTimes(map[string]time.Time{"a": now}, map[string]time.Time{}) {
-			t.Fatal("different lengths should not match")
-		}
-		if sameCatalogModTimes(map[string]time.Time{"a": now}, map[string]time.Time{"a": now.Add(time.Second)}) {
-			t.Fatal("different modtimes should not match")
-		}
-		server := &Server{
-			authorizer: fakeAuthorizer{}}
-		cfg := RuntimeConfig{
-			Roles:       []WorkflowRole{{Slug: "approver"}},
-			Departments: []Department{{ID: "qa"}},
-		}
-		if !server.isKnownRole(cfg, "approver") {
-			t.Fatal("expected role to be known")
-		}
-		if !server.isKnownRole(cfg, "qa") {
-			t.Fatal("expected department role to be known")
-		}
-		if server.isKnownRole(cfg, "missing") {
-			t.Fatal("unexpected known role")
-		}
-	})
-
-	t.Run("formata and dpp helpers", func(t *testing.T) {
-		if got := formataAttachmentFilename("", nil, "image/png"); got != "attachment.png" {
-			t.Fatalf("formataAttachmentFilename blank = %q", got)
-		}
-		if got := formataAttachmentFilename("1.2", []string{"nested", "field"}, "application/pdf"); got != "1_2-nested_field.pdf" {
-			t.Fatalf("formataAttachmentFilename nested = %q", got)
-		}
-		if got := formataAttachmentFilename("1.1", []string{"payload", "key", "Load 3 files[]", "0"}, "image/png"); got != "1_1-payload_key_Load 3 files_0.png" {
-			t.Fatalf("formataAttachmentFilename multifile = %q", got)
-		}
-		if _, err := dppSerialFromStrategy("unsupported", primitive.NewObjectID()); err == nil {
-			t.Fatal("expected unsupported strategy error")
 		}
 	})
 }

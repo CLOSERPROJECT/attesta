@@ -219,11 +219,8 @@ func TestBuildAdminOrgInstancePageViewDefaults(t *testing.T) {
 	if view.Status != processStatusActive {
 		t.Fatalf("status = %q, want %q", view.Status, processStatusActive)
 	}
-	if view.LiveUpdates {
-		t.Fatal("admin Org instance LiveUpdates must stay false")
-	}
 	wantPath := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
-	if view.Detail.WorkflowPath != wantPath {
-		t.Fatalf("WorkflowPath = %q, want %q", view.Detail.WorkflowPath, wantPath)
+	if view.WorkflowPath != wantPath {
+		t.Fatalf("WorkflowPath = %q, want %q", view.WorkflowPath, wantPath)
 	}
 }

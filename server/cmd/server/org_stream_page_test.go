@@ -69,7 +69,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
-	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, "")
+	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg)
 }
 
 func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {
@@ -377,7 +377,7 @@ func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
 		}
 		return out.String()
 	}
-	stray := render(HomeView{Org: &OrgStreamPageView{
+	stray := render(HomeView{Org: OrgStreamPageView{
 		Tab:     orgStreamTabHistory,
 		History: &StreamHistoryView{HeadingKey: "stream_history_heading", EmptyKey: "stream_history_empty"},
 		ActNow:  &StreamActNowView{EmptyKey: "stream_act_now_empty"},
@@ -387,8 +387,5 @@ func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
 	}
 	if !strings.Contains(stray, "stream-present-board") {
 		t.Fatal("Org page must carry stream-present-board")
-	}
-	if strings.Contains(render(HomeView{}), "stream-present-board") {
-		t.Fatal("Formata list must not carry stream-present-board")
 	}
 }

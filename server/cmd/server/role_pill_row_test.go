@@ -69,28 +69,3 @@ func TestRolePillRowSelectedFromOrgAdminOptions(t *testing.T) {
 		t.Fatalf("unexpected selected row: %#v", got)
 	}
 }
-
-func TestRolePillRowFromSubstepBody(t *testing.T) {
-	required := rolePillRowFromSubstepBody(SubstepBodyView{
-		RoleBadges: []SubstepRoleBadge{{ID: "qa", Label: "QA", Palette: "emerald"}},
-	})
-	if required.LabelKey != "stream_substep_required_role" || required.Size != "sm" || required.Class != "u-m-0" {
-		t.Fatalf("unexpected required row: %#v", required)
-	}
-	done := rolePillRowFromSubstepBody(SubstepBodyView{
-		Status:     "done",
-		RoleBadges: []SubstepRoleBadge{{ID: "qa", Label: "QA", Palette: "emerald"}},
-	})
-	if done.LabelKey != "stream_substep_completed_by_role" {
-		t.Fatalf("unexpected done label: %q", done.LabelKey)
-	}
-	multi := rolePillRowFromSubstepBody(SubstepBodyView{
-		RoleBadges: []SubstepRoleBadge{
-			{ID: "qa", Label: "QA", Palette: "emerald"},
-			{ID: "ops", Label: "Ops", Palette: "orange"},
-		},
-	})
-	if multi.LabelKey != "stream_substep_required_roles" {
-		t.Fatalf("unexpected multi label: %q", multi.LabelKey)
-	}
-}

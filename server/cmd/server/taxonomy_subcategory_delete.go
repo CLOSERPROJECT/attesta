@@ -26,33 +26,10 @@ func (e subCategoryInUseError) Is(target error) bool { return target == ErrSubCa
 func (s *Server) subCategoryUses(ctx context.Context) (map[streams.SubCategory]streams.Use, error) {
 	s.ensureOrgStores()
 	uses, err := s.streams.UsedSubCategories(ctx)
-	if err == nil {
-		err = s.addFormataSubCategoryUses(uses)
-	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errSubCategoryUseUnknown, err)
 	}
 	return uses, nil
-}
-
-// A Formata stream counts as a stage: what has to change is its Config.
-func (s *Server) addFormataSubCategoryUses(uses map[streams.SubCategory]streams.Use) error {
-	catalog, err := s.listableFormataStreams()
-	if err != nil {
-		return err
-	}
-	for _, cfg := range catalog {
-		at := streams.SubCategory{
-			Category: strings.TrimSpace(cfg.Workflow.CategorySlug),
-			Slug:     strings.TrimSpace(cfg.Workflow.SubCategorySlug),
-		}
-		if at.Category != "" && at.Slug != "" {
-			use := uses[at]
-			use.Stage = true
-			uses[at] = use
-		}
-	}
-	return nil
 }
 
 // subCategoryInUseKey is the reason against a delete, empty when nothing is.

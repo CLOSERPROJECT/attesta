@@ -135,118 +135,42 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 	}
 }
 
-func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser, locale string) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
-	catalog, err := s.listableFormataStreams()
-	if err != nil {
-		return nil, nil, err
-	}
+func (s *Server) buildMyHomeCatalogData(ctx context.Context, locale string) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
 	var categories []TaxonomyCategoryNode
 	if s.store != nil {
+		var err error
 		categories, err = loadTaxonomyTree(ctx, s.store, locale)
 		if err != nil {
 			return nil, nil, err
 		}
 	}
-	logoURLs := organizationLogoURLMap(ctx, s.identity)
-
-	var accessibleKeys []string
-	for _, key := range sortedWorkflowKeys(catalog) {
-		if userCanAccessStream(user, catalog[key]) {
-			accessibleKeys = append(accessibleKeys, key)
-		}
+	keys, cardsByKey, catalog, err := s.adminStages(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
-
-	cardsByKey := make(map[string]ManagedPublicStreamCardView, len(accessibleKeys))
-	for _, key := range accessibleKeys {
-		cfg := catalog[key]
-		card, buildErr := s.buildPublicStreamCardView(ctx, key, cfg, logoURLs)
-		if buildErr != nil {
-			return nil, nil, buildErr
-		}
-		href := streamPath(key) + "/"
-		if user != nil && user.IsPlatformAdmin {
-			href = adminFormataStreamPath(key)
-		}
-		card.Href = href
-
-		managed := ManagedPublicStreamCardView{
-			Key:  key,
-			Card: card,
-		}
-		cardsByKey[key] = managed
-	}
-
-	if user != nil && user.IsPlatformAdmin {
-		if mergeErr := s.mergeAdminOrgCatalogStreams(ctx, logoURLs, &accessibleKeys, cardsByKey, catalog); mergeErr != nil {
-			return nil, nil, mergeErr
-		}
-	}
-
-	return categories, buildMyHomeStreamGroups(categories, cardsByKey, catalog, accessibleKeys), nil
+	return categories, buildMyHomeStreamGroups(categories, cardsByKey, catalog, keys), nil
 }
 
-func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUser, items []StreamDiscoveryItem, returnPath string) ([]ManagedPublicStreamCardView, error) {
-	if len(items) == 0 {
-		return nil, nil
-	}
-	catalog, err := s.listableFormataStreams()
-	if err != nil {
-		return nil, err
-	}
-	logoURLs := organizationLogoURLMap(ctx, s.identity)
-
+func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUser, items []StreamDiscoveryItem) []ManagedPublicStreamCardView {
 	cards := make([]ManagedPublicStreamCardView, 0, len(items))
 	for _, item := range items {
-		if streamKey, isOrg := parseOrgCatalogKey(item.WorkflowKey); isOrg {
-			orgCfg, resolveErr := s.orgRuntimeConfigForUser(ctx, user, streamKey)
-			if resolveErr != nil {
-				continue
-			}
-			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, orgCfg)
-			if buildErr != nil {
-				// One broken stage must not blank /my.
-				log.Printf("discovery: card for stage %s/%s: %v", user.OrgSlug, streamKey, buildErr)
-				continue
-			}
-			href := strings.TrimSpace(item.Href)
-			if href == "" {
-				href = streamPath(item.WorkflowKey) + "/"
-			}
-			card.Href = href
-			managed := ManagedPublicStreamCardView{
-				Key:         item.WorkflowKey,
-				Card:        card,
-				Startable:   item.Startable,
-				StartAction: item.StartAction,
-				ReturnPath:  returnPath,
-				StartDirect: true,
-			}
-			cards = append(cards, managed)
+		cfg, err := s.resolveWorkflowForUser(ctx, item.WorkflowKey, user)
+		if err != nil {
 			continue
 		}
-
-		cfg, ok := catalog[item.WorkflowKey]
-		if !ok {
+		card, err := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, cfg)
+		if err != nil {
+			// One broken stage must not blank /my.
+			log.Printf("discovery: card for stage %s/%s: %v", user.OrgSlug, cfg.OrgStreamKey, err)
 			continue
 		}
-		card, buildErr := s.buildPublicStreamCardView(ctx, item.WorkflowKey, cfg, logoURLs)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		href := strings.TrimSpace(item.Href)
-		if href == "" {
-			href = streamPath(item.WorkflowKey) + "/"
-		}
-		card.Href = href
-
-		managed := ManagedPublicStreamCardView{
+		card.Href = item.Href
+		cards = append(cards, ManagedPublicStreamCardView{
 			Key:         item.WorkflowKey,
 			Card:        card,
 			Startable:   item.Startable,
 			StartAction: item.StartAction,
-			ReturnPath:  returnPath,
-		}
-		cards = append(cards, managed)
+		})
 	}
-	return cards, nil
+	return cards
 }

@@ -898,39 +898,3 @@ func TestRoleLabelsForSlugsEdges(t *testing.T) {
 		t.Fatalf("labels=%q", got)
 	}
 }
-
-func TestRoleMetaIndexEdges(t *testing.T) {
-	if got := (*Server)(nil).roleMetaIndex(context.Background()); len(got) != 0 {
-		t.Fatalf("nil server=%v", got)
-	}
-	server := &Server{identity: &fakeIdentityStore{
-		listOrganizationsFunc: func(_ context.Context) ([]IdentityOrg, error) {
-			return nil, errors.New("list failed")
-		},
-	}}
-	if got := server.roleMetaIndex(context.Background()); len(got) != 0 {
-		t.Fatalf("list err=%v", got)
-	}
-	server.identity = &fakeIdentityStore{
-		listOrganizationsFunc: func(_ context.Context) ([]IdentityOrg, error) {
-			return []IdentityOrg{
-				{Slug: "", Roles: []IdentityRole{{Slug: "x", Name: "X"}}},
-				{Slug: "acme", Roles: []IdentityRole{
-					{Slug: "", Name: "empty"},
-					{Slug: "viewer", Name: ""},
-					{Slug: "editor", Name: "Editor"},
-				}},
-			}, nil
-		},
-	}
-	idx := server.roleMetaIndex(context.Background())
-	if _, ok := idx[roleMetaKey{OrgSlug: "acme", RoleSlug: "viewer"}]; !ok {
-		t.Fatalf("idx=%v", idx)
-	}
-	if idx[roleMetaKey{OrgSlug: "acme", RoleSlug: "viewer"}].Label != "viewer" {
-		t.Fatalf("empty name should fall back to slug: %#v", idx[roleMetaKey{OrgSlug: "acme", RoleSlug: "viewer"}])
-	}
-	if meta := roleMetaForOrg("", "", idx, nil); meta.Palette != "fallback" {
-		t.Fatalf("empty role=%#v", meta)
-	}
-}

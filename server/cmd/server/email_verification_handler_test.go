@@ -640,24 +640,17 @@ func TestNestedMyHandlersGateUnverifiedInIsolation(t *testing.T) {
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
-		configProvider: func() (RuntimeConfig, error) {
-			return testRuntimeConfig(), nil
-		},
 	}
 
 	pageReq := httptest.NewRequest(http.MethodGet, "/streams/demo/", nil)
 	pageReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	pageReq = pageReq.WithContext(context.WithValue(pageReq.Context(), workflowContextKey{}, workflowContextValue{
-		Key: "demo",
-		Cfg: testRuntimeConfig(),
-	}))
 	pageRec := httptest.NewRecorder()
-	server.handleWorkflowHome(pageRec, pageReq)
+	server.handleStreamRoutes(pageRec, pageReq)
 	if pageRec.Code != http.StatusSeeOther {
-		t.Fatalf("workflow home status = %d, want %d", pageRec.Code, http.StatusSeeOther)
+		t.Fatalf("stream page status = %d, want %d", pageRec.Code, http.StatusSeeOther)
 	}
 	if loc := pageRec.Header().Get("Location"); loc != emailVerificationPath() {
-		t.Fatalf("workflow home location = %q, want %s", loc, emailVerificationPath())
+		t.Fatalf("stream page location = %q, want %s", loc, emailVerificationPath())
 	}
 
 	postReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)

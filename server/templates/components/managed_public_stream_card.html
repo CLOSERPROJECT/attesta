@@ -3,13 +3,7 @@
 {{ define "managed_public_stream_card" }}
   <div class="public-stream-card-shell">
     {{ if .Startable }}
-      {{ template "start_stream_instance" (dict
-        "DialogID" (printf "start-instance-%s" .Key)
-        "StartAction" .StartAction
-        "ReturnPath" .ReturnPath
-        "CardTrigger" true
-        "Direct" .StartDirect
-      ) }}
+      {{ template "start_stream_instance" (dict "StartAction" .StartAction "CardTrigger" true) }}
     {{ end }}
     {{ template "public_stream_card" .Card }}
   </div>

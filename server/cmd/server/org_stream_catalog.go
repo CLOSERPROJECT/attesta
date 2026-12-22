@@ -4,16 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-const (
-	workflowKindOrg     = "org"
-	orgCatalogKeyPrefix = "org-"
-)
+const orgCatalogKeyPrefix = "org-"
 
 func orgCatalogKey(streamKey string) string {
 	return orgCatalogKeyPrefix + strings.TrimSpace(streamKey)
@@ -37,10 +33,6 @@ func adminOrgCatalogKey(org, stream string) string {
 	return "admin-org-" + strings.TrimSpace(org) + "--" + strings.TrimSpace(stream)
 }
 
-func (cfg RuntimeConfig) isOrgKind() bool {
-	return strings.TrimSpace(cfg.Kind) == workflowKindOrg
-}
-
 func appOrgStreamNewPath(streamKey string) string {
 	return "/app/" + strings.TrimSpace(streamKey) + "/new"
 }
@@ -48,10 +40,9 @@ func appOrgStreamNewPath(streamKey string) string {
 func runtimeConfigFromOrgStream(cfg org.OrgConfig, owningOrg string) RuntimeConfig {
 	stream := cfg.Stream
 	if stream == nil {
-		return RuntimeConfig{Kind: workflowKindOrg}
+		return RuntimeConfig{}
 	}
 	out := RuntimeConfig{
-		Kind:         workflowKindOrg,
 		OrgStreamKey: strings.TrimSpace(stream.Key),
 		Workflow: WorkflowDef{
 			Name:            strings.TrimSpace(stream.Title),
@@ -106,10 +97,11 @@ func (s *Server) orgRuntimeConfigForUser(ctx context.Context, user *AccountUser,
 }
 
 func (s *Server) resolveWorkflowForUser(ctx context.Context, key string, user *AccountUser) (RuntimeConfig, error) {
-	if streamKey, ok := parseOrgCatalogKey(key); ok {
-		return s.orgRuntimeConfigForUser(ctx, user, streamKey)
+	streamKey, ok := parseOrgCatalogKey(key)
+	if !ok {
+		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", key)
 	}
-	return s.workflowByKey(key)
+	return s.orgRuntimeConfigForUser(ctx, user, streamKey)
 }
 
 func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {
@@ -126,79 +118,29 @@ func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {
 	return len(intersectRoles(allowed, user.RoleSlugs)) > 0
 }
 
-func (s *Server) listOrgDiscoveryStreams(ctx context.Context, user *AccountUser) ([]StreamDiscoveryItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
-		return nil, nil
-	}
-	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" {
-		return nil, nil
-	}
-	s.ensureOrgStores()
-	if s.orgConfigs == nil {
-		return nil, nil
-	}
-	streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
-	if err != nil {
-		return nil, err
-	}
-	var startable, rest []StreamDiscoveryItem
-	for _, streamKey := range streams {
-		scope := org.Scope{Org: orgSlug, Stream: streamKey}
-		cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
-		if loadErr != nil {
-			if errors.Is(loadErr, org.ErrNotFound) {
-				continue
-			}
-			// One broken stage must not blank /my.
-			log.Printf("discovery: load stage %s/%s: %v", orgSlug, streamKey, loadErr)
-			continue
-		}
-		if cfg.Stream == nil {
-			continue
-		}
-		key := orgCatalogKey(streamKey)
-		canStart := orgStreamIsStartable(user, cfg)
-		item := StreamDiscoveryItem{
-			WorkflowKey:     key,
-			WorkflowName:    strings.TrimSpace(cfg.Stream.Title),
-			Description:     normalizeOptionalText(cfg.Stream.Description),
-			CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
-			SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
-			Href:            streamPath(key) + "/",
-			Startable:       canStart,
-		}
-		if canStart {
-			item.StartAction = streamPath(key) + "/instance/start"
-			startable = append(startable, item)
-			continue
-		}
-		rest = append(rest, item)
-	}
-	return append(startable, rest...), nil
-}
-
-// mergeAdminOrgCatalogStreams: management flags stay false; hrefs use adminOrgStreamPath.
-func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[string]string, accessibleKeys *[]string, cardsByKey map[string]ManagedPublicStreamCardView, catalog map[string]RuntimeConfig) error {
+// adminStages lists the stages of every Organization, in the order of the
+// Organizations. Platform Admin only reads, so no card can start work.
+func (s *Server) adminStages(ctx context.Context) (keys []string, cardsByKey map[string]ManagedPublicStreamCardView, catalog map[string]RuntimeConfig, err error) {
+	cardsByKey, catalog = map[string]ManagedPublicStreamCardView{}, map[string]RuntimeConfig{}
 	if s == nil || s.identity == nil {
-		return nil
+		return keys, cardsByKey, catalog, nil
 	}
 	s.ensureOrgStores()
 	if s.orgConfigs == nil {
-		return nil
+		return keys, cardsByKey, catalog, nil
 	}
 	orgs, err := s.identity.ListOrganizations(ctx)
 	if err != nil {
-		return err
+		return nil, nil, nil, err
 	}
 	for _, identityOrg := range orgs {
 		orgSlug := strings.TrimSpace(identityOrg.Slug)
 		if orgSlug == "" {
 			continue
 		}
-		streams, listErr := s.orgConfigs.ListStreams(ctx, orgSlug)
-		if listErr != nil {
-			return listErr
+		streams, err := s.orgConfigs.ListStreams(ctx, orgSlug)
+		if err != nil {
+			return nil, nil, nil, err
 		}
 		orgName := strings.TrimSpace(identityOrg.Name)
 		if orgName == "" {
@@ -209,13 +151,12 @@ func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[s
 			if streamKey == "" {
 				continue
 			}
-			scope := org.Scope{Org: orgSlug, Stream: streamKey}
-			cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
-			if loadErr != nil {
-				if errors.Is(loadErr, org.ErrNotFound) {
-					continue
-				}
-				return loadErr
+			cfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: orgSlug, Stream: streamKey})
+			if errors.Is(err, org.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, nil, nil, err
 			}
 			if cfg.Stream == nil {
 				continue
@@ -223,20 +164,17 @@ func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[s
 			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
 			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
 			key := adminOrgCatalogKey(orgSlug, streamKey)
-			card, buildErr := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, key, runtime)
-			if buildErr != nil {
-				return buildErr
+			card, err := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, key, runtime)
+			if err != nil {
+				return nil, nil, nil, err
 			}
 			card.Href = adminOrgStreamPath(orgSlug, streamKey)
-			cardsByKey[key] = ManagedPublicStreamCardView{
-				Key:  key,
-				Card: card,
-			}
+			cardsByKey[key] = ManagedPublicStreamCardView{Key: key, Card: card}
 			catalog[key] = runtime
-			*accessibleKeys = append(*accessibleKeys, key)
+			keys = append(keys, key)
 		}
 	}
-	return nil
+	return keys, cardsByKey, catalog, nil
 }
 
 func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {

@@ -115,10 +115,19 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 		t.Fatalf("each step = %#v", steps[1])
 	}
 	open := steps[1].Rows[0]
+	if len(open.Substeps[0].Submissions) != 1 || open.Substeps[0].OrgActionable {
+		t.Fatalf("open startLot submissions/actionable = %#v", open.Substeps[0])
+	}
+	if !open.Substeps[1].OrgActionable || !open.Substeps[1].SubmitMany || len(open.Substeps[1].Submissions) != 0 {
+		t.Fatalf("weigh actionable/submitMany/empty submissions = %#v", open.Substeps[1])
+	}
 	if open.Substeps[0].Href != "/app/pv-recovery/i/T1/lot_processing/L-open/startLot" {
 		t.Fatalf("open href = %q", open.Substeps[0].Href)
 	}
 	wait := steps[1].Rows[1]
+	if len(wait.Substeps[0].Submissions) != 0 {
+		t.Fatalf("provisional must not attach submissions, got %#v", wait.Substeps[0].Submissions)
+	}
 	wantSeed := "/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L-wait"
 	if wait.Substeps[0].Href != wantSeed {
 		t.Fatalf("seed href = %q, want %q", wait.Substeps[0].Href, wantSeed)

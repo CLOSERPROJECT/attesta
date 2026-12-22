@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -185,6 +186,19 @@ func (s *Server) orgAPI() http.Handler {
 		Artifacts: s.orgProductArtifacts(),
 		Changes:   s.orgChanges,
 	}
+}
+
+func attachmentMaxBytes() int64 {
+	const defaultMaxBytes = int64(25 * 1024 * 1024)
+	raw := strings.TrimSpace(os.Getenv("ATTACHMENT_MAX_BYTES"))
+	if raw == "" {
+		return defaultMaxBytes
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value <= 0 {
+		return defaultMaxBytes
+	}
+	return value
 }
 
 func (s *Server) orgDomainHandler() http.Handler {

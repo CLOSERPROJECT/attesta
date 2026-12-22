@@ -8,31 +8,6 @@ func TestStreamPath(t *testing.T) {
 	}
 }
 
-func TestStreamInstancePath(t *testing.T) {
-	if got := streamInstancePath("wf-a", "abc123"); got != "/my/streams/wf-a/instance/abc123" {
-		t.Fatalf("streamInstancePath = %q", got)
-	}
-}
-
-func TestSubstepHeadingID(t *testing.T) {
-	if got := substepHeadingID("1.1"); got != "substep-1-1-heading" {
-		t.Fatalf("substepHeadingID(1.1) = %q", got)
-	}
-	if got := substepHeadingID(" 2.10 "); got != "substep-2-10-heading" {
-		t.Fatalf("substepHeadingID(2.10) = %q", got)
-	}
-}
-
-func TestStreamInstanceSubstepPath(t *testing.T) {
-	want := "/my/streams/wf-a/instance/abc123?substep=1.1#substep-1-1-heading"
-	if got := streamInstanceSubstepPath("wf-a", "abc123", "1.1"); got != want {
-		t.Fatalf("streamInstanceSubstepPath = %q, want %q", got, want)
-	}
-	if got := streamInstanceSubstepPath("wf-a", "abc123", ""); got != "/my/streams/wf-a/instance/abc123" {
-		t.Fatalf("empty substep = %q", got)
-	}
-}
-
 func TestOrganizationPath(t *testing.T) {
 	cases := []struct {
 		rest string
@@ -104,25 +79,6 @@ func TestAdminPath(t *testing.T) {
 		if got := adminPath(tc.rest); got != tc.want {
 			t.Fatalf("adminPath(%q) = %q, want %q", tc.rest, got, tc.want)
 		}
-	}
-}
-
-
-func TestAdminFormataStreamPath(t *testing.T) {
-	if got := adminFormataStreamPath("abc123"); got != "/admin/streams/abc123/" {
-		t.Fatalf("adminFormataStreamPath = %q", got)
-	}
-	if got := adminFormataStreamPath("  abc123  "); got != "/admin/streams/abc123/" {
-		t.Fatalf("trim adminFormataStreamPath = %q", got)
-	}
-}
-
-func TestAdminFormataStreamInstancePath(t *testing.T) {
-	if got := adminFormataStreamInstancePath("abc123", "inst-1"); got != "/admin/streams/abc123/instance/inst-1" {
-		t.Fatalf("adminFormataStreamInstancePath = %q", got)
-	}
-	if got := adminFormataStreamInstancePath("  abc123  ", "  inst-1  "); got != "/admin/streams/abc123/instance/inst-1" {
-		t.Fatalf("trim adminFormataStreamInstancePath = %q", got)
 	}
 }
 

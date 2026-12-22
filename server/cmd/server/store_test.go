@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -28,87 +25,6 @@ func TestMemoryStoreUpdateProcessProgressEncodesKey(t *testing.T) {
 	}
 	if _, ok := process.Progress["1_1"]; !ok {
 		t.Fatalf("expected encoded progress key 1_1, got %#v", process.Progress)
-	}
-}
-
-func TestHandleStartProcessWithMemoryStore(t *testing.T) {
-	store := NewMemoryStore()
-	fixedNow := time.Date(2026, 2, 2, 13, 0, 0, 0, time.UTC)
-	server := &Server{
-		store:         store,
-		sse:           newSSEHub(),
-		now:           func() time.Time { return fixedNow },
-		workflowDefID: primitive.NewObjectID(),
-		configProvider: func() (RuntimeConfig, error) {
-			return startableTestRuntimeConfig(), nil
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/process/start", strings.NewReader("name=Demo+run"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	addStartableSession(req, server, fixedNow)
-	rr := httptest.NewRecorder()
-	server.handleStartProcess(rr, req)
-
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected status %d, got %d", http.StatusSeeOther, rr.Code)
-	}
-	location := rr.Header().Get("Location")
-	if !strings.HasPrefix(location, "/my/streams/workflow/instance/") {
-		t.Fatalf("expected redirect location /my/streams/workflow/instance/:id, got %q", location)
-	}
-
-	processes, err := store.ListRecentProcessesByWorkflow(t.Context(), "workflow", 10)
-	if err != nil {
-		t.Fatalf("list processes: %v", err)
-	}
-	if len(processes) != 1 {
-		t.Fatalf("expected one process, got %d", len(processes))
-	}
-	if len(processes[0].Progress) != 7 {
-		t.Fatalf("expected 7 configured substeps in progress map, got %d", len(processes[0].Progress))
-	}
-	if !processes[0].CreatedAt.Equal(fixedNow) {
-		t.Fatalf("expected deterministic createdAt %s, got %s", fixedNow, processes[0].CreatedAt)
-	}
-	if processes[0].WorkflowKey != "workflow" {
-		t.Fatalf("workflow key = %q, want workflow", processes[0].WorkflowKey)
-	}
-	if _, ok := processes[0].Progress["1_1"]; !ok {
-		t.Fatalf("expected encoded key 1_1 in progress, got %#v", processes[0].Progress)
-	}
-}
-
-func TestHandleStartProcessStoresInstanceName(t *testing.T) {
-	store := NewMemoryStore()
-	server := &Server{
-		store:         store,
-		sse:           newSSEHub(),
-		now:           func() time.Time { return time.Date(2026, 2, 2, 13, 0, 0, 0, time.UTC) },
-		workflowDefID: primitive.NewObjectID(),
-		configProvider: func() (RuntimeConfig, error) {
-			return startableTestRuntimeConfig(), nil
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/process/start", strings.NewReader("name=+Pilot++batch++42+"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	addStartableSession(req, server, time.Date(2026, 2, 2, 13, 0, 0, 0, time.UTC))
-	rr := httptest.NewRecorder()
-	server.handleStartProcess(rr, req)
-
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected status %d, got %d", http.StatusSeeOther, rr.Code)
-	}
-	processes, err := store.ListRecentProcessesByWorkflow(t.Context(), "workflow", 10)
-	if err != nil {
-		t.Fatalf("list processes: %v", err)
-	}
-	if len(processes) != 1 {
-		t.Fatalf("expected one process, got %d", len(processes))
-	}
-	if processes[0].Name != "Pilot batch 42" {
-		t.Fatalf("process name = %q, want %q", processes[0].Name, "Pilot batch 42")
 	}
 }
 

@@ -1,10 +1,8 @@
 package untp
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -23,14 +21,18 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 		t.Fatalf("unknown = %q ok=%v", got, ok)
 	}
 
-	full := BuildLinkset("https://ex.test", "/01/1", LinksetOptions{DTE: true})
+	if got, ok := LinksetScope("dte"); ok || got != "" {
+		t.Fatalf("dte = %q ok=%v", got, ok)
+	}
+
+	full := BuildLinkset("https://ex.test", "/01/1")
 	if _, ok := FilterLinkset(Linkset{}, "dpp"); ok {
 		t.Fatal("empty linkset")
 	}
 	if _, ok := FilterLinkset(full, "nope"); ok {
 		t.Fatal("bad relation")
 	}
-	for _, rel := range []string{"dpp", "dte", "pip"} {
+	for _, rel := range []string{"dpp", "pip"} {
 		got, ok := FilterLinkset(full, rel)
 		if !ok || len(got.Linkset) != 1 {
 			t.Fatalf("%s filter = %#v ok=%v", rel, got, ok)
@@ -60,27 +62,8 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 		t.Fatal("formatted time")
 	}
 
-	if _, _, _, _, ok, err := ParseAttachmentPath("/not/attachment"); ok || err != nil {
-		t.Fatalf("non-attachment = ok=%v err=%v", ok, err)
-	}
-	if _, _, _, _, ok, err := ParseAttachmentPath("/01/x/10/l/21/s/attachment/%zz/file"); !ok || err == nil {
-		t.Fatalf("bad unescape ok=%v err=%v", ok, err)
-	}
-	if _, _, _, _, ok, err := ParseAttachmentPath("/01/09506000134352/10/l/21/s/attachment/%20/file"); !ok || err == nil {
-		t.Fatalf("blank id ok=%v err=%v", ok, err)
-	}
-	if _, _, _, ok, err := ParseEventsPath("/01/x/10/l/21/s/nope"); ok || err != nil {
-		t.Fatalf("non-events = ok=%v err=%v", ok, err)
-	}
-	if _, _, _, ok, err := ParseEventsPath("/01/%zz/10/l/21/s/events"); !ok || err == nil {
-		t.Fatalf("bad events gtin ok=%v err=%v", ok, err)
-	}
-
 	if _, err := NormalizeGTIN("123456789012345"); err == nil {
 		t.Fatal("gtin too long")
-	}
-	if _, _, _, _, ok, err := ParseAttachmentPath("/01/09506000134352/10/l/21/s/attachment/%zz/file"); !ok || err == nil {
-		t.Fatalf("attachment unescape ok=%v err=%v", ok, err)
 	}
 	if _, _, _, err := ParsePath("/01/09506000134352/10/%zz/21/s"); err == nil {
 		t.Fatal("lot unescape")
@@ -93,19 +76,5 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 	}
 	if _, _, _, err := ParsePath("/01/09506000134352/10/l/21/%20"); err == nil {
 		t.Fatal("blank serial")
-	}
-}
-
-func TestBuildLinksetOmitsDTEUnlessEnabled(t *testing.T) {
-	linkset := BuildLinkset("https://ex.test", "/01/1", LinksetOptions{})
-	raw, err := json.Marshal(linkset)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), `"dte"`) {
-		t.Fatalf("linkset advertises dte without events: %s", raw)
-	}
-	if linkset.Linkset[0].DPP == nil || linkset.Linkset[0].PIP == nil {
-		t.Fatalf("dpp/pip missing: %#v", linkset.Linkset[0])
 	}
 }

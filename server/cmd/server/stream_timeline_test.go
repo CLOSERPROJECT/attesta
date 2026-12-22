@@ -4,37 +4,20 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func testStreamTimelineView() StreamTimelineView {
-	return StreamTimelineView{
-		Timeline: []TimelineStep{{
-			Summary: StepSummaryView{
-				StepID:           "1",
-				Title:            "Production",
-				OrganizationName: "Acme Org",
-				OrgLogoURL:       "https://example.com/logo.png",
-				SubstepCount:     1,
-			},
-			Expanded: true,
-			Substeps: []TimelineSubstep{{
-				SubstepID: "1.1",
-				Title:     "Capture batch data",
-				Status:    "available",
-				Selected:  true,
-				Palette:   "blue",
-				Body: &SubstepBodyView{
-					WorkflowKey: "workflow",
-					ProcessID:   "process-1",
-					SubstepID:   "1.1",
-					Title:       "Capture batch data",
-					Status:      "available",
-					Palette:     "blue",
-					FormSchema:  `{"type":"object"}`,
-				},
-			}},
-		}},
-	}
+func testStreamTimeline() []TimelineStep {
+	return []TimelineStep{{
+		Summary: StepSummaryView{
+			StepID:       "1",
+			Title:        "Production",
+			SubstepCount: 1,
+		},
+		Expanded: true,
+		Substeps: []TimelineSubstep{testTimelineSubstep()},
+	}}
 }
 
 func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
@@ -42,7 +25,7 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 	cat := loadTestCatalogs(t)[defaultLocale]
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimelineView()); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimeline()); err != nil {
 		t.Fatalf("render stream_timeline template: %v", err)
 	}
 	body := out.String()
@@ -51,162 +34,23 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		`class="stream-timeline-list"`,
 		`class="stream-timeline-step"`,
 		`class="stream-timeline-step-summary"`,
-		`class="stream-step-summary-org-mark"`,
-		`src="https://example.com/logo.png"`,
-		`class="tip"`,
-		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_organization") + `"`,
 		`class="stream-timeline-substeps"`,
-		`class="substep substep-available"`,
-		`class="substep-accordion js-process-substep-panel"`,
-		`data-substep-id="1.1"`,
+		`class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading"`,
 		`class="substep-details"`,
 		`class="stream-step-summary-meta"`,
-		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available")) + `">` + cat.StreamTimelineStatus("available") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.TaskStatus("active")) + `">` + cat.TaskStatus("active") + `</span>`,
 		"Production",
-		"Acme Org",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Capture batch data",
-		`class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading" open`,
 	} {
 		assertContainsHTML(t, body, want)
-	}
-}
-
-func TestStreamTimelineTemplateHidesStatusWhenHideStatus(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	view := testStreamTimelineView()
-	view.HideStatus = true
-
-	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", view); err != nil {
-		t.Fatalf("render stream_timeline template: %v", err)
-	}
-	body := out.String()
-
-	if strings.Contains(body, `<span class="status">`) {
-		t.Fatalf("did not expect status pill when HideStatus is true, got: %s", body)
-	}
-	if strings.Contains(body, `class="substep substep-available"`) {
-		t.Fatalf("did not expect status-colored substep class when HideStatus is true, got: %s", body)
-	}
-	if !strings.Contains(body, `class="substep"`) {
-		t.Fatalf("expected bare substep class, got: %s", body)
-	}
-}
-
-func TestStreamTimelineTemplateRendersOrgLogoFallback(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	view := testStreamTimelineView()
-	view.Timeline[0].Summary.OrgLogoURL = ""
-
-	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", view); err != nil {
-		t.Fatalf("render stream_timeline template: %v", err)
-	}
-	body := out.String()
-
-	if strings.Contains(body, `src="https://example.com/logo.png"`) {
-		t.Fatalf("did not expect org logo img when URL empty, got: %s", body)
-	}
-	if strings.Contains(body, `class="stream-step-summary-org-mark"`) {
-		t.Fatalf("did not expect org mark square for building fallback, got: %s", body)
-	}
-	if !strings.Contains(body, `class="icon-svg"`) {
-		t.Fatalf("expected building icon fallback svg, got: %s", body)
-	}
-}
-
-func TestStreamTimelineTemplateRendersMissingBodyMessage(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	view := testStreamTimelineView()
-	view.Timeline[0].Substeps[0].Body = nil
-
-	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", view); err != nil {
-		t.Fatalf("render stream_timeline template: %v", err)
-	}
-	body := out.String()
-
-	if !strings.Contains(body, testCatalogT(t, "stream_chrome_no_substep_form")) {
-		t.Fatalf("expected missing-action fallback copy, got: %s", body)
-	}
-}
-
-func TestStreamTimelineTemplateRendersDoneSubstepMetaFromBody(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	view := testStreamTimelineView()
-	view.Timeline[0].Substeps[0].Status = "locked"
-	view.Timeline[0].Substeps[0].DoneAt = ""
-	view.Timeline[0].Substeps[0].DoneBy = ""
-	view.Timeline[0].Substeps[0].Body.Status = "done"
-	view.Timeline[0].Substeps[0].Body.DoneAt = "2026-03-05 14:30 UTC"
-	view.Timeline[0].Substeps[0].Body.DoneAtISO = "2026-03-05T14:30:00Z"
-	view.Timeline[0].Substeps[0].Body.DoneBy = "alice@example.com"
-
-	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", view); err != nil {
-		t.Fatalf("render stream_timeline template: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="substep-meta"`,
-		`class="js-local-datetime"`,
-		`datetime="2026-03-05T14:30:00Z"`,
-		"2026-03-05 14:30 UTC",
-		"alice@example.com",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered timeline, got: %s", want, body)
-		}
-	}
-}
-
-func TestStreamTimelineTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	view := testStreamTimelineView()
-	view.Timeline[0].Substeps[0].Body = nil
-	view.Timeline[0].Substeps[0].Status = "done"
-	view.Timeline[0].Substeps[0].DoneAt = "2026-03-05 14:30 UTC"
-	view.Timeline[0].Substeps[0].DoneAtISO = "2026-03-05T14:30:00Z"
-	view.Timeline[0].Substeps[0].DoneBy = "alice@example.com"
-
-	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", view); err != nil {
-		t.Fatalf("render stream_timeline template: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="substep-meta"`,
-		`class="substep-meta-time"`,
-		`class="substep-meta-actor"`,
-		`class="tip`,
-		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
-		`class="js-local-datetime"`,
-		`datetime="2026-03-05T14:30:00Z"`,
-		"2026-03-05 14:30 UTC",
-		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_operator") + `"`,
-		"alice@example.com",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered timeline, got: %s", want, body)
-		}
-	}
-	if strings.Contains(body, `class="time"`) || strings.Contains(body, `class="actor"`) {
-		t.Fatalf("expected substep-meta-* classes, not legacy time/actor classes, got: %s", body)
 	}
 }
 
 func TestStreamTimelineStepSummaryHasAccessibleName(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimelineView()); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimeline()); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
@@ -229,7 +73,7 @@ func TestStreamTimelineTemplateUsesSubstepTitleHeadingClass(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimelineView()); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimeline()); err != nil {
 		t.Fatalf("render stream_timeline template: %v", err)
 	}
 	body := out.String()
@@ -239,5 +83,39 @@ func TestStreamTimelineTemplateUsesSubstepTitleHeadingClass(t *testing.T) {
 	}
 	if strings.Contains(body, `class="stream-step-summary-title">Capture batch data`) {
 		t.Fatalf("substep title must not reuse stream-step-summary-title, got: %s", body)
+	}
+}
+
+func TestTimelineStepsFromDTO(t *testing.T) {
+	steps := []org.TimelineStepDTO{{
+		StepID: "1", Title: "Intake", SubstepCount: 1,
+		Substeps: []org.TimelineSubstepDTO{{
+			SubstepID: "intake.check", Title: "Check", Status: "todo", BlockedReason: "wait",
+			OrgActionable: true, SubmitMany: true, Href: "/app/s/i/T1/intake/T1/check",
+			Submissions: []org.TimelineSubmissionDTO{{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}},
+		}},
+	}, {
+		StepID: "2", Title: "Lots", Expanded: true,
+		Rows: []org.TimelineRowDTO{{ID: "L-1", Label: "Lot L-1", Substeps: []org.TimelineSubstepDTO{{SubstepID: "lots.weigh"}}}},
+	}}
+
+	got := timelineStepsFromDTO(steps, false)
+	sub := got[0].Substeps[0]
+	if got[0].Summary != (StepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
+		sub.SubstepID != "intake.check" || sub.Title != "Check" || sub.Status != "todo" || sub.BlockedReason != "wait" ||
+		!sub.Actionable || !sub.SubmitMany || sub.Href != "/app/s/i/T1/intake/T1/check" ||
+		len(sub.Submissions) != 1 || sub.Submissions[0] != (TimelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test"}) {
+		t.Fatalf("once step = %#v", got[0])
+	}
+	if got[0].Expanded || !got[1].Expanded || got[1].Rows[0].Expanded {
+		t.Fatalf("the act-now hint decides what is open: %#v", got)
+	}
+	if row := got[1].Rows[0]; row.ID != "L-1" || row.Label != "Lot L-1" || row.Substeps[0].SubstepID != "lots.weigh" {
+		t.Fatalf("row = %#v", row)
+	}
+
+	opened := timelineStepsFromDTO(steps, true)
+	if !opened[0].Expanded || !opened[1].Rows[0].Expanded {
+		t.Fatalf("openAll must open every nest: %#v", opened)
 	}
 }

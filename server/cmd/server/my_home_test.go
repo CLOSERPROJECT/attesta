@@ -16,13 +16,15 @@ func TestBuildMyHomeStreamGroupsOrdersTaxonomyAndUncategorized(t *testing.T) {
 		"a": {Workflow: WorkflowDef{Name: "A", CategorySlug: "supply-chain", SubCategorySlug: "order-fulfillment"}},
 		"b": {Workflow: WorkflowDef{Name: "B", CategorySlug: "supply-chain", SubCategorySlug: "procurement"}},
 		"c": {Workflow: WorkflowDef{Name: "C"}}, // uncategorized
+		"d": {Workflow: WorkflowDef{Name: "D", CategorySlug: "supply-chain", SubCategorySlug: "not-in-the-taxonomy"}},
 	}
 	cards := map[string]ManagedPublicStreamCardView{
 		"a": {Key: "a", Card: PublicStreamCardView{Name: "A"}},
 		"b": {Key: "b", Card: PublicStreamCardView{Name: "B"}},
 		"c": {Key: "c", Card: PublicStreamCardView{Name: "C"}},
+		"d": {Key: "d", Card: PublicStreamCardView{Name: "D"}},
 	}
-	groups := buildMyHomeStreamGroups(categories, cards, catalog, []string{"a", "b", "c"})
+	groups := buildMyHomeStreamGroups(categories, cards, catalog, []string{"a", "b", "c", "d"})
 	if len(groups) != 3 {
 		t.Fatalf("len(groups)=%d want 3", len(groups))
 	}
@@ -41,7 +43,7 @@ func TestBuildMyHomeStreamGroupsOrdersTaxonomyAndUncategorized(t *testing.T) {
 	if groups[1].CategoryName != "Supply Chain" || groups[1].CategoryIconURL != "/c.svg" {
 		t.Fatalf("second group must retain category metadata for sidebar builder = %+v", groups[1])
 	}
-	if !groups[2].Uncategorized || groups[2].Streams[0].Key != "c" {
+	if !groups[2].Uncategorized || len(groups[2].Streams) != 2 || groups[2].Streams[0].Key != "c" || groups[2].Streams[1].Key != "d" {
 		t.Fatalf("uncategorized = %+v", groups[2])
 	}
 }

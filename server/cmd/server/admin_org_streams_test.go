@@ -120,9 +120,6 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 		strings.Contains(body, "/instance/start") {
 		t.Fatalf("admin list must not expose Start, got:\n%s", body)
 	}
-	if strings.Contains(body, "delete-workflow") || strings.Contains(body, "/delete") {
-		t.Fatalf("admin list must not expose Formata delete, got:\n%s", body)
-	}
 	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
 		t.Fatalf("admin present board must not render progress-card markup, got:\n%s", body)
 	}
@@ -231,7 +228,7 @@ func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
 	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
 	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
-	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, "", orgWorkflowHomeOptions{
+	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
 		Scope:     scope,
 		PathBase:  pathBase,
 		Present:   adminOrgStreamPageMode(scope.Org, scope.Stream, pathBase),
@@ -405,11 +402,7 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	render := func(openAll bool) string {
 		var out strings.Builder
-		data := struct {
-			Timeline   []TimelineStep
-			HideStatus bool
-		}{Timeline: timelineStepsFromDTO(steps, openAll)}
-		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", timelineStepsFromDTO(steps, openAll)); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -469,15 +462,11 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
 	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
-	if view.Status != org.StreamInstanceDone || len(view.Detail.Timeline) == 0 {
-		t.Fatalf("status = %q with %d steps, want a done board with steps", view.Status, len(view.Detail.Timeline))
+	if view.Status != org.StreamInstanceDone || len(view.Timeline) == 0 {
+		t.Fatalf("status = %q with %d steps, want a done board with steps", view.Status, len(view.Timeline))
 	}
 	var out strings.Builder
-	data := struct {
-		Timeline   []TimelineStep
-		HideStatus bool
-	}{Timeline: view.Detail.Timeline}
-	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_timeline", view.Timeline); err != nil {
 		t.Fatal(err)
 	}
 	steps := strings.Split(out.String(), `<details class="stream-timeline-step"`)[1:]

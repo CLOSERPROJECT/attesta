@@ -53,27 +53,6 @@ func publicHomePath(categorySlug, subCategorySlug string) string {
 	}.Encode()
 }
 
-func streamInstancePath(key, instanceID string) string {
-	return streamPath(key) + "/instance/" + strings.TrimSpace(instanceID)
-}
-
-// substepHeadingID matches templates/components/substep_shell.html
-// (dots in SubstepID become dashes).
-func substepHeadingID(substepID string) string {
-	return "substep-" + strings.ReplaceAll(strings.TrimSpace(substepID), ".", "-") + "-heading"
-}
-
-// streamInstanceSubstepPath deep-links to a Substep: opens it via ?substep=
-// and scrolls via the heading fragment used in substep_shell.
-func streamInstanceSubstepPath(key, instanceID, substepID string) string {
-	base := streamInstancePath(key, instanceID)
-	substepID = strings.TrimSpace(substepID)
-	if substepID == "" {
-		return base
-	}
-	return base + "?substep=" + url.QueryEscape(substepID) + "#" + substepHeadingID(substepID)
-}
-
 // organizationPath joins /my/organization with rest.
 // rest may be "profile", "/roles", or "roles?x=1".
 func organizationPath(rest string) string {
@@ -104,15 +83,6 @@ func adminOrgStreamPath(org, stream string) string {
 // adminStreamPath takes a streams.Review Ref.
 func adminStreamPath(ref string) string {
 	return adminPath("streams/calculated/" + url.PathEscape(ref))
-}
-
-// adminFormataStreamPath is the Platform Admin Formata (multi-org) stream URL (ADR-0017).
-func adminFormataStreamPath(streamKey string) string {
-	return "/admin/streams/" + strings.TrimSpace(streamKey) + "/"
-}
-
-func adminFormataStreamInstancePath(streamKey, instanceID string) string {
-	return strings.TrimSuffix(adminFormataStreamPath(streamKey), "/") + "/instance/" + strings.TrimSpace(instanceID)
 }
 
 func adminOrgStreamInstancePath(org, stream, instance string) string {

@@ -18,16 +18,14 @@ func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	parts := strings.Split(rest, "/")
-	if strings.TrimSpace(parts[0]) == "org" {
+	switch strings.TrimSpace(parts[0]) {
+	case "org":
 		s.handleAdminOrgStreamRoutes(w, r, admin, parts[1:])
-		return
-	}
-	if parts[0] == "calculated" {
+	case "calculated":
 		s.handleAdminCalculatedStream(w, r, admin, parts[1:])
-		return
+	default:
+		http.NotFound(w, r)
 	}
-	// Formata (multi-org): PathBase chrome on list/detail; other tails reuse /streams.
-	s.handleAdminFormataStreamRoutes(w, r, admin, parts)
 }
 
 func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, admin *AccountUser, parts []string) {
@@ -63,7 +61,7 @@ func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Reque
 		s.handleAdminOrgStreamInstance(w, r, admin, orgSlug, streamKey, instanceID)
 		return
 	default:
-		// No start/delete/terminate/complete/override under admin Org paths.
+		// Platform Admin only reads.
 		http.NotFound(w, r)
 	}
 }
@@ -81,12 +79,11 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 		return
 	}
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
-	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, "", orgWorkflowHomeOptions{
+	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, orgWorkflowHomeOptions{
 		Scope:           scope,
 		PathBase:        pathBase,
 		Present:         adminOrgStreamPageMode(orgSlug, streamKey, pathBase),
 		Breadcrumbs:     buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
-		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      false,
 		OrgConfig:       &orgCfg,
@@ -153,13 +150,6 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		ProcessID:    instanceID,
 		InstanceName: label,
 		Status:       status,
-		Detail: StreamInstanceDetailView{
-			WorkflowKey:  streamKey,
-			WorkflowPath: pathBase,
-			ProcessID:    instanceID,
-			Timeline:     steps,
-			ProcessDone:  status == processStatusDone,
-		},
-		LiveUpdates: false,
+		Timeline:     steps,
 	}
 }

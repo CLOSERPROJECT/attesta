@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"log"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"

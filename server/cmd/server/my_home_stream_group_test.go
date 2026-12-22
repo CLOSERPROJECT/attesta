@@ -183,14 +183,13 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 		"Startable Stream",
 		"Watch Stream",
 		"public-stream-card-start",
-		`id="start-instance-wf-start"`,
 		`action="/my/streams/wf-start/instance/start"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
 	}
-	if strings.Contains(body, `id="start-instance-wf-watch"`) {
+	if strings.Contains(body, `action="/my/streams/wf-watch/instance/start"`) {
 		t.Fatalf("non-startable card must not expose Start, got: %s", body)
 	}
 	for _, gone := range []string{

@@ -15,21 +15,11 @@ var templateGlobPatterns = []string{
 
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"streamTimelineStep": func(step TimelineStep, hideStatus bool) StreamTimelineStepView {
-			return StreamTimelineStepView{Step: step, HideStatus: hideStatus}
-		},
-		"streamTimelineSubstep": func(substep TimelineSubstep, hideStatus bool) StreamTimelineSubstepView {
-			return StreamTimelineSubstepView{Substep: substep, HideStatus: hideStatus}
-		},
-		"substepShellDisplay":                    substepShellDisplay,
-		"effectiveSubstepBodyMode":               effectiveSubstepBodyMode,
 		"platformAdminConsole":                   platformAdminConsole,
 		"orgAdminConsole":                        orgAdminConsole,
 		"rolesPickerFromRoles":                   rolesPickerFromRoles,
 		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
-		"rolePillRowFromOrgAdminOptions":         rolePillRowFromOrgAdminOptions,
 		"rolePillRowSelectedFromOrgAdminOptions": rolePillRowSelectedFromOrgAdminOptions,
-		"rolePillRowFromSubstepBody":             rolePillRowFromSubstepBody,
 		"orgPendingRowFromJoinRequest":           orgPendingRowFromJoinRequest,
 		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
 		"dataAutoOpen":                           dataAutoOpen,

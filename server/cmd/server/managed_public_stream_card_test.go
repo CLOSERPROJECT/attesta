@@ -52,12 +52,7 @@ func TestManagedPublicStreamCardRendersStartWhenStartable(t *testing.T) {
 	for _, want := range []string{
 		"public-stream-card-start",
 		testCatalogT(t, "stream_chrome_start"),
-		`id="start-instance-wf-a"`,
 		`action="/my/streams/wf-a/instance/start"`,
-		`name="name"`,
-		testCatalogT(t, "stream_chrome_new_instance_title"),
-		`data-start-stream-instance`,
-		`disabled`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)

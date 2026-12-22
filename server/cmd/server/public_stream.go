@@ -12,6 +12,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const publicProductsPerPage = 12
@@ -151,7 +152,7 @@ func publicProduct(passport org.DPPRecord, organizations organizationDirectory) 
 		Lot:          passport.Lot,
 		Serial:       passport.Serial,
 		Organization: organizations.mark(passport.Org).Name,
-		Href:         digitalLinkURL(passport.GTIN, passport.Lot, passport.Serial),
+		Href:         untp.URL(passport.GTIN, passport.Lot, passport.Serial),
 	}
 	if issued, err := time.Parse(time.RFC3339, passport.IssuedAt); err == nil {
 		view.IssuedAt, view.IssuedAtISO = humanReadableTraceabilityTime(issued), rfc3339UTC(issued)

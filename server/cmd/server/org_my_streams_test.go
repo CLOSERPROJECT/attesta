@@ -23,7 +23,7 @@ func TestOrgCatalogKeyHelpers(t *testing.T) {
 		t.Fatalf("parseOrgCatalogKey = %q %v", key, ok)
 	}
 	if _, ok := parseOrgCatalogKey("abcdef0123456789abcdef01"); ok {
-		t.Fatal("hex Formata key must not parse as Org")
+		t.Fatal("a key without the prefix must not parse as an Org stream")
 	}
 }
 
@@ -66,10 +66,6 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	}
 	if !strings.Contains(ownerBody, "Ingresso camion, registrazione lotti FIR e recupero materiali da pannelli fotovoltaici a fine vita") {
 		t.Fatalf("owner card must use stream description, got:\n%s", ownerBody)
-	}
-	if strings.Contains(ownerBody, `id="delete-workflow-org-pv-recovery"`) ||
-		strings.Contains(ownerBody, "formata-builder?stream=org-pv-recovery") {
-		t.Fatalf("Org discovery must hide Formata delete/edit actions, got:\n%s", ownerBody)
 	}
 
 	otherReq := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -223,12 +219,6 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 	wantPreviewSrc := `src="/app/pv-recovery/preview?org=feragame"`
 	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
 		t.Fatalf("Org dashboard preview must iframe %s, got:\n%s", wantPreviewSrc, body)
-	}
-	if strings.Contains(body, "New instance") || strings.Contains(body, "data-start-stream-name") {
-		t.Fatalf("Org Play must not prompt for instance name, got:\n%s", body)
-	}
-	if strings.Contains(body, `data-workflow-key=`) {
-		t.Fatalf("Org dashboard must not use Formata list SSE attrs, got:\n%s", body)
 	}
 	if strings.Contains(body, `data-org-scope=`) || strings.Contains(body, `data-org-events-stream=`) {
 		t.Fatalf("Org dashboard must not expose split scope/stream attrs, got:\n%s", body)
@@ -427,9 +417,6 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	if !strings.Contains(adminHomeBody, `action="/my/streams/org-pv-recovery/instance/start"`) {
 		t.Fatalf("administration must see Play, got:\n%s", adminHomeBody)
 	}
-	if strings.Contains(adminHomeBody, "data-start-stream-name") {
-		t.Fatalf("Org Play must be direct (no name field), got:\n%s", adminHomeBody)
-	}
 
 	lineHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	lineHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
@@ -461,63 +448,126 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	}
 }
 
-func TestOrgStreamForeignOrgGetsNotFound(t *testing.T) {
-	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-	}
-	seedOrgDemo(t, server)
-	sessionID := "org-foreign"
+func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	server := newMyOrgServer(t)
+	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
+	now := server.now()
+	// Both hold the role that starts the stage: only the Organization is missing.
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
-		sessionID: {
+		"other-org": {
 			ID: primitive.NewObjectID(), Email: "x@other.test", OrgSlug: "other-org",
-			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
+			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
 		},
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want 404", rec.Code)
-	}
-}
-
-func TestOrgStreamHidesStreamOnlyActions(t *testing.T) {
-	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-	}
-	seedOrgDemo(t, server)
-	sessionID := "org-hidden-actions"
-	server.identity = testIdentityForSessions(now, map[string]AccountUser{
-		sessionID: {
-			ID: primitive.NewObjectID(), Email: "admin@feragame.test", OrgSlug: "feragame",
+		"unaffiliated": {
+			ID: primitive.NewObjectID(), Email: "new@attesta.test",
 			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
 		},
 	})
+	mux := server.newMux()
+	before, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
 
+	serve := func(session, method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if session != "" {
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	stage := "/my/streams/org-pv-recovery"
+	for name, session := range map[string]string{
+		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": platformAdminSessionValue(),
+	} {
+		for _, tc := range []struct{ method, path string }{
+			{http.MethodGet, stage + "/"},
+			{http.MethodGet, stage + "/instance/" + truck},
+			{http.MethodPost, stage + "/instance/start"},
+		} {
+			if rec := serve(session, tc.method, tc.path, ""); rec.Code != http.StatusNotFound {
+				t.Errorf("%s: %s %s = %d, want 404", name, tc.method, tc.path, rec.Code)
+			}
+		}
+		rec := serve(session, http.MethodPost, "/api/org/commit?stream=pv-recovery",
+			`{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`)
+		if rec.Code < 400 || rec.Code >= 500 {
+			t.Errorf("%s: commit = %d, want a refusal; body=%s", name, rec.Code, rec.Body.String())
+		}
+	}
+	for _, path := range []string{stage + "/", stage + "/instance/" + truck} {
+		rec := serve("", http.MethodGet, path, "")
+		if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
+			t.Errorf("visitor: GET %s = %d %q, want the login page", path, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+
+	after, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.JobInstances) != len(before.JobInstances) || len(after.Submissions) != len(before.Submissions) {
+		t.Fatalf("a refused person changed the stage: %d instances, was %d", len(after.JobInstances), len(before.JobInstances))
+	}
+}
+
+func TestStageAddressesThatDoNotExist(t *testing.T) {
+	server := newMyOrgServer(t)
+	mux := server.newMux()
 	for _, tc := range []struct {
 		method, path string
+		want         int
 	}{
-		{http.MethodPost, "/my/streams/org-pv-recovery/delete"},
-		{http.MethodGet, "/my/streams/org-pv-recovery/events"},
+		{http.MethodGet, "/my/streams/", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/org-unknown/", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/org-pv-recovery/anything", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/org-pv-recovery/instance/", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/org-pv-recovery/instance/T1/anything", http.StatusNotFound},
+		{http.MethodGet, "/my/streams/org-pv-recovery/instance/start", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/my/anything", http.StatusNotFound},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
 		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("%s %s status = %d, want 404", tc.method, tc.path, rec.Code)
+		mux.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 		}
+	}
+}
+
+func TestStagePageAnswersHTMXWithItsResultsOnly(t *testing.T) {
+	server := newMyOrgServer(t)
+	body := getMy(t, server, myOrgAdminSession, "/my/streams/org-pv-recovery/")
+	if !strings.Contains(body, `id="stream-dashboard-results"`) {
+		t.Fatalf("expected the results section, got:\n%s", body)
+	}
+	for _, gone := range []string{"<html", `class="page-header`, `id="stream-preview-dialog"`} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("a partial must not contain %q, got:\n%s", gone, body)
+		}
+	}
+}
+
+func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
+	server := newMyOrgServer(t)
+	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
+	mux := server.newMux()
+	get := func(instance string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/instance/"+instance, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := get(truck); rec.Code != http.StatusFound || rec.Header().Get("Location") != org.AppOrgInstancePath("pv-recovery", truck) {
+		t.Fatalf("GET instance = %d %q, want its page in /app", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get("nothing-here"); rec.Code != http.StatusNotFound {
+		t.Fatalf("GET unknown instance = %d, want 404", rec.Code)
 	}
 }

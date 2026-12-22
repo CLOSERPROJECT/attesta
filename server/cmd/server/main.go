@@ -1,7 +1,6 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -17,7 +16,6 @@ import (
 	"html/template"
 	"io"
 	"log"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -32,7 +30,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
-	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -148,7 +145,6 @@ type FakeNotary struct {
 
 type Server struct {
 	store              Store
-	process            *ProcessService
 	identity           IdentityStore
 	mailer             Mailer
 	affiliation        *Affiliation
@@ -157,7 +153,6 @@ type Server struct {
 	tmplByLocale       map[string]*template.Template
 	catalogs           Catalogs
 	authorizer         Authorizer
-	sse                *SSEHub
 	now                func() time.Time
 	configProvider     func() (RuntimeConfig, error)
 	workflowDefID      primitive.ObjectID
@@ -185,68 +180,6 @@ type Server struct {
 	streams            *streams.Catalog
 }
 
-type SSEHub struct {
-	mu     sync.Mutex
-	stream map[string]map[chan string]struct{}
-}
-
-type NotarizedAttachment struct {
-	AttachmentID string `json:"attachment_id"`
-	Filename     string `json:"filename"`
-	ContentType  string `json:"content_type"`
-	SizeBytes    int64  `json:"size_bytes"`
-	SHA256       string `json:"sha256"`
-}
-
-type NotarizedSubstep struct {
-	SubstepID             string                 `json:"substep_id"`
-	Title                 string                 `json:"title"`
-	Description           *string                `json:"description,omitempty"`
-	Role                  string                 `json:"role"`
-	Status                string                 `json:"status"`
-	DoneAt                string                 `json:"done_at,omitempty"`
-	DoneBy                string                 `json:"done_by,omitempty"`
-	DoneRole              string                 `json:"done_role,omitempty"`
-	Payload               map[string]interface{} `json:"payload,omitempty"`
-	Digest                string                 `json:"digest,omitempty"`
-	Attachment            *NotarizedAttachment   `json:"attachment,omitempty"`
-	LocalAdaptationReason string                 `json:"local_adaptation_reason,omitempty"`
-}
-
-type NotarizedStep struct {
-	StepID   string             `json:"step_id"`
-	Title    string             `json:"title"`
-	Substeps []NotarizedSubstep `json:"substeps"`
-}
-
-type MerkleLeaf struct {
-	SubstepID string `json:"substep_id"`
-	Hash      string `json:"hash"`
-}
-
-type MerkleTree struct {
-	Leaves []MerkleLeaf `json:"leaves"`
-	Levels [][]string   `json:"levels"`
-	Root   string       `json:"root"`
-}
-
-type NotarizedProcessExport struct {
-	ProcessID   string                       `json:"process_id"`
-	CreatedAt   string                       `json:"created_at"`
-	Status      string                       `json:"status"`
-	Termination *NotarizedProcessTermination `json:"termination,omitempty"`
-	Steps       []NotarizedStep              `json:"steps"`
-	Merkle      MerkleTree                   `json:"merkle"`
-}
-
-type NotarizedProcessTermination struct {
-	Reason    string `json:"reason"`
-	EndedAt   string `json:"ended_at"`
-	EndedBy   string `json:"ended_by,omitempty"`
-	EndedRole string `json:"ended_role,omitempty"`
-	SubstepID string `json:"substep_id,omitempty"`
-}
-
 type Department struct {
 	ID   string `yaml:"id"`
 	Name string `yaml:"name"`
@@ -259,9 +192,6 @@ type User struct {
 }
 
 type RuntimeConfig struct {
-	// Kind distinguishes Formata blueprints from Org-backed streams (org).
-	// Handlers branch on Kind, never on plant names.
-	Kind          string                 `yaml:"-"`
 	OrgStreamKey  string                 `yaml:"-"`
 	Workflow      WorkflowDef            `yaml:"workflow"`
 	Organizations []WorkflowOrganization `yaml:"organizations"`
@@ -294,12 +224,6 @@ type DPPConfig struct {
 	OwnerName          string `yaml:"ownerName"`
 }
 
-type RoleMeta struct {
-	ID      string
-	Label   string
-	Palette string
-}
-
 type PageBase struct {
 	Body string
 	// Title goes before "Attesta" in the browser tab.
@@ -323,7 +247,6 @@ type PageBase struct {
 	HasAttention            bool
 	HasJoinRequestAttention bool
 	HasOrgCreationAttention bool
-	ToastError              string
 	LocaleNext              string
 }
 
@@ -346,43 +269,14 @@ type HomeWorkflowPickerView struct {
 	Confirmation               string
 }
 
-type QueryInput struct {
-	Name  string
-	Value string
-}
-
-type ProcessStatusGroup struct {
-	Status          string
-	NavAriaLabelKey string
-	NavTitleKey     string
-	HeadingKey      string
-	EmptyMessageKey string
-	PanelID         string
-	Sort            string
-	SortFields      []QueryInput
-	TotalCount      int
-	CurrentPage     int
-	TotalPages      int
-	Pagination      PaginationView
-	Processes       []StreamInstanceCard
-}
-
 type HomeView struct {
 	PageBase
 	Breadcrumbs         BreadcrumbsView
 	WorkflowDescription string
-	Error               string
 	Start               *StartStreamInstanceView
-	Sort                string
-	StatusFilter        string
-	FilterOptions       []ProcessStatusGroup
-	ProcessGroups       []ProcessStatusGroup
-	Preview             StreamInstanceDetailView
-	ShowPreview         bool
-	PreviewIframeSrc    string             // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
-	LiveUpdates         bool               // stream-list SSE (Formata list channel or Org domain-revision)
-	OrgEventsURL        string             // stamped /api/org/events?… for list SSE; empty → Formata list SSE
-	Org                 *OrgStreamPageView // nil on the Formata stream list
+	PreviewIframeSrc    string // empty hides the preview button
+	OrgEventsURL        string // /api/org/events?…; the page re-reads itself when it fires
+	Org                 OrgStreamPageView
 }
 
 type LoginView struct {
@@ -597,73 +491,13 @@ func roleSlugsKey(roleSlugs []string) string {
 	return strings.Join(sorted, ",")
 }
 
-type WorkflowRefValidationError struct {
-	Messages []string
-}
-
-func (e *WorkflowRefValidationError) Error() string {
-	if e == nil || len(e.Messages) == 0 {
-		return "workflow references are invalid"
-	}
-	return "workflow references are invalid:\n- " + strings.Join(e.Messages, "\n- ")
-}
-
 type ProcessPageView struct {
 	PageBase
 	Breadcrumbs  BreadcrumbsView
 	ProcessID    string
 	InstanceName string
 	Status       string
-	Detail       StreamInstanceDetailView
-	DPPURL       string
-	DPPGS1       string
-	Attachments  []ProcessDownloadAttachment
-	LiveUpdates  bool // Formata SSE; Org leaves false so EventSource stays off
-}
-
-type ProcessDownloadAttachment struct {
-	SubstepID string
-	Filename  string
-	URL       string
-}
-
-type DPPPageView struct {
-	PageBase
-	ProcessID    string
-	DigitalLink  string
-	GTIN         string
-	Lot          string
-	Serial       string
-	IssuedAt     string
-	Workflow     WorkflowDef
-	Traceability []TimelineStep
-	Integrity    DPPIntegrityView
-	Export       NotarizedProcessExport
-	Termination  *StreamTerminationDetailsView
-}
-
-type ProcessTerminationView struct {
-	Reason       string
-	EndedAt      string
-	EndedAtHuman string
-	EndedBy      string
-	EndedRole    string
-	SubstepID    string
-}
-
-type DPPIntegrityView struct {
-	Root   DPPIntegrityHashView
-	Leaves []DPPIntegrityLeafView
-}
-
-type DPPIntegrityHashView struct {
-	Full  string
-	Short string
-}
-
-type DPPIntegrityLeafView struct {
-	SubstepID string
-	Hash      DPPIntegrityHashView
+	Timeline     []TimelineStep
 }
 
 func defaultRolePaletteFromInput(raw string) string {
@@ -696,13 +530,6 @@ func resolveRolePalette(role IdentityRole) string {
 		return rolePaletteKeyFromStyle(color, role.Name)
 	}
 	return palette.Fallback
-}
-
-type workflowContextKey struct{}
-
-type workflowContextValue struct {
-	Key string
-	Cfg RuntimeConfig
 }
 
 func main() {
@@ -755,7 +582,6 @@ func main() {
 		tmplByLocale:       tmplByLocale,
 		catalogs:           catalogs,
 		authorizer:         NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
-		sse:                newSSEHub(),
 		now:                time.Now,
 		workflowDefID:      primitive.NewObjectID(),
 		configDir:          configDir,
@@ -768,7 +594,6 @@ func main() {
 		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 		turnstileClient:    http.DefaultClient,
 	}
-	server.process = &ProcessService{store: server.store, now: server.now}
 	if err := bootstrapTaxonomy(ctx, server.store, configDir); err != nil {
 		log.Fatal(err)
 	}
@@ -1364,28 +1189,6 @@ func (s *Server) accountUserFromIdentity(ctx context.Context, identityUser Ident
 	return user
 }
 
-func attachmentMaxBytes() int64 {
-	const defaultMaxBytes = int64(25 * 1024 * 1024)
-	raw := strings.TrimSpace(os.Getenv("ATTACHMENT_MAX_BYTES"))
-	if raw == "" {
-		return defaultMaxBytes
-	}
-	value, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || value <= 0 {
-		return defaultMaxBytes
-	}
-	return value
-}
-
-func completionFormMaxBytes() int64 {
-	const overhead = int64(1 << 20)
-	maxAttachmentBytes := attachmentMaxBytes()
-	if maxAttachmentBytes > 1<<62 {
-		return maxAttachmentBytes
-	}
-	return maxAttachmentBytes*4 + overhead
-}
-
 func organizationLogoMaxBytes() int64 {
 	const defaultMaxBytes = int64(5 * 1024 * 1024)
 	raw := strings.TrimSpace(os.Getenv("ORG_LOGO_MAX_BYTES"))
@@ -1447,7 +1250,6 @@ func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName strin
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
 		LocaleNext:       localeNextFromRequest(r),
-		ToastError:       s.flashMessage(r, s.flashCodeFromURL(r, toastErrorQueryKey)),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
@@ -1536,461 +1338,6 @@ func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workf
 	return base
 }
 
-func deriveProcessStatus(def WorkflowDef, process *Process) string {
-	if process == nil {
-		return processStatusActive
-	}
-	if process.Termination != nil {
-		return processStatusTerminated
-	}
-	status := strings.TrimSpace(process.Status)
-	if status == "" {
-		status = processStatusActive
-	}
-	if status == processStatusTerminated {
-		return processStatusTerminated
-	}
-	if status != processStatusDone && isProcessDone(def, process) {
-		status = processStatusDone
-	}
-	return status
-}
-
-func isProcessClosed(def WorkflowDef, process *Process) bool {
-	if process == nil {
-		return false
-	}
-	status := strings.TrimSpace(process.Status)
-	return status == processStatusDone || status == processStatusTerminated || process.Termination != nil || isProcessDone(def, process)
-}
-
-func (s *Server) selectedWorkflowUnvalidated(r *http.Request) (string, RuntimeConfig, error) {
-	if value := r.Context().Value(workflowContextKey{}); value != nil {
-		if selected, ok := value.(workflowContextValue); ok {
-			return selected.Key, selected.Cfg, nil
-		}
-	}
-	cfg, err := s.runtimeConfig()
-	if err != nil {
-		return "", RuntimeConfig{}, err
-	}
-	return s.defaultWorkflowKey(), cfg, nil
-}
-
-func (s *Server) selectedWorkflow(r *http.Request) (string, RuntimeConfig, error) {
-	key, cfg, err := s.selectedWorkflowUnvalidated(r)
-	if err != nil {
-		return "", RuntimeConfig{}, err
-	}
-	if err := s.validateWorkflowRefs(r.Context(), cfg); err != nil {
-		return "", RuntimeConfig{}, err
-	}
-	return key, cfg, nil
-}
-
-func (s *Server) selectedWorkflowOrRedirectHome(w http.ResponseWriter, r *http.Request) (string, RuntimeConfig, bool) {
-	workflowKey, cfg, err := s.selectedWorkflow(r)
-	if err == nil {
-		return workflowKey, cfg, true
-	}
-
-	var validationErr *WorkflowRefValidationError
-	if errors.As(err, &validationErr) {
-		if fallbackKey, _, fallbackErr := s.selectedWorkflowUnvalidated(r); fallbackErr == nil && strings.TrimSpace(fallbackKey) != "" {
-			redirectWorkflowHomeWithMessage(w, r, fallbackKey, "home_workflow_refs_invalid")
-			return "", RuntimeConfig{}, false
-		}
-	}
-
-	http.Error(w, err.Error(), http.StatusInternalServerError)
-	return "", RuntimeConfig{}, false
-}
-
-func (s *Server) validateWorkflowRefs(ctx context.Context, cfg RuntimeConfig) error {
-	if cfg.isOrgKind() {
-		return nil
-	}
-	if s == nil || s.identity == nil {
-		return nil
-	}
-	if !s.enforceAuth {
-		return nil
-	}
-	if len(cfg.Organizations) == 0 && len(cfg.Roles) == 0 {
-		return nil
-	}
-
-	messages := []string{}
-	orgs, err := s.identity.ListOrganizations(ctx)
-	if err != nil {
-		return err
-	}
-	orgsBySlug := make(map[string]IdentityOrg, len(orgs))
-	for _, org := range orgs {
-		orgsBySlug[strings.TrimSpace(org.Slug)] = org
-	}
-	yamlOrgs := map[string]struct{}{}
-	for _, org := range cfg.Organizations {
-		slug := strings.TrimSpace(org.Slug)
-		if slug == "" {
-			continue
-		}
-		yamlOrgs[slug] = struct{}{}
-		if _, ok := orgsBySlug[slug]; !ok {
-			messages = append(messages, "missing organization slug "+slug)
-		}
-	}
-
-	yamlRolesByOrg := map[string]map[string]struct{}{}
-	yamlRoleOrgs := map[string][]string{}
-	for _, role := range cfg.Roles {
-		orgSlug := strings.TrimSpace(role.OrgSlug)
-		roleSlug := strings.TrimSpace(role.Slug)
-		if orgSlug == "" || roleSlug == "" {
-			continue
-		}
-		if _, ok := yamlRolesByOrg[orgSlug]; !ok {
-			yamlRolesByOrg[orgSlug] = map[string]struct{}{}
-		}
-		yamlRolesByOrg[orgSlug][roleSlug] = struct{}{}
-		orgs := yamlRoleOrgs[roleSlug]
-		foundOrg := false
-		for _, existingOrg := range orgs {
-			if existingOrg == orgSlug {
-				foundOrg = true
-				break
-			}
-		}
-		if !foundOrg {
-			yamlRoleOrgs[roleSlug] = append(orgs, orgSlug)
-		}
-		org, ok := orgsBySlug[orgSlug]
-		if !ok || !identityOrgHasRole(org, roleSlug) {
-			messages = append(messages, "missing role slug "+orgSlug+"/"+roleSlug)
-		}
-	}
-
-	for _, step := range cfg.Workflow.Steps {
-		stepOrg := strings.TrimSpace(step.OrganizationSlug)
-		if stepOrg != "" {
-			if _, ok := yamlOrgs[stepOrg]; !ok {
-				messages = append(messages, "step "+step.StepID+" references organization not in yaml: "+stepOrg)
-			}
-		}
-		for _, sub := range step.Substep {
-			roles := sub.Roles
-			if len(roles) == 0 && strings.TrimSpace(sub.Role) != "" {
-				roles = []string{strings.TrimSpace(sub.Role)}
-			}
-			if len(roles) == 0 {
-				messages = append(messages, "substep "+sub.SubstepID+" has no roles")
-				continue
-			}
-			for _, roleSlug := range roles {
-				trimmedRole := strings.TrimSpace(roleSlug)
-				if stepOrg != "" {
-					if _, ok := yamlRolesByOrg[stepOrg][trimmedRole]; !ok {
-						if len(yamlRoleOrgs[trimmedRole]) == 0 {
-							messages = append(messages, "substep "+sub.SubstepID+" references role not in yaml: "+trimmedRole)
-						} else {
-							messages = append(messages, "substep "+sub.SubstepID+" role "+trimmedRole+" not in step organization "+stepOrg)
-						}
-						continue
-					}
-					if !identityOrgHasRole(orgsBySlug[stepOrg], trimmedRole) {
-						messages = append(messages, "missing role slug "+stepOrg+"/"+trimmedRole)
-					}
-					continue
-				}
-
-				roleOrgs := yamlRoleOrgs[trimmedRole]
-				if len(roleOrgs) == 0 {
-					messages = append(messages, "substep "+sub.SubstepID+" references role not in yaml: "+trimmedRole)
-					continue
-				}
-				foundRole := false
-				for _, orgSlug := range roleOrgs {
-					if identityOrgHasRole(orgsBySlug[orgSlug], trimmedRole) {
-						foundRole = true
-						break
-					}
-				}
-				if !foundRole {
-					messages = append(messages, "missing role slug "+roleOrgs[0]+"/"+trimmedRole)
-				}
-			}
-		}
-	}
-
-	if len(messages) == 0 {
-		return nil
-	}
-	return &WorkflowRefValidationError{Messages: dedupeStrings(messages)}
-}
-
-func dedupeStrings(items []string) []string {
-	seen := map[string]struct{}{}
-	out := make([]string, 0, len(items))
-	for _, item := range items {
-		if _, ok := seen[item]; ok {
-			continue
-		}
-		seen[item] = struct{}{}
-		out = append(out, item)
-	}
-	return out
-}
-
-func normalizeHomeSortKey(value string) string {
-	switch value {
-	case "time_asc", "time_desc", "progress_asc", "progress_desc", "status":
-		return value
-	default:
-		return "time_desc"
-	}
-}
-
-func normalizeHomeStatusFilter(value string) string {
-	switch strings.TrimSpace(strings.ToLower(value)) {
-	case "all", "available", processStatusActive, processStatusDone, processStatusTerminated:
-		return strings.TrimSpace(strings.ToLower(value))
-	default:
-		return "all"
-	}
-}
-
-func homeProcessStatuses() []string {
-	return []string{"all", "available", processStatusActive, processStatusDone, processStatusTerminated}
-}
-
-// Statuses come from homeProcessStatuses, so every key exists in the catalogs.
-func homeProcessKey(part, status string) string {
-	return "home_process_" + part + "_" + status
-}
-
-func homePaginationURL(workflowPath, filter, sort string, page int) string {
-	values := url.Values{}
-	filter = normalizeHomeStatusFilter(filter)
-	if filter != "all" {
-		values.Set("filter", filter)
-	}
-	sort = normalizeHomeSortKey(sort)
-	if sort != "time_desc" {
-		values.Set("sort", sort)
-	}
-	if page > 1 {
-		values.Set("page", strconv.Itoa(page))
-	}
-	target := strings.TrimRight(workflowPath, "/") + "/"
-	if encoded := values.Encode(); encoded != "" {
-		target += "?" + encoded
-	}
-	return target
-}
-
-func homeProcessesByStatus(processes []StreamInstanceCard) map[string][]StreamInstanceCard {
-	byStatus := make(map[string][]StreamInstanceCard, len(homeProcessStatuses()))
-	for _, process := range processes {
-		byStatus[process.Status] = append(byStatus[process.Status], process)
-	}
-	return byStatus
-}
-
-func homeProcessItemsForStatus(processes []StreamInstanceCard, byStatus map[string][]StreamInstanceCard, status string) []StreamInstanceCard {
-	if status == "all" {
-		return append([]StreamInstanceCard(nil), processes...)
-	}
-	items := byStatus[status]
-	if len(items) == 0 {
-		return nil
-	}
-	return append([]StreamInstanceCard(nil), items...)
-}
-
-func buildHomeProcessGroupForStatus(workflowPath string, processes []StreamInstanceCard, byStatus map[string][]StreamInstanceCard, status, sortKey string, page int) ProcessStatusGroup {
-	sortKey = normalizeHomeSortKey(sortKey)
-	items := homeProcessItemsForStatus(processes, byStatus, status)
-	sortHomeProcessList(items, sortKey)
-	currentPage := normalizeHomePage(page, len(items))
-	totalPages := 1
-	if len(items) > 0 {
-		totalPages = (len(items) + homeProcessesPerPage - 1) / homeProcessesPerPage
-	}
-	start := (currentPage - 1) * homeProcessesPerPage
-	end := min(start+homeProcessesPerPage, len(items))
-	pagedItems := items
-	if start < len(items) {
-		pagedItems = items[start:end]
-	} else if len(items) > 0 {
-		pagedItems = items[:0]
-	}
-	pageLinks := make([]PaginationLink, 0, totalPages)
-	panelID := "stream-section-" + status
-	for pageNum := 1; pageNum <= totalPages; pageNum++ {
-		pageLinks = append(pageLinks, PaginationLink{
-			Page:      pageNum,
-			URL:       homePaginationURL(workflowPath, status, sortKey, pageNum),
-			IsCurrent: pageNum == currentPage,
-		})
-	}
-	previousPage := max(currentPage-1, 1)
-	nextPage := min(currentPage+1, totalPages)
-	var sortFields []QueryInput
-	if status != "all" {
-		sortFields = []QueryInput{{Name: "filter", Value: status}}
-	}
-	previousURL := homePaginationURL(workflowPath, status, sortKey, previousPage)
-	nextURL := homePaginationURL(workflowPath, status, sortKey, nextPage)
-	hasPreviousPage := currentPage > 1
-	hasNextPage := currentPage < totalPages
-	return ProcessStatusGroup{
-		Status:          status,
-		NavAriaLabelKey: homeProcessKey("nav_aria", status),
-		NavTitleKey:     homeProcessKey("nav_title", status),
-		HeadingKey:      homeProcessKey("heading", status),
-		EmptyMessageKey: homeProcessKey("empty", status),
-		PanelID:         panelID,
-		Sort:            sortKey,
-		SortFields:      sortFields,
-		TotalCount:      len(items),
-		CurrentPage:     currentPage,
-		TotalPages:      totalPages,
-		Pagination: PaginationView{
-			AriaLabelKey:    homeProcessKey("pagination_aria", status),
-			Inline:          true,
-			Links:           pageLinks,
-			HasPreviousPage: hasPreviousPage,
-			HasNextPage:     hasNextPage,
-			PreviousURL:     previousURL,
-			NextURL:         nextURL,
-			HxTarget:        "#stream-dashboard-results",
-			HxSelect:        "#stream-dashboard-results",
-			PushURL:         true,
-		},
-		Processes: pagedItems,
-	}
-}
-
-func buildHomeFilterOptions(processes []StreamInstanceCard) []ProcessStatusGroup {
-	byStatus := homeProcessesByStatus(processes)
-	groups := make([]ProcessStatusGroup, 0, len(homeProcessStatuses()))
-	for _, status := range homeProcessStatuses() {
-		groups = append(groups, ProcessStatusGroup{
-			Status:          status,
-			NavAriaLabelKey: homeProcessKey("nav_aria", status),
-			NavTitleKey:     homeProcessKey("nav_title", status),
-			PanelID:         "stream-section-" + status,
-			TotalCount:      len(homeProcessItemsForStatus(processes, byStatus, status)),
-		})
-	}
-	return groups
-}
-
-func buildHomeActiveProcessGroup(workflowPath string, processes []StreamInstanceCard, statusFilter, sortKey string, page int) ProcessStatusGroup {
-	byStatus := homeProcessesByStatus(processes)
-	return buildHomeProcessGroupForStatus(workflowPath, processes, byStatus, normalizeHomeStatusFilter(statusFilter), sortKey, page)
-}
-
-func buildHomeProcessGroups(workflowPath string, processes []StreamInstanceCard, sortKey string, page int) []ProcessStatusGroup {
-	byStatus := homeProcessesByStatus(processes)
-	groups := make([]ProcessStatusGroup, 0, len(homeProcessStatuses()))
-	for _, status := range homeProcessStatuses() {
-		groups = append(groups, buildHomeProcessGroupForStatus(workflowPath, processes, byStatus, status, sortKey, page))
-	}
-	return groups
-}
-
-func countWorkflowSubsteps(def WorkflowDef) int {
-	count := 0
-	for _, step := range sortedSteps(def) {
-		count += len(step.Substep)
-	}
-	return count
-}
-
-func processProgressStats(def WorkflowDef, process *Process) (doneCount int, lastDoneAt time.Time, lastDigestShort string) {
-	if process == nil {
-		return 0, time.Time{}, ""
-	}
-	var latest time.Time
-	first := true
-	for _, sub := range orderedSubsteps(def) {
-		progress, ok := process.Progress[sub.SubstepID]
-		if !ok || progress.State != "done" {
-			continue
-		}
-		doneCount++
-		if progress.DoneAt == nil {
-			continue
-		}
-		if first || progress.DoneAt.After(latest) {
-			latest = *progress.DoneAt
-			first = false
-			digest := ""
-			if progress.Data != nil {
-				digest = digestPayload(progress.Data)
-			}
-			if len(digest) > 12 {
-				digest = digest[:12]
-			}
-			lastDigestShort = digest
-		}
-	}
-	if !first {
-		lastDoneAt = latest
-	}
-	return doneCount, lastDoneAt, lastDigestShort
-}
-
-func sortHomeProcessList(items []StreamInstanceCard, sortKey string) {
-	switch sortKey {
-	case "time_asc":
-		sort.Slice(items, func(i, j int) bool { return items[i].CreatedAtTime.Before(items[j].CreatedAtTime) })
-	case "progress_asc":
-		sort.Slice(items, func(i, j int) bool {
-			if items[i].Percent == items[j].Percent {
-				return items[i].CreatedAtTime.After(items[j].CreatedAtTime)
-			}
-			return items[i].Percent < items[j].Percent
-		})
-	case "progress_desc":
-		sort.Slice(items, func(i, j int) bool {
-			if items[i].Percent == items[j].Percent {
-				return items[i].CreatedAtTime.After(items[j].CreatedAtTime)
-			}
-			return items[i].Percent > items[j].Percent
-		})
-	case "status":
-		sort.Slice(items, func(i, j int) bool {
-			if items[i].Status == items[j].Status {
-				if items[i].Percent == items[j].Percent {
-					return items[i].CreatedAtTime.After(items[j].CreatedAtTime)
-				}
-				return items[i].Percent > items[j].Percent
-			}
-			leftRank := homeProcessStatusRank(items[i].Status)
-			rightRank := homeProcessStatusRank(items[j].Status)
-			if leftRank != rightRank {
-				return leftRank < rightRank
-			}
-			return items[i].Status < items[j].Status
-		})
-	default:
-		sort.Slice(items, func(i, j int) bool { return items[i].CreatedAtTime.After(items[j].CreatedAtTime) })
-	}
-}
-
-func homeProcessStatusRank(status string) int {
-	switch strings.TrimSpace(status) {
-	case "available":
-		return 0
-	case "active":
-		return 1
-	default:
-		return 2
-	}
-}
-
 func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, queryKey, catalogCode string) {
 	target := appHomePath
 	trimmedKey := strings.TrimSpace(queryKey)
@@ -1999,36 +1346,6 @@ func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, queryKey, c
 		target += "?" + url.Values{trimmedKey: []string{trimmedCode}}.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
-}
-
-func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, workflowKey, catalogCode string) {
-	target := streamPath(workflowKey) + "/"
-	trimmedCode := strings.TrimSpace(catalogCode)
-	if trimmedCode != "" {
-		target += "?" + url.Values{homeErrorQueryKey: []string{trimmedCode}}.Encode()
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
-}
-
-const (
-	toastErrorQueryKey            = "toast_error"
-	toastInstanceNameRequiredCode = "toast_instance_name_required"
-)
-
-func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, catalogCode string) {
-	trimmedCode := strings.TrimSpace(catalogCode)
-	fallback := appHomePath
-	target := safeRelativePath(returnPath, fallback)
-	u, err := url.Parse(target)
-	if err != nil || strings.TrimSpace(u.Path) == "" {
-		u = &url.URL{Path: fallback}
-	}
-	if trimmedCode != "" {
-		q := u.Query()
-		q.Set(toastErrorQueryKey, trimmedCode)
-		u.RawQuery = q.Encode()
-	}
-	http.Redirect(w, r, u.String(), http.StatusSeeOther)
 }
 
 func organizationInitials(name string) string {
@@ -2068,12 +1385,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		discoveryStreams, err = s.buildDiscoveryManagedCards(r.Context(), user, items, appHomePath)
-		if err != nil {
-			logRequestError(r, err, "build discovery stream cards")
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
+		discoveryStreams = s.buildDiscoveryManagedCards(r.Context(), user, items)
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
 			var categories []TaxonomyCategoryNode
 			if s.store != nil {
@@ -2291,7 +1603,6 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/my", s.handleHome)
 	mux.HandleFunc("/my/", s.handleMyRoutes)
 	mux.HandleFunc("/", s.handlePublicHome)
-	mux.HandleFunc("/events", s.handleEvents)
 	return mux
 }
 
@@ -3089,18 +2400,6 @@ func appwriteActorID(userID string) string {
 	return appwriteActorPrefix + trimmed
 }
 
-func parseAppwriteActorID(actorID string) (string, bool) {
-	trimmed := strings.TrimSpace(actorID)
-	if !strings.HasPrefix(trimmed, appwriteActorPrefix) {
-		return "", false
-	}
-	userID := strings.TrimSpace(strings.TrimPrefix(trimmed, appwriteActorPrefix))
-	if userID == "" {
-		return "", false
-	}
-	return userID, true
-}
-
 func organizationFromIdentityOrg(org IdentityOrg) Organization {
 	return Organization{
 		ID:               stableOrgObjectID(org.Slug),
@@ -3123,16 +2422,6 @@ func rolesFromIdentityOrg(org IdentityOrg) []Role {
 		})
 	}
 	return roles
-}
-
-func identityOrgHasRole(org IdentityOrg, roleSlug string) bool {
-	canonRole := canonifySlug(roleSlug)
-	for _, role := range org.Roles {
-		if canonifySlug(role.Slug) == canonRole {
-			return true
-		}
-	}
-	return false
 }
 
 // ensureOrgAdminRoleOption reserves the Org admin slug when checking role-name
@@ -3305,7 +2594,6 @@ func (s *Server) platformOrganizations(ctx context.Context) []Organization {
 }
 
 const platformAdminOrganizationsPerPage = 12
-const homeProcessesPerPage = 10
 
 func filterPlatformOrganizations(organizations []Organization, query string) []Organization {
 	trimmedQuery := strings.ToLower(strings.TrimSpace(query))
@@ -3326,20 +2614,6 @@ func normalizePlatformAdminPage(raw int, totalItems int) int {
 	totalPages := 1
 	if totalItems > 0 {
 		totalPages = (totalItems + platformAdminOrganizationsPerPage - 1) / platformAdminOrganizationsPerPage
-	}
-	if raw < 1 {
-		return 1
-	}
-	if raw > totalPages {
-		return totalPages
-	}
-	return raw
-}
-
-func normalizeHomePage(raw int, totalItems int) int {
-	totalPages := 1
-	if totalItems > 0 {
-		totalPages = (totalItems + homeProcessesPerPage - 1) / homeProcessesPerPage
 	}
 	if raw < 1 {
 		return 1
@@ -5093,165 +4367,32 @@ func cloneRequestWithPath(r *http.Request, path string) *http.Request {
 	return clone
 }
 
-func cloneRequestWithSelectedSubstep(r *http.Request, substepID string) *http.Request {
-	clone := r.Clone(r.Context())
-	if clone.URL != nil {
-		copied := *clone.URL
-		query := copied.Query()
-		substepID = strings.TrimSpace(substepID)
-		if substepID == "" {
-			query.Del("substep")
-		} else {
-			query.Set("substep", substepID)
-		}
-		copied.RawQuery = query.Encode()
-		clone.URL = &copied
-	}
-	if clone.URL != nil {
-		clone.RequestURI = clone.URL.RequestURI()
-	}
-	return clone
-}
-
+// handleStreamRoutes serves /my/streams/{key} and what is below it. The caller has
+// cut "/my" off the path.
 func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/streams/")
-	parts := strings.Split(path, "/")
-	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
-		http.NotFound(w, r)
+	user, _, ok := s.requireVerifiedPage(w, r)
+	if !ok {
 		return
 	}
-	workflowKey := strings.TrimSpace(parts[0])
-	user, _, _ := s.currentUser(r)
+	workflowKey, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/streams/"), "/")
 	cfg, err := s.resolveWorkflowForUser(r.Context(), workflowKey, user)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	scopedReq := r.WithContext(context.WithValue(r.Context(), workflowContextKey{}, workflowContextValue{
-		Key: workflowKey,
-		Cfg: cfg,
-	}))
-	if len(parts) == 1 || (len(parts) == 2 && parts[1] == "") {
-		s.handleWorkflowHome(w, scopedReq)
+	if rest == "" {
+		s.handleWorkflowHome(w, r, user, workflowKey, cfg)
 		return
 	}
-	tail := "/" + strings.Join(parts[1:], "/")
+	instanceID, isInstance := strings.CutPrefix(rest, "instance/")
 	switch {
-	case tail == "/instance/start":
-		s.handleStartProcess(w, cloneRequestWithPath(scopedReq, tail))
-		return
-	case strings.HasPrefix(tail, "/instance/"):
-		s.handleProcessRoutes(w, cloneRequestWithPath(scopedReq, tail))
-		return
-	case tail == "/events":
-		if cfg.isOrgKind() {
-			http.NotFound(w, r)
-			return
-		}
-		s.handleEvents(w, cloneRequestWithPath(scopedReq, tail))
-		return
-	default:
+	case !isInstance || instanceID == "" || strings.Contains(instanceID, "/"):
 		http.NotFound(w, r)
+	case instanceID == "start":
+		s.handleStartProcess(w, r, user, cfg)
+	default:
+		s.handleProcessPage(w, r, user, cfg, instanceID)
 	}
-}
-
-type formataWorkflowHomeOptions struct {
-	PathBase    string // WorkflowPath / filter hx-get base (no trailing slash)
-	DetailHref  func(instanceID string) string
-	Breadcrumbs BreadcrumbsView
-}
-
-func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts formataWorkflowHomeOptions) HomeView {
-	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
-	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	processesRaw, err := s.store.ListRecentProcessesByWorkflow(ctx, workflowKey, 0)
-	if err != nil {
-		logRequestError(r, err, "failed to list recent processes for workflow %s", workflowKey)
-		processesRaw = nil
-	}
-	actor := s.processActorFor(user, cfg, workflowKey)
-	roleMeta := s.roleMetaIndex(ctx)
-
-	totalSubsteps := countWorkflowSubsteps(cfg.Workflow)
-	var processes []StreamInstanceCard
-	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
-	if path == "" {
-		path = streamPath(workflowKey)
-	}
-	detailHref := opts.DetailHref
-	if detailHref == nil {
-		detailHref = func(id string) string { return streamInstancePath(workflowKey, id) }
-	}
-	for _, process := range processesRaw {
-		process.Progress = normalizeProgressKeys(process.Progress)
-		status := deriveProcessStatus(cfg.Workflow, &process)
-		doneCount, lastDoneAt, lastDigest := processProgressStats(cfg.Workflow, &process)
-		percent := 0
-		if totalSubsteps > 0 {
-			percent = int(float64(doneCount) / float64(totalSubsteps) * 100)
-		}
-		item := StreamInstanceCard{
-			ID:                 process.ID.Hex(),
-			Name:               strings.TrimSpace(process.Name),
-			Status:             status,
-			DetailHref:         detailHref(process.ID.Hex()),
-			CreatedAt:          humanReadableTraceabilityTime(process.CreatedAt),
-			CreatedAtISO:       rfc3339UTC(process.CreatedAt),
-			CreatedAtTime:      process.CreatedAt,
-			DoneSubsteps:       doneCount,
-			TotalSubsteps:      totalSubsteps,
-			Percent:            percent,
-			LastNotarizedAt:    humanReadableTraceabilityTime(lastDoneAt),
-			LastNotarizedAtISO: rfc3339UTC(lastDoneAt),
-			LastDigestShort:    lastDigest,
-		}
-		if item.Status == "active" {
-			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, "", actor, roleMeta, cfg.Roles); ok {
-				item.Status = "available"
-			}
-		}
-		processes = append(processes, item)
-	}
-
-	filterOptions := buildHomeFilterOptions(processes)
-	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
-
-	preview := makeStreamInstanceDetailReadOnly(
-		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{
-			PathBase: path,
-		}),
-		"stream_chrome_preview_readonly_reason",
-	)
-	preview.HideStatus = true
-
-	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
-	base.WorkflowPath = path
-	crumbs := opts.Breadcrumbs
-	if len(crumbs.Items) == 0 {
-		crumbs = buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name)
-	}
-	view := HomeView{
-		PageBase:            base,
-		Breadcrumbs:         crumbs,
-		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
-		Error:               workflowError,
-		Sort:                sortKey,
-		StatusFilter:        statusFilter,
-		FilterOptions:       filterOptions,
-		ProcessGroups:       []ProcessStatusGroup{activeGroup},
-		Preview:             preview,
-		ShowPreview:         true,
-		LiveUpdates:         true,
-	}
-	if streamIsStartable(user, cfg) {
-		view.Start = &StartStreamInstanceView{
-			DialogID:    "new-instance-dialog",
-			StartAction: path + "/instance/start",
-			ReturnPath:  path + "/",
-		}
-	}
-	return view
 }
 
 type orgWorkflowHomeOptions struct {
@@ -5259,28 +4400,26 @@ type orgWorkflowHomeOptions struct {
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
 	Present         orgStreamPageMode
 	Breadcrumbs     BreadcrumbsView
-	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
 	// OrgConfig, when non-nil, is used as Active Config (no second load).
 	OrgConfig *org.OrgConfig
 }
 
-func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
+func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig) HomeView {
 	path := streamPath(workflowKey)
 	streamKey := strings.TrimSpace(cfg.OrgStreamKey)
-	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
+	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
 		Present:         appOrgStreamPageMode(streamKey, path),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
-		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
 		AllowStart:      true,
 	})
 }
 
-func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts orgWorkflowHomeOptions) HomeView {
+func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, opts orgWorkflowHomeOptions) HomeView {
 	scope := opts.Scope
 	var orgCfg org.OrgConfig
 	if opts.OrgConfig != nil {
@@ -5300,31 +4439,20 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
 	}
 
-	previewSrc := ""
-	if paths.PreviewHref != nil {
-		previewSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
-	}
-
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	base.WorkflowPath = path
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         opts.Breadcrumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
-		Error:               workflowError,
-		ShowPreview:         previewSrc != "",
-		PreviewIframeSrc:    previewSrc,
-		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
-		Org:                 &page,
+		Org:                 page,
+	}
+	if paths.PreviewHref != nil {
+		view.PreviewIframeSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
-		view.Start = &StartStreamInstanceView{
-			DialogID:    "new-instance-dialog",
-			StartAction: path + "/instance/start",
-			ReturnPath:  path + "/",
-			Direct:      true,
-		}
+		view.Start = &StartStreamInstanceView{StartAction: path + "/instance/start"}
 	}
 	return view
 }
@@ -5341,41 +4469,8 @@ func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, err := s.selectedWorkflowUnvalidated(r)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	ctx := r.Context()
-	workflowError := s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey))
-	if !cfg.isOrgKind() {
-		if validationErr := s.validateWorkflowRefs(ctx, cfg); validationErr != nil {
-			var refErr *WorkflowRefValidationError
-			if !errors.As(validationErr, &refErr) {
-				http.Error(w, validationErr.Error(), http.StatusInternalServerError)
-				return
-			}
-			if workflowError == "" {
-				workflowError = s.msg(r, "home_workflow_refs_invalid")
-			}
-		}
-	}
-
-	var view HomeView
-	if cfg.isOrgKind() {
-		view = s.buildOrgWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
-	} else {
-		view = s.buildWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, formataWorkflowHomeOptions{
-			PathBase:    streamPath(workflowKey),
-			DetailHref:  func(id string) string { return streamInstancePath(workflowKey, id) },
-			Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
-		})
-	}
+func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig) {
+	view := s.buildOrgWorkflowHomeView(r.Context(), r, user, workflowKey, cfg)
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)
 		return
@@ -5383,60 +4478,11 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 	s.renderStreamDashboard(w, r, view)
 }
 
-func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	if cfg.isOrgKind() {
-		s.handleOrgStartProcess(w, r, user, cfg)
-		return
-	}
-	fallbackReturn := streamPath(workflowKey) + "/"
-	_ = r.ParseForm()
-	returnPath := safeRelativePath(r.FormValue("next"), fallbackReturn)
-	name := normalizeProcessName(r.FormValue("name"))
-	if name == "" {
-		redirectWithToastError(w, r, returnPath, toastInstanceNameRequiredCode)
-		return
-	}
-	if !streamIsStartable(user, cfg) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	ctx := r.Context()
-	process := Process{
-		WorkflowDefID: s.workflowDefID,
-		WorkflowKey:   workflowKey,
-		Name:          name,
-		CreatedAt:     s.nowUTC(),
-		CreatedBy:     "demo",
-		Status:        "active",
-		Progress:      map[string]ProcessStep{},
-	}
-	for _, step := range sortedSteps(cfg.Workflow) {
-		for _, sub := range sortedSubsteps(step) {
-			process.Progress[encodeProgressKey(sub.SubstepID)] = ProcessStep{State: "pending"}
-		}
-	}
-	id, err := s.store.InsertProcess(ctx, process)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	s.broadcastWorkflowLive(workflowKey, cfg)
-	http.Redirect(w, r, streamInstancePath(workflowKey, id.Hex()), http.StatusSeeOther)
-}
-
-func (s *Server) handleOrgStartProcess(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig) {
 	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
@@ -5450,160 +4496,14 @@ func (s *Server) handleOrgStartProcess(w http.ResponseWriter, r *http.Request, u
 	http.Redirect(w, r, appOrgStreamNewPath(cfg.OrgStreamKey), http.StatusSeeOther)
 }
 
-const maxProcessNameRunes = 80
-
-func normalizeProcessName(input string) string {
-	name := strings.Join(strings.Fields(input), " ")
-	if name == "" {
-		return ""
-	}
-	runes := []rune(name)
-	if len(runes) > maxProcessNameRunes {
-		return string(runes[:maxProcessNameRunes])
-	}
-	return name
-}
-
-func (s *Server) defaultWorkflowKey() string {
-	catalog, err := s.workflowCatalog()
-	if err == nil {
-		if _, ok := catalog["workflow"]; ok {
-			return "workflow"
-		}
-		keys := sortedWorkflowKeys(catalog)
-		if len(keys) > 0 {
-			return keys[0]
-		}
-	}
-	base := strings.TrimSpace(filepath.Base(strings.TrimSpace(s.configDir)))
-	if base == "" || base == "." || base == string(filepath.Separator) || base == "config" {
-		return "workflow"
-	}
-	return strings.TrimSpace(base)
-}
-
-func (s *Server) processBelongsToWorkflow(process *Process, workflowKey string) bool {
-	if process == nil {
-		return false
-	}
-	current := strings.TrimSpace(process.WorkflowKey)
-	if current == workflowKey {
-		return true
-	}
-	return current == "" && workflowKey == s.defaultWorkflowKey()
-}
-
-func (s *Server) handleProcessRoutes(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/instance/")
-	parts := strings.Split(path, "/")
-	if len(parts) == 0 || parts[0] == "" {
+func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig, instanceID string) {
+	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
-		return
-	}
-	processID := parts[0]
-	_, cfg, _ := s.selectedWorkflowUnvalidated(r)
-	if cfg.isOrgKind() {
-		if len(parts) == 1 && r.Method == http.MethodGet {
-			s.handleProcessPage(w, r, processID)
-			return
-		}
-		http.NotFound(w, r)
-		return
-	}
-	if len(parts) == 1 && r.Method == http.MethodGet {
-		s.handleProcessPage(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "files.zip" && r.Method == http.MethodGet {
-		s.handleDownloadAllFiles(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "notarized.json" && r.Method == http.MethodGet {
-		s.handleNotarizedJSON(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "merkle.json" && r.Method == http.MethodGet {
-		s.handleMerkleJSON(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "content" && r.Method == http.MethodGet {
-		s.handleProcessContentPartial(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "downloads" && r.Method == http.MethodGet {
-		s.handleProcessDownloadsPartial(w, r, processID)
-		return
-	}
-	if len(parts) == 2 && parts[1] == "terminate" && r.Method == http.MethodPost {
-		s.handleTerminateProcess(w, r, processID)
-		return
-	}
-	if len(parts) == 4 && parts[1] == "substep" && parts[3] == "complete" && r.Method == http.MethodPost {
-		s.handleCompleteSubstep(w, r, processID, parts[2])
-		return
-	}
-	if len(parts) == 4 && parts[1] == "attachment" && parts[3] == "file" && r.Method == http.MethodGet {
-		s.handleDownloadProcessAttachment(w, r, processID, parts[2])
-		return
-	}
-	http.NotFound(w, r)
-}
-
-func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, processID string) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	if cfg.isOrgKind() {
-		s.handleOrgProcessPage(w, r, user, workflowKey, cfg, processID)
-		return
-	}
-	ctx := r.Context()
-	process, err := s.loadProcess(ctx, processID)
-	if err != nil {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := s.processActorFor(user, cfg, workflowKey)
-	selectedSubstepID := strings.TrimSpace(r.URL.Query().Get("substep"))
-	view := s.buildProcessPageViewWith(
-		ctx,
-		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
-		cfg,
-		workflowKey,
-		process,
-		actor,
-		selectedSubstepID,
-		"",
-		formataProcessPageOptions{},
-	)
-	if err := s.render(w, r, "process.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, instanceID string) {
-	instanceID = strings.TrimSpace(instanceID)
-	if instanceID == "" {
-		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
 	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
-	if err != nil {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	if s.orgDomains == nil {
+	if err != nil || s.orgDomains == nil {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
@@ -5611,1041 +4511,29 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
-	// One Org timeline surface: SPA instance home (templates remain for Formata).
+	// The timeline of an instance has one home, in /app.
 	http.Redirect(w, r, org.AppOrgInstancePath(cfg.OrgStreamKey, instanceID), http.StatusFound)
 }
 
-type formataProcessPageOptions struct {
-	PathBase    string
-	Breadcrumbs BreadcrumbsView
-	LiveUpdates *bool
-}
-
-func (s *Server) buildProcessPageViewWith(ctx context.Context, pageBase PageBase, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string, opts formataProcessPageOptions) ProcessPageView {
-	pathBase := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
-	if pathBase == "" {
-		pathBase = streamPath(workflowKey)
-	}
-	pageBase.WorkflowPath = pathBase
-	detail := s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, process, actor, selectedSubstepID, message, streamInstanceDetailOptions{
-		ShowMineFilter: true,
-		PathBase:       pathBase,
-	})
-	processID := ""
-	instanceName := ""
-	status := processStatusActive
-	if process != nil {
-		processID = process.ID.Hex()
-		instanceName = strings.TrimSpace(process.Name)
-		status = deriveProcessStatus(cfg.Workflow, process)
-	}
-	crumbs := opts.Breadcrumbs
-	if len(crumbs.Items) == 0 {
-		crumbs = buildProcessBreadcrumbs(workflowKey, pageBase.WorkflowName, instanceName, processID)
-	}
-	live := true
-	if opts.LiveUpdates != nil {
-		live = *opts.LiveUpdates
-	}
-	return ProcessPageView{
-		PageBase:     pageBase,
-		Breadcrumbs:  crumbs,
-		ProcessID:    processID,
-		InstanceName: instanceName,
-		Status:       status,
-		Detail:       detail,
-		DPPURL:       detail.DPPURL,
-		DPPGS1:       detail.DPPGS1,
-		Attachments:  detail.Attachments,
-		LiveUpdates:  live,
-	}
-}
-
-func buildWorkflowPreviewProcess(def WorkflowDef, workflowKey string) *Process {
-	process := &Process{
-		WorkflowKey: workflowKey,
-		Status:      "active",
-		Progress:    map[string]ProcessStep{},
-	}
-	for _, step := range sortedSteps(def) {
-		for _, sub := range sortedSubsteps(step) {
-			process.Progress[sub.SubstepID] = ProcessStep{State: "pending"}
-		}
-	}
-	return process
-}
-
-func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reasonKey string) StreamInstanceDetailView {
-	view.CanTerminate = false
-	view.TerminateAction = ""
-	view.TerminateSubstep = ""
-	view.TerminateRoles = nil
-	// Preview/read-only timelines should not auto-open a substep (avoids ?substep= URL sync).
-	view.SelectedSubstepID = ""
-	view.SelectedBody = nil
-	for stepIndex := range view.Timeline {
-		view.Timeline[stepIndex].Expanded = false
-		for substepIndex := range view.Timeline[stepIndex].Substeps {
-			view.Timeline[stepIndex].Substeps[substepIndex].Selected = false
-			action := view.Timeline[stepIndex].Substeps[substepIndex].Body
-			if action == nil {
-				continue
-			}
-			actionCopy := *action
-			actionCopy.ReadOnly = true
-			actionCopy.ReasonKey = reasonKey
-			view.Timeline[stepIndex].Substeps[substepIndex].Body = &actionCopy
-		}
-	}
-	return view
-}
-
-func actorFromAccountUser(user *AccountUser, workflowKey string) Actor {
-	actor := Actor{
-		WorkflowKey: workflowKey,
-	}
-	if user == nil {
-		return actor
-	}
-	actor.ID = accountActorID(user)
-	actor.OrgSlug = strings.TrimSpace(user.OrgSlug)
-	actor.RoleSlugs = append([]string(nil), user.RoleSlugs...)
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
-	return actor
-}
-
-func (s *Server) processActorFor(user *AccountUser, cfg RuntimeConfig, workflowKey string) Actor {
-	actor := actorFromAccountUser(user, workflowKey)
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-		if len(actor.RoleSlugs) > 0 {
-			actor.Role = actor.RoleSlugs[0]
-		}
-	}
-	return actor
-}
-
-func (s *Server) applyDoneByIdentityFallbackToDPPTraceability(ctx context.Context, traceability []TimelineStep) []TimelineStep {
-	if len(traceability) == 0 {
-		return traceability
-	}
-	cache := map[string]userIdentityView{}
-	for stepIdx := range traceability {
-		for subIdx := range traceability[stepIdx].Substeps {
-			sub := &traceability[stepIdx].Substeps[subIdx]
-			doneBy := strings.TrimSpace(sub.DoneBy)
-			if doneBy == "" && sub.Body != nil {
-				doneBy = strings.TrimSpace(sub.Body.DoneBy)
-			}
-			if doneBy == "" {
-				continue
-			}
-			displayID := doneBy
-			if identity, ok := s.lookupUserIdentityByActorID(ctx, doneBy, cache); ok && strings.TrimSpace(identity.fallbackID) != "" {
-				displayID = identity.fallbackID
-			}
-			if userID, ok := parseAppwriteActorID(displayID); ok {
-				displayID = userID
-			}
-			sub.DoneBy = displayID
-			if sub.Body != nil {
-				sub.Body.DoneBy = displayID
-			}
-		}
-	}
-	return traceability
-}
-
+// handleDigitalLinkDPP serves a Passport at its GS1 Digital Link, and what it is made
+// of at /chain below it.
 func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
-	if gtin, lot, serial, attachmentID, ok, err := parseDigitalLinkAttachmentPath(r.URL.Path); ok {
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		if _, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial); found {
-			// Living DPPs do not expose Stream attachment downloads.
-			http.NotFound(w, r)
-			return
-		}
-		s.handleDigitalLinkDPPAttachment(w, r, gtin, lot, serial, attachmentID)
-		return
+	serve := s.serveOrgDPPChain
+	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
+	if !isChain {
+		serve = s.serveOrgDPP
+		gtin, lot, serial, err = untp.ParsePath(r.URL.Path)
 	}
-	if gtin, lot, serial, ok, err := untp.ParseChainPath(r.URL.Path); ok {
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		rec, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
-		if !found {
-			http.NotFound(w, r)
-			return
-		}
-		s.serveOrgDPPChain(w, r, rec)
-		return
-	}
-	if gtin, lot, serial, ok, err := parseDigitalLinkEventsPath(r.URL.Path); ok {
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		if _, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial); found {
-			s.serveOrgDPPEventsGone(w)
-			return
-		}
-		s.handleDigitalLinkEvents(w, r, gtin, lot, serial)
-		return
-	}
-	gtin, lot, serial, err := parseDigitalLinkPath(r.URL.Path)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	if rec, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial); found {
-		s.serveOrgDPP(w, r, rec)
-		return
-	}
-	process, err := s.store.LoadProcessByDigitalLink(r.Context(), gtin, lot, serial)
-	if err != nil {
+	rec, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
+	if !found {
 		http.NotFound(w, r)
 		return
 	}
-	process.Progress = normalizeProgressKeys(process.Progress)
-	process.Overrides = normalizeSubstepOverrideKeys(process.Overrides)
-
-	workflowKey := strings.TrimSpace(process.WorkflowKey)
-	if workflowKey == "" {
-		workflowKey = s.defaultWorkflowKey()
-	}
-	cfg, err := s.workflowByKey(workflowKey)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	link := digitalLinkURL(gtin, lot, serial)
-	// UNTP Identity Resolver: GS1 resolver-style linkType filtering (IDR-07).
-	if linkType := strings.TrimSpace(r.URL.Query().Get("linkType")); linkType != "" {
-		scope, ok := untpLinksetScope(linkType)
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		s.serveUNTPLinkset(w, r, link, scope, streamUNTPLinksetOptions)
-		return
-	}
-	if prefersLinksetResponse(r) {
-		s.serveUNTPLinkset(w, r, link, "all", streamUNTPLinksetOptions)
-		return
-	}
-	export := buildNotarizedExport(cfg.Workflow, process)
-	if prefersJSONResponse(r) {
-		writeJSON(w, buildUNTPDPPCredential(requestBaseURL(r), cfg, workflowKey, process, link))
-		return
-	}
-
-	issuedAt := ""
-	if process.DPP != nil && !process.DPP.GeneratedAt.IsZero() {
-		issuedAt = process.DPP.GeneratedAt.UTC().Format(time.RFC3339)
-	}
-	traceability := buildDPPTraceabilityView(cfg.Workflow, process, workflowKey, s.roleMetaIndex(r.Context()), cfg.Roles, organizationNameMap(cfg))
-	traceability = decorateTimelineOrganizationLogos(traceability, organizationLogoURLMap(r.Context(), s.identity))
-	traceability = publicDPPTraceabilityAttachmentURLs(traceability, link)
-	traceability = s.applyDoneByIdentityFallbackToDPPTraceability(r.Context(), traceability)
-	view := DPPPageView{
-		PageBase:     s.pageBase(r, "dpp_body", workflowKey, cfg.Workflow.Name),
-		ProcessID:    process.ID.Hex(),
-		DigitalLink:  link,
-		GTIN:         gtin,
-		Lot:          lot,
-		Serial:       serial,
-		IssuedAt:     issuedAt,
-		Workflow:     cfg.Workflow,
-		Traceability: traceability,
-		Integrity:    buildDPPIntegrityView(export.Merkle),
-		Export:       export,
-		Termination:  s.buildStreamTerminationDetailsView(r.Context(), cfg.Workflow, Actor{}, process.Termination),
-	}
-	if err := s.render(w, r, "dpp.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) handleDigitalLinkDPPAttachment(w http.ResponseWriter, r *http.Request, gtin, lot, serial, attachmentID string) {
-	process, err := s.store.LoadProcessByDigitalLink(r.Context(), gtin, lot, serial)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	process.Progress = normalizeProgressKeys(process.Progress)
-
-	workflowKey := strings.TrimSpace(process.WorkflowKey)
-	if workflowKey == "" {
-		workflowKey = s.defaultWorkflowKey()
-	}
-	cfg, err := s.workflowByKey(workflowKey)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if !dppProcessHasAttachment(cfg.Workflow, process, attachmentID) {
-		http.NotFound(w, r)
-		return
-	}
-	s.streamProcessAttachment(w, r, process, attachmentID)
-}
-
-func publicDPPTraceabilityAttachmentURLs(traceability []TimelineStep, digitalLink string) []TimelineStep {
-	base := strings.TrimRight(strings.TrimSpace(digitalLink), "/")
-	if base == "" {
-		return traceability
-	}
-	for stepIndex := range traceability {
-		for substepIndex := range traceability[stepIndex].Substeps {
-			body := traceability[stepIndex].Substeps[substepIndex].Body
-			if body == nil {
-				continue
-			}
-			attachments := body.Attachments
-			for attachmentIndex := range attachments {
-				attachmentID := strings.TrimSpace(attachments[attachmentIndex].AttachmentID)
-				if attachmentID == "" {
-					continue
-				}
-				downloadURL := base + "/attachment/" + url.PathEscape(attachmentID) + "/file"
-				attachments[attachmentIndex].URL = downloadURL
-				attachments[attachmentIndex].PreviewURL = actionAttachmentPreviewURL(downloadURL, attachments[attachmentIndex].PreviewKind)
-			}
-			body.Attachments = attachments
-		}
-	}
-	return traceability
-}
-
-func dppProcessHasAttachment(def WorkflowDef, process *Process, attachmentID string) bool {
-	attachmentID = strings.TrimSpace(attachmentID)
-	if process == nil || attachmentID == "" {
-		return false
-	}
-	for _, file := range collectProcessAttachments(def, process) {
-		if strings.TrimSpace(file.AttachmentID) == attachmentID {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Request, processID string) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	ctx := r.Context()
-	process, err := s.loadProcess(ctx, processID)
-	if err != nil {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := s.processActorFor(user, cfg, workflowKey)
-	view := s.buildProcessPageViewWith(
-		ctx,
-		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
-		cfg,
-		workflowKey,
-		process,
-		actor,
-		strings.TrimSpace(r.URL.Query().Get("substep")),
-		"",
-		formataProcessPageOptions{},
-	)
-	if err := s.render(w, r, "process_content.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Request, processID string) {
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	process = s.ensureProcessCompletionArtifacts(r.Context(), cfg, workflowKey, process)
-	view := ProcessPageView{
-		PageBase:  s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
-		ProcessID: process.ID.Hex(),
-	}
-	view.Attachments = buildProcessDownloadAttachments(workflowKey, "", process, collectProcessAttachments(cfg.Workflow, process))
-	if process.DPP != nil {
-		view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
-		view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
-	}
-	if err := s.render(w, r, "process_downloads", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) ensureProcessCompletionArtifacts(ctx context.Context, cfg RuntimeConfig, workflowKey string, process *Process) *Process {
-	return s.processService().EnsureCompletionArtifacts(ctx, cfg, workflowKey, process)
-}
-
-func (s *Server) handleDownloadAllFiles(w http.ResponseWriter, r *http.Request, processID string) {
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.NotFound(w, r)
-		return
-	}
-
-	files := collectProcessAttachments(cfg.Workflow, process)
-	filename := fmt.Sprintf("process-%s-files.zip", process.ID.Hex())
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
-
-	zipWriter := zip.NewWriter(w)
-	defer zipWriter.Close()
-
-	manifest := map[string]interface{}{
-		"process_id": process.ID.Hex(),
-		"generated":  s.nowUTC().Format(time.RFC3339),
-		"files":      files,
-	}
-	if data, err := json.MarshalIndent(manifest, "", "  "); err == nil {
-		if entry, err := zipWriter.Create("manifest.json"); err == nil {
-			_, _ = entry.Write(data)
-		}
-	}
-
-	nameCounts := map[string]int{}
-	for _, file := range files {
-		attachmentID, err := primitive.ObjectIDFromHex(file.AttachmentID)
-		if err != nil {
-			continue
-		}
-		download, err := s.store.OpenAttachmentDownload(r.Context(), attachmentID)
-		if err != nil {
-			continue
-		}
-		defer download.Close()
-
-		safeName := sanitizeAttachmentFilename(file.Filename)
-		baseName := fmt.Sprintf("%s-%s", strings.ReplaceAll(file.SubstepID, ".", "_"), safeName)
-		nameCounts[baseName]++
-		entryName := baseName
-		if nameCounts[baseName] > 1 {
-			entryName = fmt.Sprintf("%s-%d", baseName, nameCounts[baseName])
-		}
-		entry, err := zipWriter.Create(entryName)
-		if err != nil {
-			continue
-		}
-		_, _ = io.Copy(entry, download)
-	}
-}
-
-func (s *Server) handleNotarizedJSON(w http.ResponseWriter, r *http.Request, processID string) {
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.NotFound(w, r)
-		return
-	}
-	export := buildNotarizedExport(cfg.Workflow, process)
-	writeJSON(w, export)
-}
-
-func (s *Server) handleMerkleJSON(w http.ResponseWriter, r *http.Request, processID string) {
-	workflowKey, cfg, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.NotFound(w, r)
-		return
-	}
-	export := buildNotarizedExport(cfg.Workflow, process)
-	writeJSON(w, export.Merkle)
-}
-
-func (s *Server) handleDownloadProcessAttachment(w http.ResponseWriter, r *http.Request, processID, attachmentID string) {
-	workflowKey, _, ok := s.selectedWorkflowOrRedirectHome(w, r)
-	if !ok {
-		return
-	}
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		http.NotFound(w, r)
-		return
-	}
-	s.streamProcessAttachment(w, r, process, attachmentID)
-}
-
-func (s *Server) streamProcessAttachment(w http.ResponseWriter, r *http.Request, process *Process, attachmentID string) {
-	if process == nil {
-		http.NotFound(w, r)
-		return
-	}
-	attachmentObjectID, err := primitive.ObjectIDFromHex(strings.TrimSpace(attachmentID))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	attachment, err := s.store.LoadAttachmentByID(r.Context(), attachmentObjectID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if attachment.ProcessID != process.ID {
-		http.NotFound(w, r)
-		return
-	}
-	download, err := s.store.OpenAttachmentDownload(r.Context(), attachmentObjectID)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer download.Close()
-
-	contentType := strings.TrimSpace(attachment.ContentType)
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-	filename := sanitizeAttachmentFilename(attachment.Filename)
-	w.Header().Set("Content-Type", contentType)
-	disposition := "attachment"
-	if strings.TrimSpace(r.URL.Query().Get("inline")) != "" {
-		disposition = "inline"
-	}
-	w.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", disposition, filename))
-	if _, err := io.Copy(w, download); err != nil {
-		return
-	}
-}
-
-func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, processID, substepID string) {
-	user, _, ok := s.requireVerifiedPost(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, selected := s.selectedWorkflowOrRedirectHome(w, r)
-	if !selected {
-		return
-	}
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(user.RoleSlugs) > 0 {
-		actor.Role = user.RoleSlugs[0]
-	}
-	if actor.WorkflowKey != "" && actor.WorkflowKey != workflowKey {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), nil, actor)
-		return
-	}
-
-	ctx := r.Context()
-	process, err := s.loadProcess(ctx, processID)
-	if err != nil {
-		if !errors.Is(err, mongo.ErrNoDocuments) {
-			logRequestError(r, err, "failed to load process %s for substep %s completion", processID, substepID)
-		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
-		return
-	}
-
-	substep, step, err := findSubstep(cfg.Workflow, substepID)
-	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), process, actor)
-		return
-	}
-	if len(actor.RoleSlugs) == 0 && strings.TrimSpace(actor.Role) != "" {
-		actor.RoleSlugs = []string{strings.TrimSpace(actor.Role)}
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, completionFormMaxBytes())
-	if err := r.ParseForm(); err != nil {
-		if isRequestTooLarge(err) {
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, catalogMessage("stream_action_error_file_too_large"), process, actor)
-			return
-		}
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_invalid_form"), process, actor)
-		return
-	}
-	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
-	if activeRole == "" && len(actor.RoleSlugs) == 1 {
-		activeRole = actor.RoleSlugs[0]
-	}
-	allowedRoles := substepRoles(substep)
-	if !s.enforceAuth && activeRole == "" && len(allowedRoles) > 0 {
-		activeRole = allowedRoles[0]
-		actor.RoleSlugs = append([]string(nil), allowedRoles...)
-	}
-	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
-		return
-	}
-	actor.Role = activeRole
-
-	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
-	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
-		return
-	}
-	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, sequenceOK)
-	if err != nil {
-		logRequestError(r, err, "cerbos check failed for process %s substep %s", processID, substepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
-		return
-	}
-	if !sequenceOK {
-		if progress, ok := process.Progress[substepID]; ok && progress.State == "done" && containsRole(allowedRoles, actor.Role) {
-			nextReq := cloneRequestWithSelectedSubstep(r, "")
-			if isProcessContentTargetRequest(r) {
-				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-				return
-			}
-			if isHTMXRequest(r) {
-				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-				return
-			}
-			s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
-			return
-		}
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, catalogMessage("stream_action_error_step_locked"), process, actor)
-		return
-	}
-	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
-		return
-	}
-
-	override := process.Overrides[strings.TrimSpace(substepID)]
-	effective := effectiveSubstep(substep, &override)
-	if strings.TrimSpace(override.SubstepID) == "" {
-		effective = substep
-	}
-	now := s.nowUTC()
-	payload, err := s.parseCompletionPayload(r, process.ID, effective, now)
-	if err != nil {
-		switch {
-		case errors.Is(err, ErrAttachmentTooLarge):
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, catalogMessage("stream_action_error_file_too_large"), process, actor)
-		case errors.Is(err, errInvalidForm):
-			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_invalid_form"), process, actor)
-		default:
-			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, literalMessage(err.Error()), process, actor)
-		}
-		return
-	}
-
-	process, err = s.processService().CompleteSubstep(ctx, CompleteSubstepCmd{
-		Process:     process,
-		WorkflowKey: workflowKey,
-		SubstepID:   substepID,
-		Substep:     substep,
-		Actor:       actor,
-		Payload:     payload,
-		Config:      cfg,
-		Now:         now,
-	})
-	if err != nil {
-		switch {
-		case errors.Is(err, ErrProgressUpdate):
-			logRequestError(r, err, "failed to update process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_update_failed"), process, actor)
-		case errors.Is(err, ErrNotarization):
-			logRequestError(r, err, "failed to notarize process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_notarize_failed"), process, actor)
-		default:
-			logRequestError(r, err, "failed to complete process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_update_failed"), process, actor)
-		}
-		return
-	}
-
-	s.sse.Broadcast("process:"+workflowKey+":"+processID, "process-updated")
-	s.broadcastWorkflowLive(workflowKey, cfg)
-	nextReq := cloneRequestWithSelectedSubstep(r, "")
-	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-		return
-	}
-	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-		return
-	}
-	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
-}
-
-func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, processID string) {
-	user, _, ok := s.requireVerifiedPost(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, cfg, selected := s.selectedWorkflowOrRedirectHome(w, r)
-	if !selected {
-		return
-	}
-	actor := s.processActorFor(user, cfg, workflowKey)
-
-	process, err := s.loadProcess(r.Context(), processID)
-	if err != nil {
-		if !errors.Is(err, mongo.ErrNoDocuments) {
-			logRequestError(r, err, "failed to load process %s for termination", processID)
-		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
-		return
-	}
-	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
-		return
-	}
-	if isProcessClosed(cfg.Workflow, process) {
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, catalogMessage("stream_action_error_already_ended"), process, actor)
-		return
-	}
-
-	_ = r.ParseForm()
-	reason := strings.TrimSpace(r.FormValue("reason"))
-	if len([]rune(reason)) > 1000 {
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_reason_too_long"), process, actor)
-		return
-	}
-
-	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, "", actor, s.roleMetaIndex(r.Context()), cfg.Roles)
-	if !ok {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
-		return
-	}
-	substep, step, err := findSubstep(cfg.Workflow, action.SubstepID)
-	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), process, actor)
-		return
-	}
-	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
-	if activeRole == "" && len(action.MatchingRoles) == 1 {
-		activeRole = action.MatchingRoles[0].Slug
-	}
-	allowedRoles := substepRoles(substep)
-	if !s.enforceAuth && activeRole == "" && len(allowedRoles) > 0 {
-		activeRole = allowedRoles[0]
-		actor.RoleSlugs = append([]string(nil), allowedRoles...)
-	}
-	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
-		return
-	}
-	actor.Role = activeRole
-
-	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
-		return
-	}
-	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, true)
-	if err != nil {
-		logRequestError(r, err, "cerbos check failed for process %s termination at substep %s", processID, substep.SubstepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
-		return
-	}
-	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
-		return
-	}
-
-	now := s.nowUTC()
-	termination := ProcessTermination{
-		Reason:    reason,
-		EndedAt:   now,
-		Actor:     &actor,
-		SubstepID: substep.SubstepID,
-	}
-	if err := s.store.UpdateProcessTermination(r.Context(), process.ID, workflowKey, termination); err != nil {
-		logRequestError(r, err, "failed to terminate process %s", process.ID.Hex())
-		s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_end_failed"), process, actor)
-		return
-	}
-	process, _ = s.loadProcess(r.Context(), processID)
-	if process != nil && cfg.DPP.Enabled && process.DPP == nil {
-		dpp, dppErr := buildProcessDPP(cfg.Workflow, cfg.DPP, process, now)
-		if dppErr != nil {
-			log.Printf("failed to build dpp for terminated process %s: %v", process.ID.Hex(), dppErr)
-		} else if updateErr := s.store.UpdateProcessDPP(r.Context(), process.ID, workflowKey, dpp); updateErr != nil {
-			log.Printf("failed to persist dpp for terminated process %s: %v", process.ID.Hex(), updateErr)
-		}
-		process, _ = s.loadProcess(r.Context(), processID)
-	}
-
-	s.sse.Broadcast("process:"+workflowKey+":"+processID, "process-updated")
-	s.broadcastWorkflowLive(workflowKey, cfg)
-	nextReq := cloneRequestWithSelectedSubstep(r, "")
-	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-		return
-	}
-	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
-		return
-	}
-	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
-}
-
-var (
-	errInvalidForm = errors.New("invalid form")
-)
-
-func (s *Server) parseCompletionPayload(r *http.Request, processID primitive.ObjectID, substep WorkflowSub, now time.Time) (map[string]interface{}, error) {
-	return s.parseFormataPayload(r, processID, substep, now)
-}
-
-type decodedDataURL struct {
-	ContentType string
-	Data        []byte
-}
-
-func (s *Server) parseFormataPayload(r *http.Request, processID primitive.ObjectID, substep WorkflowSub, now time.Time) (map[string]interface{}, error) {
-	payload, err := parseFormataScalarPayload(r, substep)
-	if err != nil {
-		return nil, err
-	}
-	converted, err := s.persistFormataAttachments(r.Context(), processID, substep, payload, now, nil)
-	if err != nil {
-		return nil, err
-	}
-	convertedPayload, ok := converted.(map[string]interface{})
-	if !ok {
-		return nil, errInvalidForm
-	}
-	return convertedPayload, nil
-}
-
-func parseFormataScalarPayload(r *http.Request, substep WorkflowSub) (map[string]interface{}, error) {
-	if err := r.ParseForm(); err != nil {
-		return nil, errInvalidForm
-	}
-	rawValue := strings.TrimSpace(r.FormValue("value"))
-	if rawValue == "" {
-		fallback := formMapWithoutValue(r.PostForm)
-		if len(fallback) == 0 {
-			rawValue = "{}"
-		} else {
-			data, err := json.Marshal(fallback)
-			if err != nil {
-				return nil, errInvalidForm
-			}
-			rawValue = string(data)
-		}
-	}
-	payload, err := normalizePayload(substep, rawValue)
-	if err != nil {
-		return nil, err
-	}
-	return payload, nil
-}
-
-func formMapWithoutValue(values url.Values) map[string]interface{} {
-	if len(values) == 0 {
-		return nil
-	}
-	result := map[string]interface{}{}
-	for key, rawValues := range values {
-		trimmedKey := strings.TrimSpace(key)
-		if trimmedKey == "" || trimmedKey == "value" {
-			continue
-		}
-		switch len(rawValues) {
-		case 0:
-			continue
-		case 1:
-			result[trimmedKey] = strings.TrimSpace(rawValues[0])
-		default:
-			items := make([]string, 0, len(rawValues))
-			for _, item := range rawValues {
-				items = append(items, strings.TrimSpace(item))
-			}
-			result[trimmedKey] = items
-		}
-	}
-	return result
-}
-
-func (s *Server) persistFormataAttachments(ctx context.Context, processID primitive.ObjectID, substep WorkflowSub, raw interface{}, now time.Time, path []string) (interface{}, error) {
-	switch typed := raw.(type) {
-	case map[string]interface{}:
-		normalized := make(map[string]interface{}, len(typed))
-		for key, value := range typed {
-			nextPath := append(append([]string(nil), path...), key)
-			converted, err := s.persistFormataAttachments(ctx, processID, substep, value, now, nextPath)
-			if err != nil {
-				return nil, err
-			}
-			normalized[key] = converted
-		}
-		return normalized, nil
-	case primitive.M:
-		return s.persistFormataAttachments(ctx, processID, substep, map[string]interface{}(typed), now, path)
-	case []interface{}:
-		normalized := make([]interface{}, len(typed))
-		for index, value := range typed {
-			nextPath := append(append([]string(nil), path...), strconv.Itoa(index))
-			converted, err := s.persistFormataAttachments(ctx, processID, substep, value, now, nextPath)
-			if err != nil {
-				return nil, err
-			}
-			normalized[index] = converted
-		}
-		return normalized, nil
-	case string:
-		dataURL, ok := decodeDataURL(typed)
-		if !ok {
-			return typed, nil
-		}
-		filename := formataAttachmentFilename(substep.SubstepID, path, dataURL.ContentType)
-		attachment, err := s.store.SaveAttachment(ctx, AttachmentUpload{
-			ProcessID:   processID,
-			SubstepID:   substep.SubstepID,
-			Filename:    filename,
-			ContentType: dataURL.ContentType,
-			MaxBytes:    attachmentMaxBytes(),
-			UploadedAt:  now,
-		}, bytes.NewReader(dataURL.Data))
-		if err != nil {
-			return nil, err
-		}
-		return map[string]interface{}{
-			"attachmentId": attachment.ID.Hex(),
-			"filename":     attachment.Filename,
-			"contentType":  attachment.ContentType,
-			"size":         attachment.SizeBytes,
-			"sha256":       attachment.SHA256,
-		}, nil
-	default:
-		return raw, nil
-	}
-}
-
-func decodeDataURL(raw string) (decodedDataURL, bool) {
-	trimmed := strings.TrimSpace(raw)
-	if !strings.HasPrefix(strings.ToLower(trimmed), "data:") {
-		return decodedDataURL{}, false
-	}
-	commaIndex := strings.Index(trimmed, ",")
-	if commaIndex < 0 {
-		return decodedDataURL{}, false
-	}
-	metadata := strings.TrimSpace(trimmed[len("data:"):commaIndex])
-	payload := trimmed[commaIndex+1:]
-	if payload == "" {
-		return decodedDataURL{}, false
-	}
-
-	isBase64 := strings.HasSuffix(strings.ToLower(metadata), ";base64")
-	if isBase64 {
-		metadata = strings.TrimSpace(metadata[:len(metadata)-len(";base64")])
-	}
-	contentType := metadata
-	if semicolon := strings.Index(contentType, ";"); semicolon >= 0 {
-		contentType = contentType[:semicolon]
-	}
-	contentType = strings.TrimSpace(contentType)
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	if isBase64 {
-		cleaned := strings.Map(func(r rune) rune {
-			switch r {
-			case '\n', '\r', '\t', ' ':
-				return -1
-			default:
-				return r
-			}
-		}, payload)
-		data, err := base64.StdEncoding.DecodeString(cleaned)
-		if err != nil {
-			return decodedDataURL{}, false
-		}
-		return decodedDataURL{ContentType: contentType, Data: data}, true
-	}
-
-	decoded, err := url.PathUnescape(payload)
-	if err != nil {
-		return decodedDataURL{}, false
-	}
-	return decodedDataURL{ContentType: contentType, Data: []byte(decoded)}, true
-}
-
-func formataAttachmentFilename(substepID string, path []string, contentType string) string {
-	normalizedPath := make([]string, 0, len(path))
-	for _, segment := range path {
-		normalizedPath = append(normalizedPath, normalizeFormataPathSegment(segment))
-	}
-	fieldPath := strings.TrimSpace(strings.Join(normalizedPath, "_"))
-	fieldPath = strings.Trim(strings.ReplaceAll(fieldPath, ".", "_"), "_")
-	if fieldPath == "" {
-		fieldPath = "attachment"
-	}
-	fieldPath = sanitizeAttachmentFilename(fieldPath)
-	if !strings.Contains(fieldPath, ".") {
-		mediaType, _, _ := mime.ParseMediaType(contentType)
-		extensions, _ := mime.ExtensionsByType(strings.TrimSpace(mediaType))
-		if len(extensions) > 0 {
-			fieldPath += extensions[0]
-		}
-	}
-	prefix := strings.Trim(strings.ReplaceAll(strings.TrimSpace(substepID), ".", "_"), "_")
-	if prefix == "" {
-		return fieldPath
-	}
-	return prefix + "-" + fieldPath
-}
-
-func normalizeFormataPathSegment(value string) string {
-	trimmed := strings.TrimSpace(value)
-	return strings.TrimSuffix(trimmed, "[]")
+	serve(w, r, rec)
 }
 
 func isRequestTooLarge(err error) bool {
@@ -6655,42 +4543,6 @@ func isRequestTooLarge(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "request body too large") || strings.Contains(msg, "message too large")
-}
-
-func asString(value interface{}) (string, bool) {
-	switch typed := value.(type) {
-	case string:
-		return strings.TrimSpace(typed), true
-	case fmt.Stringer:
-		return strings.TrimSpace(typed.String()), true
-	case nil:
-		return "", false
-	default:
-		return strings.TrimSpace(fmt.Sprintf("%v", typed)), true
-	}
-}
-
-func asInt64(value interface{}) (int64, bool) {
-	switch typed := value.(type) {
-	case int:
-		return int64(typed), true
-	case int32:
-		return int64(typed), true
-	case int64:
-		return typed, true
-	case float32:
-		return int64(typed), true
-	case float64:
-		return int64(typed), true
-	case json.Number:
-		parsed, err := typed.Int64()
-		return parsed, err == nil
-	case string:
-		parsed, err := strconv.ParseInt(strings.TrimSpace(typed), 10, 64)
-		return parsed, err == nil
-	default:
-		return 0, false
-	}
 }
 
 func sanitizeAttachmentFilename(filename string) string {
@@ -6713,163 +4565,6 @@ func sanitizeAttachmentFilename(filename string) string {
 	return filename
 }
 
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := s.requireVerifiedPost(w, r); !ok {
-		return
-	}
-	workflowKey, cfg, err := s.selectedWorkflow(r)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	queryWorkflow := strings.TrimSpace(r.URL.Query().Get("workflow"))
-	if queryWorkflow != "" && queryWorkflow != workflowKey {
-		http.Error(w, "workflow mismatch", http.StatusBadRequest)
-		return
-	}
-	processID := r.URL.Query().Get("processId")
-	role := r.URL.Query().Get("role")
-	list := r.URL.Query().Get("list") == "1"
-	if processID == "" && role == "" && !list {
-		http.Error(w, "processId, role, or list required", http.StatusBadRequest)
-		return
-	}
-	if role != "" && !s.isKnownRole(cfg, role) {
-		http.Error(w, "unknown role", http.StatusBadRequest)
-		return
-	}
-	flusher, ok := sse.PrepareResponse(w)
-	if !ok {
-		return
-	}
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-
-	streamKey := "process:" + workflowKey + ":" + processID
-	eventName := "process-updated"
-	switch {
-	case list:
-		streamKey = "list:" + workflowKey
-		eventName = "list-updated"
-	case role != "":
-		streamKey = "role:" + workflowKey + ":" + role
-		eventName = "role-updated"
-	}
-	ch := s.sse.Subscribe(streamKey)
-	defer s.sse.Unsubscribe(streamKey, ch)
-
-	ctx := r.Context()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case msg := <-ch:
-			sse.WriteEvent(w, eventName, msg)
-			flusher.Flush()
-		}
-	}
-}
-
-// broadcastWorkflowLive notifies stream-list and role dashboards after instance create/update.
-func (s *Server) broadcastWorkflowLive(workflowKey string, cfg RuntimeConfig) {
-	if s.sse == nil {
-		return
-	}
-	s.sse.Broadcast("list:"+workflowKey, "list-updated")
-	for _, role := range s.roles(cfg) {
-		s.sse.Broadcast("role:"+workflowKey+":"+role, "role-updated")
-	}
-}
-
-func (s *Server) loadProcess(ctx context.Context, id string) (*Process, error) {
-	objectID, err := primitive.ObjectIDFromHex(id)
-	if err != nil {
-		return nil, err
-	}
-	process, err := s.store.LoadProcessByID(ctx, objectID)
-	if err != nil {
-		return nil, err
-	}
-	process.Progress = normalizeProgressKeys(process.Progress)
-	process.Overrides = normalizeSubstepOverrideKeys(process.Overrides)
-	return process, nil
-}
-
-func (s *Server) runtimeConfig() (RuntimeConfig, error) {
-	if s.configProvider != nil {
-		return s.configProvider()
-	}
-	key := s.defaultWorkflowKey()
-	cfg, err := s.workflowByKey(key)
-	if err != nil {
-		return RuntimeConfig{}, err
-	}
-	return cfg, nil
-}
-
-func sortedWorkflowKeys(catalog map[string]RuntimeConfig) []string {
-	keys := make([]string, 0, len(catalog))
-	for key := range catalog {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sameCatalogModTimes(a, b map[string]time.Time) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for path, modA := range a {
-		modB, ok := b[path]
-		if !ok || !modA.Equal(modB) {
-			return false
-		}
-	}
-	return true
-}
-
-func cloneWorkflowCatalog(catalog map[string]RuntimeConfig) map[string]RuntimeConfig {
-	cloned := make(map[string]RuntimeConfig, len(catalog))
-	for key, cfg := range catalog {
-		cloned[key] = cfg
-	}
-	return cloned
-}
-
-func parseRuntimeConfigData(source string, data []byte) (RuntimeConfig, error) {
-	var cfg RuntimeConfig
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return RuntimeConfig{}, fmt.Errorf("parse config %s: %w", source, err)
-	}
-	normalizeWorkflowConfig(&cfg)
-	if cfg.Workflow.Name == "" || len(cfg.Workflow.Steps) == 0 {
-		return RuntimeConfig{}, fmt.Errorf("workflow config is empty in %s", source)
-	}
-	if err := validateWorkflowCategoryPair(cfg.Workflow); err != nil {
-		return RuntimeConfig{}, fmt.Errorf("%s: %w", source, err)
-	}
-	if err := normalizeInputTypes(&cfg.Workflow); err != nil {
-		return RuntimeConfig{}, fmt.Errorf("%s: %w", source, err)
-	}
-	if err := normalizeDPPConfig(&cfg.DPP); err != nil {
-		return RuntimeConfig{}, fmt.Errorf("%s: %w", source, err)
-	}
-	return cfg, nil
-}
-
-func (s *Server) workflowByKey(key string) (RuntimeConfig, error) {
-	catalog, err := s.workflowCatalog()
-	if err != nil {
-		return RuntimeConfig{}, err
-	}
-	cfg, ok := catalog[key]
-	if !ok {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", key)
-	}
-	return cfg, nil
-}
-
 // normalizeOptionalText clears blank and common sentinel placeholders (e.g. YAML/Python "None").
 func normalizeOptionalText(s string) string {
 	s = strings.TrimSpace(s)
@@ -6881,80 +4576,6 @@ func normalizeOptionalText(s string) string {
 	}
 }
 
-func normalizeWorkflowConfig(cfg *RuntimeConfig) {
-	if cfg == nil {
-		return
-	}
-	cfg.Workflow.Description = normalizeOptionalText(cfg.Workflow.Description)
-	defaultOrg := ""
-	if len(cfg.Organizations) > 0 {
-		defaultOrg = strings.TrimSpace(cfg.Organizations[0].Slug)
-	}
-	if defaultOrg == "" && len(cfg.Departments) > 0 {
-		defaultOrg = "default-org"
-		cfg.Organizations = []WorkflowOrganization{
-			{
-				Slug: defaultOrg,
-				Name: "Default organization",
-			},
-		}
-	}
-
-	if len(cfg.Roles) == 0 && len(cfg.Departments) > 0 {
-		for _, dept := range cfg.Departments {
-			cfg.Roles = append(cfg.Roles, WorkflowRole{
-				OrgSlug: defaultOrg,
-				Slug:    strings.TrimSpace(dept.ID),
-				Name:    strings.TrimSpace(dept.Name),
-			})
-		}
-	}
-
-	for stepIdx := range cfg.Workflow.Steps {
-		step := &cfg.Workflow.Steps[stepIdx]
-		if strings.TrimSpace(step.OrganizationSlug) == "" {
-			step.OrganizationSlug = defaultOrg
-		}
-		for subIdx := range step.Substep {
-			sub := &step.Substep[subIdx]
-			if len(sub.Roles) == 0 && strings.TrimSpace(sub.Role) != "" {
-				sub.Roles = []string{strings.TrimSpace(sub.Role)}
-			}
-			if strings.TrimSpace(sub.Role) == "" && len(sub.Roles) > 0 {
-				sub.Role = strings.TrimSpace(sub.Roles[0])
-			}
-		}
-	}
-}
-
-func (s *Server) isKnownRole(cfg RuntimeConfig, role string) bool {
-	for _, item := range cfg.Roles {
-		if item.Slug == role {
-			return true
-		}
-	}
-	for _, dept := range cfg.Departments {
-		if dept.ID == role {
-			return true
-		}
-	}
-	return false
-}
-
-func (s *Server) roles(cfg RuntimeConfig) []string {
-	var roles []string
-	for _, item := range cfg.Roles {
-		roles = append(roles, item.Slug)
-	}
-	if len(roles) > 0 {
-		return roles
-	}
-	for _, dept := range cfg.Departments {
-		roles = append(roles, dept.ID)
-	}
-	return roles
-}
-
 func containsRole(roles []string, role string) bool {
 	target := strings.TrimSpace(role)
 	for _, item := range roles {
@@ -6963,26 +4584,6 @@ func containsRole(roles []string, role string) bool {
 		}
 	}
 	return false
-}
-
-func substepRoles(sub WorkflowSub) []string {
-	if len(sub.Roles) > 0 {
-		out := make([]string, 0, len(sub.Roles))
-		for _, role := range sub.Roles {
-			trimmed := strings.TrimSpace(role)
-			if trimmed == "" {
-				continue
-			}
-			out = append(out, trimmed)
-		}
-		if len(out) > 0 {
-			return out
-		}
-	}
-	if strings.TrimSpace(sub.Role) != "" {
-		return []string{strings.TrimSpace(sub.Role)}
-	}
-	return nil
 }
 
 func intersectRoles(allowed []string, owned []string) []string {
@@ -7000,64 +4601,6 @@ func intersectRoles(allowed []string, owned []string) []string {
 	return matches
 }
 
-func sortedSteps(def WorkflowDef) []WorkflowStep {
-	steps := append([]WorkflowStep(nil), def.Steps...)
-	sort.Slice(steps, func(i, j int) bool { return steps[i].Order < steps[j].Order })
-	return steps
-}
-
-func sortedSubsteps(step WorkflowStep) []WorkflowSub {
-	subs := append([]WorkflowSub(nil), step.Substep...)
-	sort.Slice(subs, func(i, j int) bool { return subs[i].Order < subs[j].Order })
-	return subs
-}
-
-func organizationNameMap(cfg RuntimeConfig) map[string]string {
-	out := map[string]string{}
-	for _, org := range cfg.Organizations {
-		slug := strings.TrimSpace(org.Slug)
-		if slug == "" {
-			continue
-		}
-		name := strings.TrimSpace(org.Name)
-		if name == "" {
-			name = slug
-		}
-		out[slug] = name
-	}
-	return out
-}
-
-func organizationLogoURLMap(ctx context.Context, identity IdentityStore) map[string]string {
-	if identity == nil {
-		return map[string]string{}
-	}
-	orgs, err := identity.ListOrganizations(ctx)
-	if err != nil {
-		return map[string]string{}
-	}
-	out := map[string]string{}
-	for _, org := range orgs {
-		slug := strings.TrimSpace(org.Slug)
-		if slug == "" || strings.TrimSpace(org.LogoFileID) == "" {
-			continue
-		}
-		out[slug] = "/organization/logo/" + url.PathEscape(slug)
-	}
-	return out
-}
-
-func organizationDisplayName(slug string, orgNames map[string]string) string {
-	slug = strings.TrimSpace(slug)
-	if slug == "" {
-		return ""
-	}
-	if name, ok := orgNames[slug]; ok && strings.TrimSpace(name) != "" {
-		return strings.TrimSpace(name)
-	}
-	return slug
-}
-
 type ProcessAttachmentExport struct {
 	SubstepID    string `json:"substep_id"`
 	AttachmentID string `json:"attachment_id"`
@@ -7067,339 +4610,6 @@ type ProcessAttachmentExport struct {
 	SHA256       string `json:"sha256,omitempty"`
 }
 
-func collectProcessAttachments(def WorkflowDef, process *Process) []ProcessAttachmentExport {
-	if process == nil {
-		return nil
-	}
-	var files []ProcessAttachmentExport
-	seen := map[string]struct{}{}
-	for _, sub := range orderedSubsteps(def) {
-		progress, ok := process.Progress[sub.SubstepID]
-		if !ok || progress.State != "done" {
-			continue
-		}
-		for _, meta := range attachmentsFromValue(progress.Data) {
-			if meta.AttachmentID == "" {
-				continue
-			}
-			key := sub.SubstepID + ":" + meta.AttachmentID
-			if _, exists := seen[key]; exists {
-				continue
-			}
-			seen[key] = struct{}{}
-			files = append(files, ProcessAttachmentExport{
-				SubstepID:    sub.SubstepID,
-				AttachmentID: meta.AttachmentID,
-				Filename:     meta.Filename,
-				ContentType:  meta.ContentType,
-				SizeBytes:    meta.SizeBytes,
-				SHA256:       meta.SHA256,
-			})
-		}
-	}
-	return files
-}
-
-func buildProcessDownloadAttachments(workflowKey string, pathBase string, process *Process, files []ProcessAttachmentExport) []ProcessDownloadAttachment {
-	if process == nil || len(files) == 0 {
-		return nil
-	}
-	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
-	if pathBase == "" {
-		pathBase = streamPath(workflowKey)
-	}
-	instanceBase := pathBase + "/instance/" + process.ID.Hex()
-	ordered := append([]ProcessAttachmentExport(nil), files...)
-	sort.Slice(ordered, func(i, j int) bool {
-		if ordered[i].SubstepID != ordered[j].SubstepID {
-			return ordered[i].SubstepID < ordered[j].SubstepID
-		}
-		if ordered[i].Filename != ordered[j].Filename {
-			return ordered[i].Filename < ordered[j].Filename
-		}
-		return ordered[i].AttachmentID < ordered[j].AttachmentID
-	})
-	views := make([]ProcessDownloadAttachment, 0, len(ordered))
-	for _, file := range ordered {
-		if strings.TrimSpace(file.AttachmentID) == "" {
-			continue
-		}
-		views = append(views, ProcessDownloadAttachment{
-			SubstepID: file.SubstepID,
-			Filename:  sanitizeAttachmentFilename(file.Filename),
-			URL:       fmt.Sprintf("%s/attachment/%s/file", instanceBase, file.AttachmentID),
-		})
-	}
-	return views
-}
-
-func attachmentsFromValue(raw interface{}) []NotarizedAttachment {
-	var files []NotarizedAttachment
-	collectAttachmentsFromValue(raw, &files)
-	return files
-}
-
-type keyedAttachmentView struct {
-	Key  string
-	Meta NotarizedAttachment
-}
-
-func attachmentViewsFromValue(raw interface{}) []keyedAttachmentView {
-	if typed, ok := raw.(map[string]interface{}); ok {
-		var files []keyedAttachmentView
-		keys := make([]string, 0, len(typed))
-		for key := range typed {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			value := typed[key]
-			if isAttachmentMetaValue(value) {
-				collectAttachmentViews(normalizeFormataPathSegment(key), value, &files)
-				continue
-			}
-			collectAttachmentViews("", value, &files)
-		}
-		return files
-	}
-	if typed, ok := raw.(primitive.M); ok {
-		return attachmentViewsFromValue(map[string]interface{}(typed))
-	}
-	var files []keyedAttachmentView
-	collectAttachmentViews("", raw, &files)
-	return files
-}
-
-func collectAttachmentViews(path string, raw interface{}, files *[]keyedAttachmentView) {
-	switch typed := raw.(type) {
-	case map[string]interface{}:
-		if meta := attachmentMetaFromMap(typed); meta != nil {
-			key := strings.TrimSpace(path)
-			if key == "" {
-				key = "value"
-			}
-			*files = append(*files, keyedAttachmentView{Key: key, Meta: *meta})
-			return
-		}
-		keys := make([]string, 0, len(typed))
-		for key := range typed {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			nextPath := normalizeFormataPathSegment(key)
-			if strings.TrimSpace(path) != "" {
-				nextPath = path + "." + normalizeFormataPathSegment(key)
-			}
-			collectAttachmentViews(nextPath, typed[key], files)
-		}
-	case primitive.M:
-		collectAttachmentViews(path, map[string]interface{}(typed), files)
-	case []interface{}:
-		for idx, nested := range typed {
-			nextPath := fmt.Sprintf("[%d]", idx)
-			if strings.TrimSpace(path) != "" {
-				nextPath = fmt.Sprintf("%s[%d]", path, idx)
-			}
-			collectAttachmentViews(nextPath, nested, files)
-		}
-	case primitive.A:
-		for idx, nested := range typed {
-			nextPath := fmt.Sprintf("[%d]", idx)
-			if strings.TrimSpace(path) != "" {
-				nextPath = fmt.Sprintf("%s[%d]", path, idx)
-			}
-			collectAttachmentViews(nextPath, nested, files)
-		}
-	}
-}
-
-func collectAttachmentsFromValue(raw interface{}, files *[]NotarizedAttachment) {
-	switch typed := raw.(type) {
-	case map[string]interface{}:
-		if meta := attachmentMetaFromMap(typed); meta != nil {
-			*files = append(*files, *meta)
-		}
-		for _, nested := range typed {
-			collectAttachmentsFromValue(nested, files)
-		}
-	case primitive.M:
-		collectAttachmentsFromValue(map[string]interface{}(typed), files)
-	case []interface{}:
-		for _, nested := range typed {
-			collectAttachmentsFromValue(nested, files)
-		}
-	case primitive.A:
-		for _, nested := range typed {
-			collectAttachmentsFromValue(nested, files)
-		}
-	}
-}
-
-func attachmentMetaFromMap(payload map[string]interface{}) *NotarizedAttachment {
-	if payload == nil {
-		return nil
-	}
-	meta := &NotarizedAttachment{}
-	if value, ok := asString(payload["attachmentId"]); ok {
-		meta.AttachmentID = value
-	}
-	if value, ok := asString(payload["filename"]); ok {
-		meta.Filename = value
-	}
-	if value, ok := asString(payload["contentType"]); ok {
-		meta.ContentType = value
-	}
-	if value, ok := asString(payload["sha256"]); ok {
-		meta.SHA256 = value
-	}
-	if value, ok := asInt64(payload["size"]); ok {
-		meta.SizeBytes = value
-	}
-	if meta.AttachmentID == "" && meta.Filename == "" && meta.SHA256 == "" {
-		return nil
-	}
-	return meta
-}
-
-func buildNotarizedExport(def WorkflowDef, process *Process) NotarizedProcessExport {
-	export := NotarizedProcessExport{}
-	if process == nil {
-		return export
-	}
-	status := deriveProcessStatus(def, process)
-	export.ProcessID = process.ID.Hex()
-	export.CreatedAt = process.CreatedAt.Format(time.RFC3339)
-	export.Status = status
-	if process.Termination != nil {
-		export.Termination = notarizedProcessTermination(process.Termination)
-	}
-
-	availableMap := computeAvailability(def, process)
-	var leaves []MerkleLeaf
-	for _, step := range sortedSteps(def) {
-		stepEntry := NotarizedStep{StepID: step.StepID, Title: step.Title}
-		for _, sub := range sortedSubsteps(step) {
-			entry := NotarizedSubstep{
-				SubstepID: sub.SubstepID,
-				Title:     sub.Title,
-				Role:      sub.Role,
-			}
-			state := "locked"
-			if progress, ok := process.Progress[sub.SubstepID]; ok && progress.State == "done" {
-				state = "done"
-				if progress.DoneAt != nil {
-					entry.DoneAt = progress.DoneAt.Format(time.RFC3339)
-				}
-				if progress.DoneBy != nil {
-					entry.DoneBy = progress.DoneBy.ID
-					entry.DoneRole = progress.DoneBy.Role
-				}
-				entry.Description = progress.Description
-				entry.Payload = progress.Data
-				entry.Digest = digestPayload(progress.Data)
-				if override, ok := process.Overrides[sub.SubstepID]; ok && strings.TrimSpace(override.SubstepID) != "" {
-					entry.LocalAdaptationReason = strings.TrimSpace(override.Reason)
-				}
-			} else if availableMap[sub.SubstepID] {
-				state = "available"
-			}
-			entry.Status = state
-
-			leafHash := hashMerkleLeaf(sub.SubstepID, entry)
-			leaves = append(leaves, MerkleLeaf{SubstepID: sub.SubstepID, Hash: leafHash})
-			stepEntry.Substeps = append(stepEntry.Substeps, entry)
-		}
-		export.Steps = append(export.Steps, stepEntry)
-	}
-	export.Merkle = buildMerkleTree(leaves)
-	return export
-}
-
-func notarizedProcessTermination(termination *ProcessTermination) *NotarizedProcessTermination {
-	if termination == nil {
-		return nil
-	}
-	view := &NotarizedProcessTermination{
-		Reason:    strings.TrimSpace(termination.Reason),
-		EndedAt:   termination.EndedAt.UTC().Format(time.RFC3339),
-		SubstepID: strings.TrimSpace(termination.SubstepID),
-	}
-	if termination.Actor != nil {
-		view.EndedBy = strings.TrimSpace(termination.Actor.ID)
-		view.EndedRole = strings.TrimSpace(termination.Actor.Role)
-	}
-	return view
-}
-
-func processTerminationView(termination *ProcessTermination) *ProcessTerminationView {
-	if termination == nil {
-		return nil
-	}
-	view := &ProcessTerminationView{
-		Reason:    strings.TrimSpace(termination.Reason),
-		SubstepID: strings.TrimSpace(termination.SubstepID),
-	}
-	if !termination.EndedAt.IsZero() {
-		view.EndedAt = termination.EndedAt.UTC().Format(time.RFC3339)
-		view.EndedAtHuman = humanReadableTraceabilityTime(termination.EndedAt)
-	}
-	if termination.Actor != nil {
-		view.EndedBy = strings.TrimSpace(termination.Actor.ID)
-		view.EndedRole = strings.TrimSpace(termination.Actor.Role)
-	}
-	return view
-}
-
-func hashMerkleLeaf(substepID string, entry NotarizedSubstep) string {
-	payload := struct {
-		SubstepID string                 `json:"substep_id"`
-		Status    string                 `json:"status"`
-		DoneAt    string                 `json:"done_at,omitempty"`
-		DoneBy    string                 `json:"done_by,omitempty"`
-		DoneRole  string                 `json:"done_role,omitempty"`
-		Payload   map[string]interface{} `json:"payload,omitempty"`
-	}{
-		SubstepID: substepID,
-		Status:    entry.Status,
-		DoneAt:    entry.DoneAt,
-		DoneBy:    entry.DoneBy,
-		DoneRole:  entry.DoneRole,
-		Payload:   entry.Payload,
-	}
-	data, _ := json.Marshal(payload)
-	hash := sha256.Sum256(data)
-	return hex.EncodeToString(hash[:])
-}
-
-func buildMerkleTree(leaves []MerkleLeaf) MerkleTree {
-	tree := MerkleTree{Leaves: leaves}
-	if len(leaves) == 0 {
-		return tree
-	}
-	level := make([]string, 0, len(leaves))
-	for _, leaf := range leaves {
-		level = append(level, leaf.Hash)
-	}
-	tree.Levels = append(tree.Levels, append([]string(nil), level...))
-	for len(level) > 1 {
-		var next []string
-		for i := 0; i < len(level); i += 2 {
-			left := level[i]
-			right := left
-			if i+1 < len(level) {
-				right = level[i+1]
-			}
-			sum := sha256.Sum256([]byte(left + right))
-			next = append(next, hex.EncodeToString(sum[:]))
-		}
-		level = next
-		tree.Levels = append(tree.Levels, append([]string(nil), level...))
-	}
-	tree.Root = level[0]
-	return tree
-}
-
 func writeJSON(w http.ResponseWriter, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	encoder := json.NewEncoder(w)
@@ -7407,257 +4617,8 @@ func writeJSON(w http.ResponseWriter, value interface{}) {
 	_ = encoder.Encode(value)
 }
 
-func orderedSubsteps(def WorkflowDef) []WorkflowSub {
-	var ordered []WorkflowSub
-	for _, step := range sortedSteps(def) {
-		for _, sub := range sortedSubsteps(step) {
-			ordered = append(ordered, sub)
-		}
-	}
-	return ordered
-}
-
-func substepOrganizationMap(def WorkflowDef) map[string]string {
-	orgs := map[string]string{}
-	for _, step := range sortedSteps(def) {
-		orgSlug := strings.TrimSpace(step.OrganizationSlug)
-		for _, sub := range sortedSubsteps(step) {
-			orgs[sub.SubstepID] = orgSlug
-		}
-	}
-	return orgs
-}
-
-func nextAvailableSubstep(def WorkflowDef, process *Process) (WorkflowSub, bool) {
-	if process == nil {
-		return WorkflowSub{}, false
-	}
-	availMap := computeAvailability(def, process)
-	for _, sub := range orderedSubsteps(def) {
-		if availMap[sub.SubstepID] {
-			return sub, true
-		}
-	}
-	return WorkflowSub{}, false
-}
-
-func flattenDisplayValues(inputKey string, raw interface{}) []SubstepKV {
-	key := strings.TrimSpace(inputKey)
-	var out []SubstepKV
-	collectDisplayValues(key, raw, &out)
-	if len(out) > 1 {
-		sort.Slice(out, func(i, j int) bool {
-			return out[i].Key < out[j].Key
-		})
-	}
-	return out
-}
-
-func collectDisplayValues(path string, raw interface{}, out *[]SubstepKV) {
-	switch typed := raw.(type) {
-	case map[string]interface{}:
-		if isAttachmentMetaMap(typed) {
-			return
-		}
-		keys := make([]string, 0, len(typed))
-		for key := range typed {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			nextPath := normalizeFormataPathSegment(key)
-			if strings.TrimSpace(path) != "" {
-				nextPath = path + "." + normalizeFormataPathSegment(key)
-			}
-			collectDisplayValues(nextPath, typed[key], out)
-		}
-	case primitive.M:
-		collectDisplayValues(path, map[string]interface{}(typed), out)
-	case []interface{}:
-		for idx, nested := range typed {
-			nextPath := fmt.Sprintf("[%d]", idx)
-			if strings.TrimSpace(path) != "" {
-				nextPath = fmt.Sprintf("%s[%d]", path, idx)
-			}
-			collectDisplayValues(nextPath, nested, out)
-		}
-	case primitive.A:
-		for idx, nested := range typed {
-			nextPath := fmt.Sprintf("[%d]", idx)
-			if strings.TrimSpace(path) != "" {
-				nextPath = fmt.Sprintf("%s[%d]", path, idx)
-			}
-			collectDisplayValues(nextPath, nested, out)
-		}
-	default:
-		value := truncateDisplayValue(strings.TrimSpace(fmt.Sprintf("%v", typed)))
-		key := path
-		if strings.TrimSpace(key) == "" {
-			key = "value"
-		}
-		*out = append(*out, SubstepKV{Key: key, Value: value})
-	}
-}
-
-func truncateDisplayValue(value string) string {
-	const maxLen = 200
-	if len(value) <= maxLen {
-		return value
-	}
-	return value[:maxLen] + "..."
-}
-
-func buildDPPIntegrityView(tree MerkleTree) DPPIntegrityView {
-	view := DPPIntegrityView{
-		Root: DPPIntegrityHashView{
-			Full:  tree.Root,
-			Short: shortHashLabel(tree.Root),
-		},
-		Leaves: make([]DPPIntegrityLeafView, 0, len(tree.Leaves)),
-	}
-	for _, leaf := range tree.Leaves {
-		view.Leaves = append(view.Leaves, DPPIntegrityLeafView{
-			SubstepID: leaf.SubstepID,
-			Hash: DPPIntegrityHashView{
-				Full:  leaf.Hash,
-				Short: shortHashLabel(leaf.Hash),
-			},
-		})
-	}
-	return view
-}
-
-func shortHashLabel(hash string) string {
-	hash = strings.TrimSpace(hash)
-	const shortLen = 7
-	if len(hash) <= shortLen {
-		return hash
-	}
-	return hash[:shortLen]
-}
-
-func isAttachmentMetaValue(raw interface{}) bool {
-	switch typed := raw.(type) {
-	case map[string]interface{}:
-		return isAttachmentMetaMap(typed)
-	case primitive.M:
-		return isAttachmentMetaMap(map[string]interface{}(typed))
-	default:
-		return false
-	}
-}
-
-func isAttachmentMetaMap(payload map[string]interface{}) bool {
-	return attachmentMetaFromMap(payload) != nil
-}
-
-func buildSubstepAttachments(workflowKey string, pathBase string, process *Process, data map[string]interface{}) []SubstepAttachmentView {
-	if process == nil {
-		return nil
-	}
-	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
-	if pathBase == "" {
-		pathBase = streamPath(workflowKey)
-	}
-	instanceBase := pathBase + "/instance/" + process.ID.Hex()
-	seen := map[string]struct{}{}
-	attachments := make([]SubstepAttachmentView, 0)
-	for _, item := range attachmentViewsFromValue(data) {
-		meta := item.Meta
-		id := strings.TrimSpace(meta.AttachmentID)
-		if id == "" {
-			continue
-		}
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		downloadURL := fmt.Sprintf("%s/attachment/%s/file", instanceBase, id)
-		previewKind := actionAttachmentPreviewKind(meta)
-		attachments = append(attachments, SubstepAttachmentView{
-			AttachmentID: id,
-			Key:          item.Key,
-			Filename:     sanitizeAttachmentFilename(meta.Filename),
-			URL:          downloadURL,
-			PreviewURL:   actionAttachmentPreviewURL(downloadURL, previewKind),
-			PreviewKind:  previewKind,
-			SHA256:       strings.TrimSpace(meta.SHA256),
-		})
-	}
-	sort.Slice(attachments, func(i, j int) bool {
-		if attachments[i].Key != attachments[j].Key {
-			return attachments[i].Key < attachments[j].Key
-		}
-		if attachments[i].Filename != attachments[j].Filename {
-			return attachments[i].Filename < attachments[j].Filename
-		}
-		return attachments[i].URL < attachments[j].URL
-	})
-	return attachments
-}
-
-func actionAttachmentPreviewKind(meta NotarizedAttachment) string {
-	contentType := strings.ToLower(strings.TrimSpace(meta.ContentType))
-	filename := strings.ToLower(strings.TrimSpace(meta.Filename))
-	switch {
-	case strings.HasPrefix(contentType, "image/"):
-		return "image"
-	case contentType == "application/pdf":
-		return "document"
-	}
-	switch filepath.Ext(filename) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg":
-		return "image"
-	case ".pdf":
-		return "document"
-	default:
-		return ""
-	}
-}
-
-func actionAttachmentPreviewURL(downloadURL, previewKind string) string {
-	if previewKind == "" {
-		return ""
-	}
-	inlineURL := downloadURL + "?inline=1"
-	if previewKind == "document" {
-		return inlineURL + "#page=1&toolbar=0&navpanes=0&view=FitH"
-	}
-	return inlineURL
-}
-
-func marshalJSONCompact(value interface{}) string {
-	if value == nil {
-		return ""
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return ""
-	}
-	return string(data)
-}
-
-func processIDString(process *Process) string {
-	if process == nil {
-		return ""
-	}
-	return process.ID.Hex()
-}
-
 func encodeProgressKey(key string) string {
 	return strings.ReplaceAll(key, ".", "_")
-}
-
-func normalizeProgressKeys(progress map[string]ProcessStep) map[string]ProcessStep {
-	if progress == nil {
-		return map[string]ProcessStep{}
-	}
-	normalized := make(map[string]ProcessStep, len(progress))
-	for key, value := range progress {
-		decoded := strings.ReplaceAll(key, "_", ".")
-		normalized[decoded] = value
-	}
-	return normalized
 }
 
 func normalizeSubstepOverrideKeys(overrides map[string]SubstepOverride) map[string]SubstepOverride {
@@ -7675,20 +4636,6 @@ func normalizeSubstepOverrideKeys(overrides map[string]SubstepOverride) map[stri
 	return normalized
 }
 
-func effectiveSubstep(canonical WorkflowSub, override *SubstepOverride) WorkflowSub {
-	effective := canonical
-	if override == nil {
-		return effective
-	}
-	if override.Schema != nil {
-		effective.Schema = cloneInterfaceMap(override.Schema)
-	}
-	if override.UISchema != nil {
-		effective.UISchema = cloneInterfaceMap(override.UISchema)
-	}
-	return effective
-}
-
 func isHTMXRequest(r *http.Request) bool {
 	if r == nil {
 		return false
@@ -7704,220 +4651,6 @@ func cssValue(value, fallback string) template.CSS {
 	return template.CSS(trimmed)
 }
 
-func computeAvailability(def WorkflowDef, process *Process) map[string]bool {
-	available := map[string]bool{}
-	if isProcessClosed(def, process) {
-		for _, sub := range orderedSubsteps(def) {
-			available[sub.SubstepID] = false
-		}
-		return available
-	}
-	ordered := orderedSubsteps(def)
-	allPrevDone := true
-	for _, sub := range ordered {
-		done := false
-		if process != nil {
-			if entry, ok := process.Progress[sub.SubstepID]; ok && entry.State == "done" {
-				done = true
-			}
-		}
-		if done {
-			available[sub.SubstepID] = false
-			continue
-		}
-		if allPrevDone {
-			available[sub.SubstepID] = true
-			allPrevDone = false
-		} else {
-			available[sub.SubstepID] = false
-		}
-	}
-	return available
-}
-
-func isSequenceOK(def WorkflowDef, process *Process, substepID string) bool {
-	ordered := orderedSubsteps(def)
-	for _, sub := range ordered {
-		if sub.SubstepID == substepID {
-			return true
-		}
-		if process == nil {
-			return false
-		}
-		if entry, ok := process.Progress[sub.SubstepID]; !ok || entry.State != "done" {
-			return false
-		}
-	}
-	return false
-}
-
-func isProcessDone(def WorkflowDef, process *Process) bool {
-	for _, sub := range orderedSubsteps(def) {
-		entry, ok := process.Progress[sub.SubstepID]
-		if !ok || entry.State != "done" {
-			return false
-		}
-	}
-	return true
-}
-
-func findSubstep(def WorkflowDef, substepID string) (WorkflowSub, WorkflowStep, error) {
-	for _, step := range def.Steps {
-		for _, sub := range step.Substep {
-			if sub.SubstepID == substepID {
-				return sub, step, nil
-			}
-		}
-	}
-	return WorkflowSub{}, WorkflowStep{}, errors.New("not found")
-}
-
-func normalizeInputTypes(workflow *WorkflowDef) error {
-	for stepIndex := range workflow.Steps {
-		for substepIndex := range workflow.Steps[stepIndex].Substep {
-			substep := &workflow.Steps[stepIndex].Substep[substepIndex]
-			inputType, err := normalizeInputType(substep.InputType)
-			if err != nil {
-				return fmt.Errorf("invalid inputType for substep %s: %w", substep.SubstepID, err)
-			}
-			substep.InputType = inputType
-			if err := normalizeSubstepInputConfig(substep); err != nil {
-				return fmt.Errorf("invalid inputType for substep %s: %w", substep.SubstepID, err)
-			}
-		}
-	}
-	return nil
-}
-
-func normalizeInputType(value string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "formata", "schema", "jsonschema":
-		return "formata", nil
-	default:
-		return "", fmt.Errorf("unsupported value %q (allowed: formata)", value)
-	}
-}
-
-func normalizeSubstepInputConfig(substep *WorkflowSub) error {
-	if len(substep.Schema) == 0 {
-		return errors.New("schema is required when inputType=formata")
-	}
-	return nil
-}
-
-func normalizeDPPConfig(cfg *DPPConfig) error {
-	cfg.GTIN = strings.TrimSpace(cfg.GTIN)
-	cfg.LotInputKey = strings.TrimSpace(cfg.LotInputKey)
-	cfg.LotDefault = strings.TrimSpace(cfg.LotDefault)
-	cfg.SerialInputKey = strings.TrimSpace(cfg.SerialInputKey)
-	cfg.SerialStrategy = strings.TrimSpace(cfg.SerialStrategy)
-	cfg.ProductName = strings.TrimSpace(cfg.ProductName)
-	cfg.ProductDescription = strings.TrimSpace(cfg.ProductDescription)
-	cfg.OwnerName = strings.TrimSpace(cfg.OwnerName)
-
-	if cfg.LotInputKey == "" {
-		cfg.LotInputKey = "batchId"
-	}
-	if cfg.LotDefault == "" {
-		cfg.LotDefault = "defaultProduct"
-	}
-	if cfg.SerialStrategy == "" {
-		cfg.SerialStrategy = "process_id_hex"
-	}
-	normalizedStrategy, err := normalizeDPPSerialStrategy(cfg.SerialStrategy)
-	if err != nil {
-		return err
-	}
-	cfg.SerialStrategy = normalizedStrategy
-
-	if !cfg.Enabled {
-		return nil
-	}
-
-	normalizedGTIN, err := normalizeGTIN(cfg.GTIN)
-	if err != nil {
-		return err
-	}
-	cfg.GTIN = normalizedGTIN
-	return nil
-}
-
-func normalizeGTIN(raw string) (string, error) {
-	gtin, err := untp.NormalizeGTIN(raw)
-	if err != nil {
-		switch {
-		case errors.Is(err, untp.ErrGTINRequired):
-			return "", errors.New("dpp.gtin is required when dpp.enabled=true")
-		case errors.Is(err, untp.ErrGTINNonDigit):
-			return "", fmt.Errorf("dpp.gtin must contain only digits: %q", raw)
-		case errors.Is(err, untp.ErrGTINTooLong):
-			return "", fmt.Errorf("dpp.gtin must be at most 14 digits: %q", raw)
-		default:
-			return "", err
-		}
-	}
-	return gtin, nil
-}
-
-func normalizeDPPSerialStrategy(raw string) (string, error) {
-	strategy := strings.TrimSpace(raw)
-	if strategy == "" {
-		strategy = "process_id_hex"
-	}
-	switch strategy {
-	case "process_id_hex":
-		return strategy, nil
-	default:
-		return "", fmt.Errorf("unsupported dpp.serialStrategy %q (allowed: process_id_hex)", raw)
-	}
-}
-
-func substepDataKey(sub WorkflowSub) string {
-	source := strings.TrimSpace(sub.Title)
-	if source == "" {
-		source = strings.TrimSpace(sub.InputKey)
-	}
-	if source == "" {
-		source = strings.TrimSpace(sub.SubstepID)
-	}
-	return canonifySlug(source)
-}
-
-func substepDataKeys(sub WorkflowSub) []string {
-	keys := []string{substepDataKey(sub)}
-	legacy := strings.TrimSpace(sub.InputKey)
-	if legacy != "" && legacy != keys[0] {
-		keys = append(keys, legacy)
-	}
-	return keys
-}
-
-func processStepDescription(progress ProcessStep, sub WorkflowSub) string {
-	if progress.Description != nil {
-		return *progress.Description
-	}
-	return strings.TrimSpace(sub.InputKey)
-}
-
-func processStepDataValue(progress ProcessStep, sub WorkflowSub) (interface{}, bool) {
-	if progress.Data == nil {
-		return nil, false
-	}
-	return progress.Data, true
-}
-
-func normalizePayload(sub WorkflowSub, value string) (map[string]interface{}, error) {
-	var decoded interface{}
-	if err := json.Unmarshal([]byte(value), &decoded); err != nil {
-		return nil, errors.New("Value must be a valid JSON object.")
-	}
-	valueObject, ok := decoded.(map[string]interface{})
-	if !ok {
-		return nil, errors.New("Value must be a valid JSON object.")
-	}
-	return valueObject, nil
-}
-
 func prefersJSONResponse(r *http.Request) bool {
 	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "json") {
 		return true
@@ -7926,25 +4659,11 @@ func prefersJSONResponse(r *http.Request) bool {
 	return strings.Contains(accept, "application/json")
 }
 
-func digestPayload(payload map[string]interface{}) string {
-	data, _ := json.Marshal(payload)
-	hash := sha256.Sum256(data)
-	return hex.EncodeToString(hash[:])
-}
-
 func (s *Server) nowUTC() time.Time {
 	if s.now == nil {
 		return time.Now().UTC()
 	}
 	return s.now().UTC()
-}
-
-func (s *Server) processService() *ProcessService {
-	if s.process != nil {
-		return s.process
-	}
-	s.process = &ProcessService{store: s.store, now: s.now}
-	return s.process
 }
 
 func (s *Server) affiliationService() *Affiliation {
@@ -7975,132 +4694,4 @@ func (s *Server) emailVerificationService() *EmailVerification {
 	}
 	s.emailVerification = NewEmailVerification(s.identity)
 	return s.emailVerification
-}
-
-func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, msg Message, process *Process, actor Actor) {
-	message := s.message(r, msg)
-	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, r, status, process, actor, message)
-		return
-	}
-	if isHTMXRequest(r) {
-		s.renderProcessContent(w, r, status, process, actor, message)
-		return
-	}
-	s.renderDepartmentProcessPage(w, r, status, process, actor, message)
-}
-
-func isProcessContentTargetRequest(r *http.Request) bool {
-	if r == nil || !isHTMXRequest(r) {
-		return false
-	}
-	return strings.TrimSpace(r.Header.Get("HX-Target")) == "process-page-content"
-}
-
-func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
-	workflowKey := s.defaultWorkflowKey()
-	cfg := RuntimeConfig{}
-	var err error
-	selectedSubstepID := ""
-	if r != nil {
-		workflowKey, cfg, err = s.selectedWorkflow(r)
-		selectedSubstepID = strings.TrimSpace(r.URL.Query().Get("substep"))
-	} else {
-		cfg, err = s.runtimeConfig()
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	ctx := context.Background()
-	if r != nil {
-		ctx = r.Context()
-	}
-	view := s.buildProcessPageViewWith(
-		ctx,
-		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
-		cfg,
-		workflowKey,
-		process,
-		actor,
-		selectedSubstepID,
-		message,
-		formataProcessPageOptions{},
-	)
-	if err := s.renderStatus(w, r, status, "process.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
-	workflowKey := s.defaultWorkflowKey()
-	cfg := RuntimeConfig{}
-	var err error
-	selectedSubstepID := ""
-	if r != nil {
-		workflowKey, cfg, err = s.selectedWorkflow(r)
-		selectedSubstepID = strings.TrimSpace(r.URL.Query().Get("substep"))
-	} else {
-		cfg, err = s.runtimeConfig()
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	ctx := context.Background()
-	if r != nil {
-		ctx = r.Context()
-	}
-	view := s.buildProcessPageViewWith(
-		ctx,
-		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
-		cfg,
-		workflowKey,
-		process,
-		actor,
-		selectedSubstepID,
-		message,
-		formataProcessPageOptions{},
-	)
-	if err := s.renderStatus(w, r, status, "process_content.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func newSSEHub() *SSEHub {
-	return &SSEHub{stream: map[string]map[chan string]struct{}{}}
-}
-
-func (h *SSEHub) Subscribe(processID string) chan string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.stream[processID] == nil {
-		h.stream[processID] = map[chan string]struct{}{}
-	}
-	ch := make(chan string, 5)
-	h.stream[processID][ch] = struct{}{}
-	return ch
-}
-
-func (h *SSEHub) Unsubscribe(processID string, ch chan string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if subs, ok := h.stream[processID]; ok {
-		delete(subs, ch)
-		close(ch)
-		if len(subs) == 0 {
-			delete(h.stream, processID)
-		}
-	}
-}
-
-func (h *SSEHub) Broadcast(processID, message string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for ch := range h.stream[processID] {
-		select {
-		case ch <- message:
-		default:
-		}
-	}
 }

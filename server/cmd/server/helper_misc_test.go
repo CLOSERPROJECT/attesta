@@ -31,15 +31,6 @@ func TestRFC3339UTC(t *testing.T) {
 	}
 }
 
-func TestShortHashLabel(t *testing.T) {
-	if got := shortHashLabel("  abcdef12345  "); got != "abcdef1" {
-		t.Fatalf("shortHashLabel(long) = %q, want abcdef1", got)
-	}
-	if got := shortHashLabel(" abc "); got != "abc" {
-		t.Fatalf("shortHashLabel(short) = %q, want abc", got)
-	}
-}
-
 func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
 	if got := server.flashMessage(nil, server.flashCodeFromURL(nil, homeConfirmationQueryKey)); got != "" {
@@ -72,5 +63,51 @@ func TestLogCapabilityCheckError(t *testing.T) {
 	logCapabilityCheckError(errors.New("boom"), "capability %s", "check")
 	if !strings.Contains(output.String(), "capability check: boom") {
 		t.Fatalf("log output = %q, want capability check: boom", output.String())
+	}
+}
+
+func TestNormalizeOptionalText(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"":          "",
+		"  ":        "",
+		"None":      "",
+		"none":      "",
+		" null ":    "",
+		"nil":       "",
+		"undefined": "",
+		"Real copy": "Real copy",
+		" None yet": "None yet",
+	}
+	for in, want := range cases {
+		if got := normalizeOptionalText(in); got != want {
+			t.Fatalf("normalizeOptionalText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestResolveRolePalettePaletteOnlyFixtures(t *testing.T) {
+	cases := []struct {
+		name    string
+		role    IdentityRole
+		palette string
+	}{
+		{
+			name:    "palette only blue",
+			role:    IdentityRole{Slug: "chemist", Name: "Chemist", Palette: "blue"},
+			palette: "blue",
+		},
+		{
+			name:    "palette only emerald",
+			role:    IdentityRole{Slug: "chemist", Name: "Chemist", Palette: "emerald"},
+			palette: "emerald",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolveRolePalette(tc.role); got != tc.palette {
+				t.Fatalf("resolveRolePalette() = %q, want %q", got, tc.palette)
+			}
+		})
 	}
 }

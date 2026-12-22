@@ -1,4 +1,4 @@
-{{/* Stream card on /my and /admin/stages: title, description, optional DPP chip, run/step/role metrics, org avatars. Link when Href set. */}}
+{{/* Stream card on /my and /admin/stages: title, description, run/step/role metrics, org avatars. Link when Href set. */}}
 
 {{ define "public_stream_card" }}
   {{ if .Href }}
@@ -10,12 +10,6 @@
       <h3 class="public-stream-card-title">{{ .Name }}</h3>
       {{ if .Description }}
         <p class="public-stream-card-description">{{ .Description }}</p>
-      {{ end }}
-      {{ if .PassportEnabled }}
-        <span class="stream-dpp-badge">
-          {{ t "public_marketing_dpp_badge" }}
-          {{ template "icon-file-text" . }}
-        </span>
       {{ end }}
     </div>
     <div class="public-stream-card-foot">
@@ -38,15 +32,7 @@
           </div>
           <div class="public-stream-card-avatars">
             {{ range .Organizations }}
-              {{ if .LogoURL }}
-                <img src="{{ .LogoURL }}" alt="{{ .Name }}" width="32" height="32" />
-              {{ else }}
-                <span class="public-stream-card-avatar" role="img" aria-label="{{ .Name }}">{{ .Initials }}</span>
-              {{ end }}
-            {{ end }}
-            {{ if .OrganizationsOverflow }}
-              <span class="public-stream-card-avatar-more"
-                    aria-label="{{ t "public_marketing_orgs_overflow_aria" "count" .OrganizationsOverflow }}">+{{ .OrganizationsOverflow }}</span>
+              <span class="public-stream-card-avatar" role="img" aria-label="{{ .Name }}">{{ .Initials }}</span>
             {{ end }}
           </div>
         </div>
