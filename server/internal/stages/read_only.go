@@ -119,7 +119,7 @@ func (s Pages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor 
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.key)
 		return
 	}
-	if err := s.site.Render(w, r, "process.html", s.readOnlyInstanceView(r, visitor.User, stage, domain, instanceID)); err != nil {
+	if err := s.site.Render(w, r, "instance.html", s.readOnlyInstanceView(r, visitor.User, stage, domain, instanceID)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -145,7 +145,7 @@ func (s Pages) readOnlyInstanceView(r *http.Request, admin *access.User, stage S
 		focus = org.TimelineBoot()
 	}
 	timeline := org.BuildOrgTimelineViewWith(stage.config, domain, org.OperatorIdentity{Org: stage.org}, stage.key, focus, org.ReadOnlyTimelineHrefPolicy(stage.key, focus))
-	base := s.site.BaseFor(r, admin.Person(), "process_body")
+	base := s.site.BaseFor(r, admin.Person(), "instance_body")
 	return instanceView{
 		Base:         base,
 		Breadcrumbs:  readOnlyInstanceBreadcrumbs(stage, instanceID, timeline.Label),

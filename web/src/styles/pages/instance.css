@@ -1,9 +1,9 @@
-.process-page {
+.instance-page {
   min-width: 0;
 }
 
-/* Process ID under page-header title (process page only) */
-.process-header-meta {
+/* Instance ID under page-header title (instance page only) */
+.instance-header-meta {
   display: inline-flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -12,7 +12,7 @@
   margin: var(--space-1) 0 0;
 }
 
-.process-header-meta-id {
+.instance-header-meta-id {
   font-family: var(--font-mono);
   color: var(--secondary-foreground);
   overflow-wrap: anywhere;

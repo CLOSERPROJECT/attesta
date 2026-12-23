@@ -272,8 +272,8 @@ func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
 	if !strings.Contains(body, org.SeedTruckID) {
 		t.Fatalf("detail must show instance id, got:\n%s", body)
 	}
-	if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "process-page") {
-		t.Fatalf("detail must render process/timeline chrome, got:\n%s", body)
+	if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "instance-page") {
+		t.Fatalf("detail must render instance/timeline chrome, got:\n%s", body)
 	}
 	if strings.Contains(body, `href="/app/`) {
 		t.Fatalf("detail must not deep-link PA into /app, got:\n%s", body)
@@ -371,8 +371,8 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 		if !strings.Contains(body, org.SeedTruckID) {
 			t.Fatalf("instance missing id, got:\n%s", body)
 		}
-		if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "process-page") {
-			t.Fatalf("instance must render process/timeline chrome, got:\n%s", body)
+		if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "instance-page") {
+			t.Fatalf("instance must render instance/timeline chrome, got:\n%s", body)
 		}
 		if strings.Contains(body, "/my/streams/") || strings.Contains(body, `href="/app/`) {
 			t.Fatalf("instance must stay under admin Org paths, got:\n%s", body)
@@ -503,7 +503,7 @@ func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
 	view := server.pages().readOnlyInstanceView(req, &access.User{}, stage, domain, org.SeedTruckID)
 	var out strings.Builder
-	if err := stageVisitor(t, "en").ExecuteTemplate(&out, "process_body", view); err != nil {
+	if err := stageVisitor(t, "en").ExecuteTemplate(&out, "instance_body", view); err != nil {
 		t.Fatal(err)
 	}
 	body := out.String()

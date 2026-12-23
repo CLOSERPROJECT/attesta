@@ -29,7 +29,7 @@ Load order from `web/src/styles.css`:
 Primary CSS for a template is the same **stem** under `components/` or `pages/` (underscore → kebab):
 
 - `components/stage_card.html` → `components/stage-card.css` (classes `.stage-card-*`)
-- `pages/process.html` → `pages/process.css` (classes `.process-*`)
+- `pages/instance.html` → `pages/instance.css` (classes `.instance-*`)
 
 If there is no matching CSS file, the markup is **CSS-only** (inline in the page; contract in the CSS file header) or a **cluster** (`shared.css`, `forms.css`, `org-admin.css`, `stream.css`).
 
@@ -59,7 +59,7 @@ Markup contract = the CSS file header (e.g. `page-header.css`, `panel.css`, `dia
 
 **Add one:** create `components/{name}.css` with a markup-tree header; import from `components.css`. Do not add `templates/components/{name}.html` unless it graduates.
 
-**Notes:** the instance ID under the title is `.process-header-meta*` in `pages/process.css`, not page-header. Page-scoped dialog sizing stays in page CSS (e.g. `#stream-preview-dialog` in `pages/stream.css`). Destructive dialog titles stack `.dialog-title u-text-danger`.
+**Notes:** the instance ID under the title is `.instance-header-meta*` in `pages/instance.css`, not page-header. Page-scoped dialog sizing stays in page CSS (e.g. `#stream-preview-dialog` in `pages/stream.css`). Destructive dialog titles stack `.dialog-title u-text-danger`.
 
 ## Theming
 

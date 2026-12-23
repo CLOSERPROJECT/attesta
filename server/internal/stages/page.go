@@ -34,7 +34,7 @@ func (s Pages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Ver
 	instanceID := r.PathValue("instance")
 	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.config, stage.scope(), instanceID)
 	if errors.Is(err, org.ErrNotFound) {
-		http.Error(w, "process not found", http.StatusNotFound)
+		http.Error(w, "stream instance not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {

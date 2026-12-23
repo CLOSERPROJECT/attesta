@@ -489,11 +489,11 @@ func TestStartStreamInstanceTemplatePostsToTheStartAddress(t *testing.T) {
 	}
 }
 
-func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
+func TestInstancePageHeaderRendersBreadcrumbs(t *testing.T) {
 	tmpl := stageVisitor(t, "en")
 	view := instanceView{
 		Base: page.Base{
-			Body: "process_body",
+			Body: "instance_body",
 		},
 		StageName:    "Alpha Stream",
 		InstanceID:   "abc123",
@@ -501,8 +501,8 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 		Breadcrumbs:  readOnlyInstanceBreadcrumbs(titledStage("alpha", "Alpha Stream"), "abc123", "Batch 1"),
 	}
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "process_body", view); err != nil {
-		t.Fatalf("render process_body: %v", err)
+	if err := tmpl.ExecuteTemplate(&out, "instance_body", view); err != nil {
+		t.Fatalf("render instance_body: %v", err)
 	}
 	body := out.String()
 	for _, want := range []string{
@@ -514,7 +514,7 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 		`aria-current="page"`,
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in process header, got:\n%s", want, body)
+			t.Fatalf("expected %q in instance header, got:\n%s", want, body)
 		}
 	}
 	if strings.Contains(body, "page-header-back") || strings.Contains(body, ">Back<") {
@@ -562,7 +562,7 @@ func TestOpenInstanceWhileTheDomainStoreIsDown(t *testing.T) {
 		server.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := open(); rec.Code != http.StatusNotFound || rec.Body.String() != "process not found\n" {
+	if rec := open(); rec.Code != http.StatusNotFound || rec.Body.String() != "stream instance not found\n" {
 		t.Fatalf("missing instance: %d %q", rec.Code, rec.Body.String())
 	}
 
