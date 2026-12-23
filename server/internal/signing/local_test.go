@@ -85,12 +85,12 @@ func TestALocalKeySignsAndStaysTheSame(t *testing.T) {
 	}
 }
 
-func TestALocalKeyIsNeverLive(t *testing.T) {
+func TestALocalKeyDoesNotStandInForALiveOne(t *testing.T) {
 	inCheckout(t)
 	makeLocalKey(t)
 	t.Setenv("PASSPORT_SIGNING_KEY_USE", "live")
-	if keys := keysAt(t, localOrigin); !keys.CanSign() || !keys.IsTest() {
-		t.Errorf("the key is called %q", keys.Name())
+	if keys, err := signing.FromEnv(localOrigin); err == nil || !strings.HasPrefix(err.Error(), "PASSPORT_SIGNING_KEY ") {
+		t.Errorf("%v, %v, want an error that names the setting", keys, err)
 	}
 }
 

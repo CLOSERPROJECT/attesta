@@ -407,6 +407,8 @@ func TestSettingsThatStopTheServer(t *testing.T) {
 
 		{"another use", origin, settings{key: good, use: "production"}, useSetting},
 		{"another use without a key", origin, settings{use: "Live"}, useSetting},
+		{"live without a key", origin, settings{use: "live"}, keySetting},
+		{"live with former keys only", origin, settings{use: "live", former: listed}, keySetting},
 		{"the key as its use", origin, settings{key: good, use: good}, useSetting},
 
 		{"former keys are not JSON", origin, settings{former: good}, formerSetting},

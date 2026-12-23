@@ -143,7 +143,7 @@ Attesta signs each Passport when it is issued ([ADR-0030](docs/adr/0030-signed-p
 | Setting | Meaning |
 | --- | --- |
 | `PASSPORT_SIGNING_KEY` | The private key: P-256, PKCS#8 DER, in base64 on one line. Empty: Passports are issued unsigned, and stay unsigned |
-| `PASSPORT_SIGNING_KEY_USE` | `test` or `live`. Empty means `test`. A Passport signed with a test key proves nothing, and that cannot be changed later |
+| `PASSPORT_SIGNING_KEY_USE` | `test` or `live`. Empty means `test`. With `live` the server starts only if `PASSPORT_SIGNING_KEY` is set: neither former keys nor the test key of a checkout stand in for it. A Passport signed with a test key proves nothing, and that cannot be changed later |
 | `PASSPORT_FORMER_KEYS` | JSON list of old public keys, copied entry by entry from `verificationMethod` in `/.well-known/did.json`. In an `.env` file, put it in single quotes |
 
 Make a key and store it as a secret. This prints it, so do not do it on a shared screen or in a recorded session:
@@ -176,7 +176,7 @@ Without a saved copy, a lost or overwritten key takes with it the proof of every
 Also when the private key was lost, or when you stop signing:
 
 1. Save `did.json` as above, or take the copy you have if the server no longer runs.
-2. In one step, set the new `PASSPORT_SIGNING_KEY` (empty to stop signing) and put the old public keys into `PASSPORT_FORMER_KEYS`. `did.json` already lists the former keys of this address, so its whole list is the new value: `jq -c .verificationMethod did-2026-12-23.json`. Keep the entries of an [earlier address](#move-to-another-address), which `did.json` does not show.
+2. In one step, set the new `PASSPORT_SIGNING_KEY` (to stop signing, empty this and `PASSPORT_SIGNING_KEY_USE`) and put the old public keys into `PASSPORT_FORMER_KEYS`. `did.json` already lists the former keys of this address, so its whole list is the new value: `jq -c .verificationMethod did-2026-12-23.json`. Keep the entries of an [earlier address](#move-to-another-address), which `did.json` does not show.
 3. Redeploy. `did.json` must now show the new key and the old ones. [Check a Passport](docs/check-a-passport.md) from before the change.
 4. Delete the old private key everywhere, backups included. A former key is trusted for any date, so whoever has it can still make Passports that look old and genuine.
 5. Save the new `did.json`.

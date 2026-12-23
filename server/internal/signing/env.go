@@ -16,8 +16,9 @@ import (
 //	PASSPORT_SIGNING_KEY_USE  test (also when empty) or live
 //	PASSPORT_FORMER_KEYS      JSON list of old entries of verificationMethod in did.json
 //
-// Without PASSPORT_SIGNING_KEY it takes the key of MakeLocalKey, always as a test key. The
-// server and the seed both come here, so that they sign with the same key.
+// Without PASSPORT_SIGNING_KEY it takes the key of MakeLocalKey, always as a test key: whoever
+// asks for a live one gets an error. The server and the seed both come here, so that they sign
+// with the same key.
 //
 // publicOrigin becomes the DID, so it must be set as soon as there is any key in the settings.
 // An error names the setting and never what it holds.
@@ -25,6 +26,9 @@ func FromEnv(publicOrigin string) (*Keys, error) {
 	key, use, former := env(keySetting), env("PASSPORT_SIGNING_KEY_USE"), env("PASSPORT_FORMER_KEYS")
 	if !slices.Contains([]string{"", "test", "live"}, use) {
 		return nil, errors.New("PASSPORT_SIGNING_KEY_USE must be test or live")
+	}
+	if key == "" && use == "live" {
+		return nil, errors.New("PASSPORT_SIGNING_KEY must be set when PASSPORT_SIGNING_KEY_USE is live")
 	}
 	var formerKeys []verificationMethod
 	if former != "" {
@@ -38,7 +42,6 @@ func FromEnv(publicOrigin string) (*Keys, error) {
 		if key, err = localKey(publicOrigin); err != nil {
 			return nil, err
 		}
-		use = "test"
 	}
 	if key == "" && len(formerKeys) == 0 {
 		return new(Keys), nil

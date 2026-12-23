@@ -84,7 +84,7 @@ Invite / reset / verify links use `PUBLIC_BASE_URL` (from `checkout:info` / comp
 
 ## Test key for Passports
 
-Prepare also makes `.env.signing` with a test key, so that the Passports of a checkout are signed ([ADR-0030](docs/adr/0030-signed-passports.md)). It never writes over the file, and makes none when `PASSPORT_SIGNING_KEY` is set. This key is always a test key, whatever `PASSPORT_SIGNING_KEY_USE` says. Git and Docker images leave the file out.
+Prepare also makes `.env.signing` with a test key, so that the Passports of a checkout are signed ([ADR-0030](docs/adr/0030-signed-passports.md)). It never writes over the file, and makes none when `PASSPORT_SIGNING_KEY` is set. This key is always a test key. With `PASSPORT_SIGNING_KEY_USE=live` and no `PASSPORT_SIGNING_KEY`, the server and the seed stop. Git and Docker images leave the file out.
 
 - The server and the seed print the name of the key at start. It begins with the address, for example `did:web:localhost%3A3000#test-…`. If the two names differ, the server cannot check the seeded Passports: run `mise run seed -- --replace`.
 - `mise run docker` listens on another port than `mise run dev`, so it is another address. Seed again after switching. `mise run seed` always signs for the address of `mise run dev`; for `mise run docker`, wipe the services and start it again.
