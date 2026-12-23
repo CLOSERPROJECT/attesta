@@ -295,6 +295,12 @@
 
 <style>
 	.passport-input {
+		/* --muted-foreground is too faint to tell two Passports of one product apart. */
+		--passport-id-ink: light-dark(
+			color-mix(in srgb, var(--foreground) 72%, transparent),
+			color-mix(in srgb, var(--foreground) 92%, transparent)
+		);
+
 		display: grid;
 		/* Long ids must wrap in the column, not widen the list past it. */
 		grid-template-columns: minmax(0, 1fr);
@@ -349,8 +355,13 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	/* Tinted, not faded: the picked entry still has to be read. */
 	.passport-input__option:disabled {
-		opacity: 0.5;
+		/* A lighter tint in dark would take the date under 4.5:1. */
+		background: light-dark(
+			color-mix(in srgb, var(--foreground) 8%, transparent),
+			color-mix(in srgb, #000 20%, transparent)
+		);
 		cursor: default;
 	}
 	.passport-input__meta {
@@ -360,6 +371,10 @@
 	}
 	.passport-input__option .passport-input__meta {
 		padding: 0;
+	}
+	.passport-input__chip .passport-input__meta,
+	.passport-input__option .passport-input__meta {
+		color: var(--passport-id-ink);
 	}
 	.passport-input__message {
 		margin: 0;

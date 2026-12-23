@@ -587,6 +587,14 @@
 	padding-top: calc(var(--spacing) * 3);
 }
 
+/* --muted-foreground is too faint to tell two Passports of one product apart. */
+.org-board-passports-id {
+	color: light-dark(
+		color-mix(in srgb, var(--foreground) 72%, transparent),
+		color-mix(in srgb, var(--foreground) 92%, transparent)
+	);
+}
+
 @media (width >= 640px) {
 	.org-board-main-grid:has(.org-board-passports-aside) {
 		grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content);
