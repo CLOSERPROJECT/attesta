@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -29,7 +29,7 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -47,13 +47,13 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		}
 		body := rec.Body.String()
 		for _, want := range []string{
-			onboardingText(t, "onboarding_join_title"),
+			text(t, "onboarding_join_title"),
 			`class="back-link"`,
-			onboardingText(t, "onboarding_title"),
+			text(t, "onboarding_title"),
 			`href="/my/onboarding"`,
 			`name="q"`,
 			`hx-trigger="input changed delay:200ms, search"`,
-			onboardingText(t, "onboarding_join_empty_title"),
+			text(t, "onboarding_join_empty_title"),
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q, got:\n%s", want, body)
@@ -72,12 +72,12 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		}
 		body := rec.Body.String()
 		for _, want := range []string{
-			onboardingText(t, "onboarding_request_org_title"),
-			onboardingText(t, "onboarding_request_org_subtitle"),
+			text(t, "onboarding_request_org_title"),
+			text(t, "onboarding_request_org_subtitle"),
 			`name="name"`,
-			onboardingText(t, "onboarding_request_org_submit"),
+			text(t, "onboarding_request_org_submit"),
 			`class="back-link"`,
-			onboardingText(t, "onboarding_title"),
+			text(t, "onboarding_title"),
 			`href="/my/onboarding"`,
 		} {
 			if !strings.Contains(body, want) {
@@ -110,7 +110,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 		}
 		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -131,7 +131,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`class="pagination"`,
-		`aria-label="` + onboardingText(t, "onboarding_join_pagination_aria") + `"`,
+		`aria-label="` + text(t, "onboarding_join_pagination_aria") + `"`,
 		`href="/my/onboarding/join?q=org"`,
 		`href="/my/onboarding/join?page=3&amp;q=org"`,
 		`hx-target="#onboarding-join-results"`,
@@ -183,7 +183,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 		}
 		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -203,10 +203,10 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_title"),
+		text(t, "onboarding_title"),
 		`href="/my/onboarding"`,
 		`class="pagination"`,
-		`aria-label="` + onboardingText(t, "onboarding_join_pagination_aria") + `"`,
+		`aria-label="` + text(t, "onboarding_join_pagination_aria") + `"`,
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/join?page=3"`,
 		`hx-target="#onboarding-join-results"`,
@@ -247,7 +247,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 			Total: 1,
 		}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -275,7 +275,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 			t.Fatalf("expected %q in HTMX partial, got:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, onboardingText(t, "onboarding_join_title")) || strings.Contains(body, `id="join-org-search"`) {
+	if strings.Contains(body, text(t, "onboarding_join_title")) || strings.Contains(body, `id="join-org-search"`) {
 		t.Fatalf("HTMX results partial must not include full page chrome, got:\n%s", body)
 	}
 }
@@ -292,7 +292,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{Organizations: nil, Total: 0}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -310,8 +310,8 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`class="empty-state"`,
-		`class="empty-state-title">` + onboardingText(t, "onboarding_join_empty_search_title") + `<`,
-		`class="empty-state-hint">` + onboardingText(t, "onboarding_join_empty_search_hint") + `<`,
+		`class="empty-state-title">` + text(t, "onboarding_join_empty_search_title") + `<`,
+		`class="empty-state-hint">` + text(t, "onboarding_join_empty_search_hint") + `<`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in empty join search, got:\n%s", want, body)
@@ -337,7 +337,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 		}
 		return identity.OrgPage{Organizations: orgs, Total: joinPageSize + 3}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -363,7 +363,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, "page=2") && !strings.Contains(body, ">2<") {
 		// page numbers rendered; ensure we landed on last page content path
-		if !strings.Contains(body, "Acme") && !strings.Contains(body, onboardingText(t, "onboarding_join_title")) {
+		if !strings.Contains(body, "Acme") && !strings.Contains(body, text(t, "onboarding_join_title")) {
 			t.Fatalf("unexpected join page body:\n%s", body)
 		}
 	}
@@ -383,7 +383,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 		seenOffset = opts.Offset
 		return identity.OrgPage{Organizations: []identity.Org{{Slug: "acme", Name: "Acme"}}, Total: 1}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -413,7 +413,7 @@ func TestJoinPageLinksItsPages(t *testing.T) {
 			Total:         joinPageSize + 1,
 		}, nil
 	}
-	server := &onboardingTestArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
+	server := &testArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
 	rec := httptest.NewRecorder()
@@ -427,7 +427,7 @@ func TestJoinPageLinksItsPages(t *testing.T) {
 	if !found || !closed {
 		t.Fatalf("expected full-width pagination, got:\n%s", rec.Body.String())
 	}
-	if want := `aria-label="` + onboardingText(t, "onboarding_join_pagination_aria") + `"`; !strings.Contains(nav, want) {
+	if want := `aria-label="` + text(t, "onboarding_join_pagination_aria") + `"`; !strings.Contains(nav, want) {
 		t.Errorf("expected %s in:\n%s", want, nav)
 	}
 	links := strings.Split(nav, "<a ")[1:]
@@ -492,7 +492,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		idp.ListOrganizationsPageFunc = func(_ context.Context, _ identity.OrgListOptions) (identity.OrgPage, error) {
 			return identity.OrgPage{}, errors.New("search failed")
 		}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   idp,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -512,7 +512,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, errors.New("org lookup failed")
 		}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   idp,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -539,7 +539,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			}
 			return identity.OrgPage{}, errors.New("refetch failed")
 		}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   idp,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -555,7 +555,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	})
 
 	t.Run("unauthenticated onboarding", func(t *testing.T) {
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   accesstest.People(now, map[string]access.User{}),
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -579,7 +579,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		Status:         "active",
 	}
 	hook := failingRequests{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("store down")}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},

@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"bytes"
@@ -46,7 +46,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 			},
 		}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -62,7 +62,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	}
 	listBody := listRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_title"),
+		text(t, "onboarding_title"),
 		`href="/my/onboarding"`,
 		"Acme Org",
 		`class="list-row"`,
@@ -97,7 +97,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		`data-role-picker-submit`,
 		`data-value="viewer"`,
 		`data-label="Viewer"`,
-		onboardingText(t, "onboarding_join_submit"),
+		text(t, "onboarding_join_submit"),
 		"Acme Org",
 	} {
 		if !strings.Contains(dialogBody, want) {
@@ -116,13 +116,13 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	if strings.Contains(dialogBody, `type="checkbox" name="roles"`) {
 		t.Fatalf("expected roles-picker dialog, not inline checkboxes, got:\n%s", dialogBody)
 	}
-	if strings.Contains(dialogBody, onboardingText(t, "onboarding_join_title")) {
+	if strings.Contains(dialogBody, text(t, "onboarding_join_title")) {
 		t.Fatalf("dialog partial must not include full page, got:\n%s", dialogBody)
 	}
 }
 
 func TestOnboardingJoinDialogDisablesSubmitUntilRoles(t *testing.T) {
-	tmpl := onboardingVisitor(t)
+	tmpl := visitor(t)
 	view := joinView{
 		SelectedOrgSlug:  "acme",
 		SelectedOrgName:  "Acme Org",
@@ -161,7 +161,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 		return nil, identity.ErrNotFound
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -177,14 +177,14 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_org_not_found")) {
+	if !strings.Contains(rec.Body.String(), text(t, "onboarding_error_org_not_found")) {
 		t.Fatalf("expected org not found form error, got:\n%s", rec.Body.String())
 	}
 }
 
 func TestJoinDialogWithoutAnOrganization(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{"session": {IdentityUserID: "u", Email: "u@example.com", Status: "active"}}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -201,7 +201,7 @@ func TestJoinDialogWithoutAnOrganization(t *testing.T) {
 			t.Fatalf("page %s: status = %d body=%q", asked, rec.Code, rec.Body.String())
 		}
 		for _, want := range []string{
-			onboardingText(t, "onboarding_error_org_not_found"),
+			text(t, "onboarding_error_org_not_found"),
 			`name="page" value="` + shown + `"`,
 			`name="q" value="q"`,
 		} {
@@ -222,17 +222,17 @@ func TestJoinKeepsItsErrorWhenTheOrganizationIsGone(t *testing.T) {
 		}
 		return nil, identity.ErrNotFound
 	}
-	server := &onboardingTestArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
+	server := &testArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
 	req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader("org_slug=acme&roles=viewer"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
 	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(body, onboardingText(t, "onboarding_error_invalid_roles")) {
+	if rec.Code != http.StatusOK || !strings.Contains(body, text(t, "onboarding_error_invalid_roles")) {
 		t.Fatalf("status = %d, expected the error about the roles in:\n%s", rec.Code, body)
 	}
-	if strings.Contains(body, onboardingText(t, "onboarding_error_org_not_found")) {
+	if strings.Contains(body, text(t, "onboarding_error_org_not_found")) {
 		t.Fatalf("the first error is gone:\n%s", body)
 	}
 }

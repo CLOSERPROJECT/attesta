@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -24,7 +24,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -41,7 +41,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_title"),
+		text(t, "onboarding_title"),
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/request-organization"`,
 	} {
@@ -50,8 +50,8 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		}
 	}
 	for _, gone := range []string{
-		onboardingText(t, "onboarding_pending_join_heading"),
-		onboardingText(t, "onboarding_pending_org_heading"),
+		text(t, "onboarding_pending_join_heading"),
+		text(t, "onboarding_pending_org_heading"),
 		`name="intent"`,
 		"Back to streams",
 	} {
@@ -69,7 +69,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		site:       pagetest.Site(t),
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		authorizer: accesstest.Cerbos{},
@@ -86,8 +86,8 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	verifiedMsg := onboardingVisitor(t).T("home_notice_email_verified")
-	titleEN := onboardingVisitor(t).T("onboarding_title")
+	verifiedMsg := visitor(t).T("home_notice_email_verified")
+	titleEN := visitor(t).T("onboarding_title")
 	for _, want := range []string{
 		verifiedMsg,
 		"confirmation-with-icon",
@@ -113,7 +113,7 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -141,7 +141,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		Email:          "edges@example.com",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -186,7 +186,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
 		}
-		srv := &onboardingTestArea{
+		srv := &testArea{
 			identity:   idp,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},

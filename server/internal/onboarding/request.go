@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"errors"
@@ -17,11 +17,11 @@ type requestView struct {
 	NameValue string
 }
 
-func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) RequestForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	s.renderRequest(w, r, visitor.User, "", "")
 }
 
-func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Request(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
 		return
@@ -49,7 +49,7 @@ func requestErrorKey(err error) string {
 	}
 }
 
-func (s onboardingPages) renderRequest(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, name string) {
+func (s Pages) renderRequest(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, name string) {
 	view := requestView{
 		Base:      s.site.BaseFor(r, user.Person(), "onboarding_request_organization_body"),
 		BackLink:  backToStart,

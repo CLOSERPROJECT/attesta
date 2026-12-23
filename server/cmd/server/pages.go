@@ -14,6 +14,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/onboarding"
 	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
@@ -26,7 +27,7 @@ type pages struct {
 	account      account.Pages
 	stages       stages.Pages
 	organization organization.Pages
-	onboarding   onboardingPages
+	onboarding   onboarding.Pages
 	admin        adminPages
 	app          func(http.ResponseWriter, *http.Request, access.Verified)
 	orgAPI       http.Handler
@@ -53,8 +54,8 @@ func (s *Server) organizationPages() organization.Pages {
 	return organization.New(s.site, s.identity, s.affiliation, s.guards(), s.nowUTC)
 }
 
-func (s *Server) onboardingPages() onboardingPages {
-	return newOnboardingPages(s.site, s.identity, s.affiliation)
+func (s *Server) onboardingPages() onboarding.Pages {
+	return onboarding.New(s.site, s.identity, s.affiliation)
 }
 
 func (s *Server) publicPages() public.Pages {

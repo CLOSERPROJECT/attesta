@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -79,7 +79,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		return identity.User{ID: userID, Email: "invitee@example.com"}, nil
 	}
 
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -95,7 +95,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_invite_heading"),
+		text(t, "onboarding_invite_heading"),
 		"Acme Org",
 		"Viewer",
 		`class="onboarding-pending onboarding-invite"`,
@@ -161,7 +161,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, errors.New("invite list failed")
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -185,7 +185,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
 	server.ServeHTTP(acceptRec, acceptReq)
-	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), onboardingText(t, "onboarding_error_invite_not_found")) {
+	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), text(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("accept error status=%d body=%q", acceptRec.Code, acceptRec.Body.String())
 	}
 
@@ -194,7 +194,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
 	server.ServeHTTP(rejectRec, rejectReq)
-	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), onboardingText(t, "onboarding_error_invite_not_found")) {
+	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), text(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("reject error status=%d body=%q", rejectRec.Code, rejectRec.Body.String())
 	}
 }
@@ -217,7 +217,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -231,7 +231,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	orgAdmin := onboardingText(t, "onboarding_role_org_admin")
+	orgAdmin := text(t, "onboarding_role_org_admin")
 	if !strings.Contains(body, orgAdmin) || !strings.Contains(body, orgAdmin+", Viewer") {
 		t.Fatalf("expected org-admin invite labels, got:\n%s", body)
 	}

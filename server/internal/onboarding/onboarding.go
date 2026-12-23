@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -16,18 +16,18 @@ const (
 
 var backToStart = page.BackLink{Href: page.OnboardingPath, LabelKey: "onboarding_title"}
 
-type onboardingPages struct {
+type Pages struct {
 	site        *page.Site
 	people      identity.Store
 	affiliation *affiliation.Affiliation
 }
 
-func newOnboardingPages(site *page.Site, people identity.Store, affiliation *affiliation.Affiliation) onboardingPages {
-	return onboardingPages{site: site, people: people, affiliation: affiliation}
+func New(site *page.Site, people identity.Store, affiliation *affiliation.Affiliation) Pages {
+	return Pages{site: site, people: people, affiliation: affiliation}
 }
 
 // organization answers nil when there is none with this slug.
-func (s onboardingPages) organization(ctx context.Context, slug string) (*identity.Org, error) {
+func (s Pages) organization(ctx context.Context, slug string) (*identity.Org, error) {
 	org, err := s.people.GetOrganizationBySlug(ctx, slug)
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, nil

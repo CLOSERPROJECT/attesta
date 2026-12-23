@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -23,7 +23,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -53,10 +53,10 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_pending_org_heading"),
+		text(t, "onboarding_pending_org_heading"),
 		"Fresh Org",
 		`id="undo-request-dialog"`,
-		onboardingText(t, "onboarding_undo_request"),
+		text(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -84,7 +84,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -120,7 +120,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		Email:          "req@example.com",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -137,7 +137,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_invalid_name")) {
+		if !strings.Contains(rec.Body.String(), text(t, "onboarding_error_invalid_name")) {
 			t.Fatalf("expected invalid name message, got:\n%s", rec.Body.String())
 		}
 	})

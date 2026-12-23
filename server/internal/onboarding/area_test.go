@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 )
 
 // onboardingTestArea is onboarding behind the real guards. A test sets what it needs.
-type onboardingTestArea struct {
+type testArea struct {
 	identity   identity.Store
 	authorizer access.Authorizer
 	site       *page.Site
@@ -26,9 +26,9 @@ type onboardingTestArea struct {
 	requests   affiliation.Store
 }
 
-func (a *onboardingTestArea) nowUTC() time.Time { return a.now().UTC() }
+func (a *testArea) nowUTC() time.Time { return a.now().UTC() }
 
-func (a *onboardingTestArea) members() *affiliation.Affiliation {
+func (a *testArea) members() *affiliation.Affiliation {
 	if a.requests == nil {
 		a.requests = affiliation.NewMemoryStore()
 	}
@@ -36,9 +36,9 @@ func (a *onboardingTestArea) members() *affiliation.Affiliation {
 }
 
 // ServeHTTP repeats the onboarding rows of cmd/server, which judges them in its route tests.
-func (a *onboardingTestArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	is := access.New(a.identity, a.members(), a.authorizer, a.nowUTC)
-	on := newOnboardingPages(a.site, a.identity, a.members())
+	on := New(a.site, a.identity, a.members())
 	router.New(router.WithSlash(
 		is.Unaffiliated("GET /my/onboarding", on.Start),
 		is.Unaffiliated("POST /my/onboarding", on.Decide),
@@ -50,14 +50,14 @@ func (a *onboardingTestArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	)...).ServeHTTP(w, r)
 }
 
-func onboardingVisitor(t testing.TB) pagetest.Visitor {
+func visitor(t testing.TB) pagetest.Visitor {
 	t.Helper()
 	return pagetest.Visitor{Site: pagetest.Site(t), Language: "en"}
 }
 
-func onboardingText(t testing.TB, key string) string {
+func text(t testing.TB, key string) string {
 	t.Helper()
-	return html.EscapeString(onboardingVisitor(t).T(key))
+	return html.EscapeString(visitor(t).T(key))
 }
 
 // failingRequests fails the calls whose error is set.

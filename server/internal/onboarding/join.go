@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -38,7 +38,7 @@ type joinResult struct {
 	DialogHref string
 }
 
-func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) JoinForm(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	query := r.URL.Query()
 	search, number := strings.TrimSpace(query.Get("q")), page.Number(query.Get("page"), 1)
 	if page.Swaps(r, "join-org-dialog-body") {
@@ -48,7 +48,7 @@ func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visito
 	s.renderJoin(w, r, visitor.User, "", "", search, number)
 }
 
-func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Join(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
 		return
@@ -77,7 +77,7 @@ func joinErrorKey(err error) string {
 	}
 }
 
-func (s onboardingPages) renderJoin(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, orgSlug, search string, number int) {
+func (s Pages) renderJoin(w http.ResponseWriter, r *http.Request, user *access.User, errorKey, orgSlug, search string, number int) {
 	found, number, err := s.searchOrganizations(r.Context(), search, number)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to search organizations", err, "failed to search organizations for join onboarding")
@@ -115,7 +115,7 @@ func (s onboardingPages) renderJoin(w http.ResponseWriter, r *http.Request, user
 	}
 }
 
-func (s onboardingPages) renderJoinDialog(w http.ResponseWriter, r *http.Request, orgSlug, search string, number int) {
+func (s Pages) renderJoinDialog(w http.ResponseWriter, r *http.Request, orgSlug, search string, number int) {
 	view := joinView{SearchQuery: search, CurrentPage: number}
 	if err := s.choose(r.Context(), &view, orgSlug); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load organization", err, "failed to load organization %s for join onboarding dialog", orgSlug)
@@ -128,7 +128,7 @@ func (s onboardingPages) renderJoinDialog(w http.ResponseWriter, r *http.Request
 
 // choose offers the roles of one Organization. An error the view has already matters more
 // than that the Organization is not there.
-func (s onboardingPages) choose(ctx context.Context, view *joinView, orgSlug string) error {
+func (s Pages) choose(ctx context.Context, view *joinView, orgSlug string) error {
 	var org *identity.Org
 	if orgSlug != "" {
 		var err error
@@ -149,7 +149,7 @@ func (s onboardingPages) choose(ctx context.Context, view *joinView, orgSlug str
 
 // searchOrganizations finds all of them when search is empty. It answers with the last
 // page, and its number, when there are fewer than asked for.
-func (s onboardingPages) searchOrganizations(ctx context.Context, search string, number int) (identity.OrgPage, int, error) {
+func (s Pages) searchOrganizations(ctx context.Context, search string, number int) (identity.OrgPage, int, error) {
 	options := identity.OrgListOptions{Search: search, Limit: joinPageSize, Offset: (number - 1) * joinPageSize}
 	found, err := s.people.ListOrganizationsPage(ctx, options)
 	if last := joinPageCount(found.Total); err == nil && number > last {

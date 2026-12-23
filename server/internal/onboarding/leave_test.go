@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -56,7 +56,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
 
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -109,7 +109,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 		return nil
 	}
 
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -151,7 +151,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	sessions := map[string]access.User{sessionID: account}
 	identity := accesstest.People(now, sessions)
 
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   identity,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -200,7 +200,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		return errors.New("appwrite down")
 	}
 
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -226,7 +226,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 
 func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -242,7 +242,7 @@ func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 
 func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   identityWithoutSecrets(now, identity.User{ID: "user-1", Email: "new@example.com", EmailVerified: true}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},

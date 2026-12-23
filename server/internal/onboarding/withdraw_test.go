@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -40,7 +40,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 			},
 		}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -69,13 +69,13 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_pending_join_heading"),
+		text(t, "onboarding_pending_join_heading"),
 		"Acme Org",
 		"Viewer",
 		`id="undo-request-dialog"`,
 		`onclick="document.getElementById('undo-request-dialog').showModal()"`,
 		`name="intent" value="withdraw"`,
-		onboardingText(t, "onboarding_undo_request"),
+		text(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -133,7 +133,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if !strings.Contains(afterBody, `href="/my/onboarding/join"`) {
 		t.Fatalf("expected join CTA after withdraw, got:\n%s", afterBody)
 	}
-	if strings.Contains(afterBody, onboardingText(t, "onboarding_pending_join_heading")) {
+	if strings.Contains(afterBody, text(t, "onboarding_pending_join_heading")) {
 		t.Fatalf("expected no pending panel after withdraw, got:\n%s", afterBody)
 	}
 }
@@ -147,7 +147,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		Status:         "active",
 	}
 	requests := affiliation.NewMemoryStore()
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -175,7 +175,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_pending_org_heading"),
+		text(t, "onboarding_pending_org_heading"),
 		"Fresh Co",
 		`id="undo-request-dialog"`,
 		`name="intent" value="withdraw"`,
@@ -218,7 +218,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	identity := accesstest.People(now, map[string]access.User{sessionID: user})
 
 	t.Run("hub parse form error", func(t *testing.T) {
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -235,7 +235,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("join parse form error", func(t *testing.T) {
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -252,7 +252,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("request org parse form error", func(t *testing.T) {
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -270,7 +270,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 
 	t.Run("withdraw join load error", func(t *testing.T) {
 		hook := failingRequests{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("join load failed")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -293,7 +293,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 		hook := failingRequests{Store: requests, deleteJoinErr: errors.New("cannot delete")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -308,14 +308,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_withdraw_default")) {
+		if !strings.Contains(rec.Body.String(), text(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
 
 	t.Run("withdraw org load error", func(t *testing.T) {
 		hook := failingRequests{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("org load failed")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -338,7 +338,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 		hook := failingRequests{Store: requests, deleteCreationErr: errors.New("cannot delete org")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -353,14 +353,14 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_withdraw_default")) {
+		if !strings.Contains(rec.Body.String(), text(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
 
 	t.Run("hub render join pending load error", func(t *testing.T) {
 		hook := failingRequests{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("hub join failed")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
@@ -378,7 +378,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 
 	t.Run("hub render org pending load error", func(t *testing.T) {
 		hook := failingRequests{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("hub org failed")}
-		server := &onboardingTestArea{
+		server := &testArea{
 			identity:   identity,
 			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},

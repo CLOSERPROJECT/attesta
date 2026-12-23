@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -46,11 +46,11 @@ type invitationView struct {
 	DialogReject string
 }
 
-func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	s.renderStart(w, r, visitor.User, "")
 }
 
-func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Decide(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
 		return
@@ -98,7 +98,7 @@ func invitationErrorKey(err error) string {
 	}
 }
 
-func (s onboardingPages) renderStart(w http.ResponseWriter, r *http.Request, user *access.User, errorKey string) {
+func (s Pages) renderStart(w http.ResponseWriter, r *http.Request, user *access.User, errorKey string) {
 	view := startView{
 		Base:               s.site.BaseFor(r, user.Person(), "onboarding_body"),
 		JoinHref:           joinPath,
@@ -145,7 +145,7 @@ func (s onboardingPages) renderStart(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-func (s onboardingPages) invitationView(r *http.Request, number int, invitation affiliation.Invitation) invitationView {
+func (s Pages) invitationView(r *http.Request, number int, invitation affiliation.Invitation) invitationView {
 	roles := roleLabels(s.organizationIfAny(r.Context(), invitation.OrgSlug).Roles, invitation.RoleSlugs)
 	if invitation.IsOrgAdmin {
 		orgAdmin := s.site.Text(r, "onboarding_role_org_admin")
@@ -167,7 +167,7 @@ func (s onboardingPages) invitationView(r *http.Request, number int, invitation 
 
 // organizationIfAny is only for names: without the Organization the page shows slugs, so
 // no error may stop it.
-func (s onboardingPages) organizationIfAny(ctx context.Context, slug string) identity.Org {
+func (s Pages) organizationIfAny(ctx context.Context, slug string) identity.Org {
 	org, err := s.organization(ctx, slug)
 	if err != nil || org == nil {
 		return identity.Org{}

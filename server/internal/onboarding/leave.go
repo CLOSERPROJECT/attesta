@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Leave(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	person := access.ForAffiliation(visitor.User)
 	err := s.affiliation.Leave(r.Context(), visitor.Session.Secret, person)
 	switch {

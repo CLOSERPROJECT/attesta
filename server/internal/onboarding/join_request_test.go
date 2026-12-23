@@ -1,4 +1,4 @@
-package main
+package onboarding
 
 import (
 	"context"
@@ -61,7 +61,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 			IsOrgAdmin: true,
 		}}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -91,11 +91,11 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		onboardingText(t, "onboarding_pending_join_heading"),
+		text(t, "onboarding_pending_join_heading"),
 		"Acme Org",
 		"Viewer, Editor",
 		`id="undo-request-dialog"`,
-		onboardingText(t, "onboarding_undo_request"),
+		text(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -123,7 +123,7 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -180,7 +180,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 			Total:         1,
 		}, nil
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		identity:   idp,
 		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
@@ -203,7 +203,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
-		if !strings.Contains(body, onboardingText(t, "onboarding_error_invalid_roles")) {
+		if !strings.Contains(body, text(t, "onboarding_error_invalid_roles")) {
 			t.Fatalf("expected invalid roles message, got:\n%s", body)
 		}
 	})
@@ -221,7 +221,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_org_not_found")) {
+		if !strings.Contains(rec.Body.String(), text(t, "onboarding_error_org_not_found")) {
 			t.Fatalf("expected not found message, got:\n%s", rec.Body.String())
 		}
 	})
@@ -245,7 +245,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	server := &onboardingTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{}, site: pagetest.SiteOf(""), now: func() time.Time { return now },
 		identity: accesstest.People(now, map[string]access.User{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
