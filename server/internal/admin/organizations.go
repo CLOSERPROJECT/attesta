@@ -36,10 +36,10 @@ func (s Pages) Organizations(w http.ResponseWriter, r *http.Request, visitor acc
 	searchQuery, shownPage := searchAndPage(r)
 	confirmation := s.site.FlashCode(r, "confirmation")
 	if page.Swaps(r, "platform-admin-results") {
-		s.renderOrganizationResults(w, r, admin, confirmation, organizationsState{SearchQuery: searchQuery, Page: shownPage})
+		s.renderOrganizationResults(w, r, admin, confirmation, organizationsState{searchQuery: searchQuery, page: shownPage})
 		return
 	}
-	s.renderOrganizations(w, r, admin, confirmation, organizationsState{SearchQuery: searchQuery, Page: shownPage})
+	s.renderOrganizations(w, r, admin, confirmation, organizationsState{searchQuery: searchQuery, page: shownPage})
 }
 
 func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
@@ -47,7 +47,7 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 	form, err := organization.ReadLogoForm(w, r)
 	switch {
 	case errors.Is(err, organization.ErrLogoTooLarge):
-		s.renderOrganizations(w, r, admin, "", organizationsState{OrganizationError: "pa_error_logo_too_large"})
+		s.renderOrganizations(w, r, admin, "", organizationsState{organizationError: "pa_error_logo_too_large"})
 		return
 	case err != nil && form.Multipart:
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
@@ -58,7 +58,7 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 	}
 	searchQuery, shownPage := searchAndPage(r)
 	show := func(confirmation string, state organizationsState) {
-		state.SearchQuery, state.Page = searchQuery, shownPage
+		state.searchQuery, state.page = searchQuery, shownPage
 		s.renderOrganizations(w, r, admin, confirmation, state)
 	}
 	refuse := func(state organizationsState) { show("", state) }
@@ -74,11 +74,11 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 		if email == "" {
-			refuse(organizationsState{InviteError: "pa_error_email_required", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
+			refuse(organizationsState{inviteError: "pa_error_email_required", dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email})
 			return
 		}
 		if orgSlug == "" {
-			refuse(organizationsState{InviteError: "pa_error_organization_required", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
+			refuse(organizationsState{inviteError: "pa_error_organization_required", dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email})
 			return
 		}
 		redirectURL := s.site.InviteURL(r)
@@ -87,12 +87,12 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin invite", orgSlug)
 			}
-			refuse(organizationsState{InviteError: organizationNotFoundKey, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
+			refuse(organizationsState{inviteError: organizationNotFoundKey, dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email})
 			return
 		}
 		platformSession, err := identity.JoinPlatformAdmin(r.Context(), s.people, org.Slug, redirectURL)
 		if err != nil {
-			fail(organizationsState{InviteError: inviteFailedKey, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
+			fail(organizationsState{inviteError: inviteFailedKey, dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
 			return
 		}
 		defer func() {
@@ -100,11 +100,11 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		}()
 		message, err := s.inviteOrgAdmin(r.Context(), platformSession.Secret, *org, email, redirectURL)
 		if errors.Is(err, errEmailInOtherOrg) {
-			refuse(organizationsState{InviteError: emailInOtherOrgKey, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
+			refuse(organizationsState{inviteError: emailInOtherOrgKey, dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email})
 			return
 		}
 		if err != nil {
-			fail(organizationsState{InviteError: inviteFailedKey, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
+			fail(organizationsState{inviteError: inviteFailedKey, dialogAction: "invite", orgSlug: orgSlug, inviteEmail: email}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
 			return
 		}
 		show(message, organizationsState{})
@@ -115,12 +115,12 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			refuse(organizationsState{OrganizationError: requestNotFoundKey})
+			refuse(organizationsState{organizationError: requestNotFoundKey})
 			return
 		}
 		err = s.affiliation.ApproveOrganization(r.Context(), requestID, access.ForAffiliation(admin))
 		if err != nil {
-			refuse(organizationsState{OrganizationError: organizationRequestErrorKey(err)})
+			refuse(organizationsState{organizationError: organizationRequestErrorKey(err)})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {
@@ -133,13 +133,13 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			refuse(organizationsState{OrganizationError: requestNotFoundKey})
+			refuse(organizationsState{organizationError: requestNotFoundKey})
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		err = s.affiliation.RejectOrganization(r.Context(), requestID, access.ForAffiliation(admin), reason)
 		if err != nil {
-			refuse(organizationsState{OrganizationError: organizationRequestErrorKey(err)})
+			refuse(organizationsState{organizationError: organizationRequestErrorKey(err)})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {
@@ -152,21 +152,21 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		name := strings.TrimSpace(r.FormValue("name"))
 		inviteEmail := strings.ToLower(strings.TrimSpace(r.FormValue("invite_email")))
 		if name == "" {
-			refuse(organizationsState{OrganizationError: organizationNameRequiredKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
+			refuse(organizationsState{organizationError: organizationNameRequiredKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail})
 			return
 		}
 		orgSlug := slug.From(name)
 		if existing, err := s.people.GetOrganizationBySlug(r.Context(), orgSlug); err == nil && existing != nil {
-			refuse(organizationsState{OrganizationError: organizationSlugExistsKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
+			refuse(organizationsState{organizationError: organizationSlugExistsKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail})
 			return
 		}
 		if form.LogoError != "" {
-			refuse(organizationsState{OrganizationError: form.LogoError, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
+			refuse(organizationsState{organizationError: form.LogoError, dialogAction: "create", orgName: name, inviteEmail: inviteEmail})
 			return
 		}
 		platformSession, err := identity.SignInPlatformAdmin(r.Context(), s.people)
 		if err != nil {
-			fail(organizationsState{OrganizationError: organizationCreateFailedKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to create platform admin session for organization creation")
+			fail(organizationsState{organizationError: organizationCreateFailedKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail}, err, "failed to create platform admin session for organization creation")
 			return
 		}
 		defer func() {
@@ -175,32 +175,32 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		createdOrg, err := s.people.CreateOrganization(r.Context(), platformSession.Secret, name)
 		if err != nil {
 			if identity.IsDuplicateSlug(err) {
-				refuse(organizationsState{OrganizationError: organizationSlugExistsKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
+				refuse(organizationsState{organizationError: organizationSlugExistsKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail})
 				return
 			}
-			fail(organizationsState{OrganizationError: organizationCreateFailedKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to create organization %s", name)
+			fail(organizationsState{organizationError: organizationCreateFailedKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail}, err, "failed to create organization %s", name)
 			return
 		}
 		if form.Logo != nil {
 			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), createdOrg.Slug, *form.Logo)
 			if err != nil {
-				fail(organizationsState{OrganizationError: logoUploadFailedKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to upload logo for organization %s", createdOrg.Slug)
+				fail(organizationsState{organizationError: logoUploadFailedKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail}, err, "failed to upload logo for organization %s", createdOrg.Slug)
 				return
 			}
 			if _, err := s.people.UpdateOrganizationAsAdmin(r.Context(), createdOrg.Slug, createdOrg.Name, logoFile.ID, createdOrg.Roles); err != nil {
-				fail(organizationsState{OrganizationError: organizationUpdateFailedKey, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to attach logo to organization %s", createdOrg.Slug)
+				fail(organizationsState{organizationError: organizationUpdateFailedKey, dialogAction: "create", orgName: name, inviteEmail: inviteEmail}, err, "failed to attach logo to organization %s", createdOrg.Slug)
 				return
 			}
 		}
 		if inviteEmail != "" {
 			message, err := s.inviteOrgAdmin(r.Context(), platformSession.Secret, createdOrg, inviteEmail, s.site.InviteURL(r))
 			if errors.Is(err, errEmailInOtherOrg) {
-				show(organizationCreatedKey, organizationsState{InviteError: emailInOtherOrgKey, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail})
+				show(organizationCreatedKey, organizationsState{inviteError: emailInOtherOrgKey, dialogAction: "invite", orgSlug: createdOrg.Slug, inviteEmail: inviteEmail})
 				return
 			}
 			if err != nil {
 				page.LogError(r, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
-				show(organizationCreatedKey, organizationsState{InviteError: inviteFailedKey, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail})
+				show(organizationCreatedKey, organizationsState{inviteError: inviteFailedKey, dialogAction: "invite", orgSlug: createdOrg.Slug, inviteEmail: inviteEmail})
 				return
 			}
 			redirectToOrganizations(w, r, searchQuery, shownPage, "pa_confirmation_organization_created_named", "detail", message)
@@ -212,11 +212,11 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		name := strings.TrimSpace(r.FormValue("name"))
 		if currentSlug == "" {
-			refuse(organizationsState{OrganizationError: organizationNotFoundKey, DialogAction: "edit"})
+			refuse(organizationsState{organizationError: organizationNotFoundKey, dialogAction: "edit"})
 			return
 		}
 		if name == "" {
-			refuse(organizationsState{OrganizationError: organizationNameRequiredKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
+			refuse(organizationsState{organizationError: organizationNameRequiredKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -224,18 +224,18 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin update", currentSlug)
 			}
-			refuse(organizationsState{OrganizationError: organizationNotFoundKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
+			refuse(organizationsState{organizationError: organizationNotFoundKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name})
 			return
 		}
 		targetOrgSlug := slug.From(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
 			if existing, err := s.people.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-				refuse(organizationsState{OrganizationError: organizationSlugExistsKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
+				refuse(organizationsState{organizationError: organizationSlugExistsKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name})
 				return
 			}
 		}
 		if form.LogoError != "" {
-			refuse(organizationsState{OrganizationError: form.LogoError, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
+			refuse(organizationsState{organizationError: form.LogoError, dialogAction: "edit", orgSlug: currentSlug, orgName: name})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
@@ -243,7 +243,7 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		if form.Logo != nil {
 			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), targetOrgSlug, *form.Logo)
 			if err != nil {
-				fail(organizationsState{OrganizationError: logoUploadFailedKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+				fail(organizationsState{organizationError: logoUploadFailedKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
 			}
 			logoFileID = logoFile.ID
@@ -251,10 +251,10 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		updatedOrg, err := s.people.UpdateOrganizationAsAdmin(r.Context(), currentSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
 			if identity.IsDuplicateSlug(err) {
-				refuse(organizationsState{OrganizationError: organizationSlugExistsKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
+				refuse(organizationsState{organizationError: organizationSlugExistsKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name})
 				return
 			}
-			fail(organizationsState{OrganizationError: organizationUpdateFailedKey, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name}, err, "failed to update organization %s", currentSlug)
+			fail(organizationsState{organizationError: organizationUpdateFailedKey, dialogAction: "edit", orgSlug: currentSlug, orgName: name}, err, "failed to update organization %s", currentSlug)
 			return
 		}
 		if form.Logo != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
@@ -267,7 +267,7 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 	case "delete_org":
 		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		if currentSlug == "" {
-			refuse(organizationsState{OrganizationError: organizationNotFoundKey, DialogAction: "delete"})
+			refuse(organizationsState{organizationError: organizationNotFoundKey, dialogAction: "delete"})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -275,12 +275,12 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin deletion", currentSlug)
 			}
-			refuse(organizationsState{OrganizationError: organizationNotFoundKey, DialogAction: "delete", OrgSlug: currentSlug})
+			refuse(organizationsState{organizationError: organizationNotFoundKey, dialogAction: "delete", orgSlug: currentSlug})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 		if err := s.affiliation.DeleteOrganization(r.Context(), currentSlug); err != nil {
-			fail(organizationsState{OrganizationError: "pa_error_org_delete_failed", DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name}, err, "failed to delete organization %s", currentSlug)
+			fail(organizationsState{organizationError: "pa_error_org_delete_failed", dialogAction: "delete", orgSlug: currentSlug, orgName: org.Name}, err, "failed to delete organization %s", currentSlug)
 			return
 		}
 		if previousLogoFileID != "" {
@@ -291,7 +291,7 @@ func (s Pages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, visit
 		show("pa_confirmation_organization_deleted", organizationsState{})
 		return
 	default:
-		refuse(organizationsState{OrganizationError: "pa_error_unsupported_action"})
+		refuse(organizationsState{organizationError: "pa_error_unsupported_action"})
 		return
 	}
 }

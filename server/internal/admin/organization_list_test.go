@@ -196,7 +196,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 		},
 	}
 	server := &testArea{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
-	view := server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{SearchQuery: "ac", Page: 2})
+	view := server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{searchQuery: "ac", page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}

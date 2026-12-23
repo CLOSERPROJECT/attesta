@@ -53,14 +53,14 @@ func organizationsPath(query string, shownPage int) string {
 // organizationsState is where in the list the admin is, and after a refusal what was
 // refused and what was typed.
 type organizationsState struct {
-	OrganizationError string
-	InviteError       string
-	DialogAction      string
-	OrgSlug           string
-	OrgName           string
-	InviteEmail       string
-	SearchQuery       string
-	Page              int
+	organizationError string
+	inviteError       string
+	dialogAction      string
+	orgSlug           string
+	orgName           string
+	inviteEmail       string
+	searchQuery       string
+	page              int
 }
 
 func (s Pages) renderOrganizations(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, state organizationsState) {
@@ -75,17 +75,17 @@ func (s Pages) renderOrganizationResults(w http.ResponseWriter, r *http.Request,
 }
 
 func (s Pages) organizationsView(r *http.Request, user *access.User, confirmation string, state organizationsState) consoleView {
-	state.OrganizationError = strings.TrimSpace(state.OrganizationError)
-	state.InviteError = strings.TrimSpace(state.InviteError)
-	state.DialogAction = strings.TrimSpace(state.DialogAction)
-	state.OrgSlug = strings.TrimSpace(state.OrgSlug)
-	state.OrgName = strings.TrimSpace(state.OrgName)
-	state.InviteEmail = strings.TrimSpace(state.InviteEmail)
-	state.SearchQuery = strings.TrimSpace(state.SearchQuery)
+	state.organizationError = strings.TrimSpace(state.organizationError)
+	state.inviteError = strings.TrimSpace(state.inviteError)
+	state.dialogAction = strings.TrimSpace(state.dialogAction)
+	state.orgSlug = strings.TrimSpace(state.orgSlug)
+	state.orgName = strings.TrimSpace(state.orgName)
+	state.inviteEmail = strings.TrimSpace(state.inviteEmail)
+	state.searchQuery = strings.TrimSpace(state.searchQuery)
 
 	list := func(number int) identity.OrgPage {
 		found, err := s.people.ListOrganizationsPage(context.Background(), identity.OrgListOptions{
-			Search: state.SearchQuery,
+			Search: state.searchQuery,
 			Limit:  organizationsPerPage,
 			Offset: (number - 1) * organizationsPerPage,
 		})
@@ -95,7 +95,7 @@ func (s Pages) organizationsView(r *http.Request, user *access.User, confirmatio
 		}
 		return found
 	}
-	requestedPage := max(state.Page, 1)
+	requestedPage := max(state.page, 1)
 	orgPage := list(requestedPage)
 	currentPage := min(requestedPage, organizationPageCount(orgPage.Total))
 	if currentPage != requestedPage {
@@ -112,22 +112,22 @@ func (s Pages) organizationsView(r *http.Request, user *access.User, confirmatio
 		Base:        s.site.BaseFor(r, user.Person(), "platform_admin_body"),
 		ActivePanel: "organizations",
 		Breadcrumbs: consoleBreadcrumbs("organizations"),
-		SearchQuery: state.SearchQuery,
+		SearchQuery: state.searchQuery,
 		CurrentPage: currentPage,
 		TotalPages:  totalPages,
 		Pagination: page.Pagination{
 			AriaLabelKey: "platform_admin_pagination_aria", HxTarget: "#platform-admin-results", PushURL: true,
-		}.Numbered(currentPage, totalPages, func(number int) string { return organizationsPath(state.SearchQuery, number) }),
+		}.Numbered(currentPage, totalPages, func(number int) string { return organizationsPath(state.searchQuery, number) }),
 		Organizations:              rows,
 		PendingOrgCreationRequests: page.OrganizationRequestRows(requests),
 		Confirmation:               s.confirmation(r, confirmation),
-		OrganizationError:          state.OrganizationError,
-		OrganizationDialogAction:   state.DialogAction,
-		OrganizationDialogSlug:     state.OrgSlug,
-		OrganizationDialogName:     state.OrgName,
-		InviteError:                state.InviteError,
-		InviteDialogEmail:          state.InviteEmail,
-		Error:                      cmp.Or(state.OrganizationError, state.InviteError),
+		OrganizationError:          state.organizationError,
+		OrganizationDialogAction:   state.dialogAction,
+		OrganizationDialogSlug:     state.orgSlug,
+		OrganizationDialogName:     state.orgName,
+		InviteError:                state.inviteError,
+		InviteDialogEmail:          state.inviteEmail,
+		Error:                      cmp.Or(state.organizationError, state.inviteError),
 	}
 }
 

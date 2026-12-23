@@ -103,7 +103,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.pages().renderOrganizationResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "pa_confirmation_organization_updated", organizationsState{SearchQuery: "acme", Page: 2})
+		server.pages().renderOrganizationResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "pa_confirmation_organization_updated", organizationsState{searchQuery: "acme", page: 2})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 pa_confirmation_organization_updated") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -130,7 +130,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	}
 	rec := httptest.NewRecorder()
 
-	server.pages().renderOrganizations(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{InviteError: " invite failed "})
+	server.pages().renderOrganizations(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{inviteError: " invite failed "})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)

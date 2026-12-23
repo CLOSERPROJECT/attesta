@@ -33,7 +33,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 		nil,
 		&access.User{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",
-		organizationsState{SearchQuery: "ac", Page: 2},
+		organizationsState{searchQuery: "ac", page: 2},
 	)
 
 	p := view.Pagination
