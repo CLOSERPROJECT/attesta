@@ -84,5 +84,14 @@ func checkSignedRecord(signatures SignatureChecker, rec DPPRecord) error {
 	if !reflect.DeepEqual(stored, said) {
 		return errors.New("org: the record does not say what was signed")
 	}
+	// Reading a credential keeps only the path of an address, and the stored text is used as it is.
+	if rec.DigitalLink != said.DigitalLink {
+		return fmt.Errorf("org: the record is stored at %q, not at the signed %q", rec.DigitalLink, said.DigitalLink)
+	}
+	for i, in := range rec.Inputs {
+		if in.DigitalLink != said.Inputs[i].DigitalLink {
+			return fmt.Errorf("org: the record names the input %q, not the signed %q", in.DigitalLink, said.Inputs[i].DigitalLink)
+		}
+	}
 	return nil
 }

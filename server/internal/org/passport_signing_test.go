@@ -455,6 +455,38 @@ func TestRecordMustSayAllThatWasSigned(t *testing.T) {
 	}
 }
 
+func TestRecordMustHoldTheVeryAddressThatWasSigned(t *testing.T) {
+	keys := signingtest.Keys(t, signingOrigin)
+	signed, err := signPassport(keys, signingOrigin, credentialRecord())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(string) string{
+		"another host":                     func(link string) string { return "https://other.example" + link },
+		"another host without a scheme":    func(link string) string { return "//other.example" + link },
+		"a host that goes on":              func(link string) string { return ".other.example" + link },
+		"user info":                        func(link string) string { return "@other.example" + link },
+		"user info with a scheme and host": func(link string) string { return "https://attesta.example@other.example" + link },
+		"the origin that signed":           func(link string) string { return signingOrigin + link },
+		"a query":                          func(link string) string { return link + "?format=json" },
+		"a fragment":                       func(link string) string { return link + "#other" },
+		"a trailing slash":                 func(link string) string { return link + "/" },
+		"spaces around it":                 func(link string) string { return " " + link + " " },
+		"nothing":                          func(string) string { return "" },
+	} {
+		own, input := credentialRecord(), credentialRecord()
+		own.Signed, input.Signed = signed, signed
+		own.DigitalLink = change(own.DigitalLink)
+		input.Inputs[1].DigitalLink = change(input.Inputs[1].DigitalLink)
+		if err := checkSignedRecord(keys, own); err == nil {
+			t.Errorf("%s: accepted as %q", name, own.DigitalLink)
+		}
+		if err := checkSignedRecord(keys, input); err == nil {
+			t.Errorf("%s: accepted for an input as %q", name, input.Inputs[1].DigitalLink)
+		}
+	}
+}
+
 func TestStoredPassportsAgreeWithTheirSignedText(t *testing.T) {
 	testStoredPassportsAgreeWithTheirSignedText(t, memoryParcelStores)
 }
