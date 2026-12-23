@@ -148,21 +148,11 @@ func (s adminPages) renderCategoriesEditor(w http.ResponseWriter, r *http.Reques
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("categories"),
 		Confirmation:     confirmation,
 	}
-	view.Console = platformAdminConsole(view)
-
 	if page.Swaps(r, "platform-admin-categories") {
 		if err := s.site.Render(w, r, "platform_admin_categories_panel", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if page.SwapsConsole(r) {
-		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-	if err := s.site.Render(w, r, "platform_admin.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	s.renderAdminConsole(w, r, http.StatusOK, view)
 }

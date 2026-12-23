@@ -67,7 +67,7 @@ func (s adminPages) platformAdminView(r *http.Request, user *access.User, confir
 		log.Printf("failed to list pending organization creation requests: %v", err)
 		requests = nil // a cursor that breaks gives the ones before it
 	}
-	view := PlatformAdminView{
+	return PlatformAdminView{
 		Base:        s.site.BaseFor(r, user.Person(), "platform_admin_body"),
 		ActivePanel: "organizations",
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
@@ -88,21 +88,10 @@ func (s adminPages) platformAdminView(r *http.Request, user *access.User, confir
 		InviteDialogEmail:          errs.InviteEmail,
 		Error:                      cmp.Or(errs.Organization, errs.Invite),
 	}
-	view.Console = platformAdminConsole(view)
-	return view
 }
 
 func (s adminPages) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(r, user, confirmation, errs)
-	if page.SwapsConsole(r) {
-		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-	if err := s.site.Render(w, r, "platform_admin.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	s.renderAdminConsole(w, r, http.StatusOK, s.platformAdminView(r, user, confirmation, errs))
 }
 
 func (s adminPages) renderPlatformAdminResults(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, errs PlatformAdminErrors) {
@@ -110,11 +99,6 @@ func (s adminPages) renderPlatformAdminResults(w http.ResponseWriter, r *http.Re
 	if err := s.site.Render(w, r, "platform_admin_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
-}
-
-func (s adminPages) logAndRenderPlatformAdminError(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, errs PlatformAdminErrors, err error, message string, args ...interface{}) {
-	page.LogError(r, err, message, args...)
-	s.renderPlatformAdmin(w, r, user, confirmation, errs)
 }
 
 func (s adminPages) Organizations(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
@@ -143,6 +127,15 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	searchQuery, shownPage := platformAdminListStateFromRequest(r)
+	show := func(confirmation string, errs PlatformAdminErrors) {
+		errs.SearchQuery, errs.Page = searchQuery, shownPage
+		s.renderPlatformAdmin(w, r, admin, confirmation, errs)
+	}
+	refuse := func(errs PlatformAdminErrors) { show("", errs) }
+	fail := func(errs PlatformAdminErrors, err error, message string, args ...any) {
+		page.LogError(r, err, message, args...)
+		refuse(errs)
+	}
 	intent := strings.TrimSpace(r.FormValue("intent"))
 	if intent == "" {
 		intent = "create_org"
@@ -151,11 +144,11 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 		if email == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Invite: paErrorEmailRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
 			return
 		}
 		if orgSlug == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
 			return
 		}
 		redirectURL := s.site.InviteURL(r)
@@ -164,12 +157,12 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin invite", orgSlug)
 			}
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
 			return
 		}
 		platformSession, err := identity.JoinPlatformAdmin(r.Context(), s.people, org.Slug, redirectURL)
 		if err != nil {
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
+			fail(PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
 			return
 		}
 		defer func() {
@@ -177,14 +170,14 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		}()
 		message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, *org, email, redirectURL)
 		if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email})
 			return
 		}
 		if err != nil {
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: shownPage}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
+			fail(PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
 			return
 		}
-		s.renderPlatformAdmin(w, r, admin, message, PlatformAdminErrors{SearchQuery: searchQuery, Page: shownPage})
+		show(message, PlatformAdminErrors{})
 		return
 	}
 	switch intent {
@@ -192,12 +185,12 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrgCreationNotFound})
 			return
 		}
 		err = s.affiliation.ApproveOrganization(r.Context(), requestID, access.ForAffiliation(admin))
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: organizationRequestErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: organizationRequestErrorKey(err)})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {
@@ -210,13 +203,13 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrgCreationNotFound})
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		err = s.affiliation.RejectOrganization(r.Context(), requestID, access.ForAffiliation(admin), reason)
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: organizationRequestErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: organizationRequestErrorKey(err)})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {
@@ -229,21 +222,21 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		name := strings.TrimSpace(r.FormValue("name"))
 		inviteEmail := strings.ToLower(strings.TrimSpace(r.FormValue("invite_email")))
 		if name == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
 			return
 		}
 		orgSlug := slug.From(name)
 		if existing, err := s.people.GetOrganizationBySlug(r.Context(), orgSlug); err == nil && existing != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
 			return
 		}
 		if form.LogoError != "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: form.LogoError, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: form.LogoError, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
 			return
 		}
 		platformSession, err := identity.SignInPlatformAdmin(r.Context(), s.people)
 		if err != nil {
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to create platform admin session for organization creation")
+			fail(PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to create platform admin session for organization creation")
 			return
 		}
 		defer func() {
@@ -252,31 +245,32 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		createdOrg, err := s.people.CreateOrganization(r.Context(), platformSession.Secret, name)
 		if err != nil {
 			if identity.IsDuplicateSlug(err) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+				refuse(PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail})
 				return
 			}
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to create organization %s", name)
+			fail(PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to create organization %s", name)
 			return
 		}
 		if form.Logo != nil {
 			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), createdOrg.Slug, *form.Logo)
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to upload logo for organization %s", createdOrg.Slug)
+				fail(PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to upload logo for organization %s", createdOrg.Slug)
 				return
 			}
 			if _, err := s.people.UpdateOrganizationAsAdmin(r.Context(), createdOrg.Slug, createdOrg.Name, logoFile.ID, createdOrg.Roles); err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to attach logo to organization %s", createdOrg.Slug)
+				fail(PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail}, err, "failed to attach logo to organization %s", createdOrg.Slug)
 				return
 			}
 		}
 		if inviteEmail != "" {
 			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, s.site.InviteURL(r))
 			if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-				s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+				show(paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail})
 				return
 			}
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
+				page.LogError(r, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
+				show(paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail})
 				return
 			}
 			redirectPlatformAdminWithMessage(w, r, searchQuery, shownPage, paConfirmationOrganizationCreatedNamed, "detail", message)
@@ -288,11 +282,11 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		name := strings.TrimSpace(r.FormValue("name"))
 		if currentSlug == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit"})
 			return
 		}
 		if name == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -300,18 +294,18 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin update", currentSlug)
 			}
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
 			return
 		}
 		targetOrgSlug := slug.From(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
 			if existing, err := s.people.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+				refuse(PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
 				return
 			}
 		}
 		if form.LogoError != "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: form.LogoError, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: form.LogoError, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
@@ -319,7 +313,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		if form.Logo != nil {
 			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), targetOrgSlug, *form.Logo)
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+				fail(PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
 			}
 			logoFileID = logoFile.ID
@@ -327,10 +321,10 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		updatedOrg, err := s.people.UpdateOrganizationAsAdmin(r.Context(), currentSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
 			if identity.IsDuplicateSlug(err) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+				refuse(PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name})
 				return
 			}
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage}, err, "failed to update organization %s", currentSlug)
+			fail(PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name}, err, "failed to update organization %s", currentSlug)
 			return
 		}
 		if form.Logo != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
@@ -338,12 +332,12 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 				log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
 			}
 		}
-		s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: searchQuery, Page: shownPage})
+		show(paConfirmationOrganizationUpdated, PlatformAdminErrors{})
 		return
 	case "delete_org":
 		currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 		if currentSlug == "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete"})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -351,12 +345,12 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for platform admin deletion", currentSlug)
 			}
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", OrgSlug: currentSlug, SearchQuery: searchQuery, Page: shownPage})
+			refuse(PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", OrgSlug: currentSlug})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 		if err := s.affiliation.DeleteOrganization(r.Context(), currentSlug); err != nil {
-			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: shownPage}, err, "failed to delete organization %s", currentSlug)
+			fail(PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name}, err, "failed to delete organization %s", currentSlug)
 			return
 		}
 		if previousLogoFileID != "" {
@@ -364,10 +358,10 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 				log.Printf("failed to delete organization logo %q after deleting org %s: %v", previousLogoFileID, currentSlug, err)
 			}
 		}
-		s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationDeleted, PlatformAdminErrors{SearchQuery: searchQuery, Page: shownPage})
+		show(paConfirmationOrganizationDeleted, PlatformAdminErrors{})
 		return
 	default:
-		s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorUnsupportedAction, SearchQuery: searchQuery, Page: shownPage})
+		refuse(PlatformAdminErrors{Organization: paErrorUnsupportedAction})
 		return
 	}
 }

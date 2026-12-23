@@ -81,7 +81,6 @@ type PlatformAdminView struct {
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView
 	Breadcrumbs                []page.Breadcrumb
-	Console                    page.Console
 	SearchQuery                string
 	CurrentPage                int
 	TotalPages                 int

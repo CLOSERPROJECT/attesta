@@ -77,10 +77,9 @@ func (s adminPages) renderAdminStream(w http.ResponseWriter, r *http.Request, ad
 }
 
 func (s adminPages) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
-	view.Console = platformAdminConsole(view)
 	name, data := "platform_admin.html", any(view)
 	if page.SwapsConsole(r) {
-		name, data = "admin_console", view.Console
+		name, data = "admin_console", platformAdminConsole(view)
 	}
 	if err := s.site.RenderStatus(w, r, status, name, data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
