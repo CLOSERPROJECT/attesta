@@ -22,7 +22,6 @@ type joinView struct {
 	ErrorKey         string
 	SearchQuery      string
 	Results          []joinResult
-	HasSearched      bool
 	SelectedOrgSlug  string
 	SelectedOrgName  string
 	SelectedOrgRoles []page.RoleOption
@@ -89,7 +88,6 @@ func (s Pages) renderJoin(w http.ResponseWriter, r *http.Request, user *access.U
 		BackLink:    backToStart,
 		ErrorKey:    errorKey,
 		SearchQuery: search,
-		HasSearched: true,
 		CurrentPage: number,
 		TotalPages:  total,
 		Pagination: page.Pagination{

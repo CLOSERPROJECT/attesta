@@ -119,45 +119,43 @@
 
 {{ define "onboarding_join_results" }}
   <div id="onboarding-join-results">
-    {{ if .HasSearched }}
-      {{ if .Results }}
-        <ul class="list-rows">
-          {{ range .Results }}
-            <li>
-              <button type="button"
-                      class="list-row"
-                      hx-get="{{ .DialogHref }}"
-                      hx-target="#join-org-dialog-body"
-                      hx-swap="innerHTML">
-                <div class="list-row-main">
-                  {{ if .LogoURL }}
-                    <img src="{{ .LogoURL }}"
-                         alt=""
-                         class="org-profile-logo org-profile-logo-sm" />
-                  {{ else }}
-                    <span class="org-profile-logo-placeholder org-profile-logo-placeholder-sm"
-                          aria-hidden="true">{{ template "icon-building-grid" . }}</span>
-                  {{ end }}
-                  <span>{{ .Name }}</span>
-                </div>
-              </button>
-            </li>
-          {{ end }}
-        </ul>
-        {{ if gt .TotalPages 1 }}
-          {{ template "pagination" .Pagination }}
+    {{ if .Results }}
+      <ul class="list-rows">
+        {{ range .Results }}
+          <li>
+            <button type="button"
+                    class="list-row"
+                    hx-get="{{ .DialogHref }}"
+                    hx-target="#join-org-dialog-body"
+                    hx-swap="innerHTML">
+              <div class="list-row-main">
+                {{ if .LogoURL }}
+                  <img src="{{ .LogoURL }}"
+                       alt=""
+                       class="org-profile-logo org-profile-logo-sm" />
+                {{ else }}
+                  <span class="org-profile-logo-placeholder org-profile-logo-placeholder-sm"
+                        aria-hidden="true">{{ template "icon-building-grid" . }}</span>
+                {{ end }}
+                <span>{{ .Name }}</span>
+              </div>
+            </button>
+          </li>
         {{ end }}
-      {{ else }}
-        <div class="empty-state">
-          {{ if .SearchQuery }}
-            <p class="empty-state-title">{{ t "onboarding_join_empty_search_title" }}</p>
-            <p class="empty-state-hint">{{ t "onboarding_join_empty_search_hint" }}</p>
-          {{ else }}
-            <p class="empty-state-title">{{ t "onboarding_join_empty_title" }}</p>
-            <p class="empty-state-hint">{{ t "onboarding_join_empty_hint" }}</p>
-          {{ end }}
-        </div>
+      </ul>
+      {{ if gt .TotalPages 1 }}
+        {{ template "pagination" .Pagination }}
       {{ end }}
+    {{ else }}
+      <div class="empty-state">
+        {{ if .SearchQuery }}
+          <p class="empty-state-title">{{ t "onboarding_join_empty_search_title" }}</p>
+          <p class="empty-state-hint">{{ t "onboarding_join_empty_search_hint" }}</p>
+        {{ else }}
+          <p class="empty-state-title">{{ t "onboarding_join_empty_title" }}</p>
+          <p class="empty-state-hint">{{ t "onboarding_join_empty_hint" }}</p>
+        {{ end }}
+      </div>
     {{ end }}
   </div>
 {{ end }}
