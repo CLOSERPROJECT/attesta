@@ -7,7 +7,7 @@
 }
 
 /* Whether the signature holds: section.dpp-proof[data-proof=live|moved|test|none|failed]
-   > h2 + p + a?. The words carry the meaning, the colour only repeats it. */
+   > p.dpp-proof-title + p + a?. The words carry the meaning, the colour only repeats it. */
 .dpp-proof {
   display: grid;
   gap: var(--space-1);
@@ -30,13 +30,12 @@
   background: var(--destructive-muted);
 }
 
-.dpp-proof > h2 {
-  margin: 0;
-  font-size: var(--text-base);
-}
-
 .dpp-proof > p {
   margin: 0;
+}
+
+.dpp-proof > .dpp-proof-title {
+  font-weight: var(--font-semibold);
 }
 
 .dpp-proof > a {

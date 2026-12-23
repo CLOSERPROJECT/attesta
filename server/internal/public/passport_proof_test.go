@@ -52,6 +52,11 @@ func passportPage(t *testing.T, server *testArea, link, locale, session string) 
 	return rr.Code, html.UnescapeString(rr.Body.String())
 }
 
+var (
+	headingRE   = regexp.MustCompile(`<h[1-6]`)
+	proofNameRE = regexp.MustCompile(`(?s)aria-labelledby="dpp-proof-title">\s*<p class="dpp-proof-title" id="dpp-proof-title">([^<]+)</p>`)
+)
+
 func TestPassportPageSaysWhetherTheSignatureHolds(t *testing.T) {
 	const (
 		live, test, none, failed = "live", "test", "none", "failed"
@@ -105,6 +110,12 @@ func TestPassportPageSaysWhetherTheSignatureHolds(t *testing.T) {
 					if got := strings.Contains(body, text); got != (state == tc.want) {
 						t.Errorf("says %q: %t", text, got)
 					}
+				}
+				if heading := headingRE.FindString(body); heading != "<h1" {
+					t.Errorf("the first heading is %q", heading)
+				}
+				if named := proofNameRE.FindStringSubmatch(body); named == nil || strings.TrimSpace(named[1]) == "" {
+					t.Error("the box of the signature has no name")
 				}
 				if got := strings.Contains(body, howTo); got != (tc.want != none) {
 					t.Errorf("links the guide: %t", got)

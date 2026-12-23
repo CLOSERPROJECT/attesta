@@ -192,22 +192,26 @@
   </div>
 {{ end }}
 {{/* The guide is not on this server: whoever could change a Passport here could change the guide too. */}}
+{{/* The title is no heading, because it stands before the h1. */}}
 {{ define "org_dpp_proof" }}
-  <section class="dpp-proof" id="dpp-proof" data-proof="{{ .Proof }}">
+  <section class="dpp-proof"
+           id="dpp-proof"
+           data-proof="{{ .Proof }}"
+           aria-labelledby="dpp-proof-title">
     {{ if eq .Proof "live" }}
-      <h2>{{ t "dpp_proof_live" }}</h2>
+      <p class="dpp-proof-title" id="dpp-proof-title">{{ t "dpp_proof_live" }}</p>
       <p>{{ t "dpp_proof_signed_meaning" }}</p>
     {{ else if eq .Proof "moved" }}
-      <h2>{{ t "dpp_proof_moved" }}</h2>
+      <p class="dpp-proof-title" id="dpp-proof-title">{{ t "dpp_proof_moved" }}</p>
       <p>{{ t "dpp_proof_moved_why" }} {{ t "dpp_proof_signed_meaning" }}</p>
     {{ else if eq .Proof "test" }}
-      <h2>{{ t "dpp_proof_test" }}</h2>
+      <p class="dpp-proof-title" id="dpp-proof-title">{{ t "dpp_proof_test" }}</p>
       <p>{{ t "dpp_proof_test_meaning" }}</p>
     {{ else if eq .Proof "none" }}
-      <h2>{{ t "dpp_proof_none" }}</h2>
+      <p class="dpp-proof-title" id="dpp-proof-title">{{ t "dpp_proof_none" }}</p>
       <p>{{ t "dpp_proof_none_meaning" }}</p>
     {{ else }}
-      <h2>{{ t "dpp_proof_failed" }}</h2>
+      <p class="dpp-proof-title" id="dpp-proof-title">{{ t "dpp_proof_failed" }}</p>
       <p>{{ t "dpp_proof_failed_meaning" }}</p>
     {{ end }}
     {{ if ne .Proof "none" }}
