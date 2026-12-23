@@ -190,6 +190,29 @@ func TestPassportFacts(t *testing.T) {
 	}
 }
 
+func TestEmailAddressesInOtherSpellings(t *testing.T) {
+	for text, want := range map[string]bool{
+		"ada@example.org":              true,
+		"ada%40example.org":            true,
+		"/people/ada%40example.org":    true,
+		"ada＠example.org":              true,
+		"ada﹫example.org":              true,
+		"ada@my_lab.example.org":       true,
+		"ada@_mail.example.org":        true,
+		"ada%40my_lab.example.org":     true,
+		"5@3.50":                       false,
+		"5%403.50":                     false,
+		"40%":                          false,
+		"@ada":                         false,
+		"ada@my_lab":                   false,
+		"https://example.org/@ada.org": false,
+	} {
+		if got := holdsEmail(text); got != want {
+			t.Errorf("holdsEmail(%q) = %v", text, got)
+		}
+	}
+}
+
 func TestIssueFreezesTheFacts(t *testing.T) {
 	h := newChainHarness(t)
 	h.issueBatch("B1")

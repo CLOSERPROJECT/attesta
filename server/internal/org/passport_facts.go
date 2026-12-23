@@ -408,7 +408,8 @@ func inWords(key string) string {
 }
 
 // The last part of the domain must hold letters, or a price such as "5@3.50" would match.
-var emailRE = regexp.MustCompile(`[^\s@/]@(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}{2,}`)
+// Beside the plain sign: %40, as links write it, and the full-width and small forms of Unicode.
+var emailRE = regexp.MustCompile(`[^\s@/](?:[@＠﹫]|%40)(?:[\p{L}\p{M}\p{N}_-]+\.)+\p{L}{2,}`)
 
 func holdsEmail(text string) bool {
 	return emailRE.MatchString(text)

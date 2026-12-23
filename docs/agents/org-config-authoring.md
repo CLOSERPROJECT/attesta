@@ -220,7 +220,7 @@ At issue the platform turns `dpp.snapshot.expr` into the Passport's **facts**: l
 - **Without `rows`.** Each key is a fact. Its label is the `title` of the Task form field with the same name, otherwise the key in words (`sourceBatchKg` becomes "Source batch kg"). The fields come first, in the order of the forms, then the other keys by name. So name a key like its form field, or write `rows`, to get good words.
 - **Objects and lists.** An object becomes a group of facts. A list of plain values is joined with commas. A list of objects becomes groups numbered from 1.
 - **Codes.** A value from a list of choices is shown with that list's label (`enumNames`, `oneOf` titles or `enumCatalogs`) when the key has the field's name. In `rows` you write the label yourself.
-- **Left out.** Empty values, files, and any value or label that holds an e-mail address. For the last one the server log names the key.
+- **Left out.** Empty values, files, and any value or label that holds an e-mail address, also one written as in a link (`ada%40example.org`). For the last one the server log names the key.
 - **Refused.** The Passport is not issued when the subject id, `lot`, `serial`, `productName` or `description` holds an e-mail address, or when `lot` or `serial` is only `.` or `..`, which no browser can open.
 
 ### Which files of a Passport become public (`dpp.files`)
