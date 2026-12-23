@@ -677,7 +677,7 @@ steps:
                       tolerancePct: {type: number, minimum: 0, title: Tolleranza bilancio di massa (%)}
                       expectedYieldPct: {type: number, minimum: 0, maximum: 100, title: Resa prodotto attesa (%)}
                       balanceResult: {type: string, title: Esito bilancio di massa}
-                      calculationNotes: {type: string, title: Formule, rettifiche e note}
+                      calculationNotes: {type: string, title: "Formule, rettifiche e note"}
               uiSchema:
                   ui:options:
                       layout: cols-2

@@ -443,7 +443,7 @@ steps:
                                       minItems: 1
                                       title: ID lotti smistati di origine
                                       items: {title: ID lotti smistati di origine, type: string, minLength: 1}
-                                  materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                                  materialOrFraction: {type: string, minLength: 1, title: "Materiale, componente o frazione"}
                                   weightKg: {type: number, minimum: 0, title: Peso del lotto (kg)}
                                   legalStatus:
                                       type: string
@@ -553,7 +553,7 @@ steps:
                   type: object
                   required: [processLossesKg, tolerancePct, balanceResult]
                   properties:
-                      processLossesKg: {type: number, minimum: 0, title: Perdite, emissioni o umidità (kg)}
+                      processLossesKg: {type: number, minimum: 0, title: "Perdite, emissioni o umidità (kg)"}
                       tolerancePct: {type: number, minimum: 0, title: Tolleranza ammessa (%)}
                       balanceResult:
                           type: string

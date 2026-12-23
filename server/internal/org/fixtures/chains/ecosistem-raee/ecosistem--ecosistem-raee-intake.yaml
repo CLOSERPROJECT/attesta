@@ -298,7 +298,7 @@ steps:
                               required: [incomingBatchId, physicalUnitId, raeeGroup, declaredEerCode, hazardous, acceptedWeightKg]
                               properties:
                                   incomingBatchId: {type: string, minLength: 1, title: ID lotto in ingresso}
-                                  physicalUnitId: {type: string, minLength: 1, title: ID contenitore, scarrabile, cesta o pallet}
+                                  physicalUnitId: {type: string, minLength: 1, title: "ID contenitore, scarrabile, cesta o pallet"}
                                   raeeGroup:
                                       type: string
                                       title: Raggruppamento RAEE

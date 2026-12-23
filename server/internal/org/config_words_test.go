@@ -2,10 +2,14 @@ package org
 
 import (
 	"fmt"
+	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
+
+	"gopkg.in/yaml.v3"
 )
 
 // Waste operations, hazard properties and a media type are what people in the trade read.
@@ -63,19 +67,54 @@ func TestEmbeddedChoicesHaveLabels(t *testing.T) {
 	}
 }
 
-// YAML ends an unquoted title of a flow mapping at its first comma.
-func TestEmbeddedTitlesCloseTheirBrackets(t *testing.T) {
-	set, err := EmbeddedConfigSet()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, cfg := range set.Configs {
-		for _, field := range choiceFields(configFormFields(cfg)) {
-			title, _ := field.schema["title"].(string)
-			if strings.Count(title, "(") != strings.Count(title, ")") {
-				t.Errorf("%s: the title of %s is cut: %q", cfg.Stream.Key, field.name, title)
+// cutValues lists what follows a comma in an unquoted value of a flow mapping: YAML ends the value
+// at the comma and reads the rest as a key without a value.
+func cutValues(node *yaml.Node) []string {
+	var out []string
+	if node.Kind == yaml.MappingNode && node.Style&yaml.FlowStyle != 0 {
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			key, value := node.Content[i], node.Content[i+1]
+			if value.Kind == yaml.ScalarNode && value.Tag == "!!null" && value.Value == "" {
+				out = append(out, fmt.Sprintf("line %d: %q", key.Line, key.Value))
 			}
 		}
+	}
+	for _, child := range node.Content {
+		out = append(out, cutValues(child)...)
+	}
+	return out
+}
+
+func TestCutValues(t *testing.T) {
+	var node yaml.Node
+	if err := yaml.Unmarshal([]byte("a: {title: Material, component, unit: null, note: \"one, two\"}\nb:\nc: {d: [{title: Losses (kg, wet)}]}"), &node); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := cutValues(&node), []string{`line 1: "component"`, `line 3: "wet)"`}; !slices.Equal(got, want) {
+		t.Fatalf("cut values %q, want %q", got, want)
+	}
+}
+
+func TestEmbeddedValuesAreNotCutAtAComma(t *testing.T) {
+	err := fs.WalkDir(embeddedFixtures, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !strings.HasSuffix(path, ".yaml") {
+			return err
+		}
+		raw, err := embeddedFixtures.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var node yaml.Node
+		if err := yaml.Unmarshal(raw, &node); err != nil {
+			return err
+		}
+		for _, cut := range cutValues(&node) {
+			t.Errorf("%s: a value is cut before %s; put it in quotes", path, cut)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

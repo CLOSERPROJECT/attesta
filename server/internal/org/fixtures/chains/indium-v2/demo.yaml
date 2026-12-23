@@ -5,7 +5,7 @@
 steps:
     # closing-the-loop: waste batch
     - {id: batch, org: closing-the-loop, stream: indium-v2-collection, task: batch/wasteRecord, start: true, values: {batchId: B-IN-2601, deviceType: 'LCD monitor 22"', quantity: 120, weightKg: 1840.5, collectedOn: '2026-01-12', wasteCode: '16 02 13*', wasteRecord: {file: "waste-record-B-IN-2601.pdf"}, wasteRecordNotes: Lot ritirato presso il centro RAEE}}
-    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/shipmentDocuments, of: batch, values: {wasteRegime: basel, shipmentDocuments: {file: "shipment-B-IN-2601.pdf"}, shipmentInfo: Trasporto ADR su bilico, formulario FIR n. 4471}}
+    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/shipmentDocuments, of: batch, values: {wasteRegime: basel, shipmentDocuments: {file: "shipment-B-IN-2601.pdf"}, shipmentInfo: "Trasporto ADR su bilico, formulario FIR n. 4471"}}
     - {org: closing-the-loop, stream: indium-v2-collection, task: batch/dismantling, of: batch, values: {dismantlingInfo: Smontaggio manuale dei pannelli e separazione del vetro LCD, dismantlingReport: {file: "dismantling-B-IN-2601.pdf"}}}
     - {org: closing-the-loop, stream: indium-v2-collection, task: batch/fractions, of: batch, values: {fractions: [{name: Fraction A, weightKg: 212.4}, {name: Fraction B, weightKg: 187.9}]}}
     - {org: closing-the-loop, stream: indium-v2-collection, task: batch/documentation, of: batch, values: {wasteDocumentation: {file: "waste-docs-B-IN-2601.pdf"}, documentationInfo: Documentazione completa archiviata}}

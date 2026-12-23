@@ -186,7 +186,7 @@ steps:
                           minLength: 1
                           title: ID lotto di output
                           description: Lo stesso ID registrato nella campagna di trattamento.
-                      materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                      materialOrFraction: {type: string, minLength: 1, title: "Materiale, componente o frazione"}
                       weightKg: {type: number, exclusiveMinimum: 0, title: Peso del lotto (kg)}
                       storageUnitId: {type: string, title: ID unità di stoccaggio}
               onSubmit:
