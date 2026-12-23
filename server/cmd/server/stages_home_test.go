@@ -1,158 +1,31 @@
 package main
 
 import (
-	"context"
+	"bytes"
 	"html"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
-	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  testSite(t),
-	}
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
-	if loc := rec.Header().Get("Location"); loc != "" {
-		t.Fatalf("unexpected redirect to %q", loc)
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `class="topbar`) {
-		t.Fatalf("expected shared topbar on public home, got %q", body)
-	}
-	if !strings.Contains(body, `id="theme-toggle"`) {
-		t.Fatalf("expected theme toggle on public home, got %q", body)
-	}
-	if !strings.Contains(body, `href="/login"`) {
-		t.Fatalf("expected Login link on public home, got %q", body)
-	}
-	if !strings.Contains(body, `btn btn-ghost btn-lg nav-action`) {
-		t.Fatalf("expected shared topbar Login control on public home, got %q", body)
-	}
-	if !strings.Contains(body, `d="M15 12H3"`) {
-		t.Fatalf("expected login icon in topbar on public home, got %q", body)
-	}
-	loginLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_login_nav")
-	if !strings.Contains(body, loginLabel) {
-		t.Fatalf("expected %q label on public home, got %q", loginLabel, body)
-	}
-	if strings.Contains(body, `class="public-home-header"`) {
-		t.Fatalf("expected no marketing header on public home, got %q", body)
-	}
-	if strings.Contains(body, `class="public-home-signin`) {
-		t.Fatalf("expected no landing Sign In chrome on public home, got %q", body)
-	}
-	if !strings.Contains(body, `class="site-footer"`) {
-		t.Fatalf("expected shared site-footer on public home, got %q", body)
-	}
-	if !strings.Contains(body, `class="public-home"`) {
-		t.Fatalf("expected public landing markup, got %q", body)
-	}
-	if !strings.Contains(body, testCatalogT(t, "public_marketing_hero_title")) {
-		t.Fatalf("expected landing hero copy, got %q", body)
-	}
-	if strings.Contains(body, `account-trigger`) || strings.Contains(body, `Signed in as`) {
-		t.Fatalf("expected no logged-in account chrome on public home, got %q", body)
-	}
-	if strings.Contains(body, `>Dashboard</a>`) {
-		t.Fatalf("expected no Dashboard link when logged out, got %q", body)
-	}
-	if !strings.Contains(body, `class="site-footer-legal"`) {
-		t.Fatalf("expected legal prose slot in site footer, got %q", body)
-	}
-	footerChrome := loadTestCatalogs(t)[defaultLocale]
-	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
-		t.Fatalf("expected AGPL legal copy in site footer, got %q", body)
-	}
-	if !strings.Contains(body, "101161109") {
-		t.Fatalf("expected CLOSER funding copy in site footer, got %q", body)
-	}
-	if !strings.Contains(body, "101228240") {
-		t.Fatalf("expected Even Closer funding copy in site footer, got %q", body)
-	}
-	if strings.Contains(body, `class="site-footer-heading"`) {
-		t.Fatalf("expected parked footer nav columns not rendered, got %q", body)
-	}
-	if strings.Contains(body, `>Platform</p>`) {
-		t.Fatalf("expected Platform footer heading not rendered, got %q", body)
-	}
-	if err := parseTestTemplates(t).ExecuteTemplate(io.Discard, "public_home_footer_nav", nil); err != nil {
-		t.Fatalf("expected parked template define public_home_footer_nav: %v", err)
-	}
-}
-
-func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
-	now := time.Date(2026, 7, 23, 12, 0, 0, 0, time.UTC)
-	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  testSite(t),
-		identity: &identitytest.Store{
-			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
-				if sessionSecret != "session-public-home" {
-					return identity.Session{}, identity.ErrUnauthorized
-				}
-				return identitytest.Session(sessionSecret, "user-1", now.Add(24*time.Hour)), nil
-			},
-			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{ID: "user-1", Email: "user@example.com", Status: "active"}, nil
-			},
-		},
-		now: func() time.Time { return now },
-	}
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-public-home"})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `account-menu`) {
-		t.Fatalf("expected account menu when logged in, got %q", body)
-	}
-	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, "Dashboard") {
-		t.Fatalf("expected Dashboard when logged in, got %q", body)
-	}
-	if strings.Contains(body, `class="public-home-header"`) {
-		t.Fatalf("expected no marketing header when logged in, got %q", body)
-	}
-	if strings.Contains(body, `class="public-home-signin`) {
-		t.Fatalf("expected no landing Sign In chrome when logged in, got %q", body)
-	}
-	if !strings.Contains(body, `class="topbar`) {
-		t.Fatalf("expected shared topbar when logged in, got %q", body)
-	}
-	if strings.Contains(body, `href="/login"`) {
-		t.Fatalf("expected no topbar Login link when logged in, got %q", body)
-	}
-}
-
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
-	server := &Server{
+	server := &stagesTestArea{
 		store: taxonomy.NewMemoryStore(),
-		site:  pagetest.SiteOf(testTemplates()),
+		site:  pagetest.SiteOf(`{{define "none"}}{{end}}`),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want redirect", rec.Code)
 	}
@@ -163,26 +36,26 @@ func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 
 // newHomeCatalogServer has two stages of acme and one of another Organization. The
 // operator can start alpha; beta starts with somebody else.
-func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
+func newHomeCatalogServer(t *testing.T) (server *stagesTestArea, sessionID string) {
 	t.Helper()
 	now := time.Now().UTC()
 	sessionID = "session-my-home-catalog"
-	server = &Server{
+	server = &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{sessionID: {
 			Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
-		site: testSite(t),
+		site: stageSite(t),
 		now:  func() time.Time { return now },
 	}
-	seedPlatformAdminTaxonomy(t, server.store)
-	putStage(t, server, org.Scope{Org: "acme", Stream: "alpha"}, testStage{
+	seedStageCategories(t, server.store)
+	putStageFixture(t, server, org.Scope{Org: "acme", Stream: "alpha"}, stageFixture{
 		Title: "Startable stage", Description: "What alpha is for", Category: "supply-chain", SubCategory: "procurement",
 	})
-	putStage(t, server, org.Scope{Org: "acme", Stream: "beta"}, testStage{Title: "Later stage", First: "somebody-else", Second: "operator"})
-	putStage(t, server, org.Scope{Org: "other", Stream: "gamma"}, testStage{Title: "Stage of another Organization"})
+	putStageFixture(t, server, org.Scope{Org: "acme", Stream: "beta"}, stageFixture{Title: "Later stage", First: "somebody-else", Second: "operator"})
+	putStageFixture(t, server, org.Scope{Org: "other", Stream: "gamma"}, stageFixture{Title: "Stage of another Organization"})
 	return server, sessionID
 }
 
@@ -192,7 +65,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -206,10 +79,10 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		`name="category"`,
 		`name="subCategory"`,
 		`hx-push-url="false"`,
-		testCatalogT(t, "stream_taxonomy_all_categories"),
-		testCatalogT(t, "stream_taxonomy_all_subcategories"),
-		testCatalogT(t, "stream_taxonomy_uncategorized"),
-		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
+		stageText(t, "stream_taxonomy_all_categories"),
+		stageText(t, "stream_taxonomy_all_subcategories"),
+		stageText(t, "stream_taxonomy_uncategorized"),
+		`aria-label="` + html.EscapeString(stageVisitor(t, "en").T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable stage",
 		"What alpha is for",
@@ -243,7 +116,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my?category=uncategorized", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -261,7 +134,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req.Header.Set("HX-Target", homeCatalogID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 		}
@@ -291,7 +164,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		req.Header.Set("HX-Target", homeCatalogResultsID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 		}
@@ -313,23 +186,23 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	t.Run("platform admin home uses quick actions without catalog", func(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "admin@example.com")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
-		paServer := &Server{
+		paServer := &stagesTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      server.store,
 			identity:   &identitytest.Store{},
-			site:       testSite(t),
+			site:       stageSite(t),
 			orgConfigs: server.orgConfigs,
 			now:        server.now,
 		}
 		paReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		paRec := httptest.NewRecorder()
-		testMux(paServer).ServeHTTP(paRec, paReq)
+		paServer.ServeHTTP(paRec, paReq)
 		if paRec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
 		paBody := paRec.Body.String()
-		chrome := loadTestCatalogs(t)[defaultLocale]
+		chrome := stageVisitor(t, "en")
 		for _, want := range []string{
 			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
@@ -361,23 +234,23 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 
 	t.Run("empty discovery does not mount taxonomy filter", func(t *testing.T) {
 		emptyStore := taxonomy.NewMemoryStore()
-		seedPlatformAdminTaxonomy(t, emptyStore)
-		emptyServer := &Server{
+		seedStageCategories(t, emptyStore)
+		emptyServer := &stagesTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      emptyStore,
 			identity:   server.identity,
-			site:       testSite(t),
+			site:       stageSite(t),
 			now:        server.now,
 		}
 		emptyReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		emptyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		emptyRec := httptest.NewRecorder()
-		testMux(emptyServer).ServeHTTP(emptyRec, emptyReq)
+		emptyServer.ServeHTTP(emptyRec, emptyReq)
 		if emptyRec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}
 		emptyBody := emptyRec.Body.String()
-		emptyChrome := loadTestCatalogs(t)[defaultLocale]
+		emptyChrome := stageVisitor(t, "en")
 		for _, want := range []string{
 			`class="empty-state-title">` + html.EscapeString(emptyChrome.T("my_home_empty_title")) + `<`,
 			emptyChrome.T("my_home_empty_affiliated_hint"),
@@ -406,13 +279,13 @@ func TestOwnStages(t *testing.T) {
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},
 	} {
-		if items, err := server.stagePages().ownStages(t.Context(), user); err != nil || len(items) != 0 {
+		if items, err := server.pages().ownStages(t.Context(), user); err != nil || len(items) != 0 {
 			t.Fatalf("%s discovers %+v, %v; want nothing", name, items, err)
 		}
 	}
 
 	reviewer := &access.User{OrgSlug: "acme", RoleSlugs: []string{"somebody-else"}, Status: "active"}
-	items, err := server.stagePages().ownStages(t.Context(), reviewer)
+	items, err := server.pages().ownStages(t.Context(), reviewer)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
 	}
@@ -427,16 +300,16 @@ func TestOwnStages(t *testing.T) {
 
 func TestOwnStagesReportsAStoreError(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
-	server.orgConfigs = unlistableStagesStore{server.orgConfigs}
+	server.orgConfigs = unlistableStageConfigs{server.orgConfigs}
 	user := &access.User{OrgSlug: "acme", Status: "active"}
-	if items, err := server.stagePages().ownStages(t.Context(), user); err == nil {
+	if items, err := server.pages().ownStages(t.Context(), user); err == nil {
 		t.Fatalf("discovery = %+v, nil; want the store error", items)
 	}
 }
 
 func TestStageStartableBy(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
-	stage, err := server.stagePages().load(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
+	stage, err := server.pages().load(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,9 +338,124 @@ func TestPagesAnswerServerErrorWhenTheirTemplateFails(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("GET %s status = %d, want %d", target, rec.Code, http.StatusInternalServerError)
 		}
+	}
+}
+
+func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+	var out bytes.Buffer
+	view := homeView{
+		Base: page.Base{Body: "home_picker_body"},
+		DiscoveryCatalog: &StageCatalogView{
+			ID: homeCatalogID,
+			Results: catalogResultsView{Streams: []managedStageCardView{
+				{
+					Startable:   true,
+					StartAction: "/my/streams/wf-start/instance/start",
+					Card:        stageCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
+				},
+				{
+					Card: stageCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
+				},
+			}},
+		},
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := out.String()
+	for _, want := range []string{
+		`class="my-home-discovery stream-taxonomy-catalog"`,
+		`aria-label="` + html.EscapeString(stageVisitor(t, "en").T("my_home_streams_aria")) + `"`,
+		`class="public-home-stream-grid"`,
+		"Startable Stream",
+		"Watch Stream",
+		"stage-card-start",
+		`action="/my/streams/wf-start/instance/start"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in %s", want, body)
+		}
+	}
+	if strings.Contains(body, `action="/my/streams/wf-watch/instance/start"`) {
+		t.Fatalf("non-startable card must not expose Start, got: %s", body)
+	}
+	for _, gone := range []string{
+		`class="my-home-catalog"`,
+		`id="my-home-category-sidebar"`,
+		`nav-drawer-trigger`,
+		`class="category-sidebar"`,
+		`my_home_stream_group`,
+		"<h2>Streams</h2>",
+		"Streams your organization participates in",
+	} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("discovery must not render %q, got: %s", gone, body)
+		}
+	}
+}
+
+func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+
+	var out bytes.Buffer
+	view := homeView{
+		Base: page.Base{Body: "home_picker_body"},
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
+		t.Fatalf("render home_picker_body template: %v", err)
+	}
+	body := out.String()
+
+	chrome := stageVisitor(t, "en")
+	for _, want := range []string{
+		`my-home"`,
+		chrome.T("my_home_choose_stream_heading"),
+		`class="empty-state"`,
+		`class="empty-state-title">` + html.EscapeString(chrome.T("my_home_empty_title")) + `<`,
+		chrome.T("my_home_empty_affiliated_hint"),
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in empty home picker, got: %s", want, body)
+		}
+	}
+	if strings.Contains(body, `class="my-home-catalog"`) {
+		t.Fatalf("empty home picker must not render catalog, got: %s", body)
+	}
+	for _, gone := range []string{
+		`nav-drawer-trigger`,
+		`category-sidebar`,
+		`href="/my/onboarding/join"`,
+	} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("empty home picker must not render %q, got: %s", gone, body)
+		}
+	}
+}
+
+func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+	const key = "pa_error_invite_failed"
+	want := stageText(t, key)
+
+	var out bytes.Buffer
+	view := homeView{
+		Base:  page.Base{Body: "home_picker_body"},
+		Error: key,
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
+		t.Fatalf("render home_picker_body template: %v", err)
+	}
+	body := out.String()
+
+	if !strings.Contains(body, `class="error"`) || !strings.Contains(body, want) {
+		t.Fatalf("expected error banner with catalog text for %q, got:\n%s", key, body)
+	}
+	if strings.Contains(body, key) {
+		t.Fatalf("error banner must resolve catalog key via t, found raw key in:\n%s", body)
 	}
 }

@@ -9,32 +9,28 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const (
-	myOrgAdminSession = "my-org-admin"
-	myOrgLineSession  = "my-org-line"
+	memberAdminSession = "my-org-admin"
+	memberLineSession  = "my-org-line"
 )
 
-func newMyOrgServer(t *testing.T) *Server {
+func newMemberArea(t *testing.T) *stagesTestArea {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       stageSite(t),
 		now:        func() time.Time { return now },
-
-		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
-	seedOrgDemo(t, server)
+	seedStages(t, server)
 	user := func(email string, roles ...string) access.User {
 		return access.User{
 			IdentityUserID: email, Email: email, OrgSlug: "feragame",
@@ -42,19 +38,19 @@ func newMyOrgServer(t *testing.T) *Server {
 		}
 	}
 	server.identity = accesstest.People(now, map[string]access.User{
-		myOrgAdminSession: user("admin@feragame.test", "administration"),
-		myOrgLineSession:  user("line@feragame.test", "line"),
+		memberAdminSession: user("admin@feragame.test", "administration"),
+		memberLineSession:  user("line@feragame.test", "line"),
 	})
 	return server
 }
 
-func getMy(t *testing.T, server *Server, session, target string) string {
+func getMemberPage(t *testing.T, server *stagesTestArea, session, target string) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.Header.Set("HX-Request", "true")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d body=%s", target, rec.Code, rec.Body.String())
 	}
@@ -62,7 +58,7 @@ func getMy(t *testing.T, server *Server, session, target string) string {
 }
 
 // myBand returns the markup of one home band, "" when the page omits it.
-func myBand(body, id string) string {
+func bandMarkup(body, id string) string {
 	_, rest, found := strings.Cut(body, `id="`+id+`"`)
 	if !found {
 		return ""
@@ -72,32 +68,32 @@ func myBand(body, id string) string {
 }
 
 func TestMyHomeListsOrgInstancesInYourTurnAndUpcoming(t *testing.T) {
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
+	server := newMemberArea(t)
+	truck := arriveTruck(t, server, memberAdminSession)
 	href := `href="` + org.AppOrgInstancePath("pv-recovery", truck) + `"`
 
-	body := getMy(t, server, myOrgAdminSession, "/my")
-	yourTurn := myBand(body, "my-home-your-turn")
+	body := getMemberPage(t, server, memberAdminSession, "/my")
+	yourTurn := bandMarkup(body, "my-home-your-turn")
 	for _, want := range []string{href, "Camion " + truck, "Scarica e registra lotti"} {
 		if !strings.Contains(yourTurn, want) {
 			t.Fatalf("Your turn must contain %q, got:\n%s", want, yourTurn)
 		}
 	}
-	if upcoming := myBand(body, "my-home-upcoming"); upcoming != "" {
+	if upcoming := bandMarkup(body, "my-home-upcoming"); upcoming != "" {
 		t.Fatalf("an actionable truck must not also be Upcoming, got:\n%s", upcoming)
 	}
 	if !strings.Contains(body, "attention-dot") {
 		t.Fatal("a Task to do now must light the attention dot")
 	}
 
-	body = getMy(t, server, myOrgLineSession, "/my")
-	upcoming := myBand(body, "my-home-upcoming")
+	body = getMemberPage(t, server, memberLineSession, "/my")
+	upcoming := bandMarkup(body, "my-home-upcoming")
 	for _, want := range []string{href, "Camion " + truck, "Next for you: "} {
 		if !strings.Contains(upcoming, want) {
 			t.Fatalf("Upcoming must contain %q, got:\n%s", want, upcoming)
 		}
 	}
-	if yourTurn := myBand(body, "my-home-your-turn"); yourTurn != "" {
+	if yourTurn := bandMarkup(body, "my-home-your-turn"); yourTurn != "" {
 		t.Fatalf("nothing to do now must omit Your turn, got:\n%s", yourTurn)
 	}
 	if strings.Contains(body, "attention-dot") {
@@ -106,14 +102,14 @@ func TestMyHomeListsOrgInstancesInYourTurnAndUpcoming(t *testing.T) {
 }
 
 func TestMyHomeOrgBandsPaginate(t *testing.T) {
-	server := newMyOrgServer(t)
+	server := newMemberArea(t)
 	var last string
 	for i := 0; i <= bandPageSize; i++ {
-		last = arriveIntakeTruck(t, server, myOrgAdminSession)
+		last = arriveTruck(t, server, memberAdminSession)
 	}
-	for band, session := range map[string]string{"your-turn": myOrgAdminSession, "upcoming": myOrgLineSession} {
-		first := getMy(t, server, session, "/my/home/"+band)
-		second := getMy(t, server, session, "/my/home/"+band+"?page=2")
+	for band, session := range map[string]string{"your-turn": memberAdminSession, "upcoming": memberLineSession} {
+		first := getMemberPage(t, server, session, "/my/home/"+band)
+		second := getMemberPage(t, server, session, "/my/home/"+band+"?page=2")
 		if got := strings.Count(first, `class="list-row"`); got != bandPageSize {
 			t.Fatalf("%s page 1 rows = %d", band, got)
 		}
@@ -135,8 +131,8 @@ func (s *countingOpenDomainStore) GetOpen(ctx context.Context, scope org.Scope) 
 }
 
 func TestMyHomeProjectsActNowOncePerStage(t *testing.T) {
-	server := newMyOrgServer(t)
-	arriveIntakeTruck(t, server, myOrgAdminSession)
+	server := newMemberArea(t)
+	arriveTruck(t, server, memberAdminSession)
 	counted := &countingOpenDomainStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
 	stages, err := server.orgConfigs.ListStreams(t.Context(), "feragame")
@@ -144,7 +140,7 @@ func TestMyHomeProjectsActNowOncePerStage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	getMy(t, server, myOrgAdminSession, "/my")
+	getMemberPage(t, server, memberAdminSession, "/my")
 	// Per stage: one read for its card, one shared by both bands and the dot.
 	if want := 2 * len(stages); counted.opens != want {
 		t.Fatalf("GetOpen calls = %d, want %d", counted.opens, want)
@@ -152,9 +148,9 @@ func TestMyHomeProjectsActNowOncePerStage(t *testing.T) {
 }
 
 func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
-	server := newMyOrgServer(t)
-	arriveIntakeTruck(t, server, myOrgAdminSession)
-	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
+	server := newMemberArea(t)
+	arriveTruck(t, server, memberAdminSession)
+	stage, err := server.pages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +171,7 @@ func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	counted := &countingOpenDomainStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
 
-	has, err := server.stagePages().HasWork(t.Context(), identity.User{ID: "member-1", OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
+	has, err := server.pages().HasWork(t.Context(), identity.User{ID: "member-1", OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
 	if err != nil || !has {
 		t.Fatalf("HasWork = %v, %v", has, err)
 	}
@@ -184,12 +180,12 @@ func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	}
 }
 
-type failingStreamConfigStore struct {
+type brokenStageConfigs struct {
 	org.ConfigStore
 	stream string
 }
 
-func (s failingStreamConfigStore) ActiveVersion(ctx context.Context, scope org.Scope) (string, error) {
+func (s brokenStageConfigs) ActiveVersion(ctx context.Context, scope org.Scope) (string, error) {
 	if scope.Stream == s.stream {
 		return "", errors.New("config store down")
 	}
@@ -197,10 +193,10 @@ func (s failingStreamConfigStore) ActiveVersion(ctx context.Context, scope org.S
 }
 
 func TestMyHomeKeepsOtherStagesWhenOneFailsToLoad(t *testing.T) {
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
+	server := newMemberArea(t)
+	truck := arriveTruck(t, server, memberAdminSession)
 	broken := org.Scope{Org: "feragame", Stream: "a-broken"}
-	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
+	stage, err := server.pages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,20 +207,20 @@ func TestMyHomeKeepsOtherStagesWhenOneFailsToLoad(t *testing.T) {
 	if err := server.orgConfigs.SetActiveVersion(t.Context(), broken, "1"); err != nil {
 		t.Fatal(err)
 	}
-	server.orgConfigs = failingStreamConfigStore{ConfigStore: server.orgConfigs, stream: broken.Stream}
+	server.orgConfigs = brokenStageConfigs{ConfigStore: server.orgConfigs, stream: broken.Stream}
 
-	body := getMy(t, server, myOrgAdminSession, "/my")
-	if yourTurn := myBand(body, "my-home-your-turn"); !strings.Contains(yourTurn, "Camion "+truck) {
+	body := getMemberPage(t, server, memberAdminSession, "/my")
+	if yourTurn := bandMarkup(body, "my-home-your-turn"); !strings.Contains(yourTurn, "Camion "+truck) {
 		t.Fatalf("the healthy stage must still be listed, got:\n%s", yourTurn)
 	}
 }
 
-type failingStreamDomainStore struct {
+type brokenStageDomains struct {
 	org.DomainStore
 	stream string
 }
 
-func (s failingStreamDomainStore) GetOpen(ctx context.Context, scope org.Scope) (org.Domain, error) {
+func (s brokenStageDomains) GetOpen(ctx context.Context, scope org.Scope) (org.Domain, error) {
 	if scope.Stream == s.stream {
 		return org.Domain{}, errors.New("domain store down")
 	}
@@ -232,28 +228,28 @@ func (s failingStreamDomainStore) GetOpen(ctx context.Context, scope org.Scope) 
 }
 
 func TestMyHomeRendersWhenOneStageDomainFailsToLoad(t *testing.T) {
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	server.orgDomains = failingStreamDomainStore{DomainStore: server.orgDomains, stream: "pv-output"}
+	server := newMemberArea(t)
+	truck := arriveTruck(t, server, memberAdminSession)
+	server.orgDomains = brokenStageDomains{DomainStore: server.orgDomains, stream: "pv-output"}
 
-	body := getMy(t, server, myOrgAdminSession, "/my")
-	if yourTurn := myBand(body, "my-home-your-turn"); !strings.Contains(yourTurn, "Camion "+truck) {
+	body := getMemberPage(t, server, memberAdminSession, "/my")
+	if yourTurn := bandMarkup(body, "my-home-your-turn"); !strings.Contains(yourTurn, "Camion "+truck) {
 		t.Fatalf("the healthy stage must still be listed, got:\n%s", yourTurn)
 	}
 }
 
 func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
-	server := newMyOrgServer(t)
-	arriveIntakeTruck(t, server, myOrgAdminSession)
+	server := newMemberArea(t)
+	arriveTruck(t, server, memberAdminSession)
 	for name, user := range map[string]*access.User{
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "feragame", RoleSlugs: []string{"administration"}},
 		"unaffiliated":   {RoleSlugs: []string{"administration"}},
 	} {
-		yourTurn, err := server.stagePages().listYourTurn(t.Context(), user)
+		yourTurn, err := server.pages().listYourTurn(t.Context(), user)
 		if err != nil || len(yourTurn) != 0 {
 			t.Fatalf("%s your turn = %v, %v", name, yourTurn, err)
 		}
-		upcoming, err := server.stagePages().listUpcoming(t.Context(), user)
+		upcoming, err := server.pages().listUpcoming(t.Context(), user)
 		if err != nil || len(upcoming) != 0 {
 			t.Fatalf("%s upcoming = %v, %v", name, upcoming, err)
 		}
@@ -261,16 +257,16 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 }
 
 func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
-	server := newMyOrgServer(t)
+	server := newMemberArea(t)
 	scope := org.FeragameScope()
-	stage, err := server.stagePages().load(t.Context(), scope)
+	stage, err := server.pages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := stage.Config
 	card := func() stageCardView {
 		t.Helper()
-		view, err := server.stagePages().card(t.Context(), stage, stage.Org, nil)
+		view, err := server.pages().card(t.Context(), stage, stage.Org, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -303,7 +299,7 @@ func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 		t.Fatalf("ended card = %+v", got)
 	}
 
-	arriveIntakeTruck(t, server, myOrgAdminSession)
+	arriveTruck(t, server, memberAdminSession)
 	if got := card(); got.InstanceCount != 2 || got.ActiveCount != 1 || got.AllCompleted {
 		t.Fatalf("one open, one closed card = %+v", got)
 	}
@@ -320,11 +316,11 @@ func (s *countingConfigStore) Get(ctx context.Context, scope org.Scope, version 
 }
 
 func TestOwnStagesLoadEachConfigOnce(t *testing.T) {
-	server := newMyOrgServer(t)
+	server := newMemberArea(t)
 	counted := &countingConfigStore{ConfigStore: server.orgConfigs}
 	server.orgConfigs = counted
 
-	stages, err := server.stagePages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
+	stages, err := server.pages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
 	if err != nil || len(stages) == 0 {
 		t.Fatalf("stages = %+v, %v", stages, err)
 	}
@@ -341,11 +337,11 @@ func (s listsAnUnpublishedStage) ListStreams(ctx context.Context, slug string) (
 }
 
 func TestOwnStagesLogAConfigThatCannotBeLoaded(t *testing.T) {
-	server := newMyOrgServer(t)
+	server := newMemberArea(t)
 	server.orgConfigs = listsAnUnpublishedStage{server.orgConfigs}
-	logs := captureLog(t)
+	logs := captureStageLog(t)
 	count := func() int {
-		stages, err := server.stagePages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
+		stages, err := server.pages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -355,11 +351,21 @@ func TestOwnStagesLogAConfigThatCannotBeLoaded(t *testing.T) {
 	if logs.Len() != 0 {
 		t.Fatalf("a stage without a Config is not an error:\n%s", logs)
 	}
-	server.orgConfigs = failingStreamConfigStore{ConfigStore: server.orgConfigs, stream: "pv-recovery"}
+	server.orgConfigs = brokenStageConfigs{ConfigStore: server.orgConfigs, stream: "pv-recovery"}
 	if got := count(); got != all-1 {
 		t.Fatalf("%d stages, want the other %d", got, all-1)
 	}
 	if !strings.Contains(logs.String(), "config store down") {
 		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}
+
+func TestYourTurnReportsAStoreError(t *testing.T) {
+	server := &stagesTestArea{}
+	server.ensureOrgStores()
+	server.orgConfigs = unlistableStageConfigs{server.orgConfigs}
+	user := &access.User{IdentityUserID: "admin-1", OrgSlug: "acme"}
+	if _, err := server.pages().listYourTurn(t.Context(), user); err == nil {
+		t.Fatal("listYourTurn must report that the stages cannot be listed")
 	}
 }

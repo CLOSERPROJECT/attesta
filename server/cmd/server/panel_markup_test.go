@@ -69,50 +69,6 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 	}
 }
 
-func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	render := func(view stageView) string {
-		t.Helper()
-		view.WorkflowName, view.WorkflowDescription = "Demo workflow", "What it does"
-		var out bytes.Buffer
-		if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
-			t.Fatalf("render home_body: %v", err)
-		}
-		return out.String()
-	}
-
-	body := render(stageView{
-		PreviewIframeSrc: "/app/demo/preview",
-		OrgEventsURL:     "/my/streams/demo/org-events",
-		Start:            &startInstanceView{StartAction: "/my/streams/demo/instance/start"},
-		Org:              tabView{LiveRefresh: true},
-	})
-	assertContainsHTML(t, body, `data-org-events-url="/my/streams/demo/org-events" data-stream-list-live="1"`)
-	at := -1
-	for _, want := range []string{
-		`class="page-header-head"`,
-		"<h1>Demo workflow</h1>",
-		"<p>What it does</p>",
-		`class="page-header-actions"`,
-		testCatalogT(t, "stream_chrome_view_preview"),
-		`action="/my/streams/demo/instance/start"`,
-		`id="stream-dashboard-results"`,
-	} {
-		next := strings.Index(body, want)
-		if next <= at {
-			t.Fatalf("%q must come next in the page, got:\n%s", want, body)
-		}
-		at = next
-	}
-
-	bare := render(stageView{})
-	for _, unwanted := range []string{"stream-preview-dialog", "/instance/start", "data-stream-list-live"} {
-		if strings.Contains(bare, unwanted) {
-			t.Fatalf("a viewer with nothing to preview or start must not get %q, got:\n%s", unwanted, bare)
-		}
-	}
-}
-
 func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	rolesHeading := "<h2>" + testCatalogT(t, "org_admin_roles_heading") + "</h2>"

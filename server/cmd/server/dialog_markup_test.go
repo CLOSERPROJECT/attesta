@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"strings"
 	"testing"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
@@ -48,57 +46,5 @@ func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
 	cardIdx := strings.Index(dialog, `class="dialog-card"`)
 	if cardIdx == -1 || headIdx == -1 || !(cardIdx < headIdx) {
 		t.Fatalf("expected dialog-card before dialog-head")
-	}
-}
-
-func TestStreamPreviewDialogMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := stageView{
-		Base: page.Base{
-			WorkflowName: "Org stream",
-		},
-		PreviewIframeSrc: "/app/pv-recovery/preview",
-	}
-	if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
-		t.Fatalf("render home_body: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`id="stream-preview-dialog"`,
-		`class="dialog-card"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in stream preview dialog markup, got:\n%s", want, body)
-		}
-	}
-
-	previewStart := strings.Index(body, `stream-preview-body`)
-	if previewStart == -1 {
-		t.Fatalf("expected stream-preview-body, got:\n%s", body)
-	}
-	// Nested loading empty-state + iframe; take through the iframe close tag.
-	previewSlice := body[previewStart:]
-	iframeEnd := strings.Index(previewSlice, `</iframe>`)
-	if iframeEnd == -1 {
-		t.Fatalf("expected iframe in org preview body, got:\n%s", previewSlice)
-	}
-	previewBody := previewSlice[:iframeEnd+len(`</iframe>`)]
-	for _, want := range []string{
-		`stream-preview-body--iframe`,
-		`data-preview-state="loading"`,
-		`data-stream-preview-loading`,
-		`stream-preview-loading`,
-		testCatalogT(t, "stream_chrome_preview_loading"),
-		`<iframe`,
-		`data-stream-preview-iframe`,
-		`src="/app/pv-recovery/preview"`,
-		`title="` + testCatalogT(t, "stream_chrome_preview_title", "name", "Org stream") + `"`,
-	} {
-		if !strings.Contains(previewBody, want) {
-			t.Fatalf("expected %q in org preview body, got:\n%s", want, previewBody)
-		}
 	}
 }

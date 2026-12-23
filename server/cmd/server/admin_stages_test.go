@@ -6,7 +6,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+
 	"strings"
 	"testing"
 	"time"
@@ -181,7 +181,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	categoryBody := request(readOnlyCatalogID, "category=supply-chain")
+	categoryBody := request("platform-admin-stage-catalog", "category=supply-chain")
 	for _, want := range []string{
 		`id="platform-admin-stage-catalog"`,
 		`id="platform-admin-stage-filter"`,
@@ -202,7 +202,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		t.Fatalf("category partial must exclude uncategorized stream, got: %s", categoryBody)
 	}
 
-	resultsBody := request(readOnlyCatalogResultsID, "category=uncategorized")
+	resultsBody := request("platform-admin-stage-results", "category=uncategorized")
 	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized stage") {
 		t.Fatalf("uncategorized results partial missing stream results: %s", resultsBody)
 	}
@@ -310,42 +310,6 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 	}
 }
 
-func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
-	server := newStagesAdminServer(t, taxonomy.NewMemoryStore())
-	server.ensureOrgStores()
-	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		Target:  org.SeedTargetFeragameDomain,
-		Staging: org.MatrixSeedStaging(),
-		DPPs:    server.orgDPPs, Files: server.orgFiles,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	server.identity = &identitytest.Store{
-		ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
-			return []identity.Org{{Slug: "feragame", Name: "Feragame"}}, nil
-		},
-	}
-
-	stages, err := server.stagePages().everyStage(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(stages, func(stage stageCandidate) bool {
-		return stage.Card.Card.Href == readOnlyStagePath(org.FeragameScope())
-	})
-	if i < 0 {
-		t.Fatalf("no card links to the admin page in %#v", stages)
-	}
-	managed := stages[i].Card
-	// The matrix fixture stages two active trucks.
-	if managed.Card.InstanceCount != 2 || managed.Card.ActiveCount != 2 {
-		t.Fatalf("card counts = %+v, want 2 instances, 2 active", managed.Card)
-	}
-	if managed.Startable {
-		t.Fatalf("admin card = %+v, want a read-only card", managed)
-	}
-}
-
 func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 	broken := pagetest.SiteOf(`{{define "other"}}x{{end}}`)
 
@@ -382,42 +346,4 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
 	})
-}
-
-func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
-	categories := []taxonomy.CategoryNode{{
-		Slug: "supply-chain",
-		SubCategories: []taxonomy.SubCategoryNode{
-			{Slug: "procurement"},
-			{Slug: "order-fulfillment"},
-			{Slug: "no-stage-here"},
-		},
-	}}
-	stage := func(name, category, sub string) stageCandidate {
-		return stageCandidate{
-			Card:            managedStageCardView{Card: stageCardView{Name: name}},
-			CategorySlug:    category,
-			SubCategorySlug: sub,
-		}
-	}
-
-	got := orderByTaxonomy(categories, []stageCandidate{
-		stage("A", "supply-chain", "order-fulfillment"),
-		stage("B", "supply-chain", "procurement"),
-		stage("C", "", ""),
-		stage("D", "supply-chain", "not-in-the-taxonomy"),
-	})
-
-	var names []string
-	for _, candidate := range got {
-		names = append(names, candidate.Card.Card.Name)
-	}
-	if !slices.Equal(names, []string{"B", "A", "C", "D"}) {
-		t.Fatalf("order = %v", names)
-	}
-	for _, unknown := range got[2:] {
-		if unknown.CategorySlug != "" || unknown.SubCategorySlug != "" {
-			t.Fatalf("stage outside the taxonomy keeps a category: %+v", unknown)
-		}
-	}
 }

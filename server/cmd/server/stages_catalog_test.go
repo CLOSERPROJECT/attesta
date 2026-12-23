@@ -169,7 +169,7 @@ func TestStreamTaxonomySelectionOnlyUsesRecognizedHTMXTargets(t *testing.T) {
 }
 
 func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
-	server := &Server{site: testSite(t)}
+	server := &stagesTestArea{site: stageSite(t)}
 	spec := catalogSpec{
 		ID:              homeCatalogID,
 		FormID:          "home-stream-discovery-filter",
@@ -181,7 +181,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 
 	fullReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	fullRec := httptest.NewRecorder()
-	catalog, ok := server.stagePages().catalog(
+	catalog, ok := server.pages().catalog(
 		fullRec, fullReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if !ok {
@@ -198,7 +198,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	filterReq.Header.Set("HX-Request", "true")
 	filterReq.Header.Set("HX-Target", homeCatalogResultsID)
 	filterRec := httptest.NewRecorder()
-	catalog, ok = server.stagePages().catalog(
+	catalog, ok = server.pages().catalog(
 		filterRec, filterReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if ok {
@@ -219,7 +219,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	catalogReq.Header.Set("HX-Request", "true")
 	catalogReq.Header.Set("HX-Target", homeCatalogID)
 	catalogRec := httptest.NewRecorder()
-	_, ok = server.stagePages().catalog(
+	_, ok = server.pages().catalog(
 		catalogRec, catalogReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
 	)
 	if ok {
@@ -240,7 +240,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 }
 
 func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var all bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&all, "stream_taxonomy_filter", streamTaxonomyTestCatalog("", "", true).Filter); err != nil {
@@ -258,9 +258,9 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 		`<selectedcontent></selectedcontent>`,
 		`class="stream-taxonomy-filter-select"`,
 		`src="/static/taxonomy/supply-chain.svg"`,
-		testCatalogT(t, "stream_taxonomy_all_categories"),
-		testCatalogT(t, "stream_taxonomy_all_subcategories"),
-		testCatalogT(t, "stream_taxonomy_uncategorized"),
+		stageText(t, "stream_taxonomy_all_categories"),
+		stageText(t, "stream_taxonomy_all_subcategories"),
+		stageText(t, "stream_taxonomy_uncategorized"),
 		"disabled",
 	} {
 		if !strings.Contains(allBody, want) {
@@ -287,7 +287,7 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 	if !strings.Contains(categoryBody, `src="/static/taxonomy/procurement.svg"`) {
 		t.Fatalf("expected subcategory icon in enabled select, got: %s", categoryBody)
 	}
-	clearIdx := strings.Index(categoryBody, testCatalogT(t, "stream_taxonomy_clear_filters"))
+	clearIdx := strings.Index(categoryBody, stageText(t, "stream_taxonomy_clear_filters"))
 	if clearIdx < 0 {
 		t.Fatalf("expected Clear filters when a category is active, got: %s", categoryBody)
 	}
@@ -298,7 +298,7 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 	if !strings.Contains(categoryBody[windowStart:clearIdx], `M18 6 6 18`) {
 		t.Fatalf("expected close icon before Clear filters, got: %s", categoryBody[windowStart:clearIdx+20])
 	}
-	if strings.Contains(allBody, testCatalogT(t, "stream_taxonomy_clear_filters")) {
+	if strings.Contains(allBody, stageText(t, "stream_taxonomy_clear_filters")) {
 		t.Fatalf("did not expect Clear filters on All categories, got: %s", allBody)
 	}
 	got := streamTaxonomyTestCatalog("supply-chain", "procurement", true)

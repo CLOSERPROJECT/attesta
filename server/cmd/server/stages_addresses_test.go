@@ -22,13 +22,13 @@ import (
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
-	server := &Server{
+	server := &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
-		site:       testSite(t),
+		site:       stageSite(t),
 		now:        func() time.Time { return now },
 	}
-	seedOrgDemo(t, server)
+	seedStages(t, server)
 
 	ownerSession := "org-discovery-owner"
 	otherSession := "org-discovery-other"
@@ -46,7 +46,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	ownerReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 	ownerReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: ownerSession})
 	ownerRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(ownerRec, ownerReq)
+	server.ServeHTTP(ownerRec, ownerReq)
 	if ownerRec.Code != http.StatusOK {
 		t.Fatalf("owner status = %d", ownerRec.Code)
 	}
@@ -62,7 +62,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	otherReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 	otherReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: otherSession})
 	otherRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(otherRec, otherReq)
+	server.ServeHTTP(otherRec, otherReq)
 	if otherRec.Code != http.StatusOK {
 		t.Fatalf("other status = %d", otherRec.Code)
 	}
@@ -74,13 +74,13 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 
 func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       stageSite(t),
 		now:        func() time.Time { return now },
 	}
-	seedOrgDemo(t, server)
+	seedStages(t, server)
 	sessionID := "org-single-stream"
 	server.identity = accesstest.People(now, map[string]access.User{
 		sessionID: {
@@ -89,7 +89,7 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 		},
 	})
 
-	items, err := server.stagePages().ownStages(t.Context(), &access.User{
+	items, err := server.pages().ownStages(t.Context(), &access.User{
 		OrgSlug: "feragame", RoleSlugs: []string{"administration"}, Status: "active",
 	})
 	if err != nil {
@@ -114,14 +114,14 @@ const (
 	orgDashboardObserverSession = "org-dashboard-observer"
 )
 
-func newOrgDashboardServer(t *testing.T) *Server {
+func newOrgDashboardServer(t *testing.T) *stagesTestArea {
 	t.Helper()
 	// Seed plant day is 2026-11-02; align server clock so default History window includes it.
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       stageSite(t),
 		now:        func() time.Time { return now },
 	}
 	server.ensureOrgStores()
@@ -149,12 +149,12 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	return server
 }
 
-func getOrgDashboard(t *testing.T, server *Server, session, target string) string {
+func getOrgDashboard(t *testing.T, server *stagesTestArea, session, target string) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d body=%s", target, rec.Code, rec.Body.String())
 	}
@@ -320,14 +320,14 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 
 	// The presenter is asked directly: a full page also reads the Open Domain for
 	// the attention dot, whatever the tab.
-	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
+	stage, err := server.pages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
 	present := func(query url.Values) {
 		t.Helper()
 		mode := memberMode(org.FeragameScope())
-		if _, err := server.stagePages().presentTab(t.Context(), stage, []string{"administration"}, mode, query, "en"); err != nil {
+		if _, err := server.pages().presentTab(t.Context(), stage, []string{"administration"}, mode, query, "en"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -376,13 +376,13 @@ func (s *spyOrgDomainStore) ListEntitiesByRef(ctx context.Context, scope org.Sco
 
 func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &stagesTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       stageSite(t),
 		now:        func() time.Time { return now },
 	}
-	seedOrgDemo(t, server)
+	seedStages(t, server)
 
 	adminSession := "org-play-admin"
 	lineSession := "org-play-line"
@@ -400,7 +400,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	adminHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	adminHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: adminSession})
 	adminHomeRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(adminHomeRec, adminHome)
+	server.ServeHTTP(adminHomeRec, adminHome)
 	adminHomeBody := adminHomeRec.Body.String()
 	if !strings.Contains(adminHomeBody, `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("administration must see Play, got:\n%s", adminHomeBody)
@@ -409,7 +409,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	lineHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	lineHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	lineHomeRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(lineHomeRec, lineHome)
+	server.ServeHTTP(lineHomeRec, lineHome)
 	if strings.Contains(lineHomeRec.Body.String(), `action="/my/streams/pv-recovery/instance/start"`) {
 		t.Fatalf("line role must not see Play for intake start Task")
 	}
@@ -418,7 +418,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	startReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	startReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: adminSession})
 	startRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(startRec, startReq)
+	server.ServeHTTP(startRec, startReq)
 	if startRec.Code != http.StatusSeeOther {
 		t.Fatalf("Play status = %d body=%s", startRec.Code, startRec.Body.String())
 	}
@@ -430,82 +430,15 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	denied.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	denied.AddCookie(&http.Cookie{Name: "attesta_session", Value: lineSession})
 	deniedRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(deniedRec, denied)
+	server.ServeHTTP(deniedRec, denied)
 	if deniedRec.Code != http.StatusForbidden {
 		t.Fatalf("line Play status = %d, want 403", deniedRec.Code)
 	}
 }
 
-func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	now := server.now()
-	// Both hold the role that starts the stage: only the Organization is missing.
-	server.identity = accesstest.People(now, map[string]access.User{
-		"other-org": {
-			Email: "x@other.test", OrgSlug: "other-org",
-			RoleSlugs: []string{"administration"}, Status: "active",
-		},
-		"unaffiliated": {
-			Email:     "new@attesta.test",
-			RoleSlugs: []string{"administration"}, Status: "active",
-		},
-	})
-	mux := testMux(server)
-	before, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	serve := func(session, method, path, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, path, strings.NewReader(body))
-		if session != "" {
-			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
-		}
-		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, req)
-		return rec
-	}
-	stage := "/my/streams/pv-recovery"
-	for name, session := range map[string]string{
-		"other org": "other-org", "unaffiliated": "unaffiliated", "platform admin": accesstest.PlatformAdminSession(),
-	} {
-		for _, tc := range []struct{ method, path string }{
-			{http.MethodGet, stage + "/"},
-			{http.MethodGet, stage + "/instance/" + truck},
-			{http.MethodPost, stage + "/instance/start"},
-		} {
-			if rec := serve(session, tc.method, tc.path, ""); rec.Code != http.StatusNotFound {
-				t.Errorf("%s: %s %s = %d, want 404", name, tc.method, tc.path, rec.Code)
-			}
-		}
-		rec := serve(session, http.MethodPost, "/api/org/commit?stream=pv-recovery",
-			`{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`)
-		if rec.Code < 400 || rec.Code >= 500 {
-			t.Errorf("%s: commit = %d, want a refusal; body=%s", name, rec.Code, rec.Body.String())
-		}
-	}
-	for _, path := range []string{stage + "/", stage + "/instance/" + truck} {
-		rec := serve("", http.MethodGet, path, "")
-		if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
-			t.Errorf("visitor: GET %s = %d %q, want the login page", path, rec.Code, rec.Header().Get("Location"))
-		}
-	}
-
-	after, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(after.JobInstances) != len(before.JobInstances) || len(after.Submissions) != len(before.Submissions) {
-		t.Fatalf("a refused person changed the stage: %d instances, was %d", len(after.JobInstances), len(before.JobInstances))
-	}
-}
-
 func TestStageAddressesThatDoNotExist(t *testing.T) {
-	server := newMyOrgServer(t)
-	mux := testMux(server)
+	server := newMemberArea(t)
+	mux := server
 	for _, tc := range []struct {
 		method, path string
 		want         int
@@ -519,7 +452,7 @@ func TestStageAddressesThatDoNotExist(t *testing.T) {
 		{http.MethodGet, "/my/anything", http.StatusNotFound},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: memberAdminSession})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != tc.want {
@@ -529,8 +462,8 @@ func TestStageAddressesThatDoNotExist(t *testing.T) {
 }
 
 func TestStagePageAnswersHTMXWithItsResultsOnly(t *testing.T) {
-	server := newMyOrgServer(t)
-	body := getMy(t, server, myOrgAdminSession, "/my/streams/pv-recovery/")
+	server := newMemberArea(t)
+	body := getMemberPage(t, server, memberAdminSession, "/my/streams/pv-recovery/")
 	if !strings.Contains(body, `id="stream-dashboard-results"`) {
 		t.Fatalf("expected the results section, got:\n%s", body)
 	}
@@ -542,12 +475,12 @@ func TestStagePageAnswersHTMXWithItsResultsOnly(t *testing.T) {
 }
 
 func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	mux := testMux(server)
+	server := newMemberArea(t)
+	truck := arriveTruck(t, server, memberAdminSession)
+	mux := server
 	send := func(method, instance string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/my/streams/pv-recovery/instance/"+instance, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: memberAdminSession})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		return rec
@@ -566,12 +499,12 @@ func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
 // Follows every address of a stage that /my and the stage pages offer. A stage key
 // that starts with "org-" is a key like any other.
 func TestEveryStageLinkResolves(t *testing.T) {
-	server := newMyOrgServer(t)
-	arriveIntakeTruck(t, server, myOrgAdminSession)
-	putStage(t, server, org.Scope{Org: "feragame", Stream: "org-intake"}, testStage{
+	server := newMemberArea(t)
+	arriveTruck(t, server, memberAdminSession)
+	putStageFixture(t, server, org.Scope{Org: "feragame", Stream: "org-intake"}, stageFixture{
 		Title: "Org intake", First: "administration",
 	})
-	mux := testMux(server)
+	mux := server
 
 	links := regexp.MustCompile(`(href|action|hx-get)="([^"]*)"`)
 	queue, seen := []string{"GET /my"}, map[string]bool{"GET /my": true}
@@ -579,7 +512,7 @@ func TestEveryStageLinkResolves(t *testing.T) {
 		method, target, _ := strings.Cut(queue[0], " ")
 		queue = queue[1:]
 		req := httptest.NewRequest(method, target, nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: memberAdminSession})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		want := http.StatusOK

@@ -38,8 +38,8 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 		if !base.HasAttention || !base.HasJoinRequestAttention {
 			t.Fatalf("the join request must still show: %+v", base)
 		}
-		if _, err := server.stagePages().listYourTurn(t.Context(), admin); err == nil {
-			t.Fatal("ListYourTurn must report that the stages cannot be listed")
+		if _, err := server.stagePages().HasWork(t.Context(), admin.Person()); err == nil {
+			t.Fatal("HasWork must report that the stages cannot be listed")
 		}
 	})
 }

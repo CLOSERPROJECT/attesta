@@ -9,7 +9,7 @@ import (
 )
 
 func TestStageCardTemplateRendersCoreFields(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -41,7 +41,7 @@ func TestStageCardTemplateRendersCoreFields(t *testing.T) {
 }
 
 func TestStageCardTemplateLinksWhenHrefSet(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 	var out bytes.Buffer
 	card := stageCardView{
 		Name: "Linked Stream",
@@ -63,7 +63,7 @@ func TestStageCardTemplateLinksWhenHrefSet(t *testing.T) {
 }
 
 func TestStageCardTemplateStaysArticleWithoutHref(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 	var out bytes.Buffer
 	card := stageCardView{Name: "Static"}
 	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
@@ -79,7 +79,7 @@ func TestStageCardTemplateStaysArticleWithoutHref(t *testing.T) {
 }
 
 func TestStageCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 	var out bytes.Buffer
 	card := stageCardView{Name: "PV", StepCount: 3, RoleCount: 4}
 	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
@@ -88,8 +88,8 @@ func TestStageCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="stage-card-metrics-row"`,
-		testCatalogT(t, "public_marketing_metric_steps_other", "count", 3),
-		testCatalogT(t, "public_marketing_metric_roles_other", "count", 4),
+		stageText(t, "public_marketing_metric_steps_other", "count", 3),
+		stageText(t, "public_marketing_metric_roles_other", "count", 4),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q, got: %s", want, body)
@@ -101,7 +101,7 @@ func TestStageCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 }
 
 func TestStageCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -128,7 +128,7 @@ func TestStageCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
 }
 
 func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -143,7 +143,7 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 	for _, want := range []string{
 		`class="stage-card-metrics"`,
 		`class="stream-metric"`,
-		testCatalogT(t, "public_marketing_metric_no_runs_yet"),
+		stageText(t, "public_marketing_metric_no_runs_yet"),
 		// icon-layers-2 path
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 	} {
@@ -151,11 +151,11 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 			t.Fatalf("expected %q in empty metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("empty metrics must not show all-completed chip, got: %s", body)
 	}
-	activeOne := testCatalogT(t, "public_marketing_metric_active_one")
-	activeOther := testCatalogT(t, "public_marketing_metric_active_other", "count", 2)
+	activeOne := stageText(t, "public_marketing_metric_active_one")
+	activeOther := stageText(t, "public_marketing_metric_active_other", "count", 2)
 	if strings.Contains(body, activeOne) || strings.Contains(body, activeOther) {
 		t.Fatalf("empty metrics must not show active chip, got: %s", body)
 	}
@@ -167,18 +167,18 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 func TestStageCardTemplateSaysAllClosedWhenOneEndedEarly(t *testing.T) {
 	var out bytes.Buffer
 	card := stageCardView{Name: "Settled Stream", InstanceCount: 2, AllCompleted: true, AnyEndedEarly: true}
-	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stage_card", card); err != nil {
+	if err := stageVisitor(t, "en").ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render stage_card template: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) ||
-		strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+	if !strings.Contains(body, stageText(t, "public_marketing_metric_all_closed")) ||
+		strings.Contains(body, stageText(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("one ended early must read as all closed, got: %s", body)
 	}
 }
 
 func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -191,11 +191,11 @@ func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	}
 	body := out.String()
 
-	runPlural := testCatalogT(t, "public_marketing_metric_runs_other", "count", 1)
+	runPlural := stageText(t, "public_marketing_metric_runs_other", "count", 1)
 	for _, want := range []string{
 		`class="stream-metric"`,
-		testCatalogT(t, "public_marketing_metric_run_one"),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		stageText(t, "public_marketing_metric_run_one"),
+		stageText(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -206,18 +206,18 @@ func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	if strings.Contains(body, runPlural) {
 		t.Fatalf("singular count must not use plural label, got: %s", body)
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_no_runs_yet")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_no_runs_yet")) {
 		t.Fatalf("settled metrics must not show empty label, got: %s", body)
 	}
-	activeOne := testCatalogT(t, "public_marketing_metric_active_one")
-	activeOther := testCatalogT(t, "public_marketing_metric_active_other", "count", 2)
+	activeOne := stageText(t, "public_marketing_metric_active_one")
+	activeOther := stageText(t, "public_marketing_metric_active_other", "count", 2)
 	if strings.Contains(body, activeOne) || strings.Contains(body, activeOther) {
 		t.Fatalf("all-completed metrics must not show active chip, got: %s", body)
 	}
 }
 
 func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -231,8 +231,8 @@ func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T
 	body := out.String()
 
 	for _, want := range []string{
-		testCatalogT(t, "public_marketing_metric_runs_other", "count", 2),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		stageText(t, "public_marketing_metric_runs_other", "count", 2),
+		stageText(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -240,13 +240,13 @@ func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T
 			t.Fatalf("expected %q in plural all-completed metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_run_one")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_run_one")) {
 		t.Fatalf("plural count must use plural label, got: %s", body)
 	}
 }
 
 func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -262,8 +262,8 @@ func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stream-metric"`,
 		`class="stream-metric stream-metric-active"`,
-		testCatalogT(t, "public_marketing_metric_run_one"),
-		testCatalogT(t, "public_marketing_metric_active_one"),
+		stageText(t, "public_marketing_metric_run_one"),
+		stageText(t, "public_marketing_metric_active_one"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
@@ -271,20 +271,20 @@ func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in active-now metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_runs_other", "count", 1)) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_runs_other", "count", 1)) {
 		t.Fatalf("singular run count must not use plural label, got: %s", body)
 	}
 	// English renders "1 active now" either way; only locales that inflect can tell.
-	if plural := testCatalogT(t, "public_marketing_metric_active_other", "count", 1); plural != testCatalogT(t, "public_marketing_metric_active_one") && strings.Contains(body, plural) {
+	if plural := stageText(t, "public_marketing_metric_active_other", "count", 1); plural != stageText(t, "public_marketing_metric_active_one") && strings.Contains(body, plural) {
 		t.Fatalf("singular active count must not use plural label, got: %s", body)
 	}
 }
 
 func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -298,8 +298,8 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 	body := out.String()
 
 	for _, want := range []string{
-		testCatalogT(t, "public_marketing_metric_runs_other", "count", 3),
-		testCatalogT(t, "public_marketing_metric_active_other", "count", 2),
+		stageText(t, "public_marketing_metric_runs_other", "count", 3),
+		stageText(t, "public_marketing_metric_active_other", "count", 2),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
@@ -307,10 +307,10 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in plural active-now metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_all_closed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_active_one")) {
+	if strings.Contains(body, stageText(t, "public_marketing_metric_active_one")) {
 		t.Fatalf("plural active count must not use singular label, got: %s", body)
 	}
 	if !strings.Contains(body, `class="stream-metric stream-metric-active"`) {
@@ -319,7 +319,7 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 }
 
 func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := stageVisitor(t, "en")
 
 	var out bytes.Buffer
 	card := stageCardView{
@@ -338,11 +338,11 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 
 	for _, want := range []string{
 		`class="stage-card-metrics"`,
-		testCatalogT(t, "public_marketing_metric_runs_other", "count", 28),
-		testCatalogT(t, "public_marketing_metric_all_completed"),
+		stageText(t, "public_marketing_metric_runs_other", "count", 28),
+		stageText(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
-		"<strong>" + testCatalogT(t, "public_marketing_orgs_heading") + "</strong>",
+		"<strong>" + stageText(t, "public_marketing_orgs_heading") + "</strong>",
 		`class="stage-card-orgs-count"`,
 		">5<",
 	} {
@@ -352,5 +352,81 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	}
 	if strings.Contains(body, "Stream Instances") {
 		t.Fatalf("footer must not say Stream Instances, got: %s", body)
+	}
+}
+
+func TestManagedStageCardRendersShellAndMyHref(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+	var out bytes.Buffer
+	view := managedStageCardView{
+		Card: stageCardView{
+			Name: "Alpha",
+			Href: "/my/streams/wf-a/",
+		},
+	}
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := out.String()
+	for _, want := range []string{
+		`href="/my/streams/wf-a/"`,
+		`class="stage-card-shell"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in %s", want, body)
+		}
+	}
+	if strings.Contains(body, "stage-card-start") {
+		t.Fatalf("Start must be absent without Startable, got %s", body)
+	}
+}
+
+func TestManagedStageCardRendersStartWhenStartable(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+	var out bytes.Buffer
+	view := managedStageCardView{
+		Startable:   true,
+		StartAction: "/my/streams/wf-a/instance/start",
+		Card: stageCardView{
+			Name: "Alpha",
+			Href: "/my/streams/wf-a/",
+		},
+	}
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := out.String()
+	for _, want := range []string{
+		"stage-card-start",
+		stageText(t, "stream_chrome_start"),
+		`action="/my/streams/wf-a/instance/start"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in %s", want, body)
+		}
+	}
+}
+
+func TestManagedStageCardOmitsStartWhenNotStartable(t *testing.T) {
+	tmpl := stageVisitor(t, "en")
+	var out bytes.Buffer
+	view := managedStageCardView{
+		Card: stageCardView{
+			Name: "Alpha",
+			Href: "/my/streams/wf-a/",
+		},
+	}
+	if err := tmpl.ExecuteTemplate(&out, "managed_stage_card", view); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := out.String()
+	for _, gone := range []string{
+		"stage-card-start",
+		`id="start-instance-`,
+		`instance/start`,
+	} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("did not expect %q in %s", gone, body)
+		}
 	}
 }
