@@ -101,9 +101,12 @@ func TestOrgAPIIsMadeOfTheRecordsAndTheSettings(t *testing.T) {
 	if api.TaskCommitter.Signer != set.signing {
 		t.Errorf("signer = %v, want the keys of the settings", api.TaskCommitter.Signer)
 	}
+	if api.TaskCommitter.Signatures != set.signing {
+		t.Errorf("signatures = %v, want the keys of the settings", api.TaskCommitter.Signatures)
+	}
 	set.signing = new(signing.Keys)
-	if unsigned := orgAPI(records, access.Guards{}, tasks, effects, set); unsigned.TaskCommitter.Signer != nil {
-		t.Error("without a key there is a signer, so no Passport could be issued")
+	if unsigned := orgAPI(records, access.Guards{}, tasks, effects, set); unsigned.TaskCommitter.Signer != nil || unsigned.TaskCommitter.Signatures != nil {
+		t.Error("without a key there is a signer or a checker, so no Passport could be issued")
 	}
 }
 

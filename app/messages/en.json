@@ -234,6 +234,7 @@
 	"refusal_input_duplicate": "The same Passport is listed twice. Remove one: {link}",
 	"refusal_input_too_few": "Add more Passports. At least {min} needed.",
 	"refusal_input_too_many": "Too many Passports. Remove some: {max} at most.",
+	"refusal_input_signature": "The signature of this input Passport could not be confirmed, so the new Passport was not issued. Ask your administrator to check it: {link}",
 	"refusal_at": "{where}: {text}",
 	"refusal_row": "{label} (row {row})",
 	"acting_as": "Acting as",

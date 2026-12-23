@@ -33,6 +33,9 @@ func (*Keys) Format(s fmt.State, _ rune) { _, _ = io.WriteString(s, "signing key
 
 func (k *Keys) CanSign() bool { return k.signer != nil }
 
+// CanCheck is also true with former keys only.
+func (k *Keys) CanCheck() bool { return len(k.public) > 0 }
+
 // Issuer is a DID, or empty when there is no key at all.
 func (k *Keys) Issuer() string { return k.issuer }
 
@@ -86,6 +89,12 @@ func (k *Keys) Check(jws string) (Checked, error) {
 	}
 	did, _, _ := strings.Cut(name, "#")
 	return Checked{Payload: payload, Test: isTest(name), Issuer: did}, nil
+}
+
+// Payload is Check for those who do not mind which key it was.
+func (k *Keys) Payload(jws string) ([]byte, error) {
+	checked, err := k.Check(jws)
+	return checked.Payload, err
 }
 
 // exact refuses line breaks and spare bits, which Go skips when it decodes base64. The

@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 // Signer signs with the key of Attesta (ADR-0030).
@@ -12,6 +15,12 @@ type Signer interface {
 	Issuer() string
 	// Sign gives a text that holds the payload byte for byte.
 	Sign(payload []byte) (string, error)
+}
+
+// SignatureChecker knows every key of Attesta, former ones included.
+type SignatureChecker interface {
+	// Payload is what was signed, once the signature has been checked.
+	Payload(signed string) ([]byte, error)
 }
 
 // signPassport is empty without a signer. What it signs can never be taken back, so it refuses a
@@ -36,4 +45,44 @@ func signPassport(signer Signer, publicOrigin string, rec DPPRecord) (string, er
 		return "", fmt.Errorf("org: sign passport: %w", err)
 	}
 	return signed, nil
+}
+
+// ReadSignedPassport reads the payload of rec.Signed, whose signature has been checked. It refuses
+// the text of another Passport. It compares no origin, which may have changed since.
+func ReadSignedPassport(payload []byte, rec DPPRecord) (DPPRecord, error) {
+	said, err := ReadDPPCredential(payload)
+	if err != nil {
+		return DPPRecord{}, err
+	}
+	// Not rec.DigitalLink: records are found by these three.
+	if said.DigitalLink != untp.URL(rec.GTIN, rec.Lot, rec.Serial) {
+		return DPPRecord{}, errors.New("org: the signed text is that of another Passport")
+	}
+	return said, nil
+}
+
+// checkSignedRecord holds the public part of a record to its signed text. The snapshot, which
+// `$inputs` gives to Configs, is not signed, so nothing here can speak for it.
+func checkSignedRecord(signatures SignatureChecker, rec DPPRecord) error {
+	payload, err := signatures.Payload(rec.Signed)
+	if err != nil {
+		return err
+	}
+	said, err := ReadSignedPassport(payload, rec)
+	if err != nil {
+		return err
+	}
+	// The credential has its own words for some values, so the record goes the same way.
+	raw, err := json.Marshal(BuildDPPCredential("", "", rec))
+	if err != nil {
+		return fmt.Errorf("org: check passport: %w", err)
+	}
+	stored, err := ReadDPPCredential(raw)
+	if err != nil {
+		return err
+	}
+	if stored.DigitalLink != said.DigitalLink || stored.ProductName != said.ProductName || !reflect.DeepEqual(stored.Facts, said.Facts) {
+		return errors.New("org: the record does not say what was signed")
+	}
+	return nil
 }

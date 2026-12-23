@@ -1,10 +1,12 @@
 package org
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,6 +27,7 @@ func (h *parcelHarness) signs() *signing.Keys {
 	h.t.Helper()
 	keys := signingtest.Keys(h.t, signingOrigin)
 	h.committer.Signer, h.committer.PublicOrigin = keys, signingOrigin
+	h.committer.Signatures = keys
 	return keys
 }
 
@@ -60,6 +63,9 @@ func testIssuedPassportIsSigned(t *testing.T, stores func(*testing.T) (DomainSto
 	want, err := json.Marshal(BuildDPPCredential(signingOrigin, "did:web:attesta.example", rec))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := checkSignedRecord(keys, rec); err != nil {
+		t.Errorf("as the input of another Passport: %v", err)
 	}
 	if payload != string(want) {
 		t.Errorf("signed   %s\nthe record says %s", payload, want)
@@ -222,6 +228,7 @@ func TestCredentialHoldsTheDigestOfASignedInput(t *testing.T) {
 	h.issueBatch("B1")
 	keys := signingtest.Keys(t, signingOrigin)
 	h.committer.Signer, h.committer.PublicOrigin = keys, signingOrigin
+	h.committer.Signatures = keys
 	h.issueBatch("B2")
 	if _, err := h.receive(map[string]any{"sampleId": "S1", "sourceBatch": chainLink("B1"), "references": []any{chainLink("B2")}}); err != nil {
 		t.Fatal(err)
@@ -261,5 +268,109 @@ func TestCredentialHoldsTheDigestOfASignedInput(t *testing.T) {
 	}
 	if len(links) != 2 {
 		t.Errorf("links = %+v", links)
+	}
+}
+
+// changedDPPStore answers with records that are not as they were stored.
+type changedDPPStore struct {
+	DPPStore
+	change func(*DPPRecord)
+}
+
+func (s changedDPPStore) GetByIdentity(ctx context.Context, gtin, lot, serial string) (DPPRecord, error) {
+	rec, err := s.DPPStore.GetByIdentity(ctx, gtin, lot, serial)
+	if err == nil {
+		rec.Facts = slices.Clone(rec.Facts)
+		s.change(&rec)
+	}
+	return rec, err
+}
+
+// sampleOfSignedBatches has the signed B1 in sourceBatch and waits for its Passport.
+func sampleOfSignedBatches(t *testing.T) (*chainHarness, *signing.Keys) {
+	t.Helper()
+	h := newChainHarness(t)
+	keys := signingtest.Keys(t, signingOrigin)
+	h.committer.Signer, h.committer.Signatures, h.committer.PublicOrigin = keys, keys, signingOrigin
+	h.issueBatch("B1")
+	h.issueBatch("B2")
+	if _, err := h.receive(map[string]any{"sampleId": "S1", "sourceBatch": chainLink("B1"), "references": []any{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.commit(chainDownstream, CommitRequest{TaskPath: "sample/relink", JobInstanceID: "S1", Value: map[string]any{"result": "ok"}}); err != nil {
+		t.Fatal(err)
+	}
+	return h, keys
+}
+
+func TestSignedInputMustSayWhatWasSigned(t *testing.T) {
+	h, _ := sampleOfSignedBatches(t)
+	stored := h.committer.DPPs
+	ofB2 := h.upstream("B2").Signed
+	unknown, err := signPassport(signingtest.Keys(t, signingOrigin), signingOrigin, h.upstream("B1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.upstream("B1").Facts) == 0 {
+		t.Fatal("B1 has no facts to change")
+	}
+	for name, change := range map[string]func(*DPPRecord){
+		"text that is not signed": func(r *DPPRecord) { r.Signed = "signed" },
+		"unknown key":             func(r *DPPRecord) { r.Signed = unknown },
+		"text of another":         func(r *DPPRecord) { r.Signed = ofB2 },
+		"name":                    func(r *DPPRecord) { r.ProductName = "Other" },
+		"lot":                     func(r *DPPRecord) { r.Lot = "B2" },
+		"serial":                  func(r *DPPRecord) { r.Serial = "B2" },
+		"address":                 func(r *DPPRecord) { r.DigitalLink = chainLink("B2") },
+		"value of a fact":         func(r *DPPRecord) { r.Facts[0].Value = "other" },
+		"label of a fact":         func(r *DPPRecord) { r.Facts[0].Label = "other" },
+		"a fact less":             func(r *DPPRecord) { r.Facts = r.Facts[1:] },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h.committer.DPPs = changedDPPStore{stored, change}
+			err := h.lock(chainDownstream, "sample/lock", "S1")
+			var refusal *Refusal
+			if !errors.As(err, &refusal) || refusal.Code != CodeInputSignature {
+				t.Fatalf("err = %v, want %s", err, CodeInputSignature)
+			}
+			if refusal.Link != chainLink("B1") || !slices.Equal(refusal.Field, []string{"sample", "sourceBatch"}) || !strings.Contains(refusal.Message, "administrator") {
+				t.Errorf("refusal = %+v", refusal)
+			}
+			if _, err := stored.Get(t.Context(), chainDownstream, "S1"); !errors.Is(err, ErrNotFound) {
+				t.Errorf("a Passport is stored: %v", err)
+			}
+		})
+	}
+	h.committer.DPPs = stored
+	if err := h.lock(chainDownstream, "sample/lock", "S1"); err != nil {
+		t.Errorf("with the input as it was signed: %v", err)
+	}
+}
+
+func TestSignedInputIsNotCheckedWithoutAnyKey(t *testing.T) {
+	h, _ := sampleOfSignedBatches(t)
+	h.committer.Signer, h.committer.Signatures = nil, nil
+	if err := h.lock(chainDownstream, "sample/lock", "S1"); err != nil {
+		t.Fatal(err)
+	}
+	if rec, err := h.passports.Get(t.Context(), chainDownstream, "S1"); err != nil || rec.Signed != "" {
+		t.Errorf("signed = %q, %v", rec.Signed, err)
+	}
+}
+
+// What Attesta signs may word a value in its own way, such as a name that is missing.
+func TestRecordAgreesWithItsOwnSignedText(t *testing.T) {
+	keys := signingtest.Keys(t, signingOrigin)
+	for _, name := range []string{"", "Not stated", " Gallium & <sons> ", "è\u2028"} {
+		rec := credentialRecord()
+		rec.ProductName = name
+		rec.Facts = append(rec.Facts, PassportFact{Label: "a <b>", Value: 0.1}, PassportFact{Label: "n", Value: 1.25e+21}, PassportFact{Label: "ok", Value: true})
+		var err error
+		if rec.Signed, err = signPassport(keys, signingOrigin, rec); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkSignedRecord(keys, rec); err != nil {
+			t.Errorf("name %q: %v", name, err)
+		}
 	}
 }

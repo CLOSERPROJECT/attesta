@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"reflect"
 	"slices"
@@ -26,6 +27,8 @@ const inputsBinding = "inputs"
 type inputResolver struct {
 	store DPPStore
 	cache map[string]DPPRecord
+	// signatures nil checks no signature.
+	signatures SignatureChecker
 }
 
 func newInputResolver(store DPPStore) *inputResolver {
@@ -467,7 +470,8 @@ func allInputSpecs(dc DomainConfig) []PassportInputSpec {
 }
 
 // resolveInput re-checks a value at issue: the Config may have changed since the
-// value was written, and dpp.inputs paths were never checked on write.
+// value was written, and dpp.inputs paths were never checked on write. Signatures are checked only
+// here, because what is signed next says that it was made from these Passports.
 func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r *inputResolver) (DPPRecord, error) {
 	if err := canonicalPassportPath(link); err != nil {
 		return DPPRecord{}, inputValueError{code: CodeInputNotPassport, link: link, reason: err}
@@ -478,6 +482,12 @@ func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r
 	}
 	if refusal != nil {
 		return DPPRecord{}, inputValueError{code: refusal.code(), link: link, reason: refusal.err(nil)}
+	}
+	if r.signatures != nil && rec.Signed != "" {
+		if err := checkSignedRecord(r.signatures, rec); err != nil {
+			log.Printf("org: input %s: signature: %v", link, err)
+			return DPPRecord{}, inputValueError{code: CodeInputSignature, link: link, reason: errors.New("the signature of this Passport could not be confirmed, ask the administrator")}
+		}
 	}
 	return rec, nil
 }

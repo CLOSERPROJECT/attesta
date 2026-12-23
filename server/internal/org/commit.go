@@ -103,6 +103,8 @@ type TaskCommitter struct {
 	PublicOrigin string
 	// Signer signs each Passport when it is issued. Nil issues them unsigned.
 	Signer Signer
+	// Signatures checks the signed Passports that a new one is made from. Nil checks none.
+	Signatures SignatureChecker
 	// LinkStore persists Commit links[] after HttpPort. Nil skips persist.
 	LinkStore LinkStore
 	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook, and
@@ -198,6 +200,7 @@ func (c *TaskCommitter) commitUnder(ctx context.Context, scope Scope, cfg OrgCon
 	var passport *DPPRecord
 	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
+	inputs.signatures = c.Signatures
 	_, revision, err := c.Domains.Update(ctx, asked.scope, func(ctx context.Context, domain Domain) (Domain, error) {
 		role, err := c.authorize(ctx, asked, domain)
 		if err != nil {

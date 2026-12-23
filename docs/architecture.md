@@ -139,7 +139,7 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
 
 ### Signed Passports
 
-[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, or in a checkout from the test key that prepare makes, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, or in a checkout from the test key that prepare makes, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key, and checks the signed inputs of a new Passport through its `Signatures`. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
 
 ### Passport trace
 

@@ -94,6 +94,14 @@ func passportSigner(keys *signing.Keys) org.Signer {
 	return keys
 }
 
+// passportSignatures is nil when there is no key at all: every signed input would be refused.
+func passportSignatures(keys *signing.Keys) org.SignatureChecker {
+	if !keys.CanCheck() {
+		return nil
+	}
+	return keys
+}
+
 func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, effects org.HttpPort, env settings) *org.API {
 	return &org.API{
 		Locale: page.Language,
@@ -115,6 +123,7 @@ func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, 
 			Changes:      records.changes,
 			PublicOrigin: env.publicOrigin,
 			Signer:       passportSigner(env.signing),
+			Signatures:   passportSignatures(env.signing),
 			Files:        records.files,
 			MaxFileBytes: env.maxFileBytes,
 		},

@@ -76,6 +76,8 @@ const (
 	CodeInputDuplicate   RefusalCode = "input-duplicate"
 	CodeInputTooFew      RefusalCode = "input-too-few"
 	CodeInputTooMany     RefusalCode = "input-too-many"
+	// CodeInputSignature: the Passport is signed, and its signature or what it says does not hold.
+	CodeInputSignature RefusalCode = "input-signature"
 )
 
 // Refusal is the error body of Commit and upload. Message is English for people reading the

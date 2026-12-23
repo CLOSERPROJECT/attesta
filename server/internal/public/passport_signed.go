@@ -1,12 +1,8 @@
 package public
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -36,7 +32,7 @@ func (s Pages) serveCredential(w http.ResponseWriter, r *http.Request, rec org.D
 		writeJSON(w, org.BuildDPPCredential(origin, origin, rec))
 		return
 	}
-	checked, err := s.checkSigned(rec)
+	checked, _, err := s.checkSigned(rec)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "The signature of this Passport could not be checked. Do not rely on this Passport.",
 			err, "failed to check the signature of passport %s", rec.DigitalLink)
@@ -65,11 +61,7 @@ func (s Pages) said(rec org.DPPRecord) (org.DPPRecord, proof, error) {
 	if rec.Signed == "" {
 		return rec, proofNone, nil
 	}
-	checked, err := s.checkSigned(rec)
-	if err != nil {
-		return org.DPPRecord{}, proofFailed, err
-	}
-	said, err := org.ReadDPPCredential(checked.Payload)
+	checked, said, err := s.checkSigned(rec)
 	switch {
 	case err != nil:
 		return org.DPPRecord{}, proofFailed, err
@@ -81,28 +73,14 @@ func (s Pages) said(rec org.DPPRecord) (org.DPPRecord, proof, error) {
 	return said, proofLive, nil
 }
 
-// checkSigned also refuses a good signature that was taken from another Passport. It compares no
-// origin, which may have changed since.
-func (s Pages) checkSigned(rec org.DPPRecord) (signing.Checked, error) {
+// checkSigned gives what the signed text says, for the address that was opened.
+func (s Pages) checkSigned(rec org.DPPRecord) (signing.Checked, org.DPPRecord, error) {
 	checked, err := s.keys.Check(rec.Signed)
 	if err != nil {
-		return signing.Checked{}, err
+		return signing.Checked{}, org.DPPRecord{}, err
 	}
-	var credential struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(checked.Payload, &credential); err != nil {
-		return signing.Checked{}, fmt.Errorf("signed text: %w", err)
-	}
-	address, err := url.Parse(credential.ID)
-	if err != nil {
-		return signing.Checked{}, fmt.Errorf("signed text: %w", err)
-	}
-	// Not rec.DigitalLink: the record was found by these three.
-	if address.EscapedPath() != untp.URL(rec.GTIN, rec.Lot, rec.Serial) {
-		return signing.Checked{}, errors.New("the signed text is that of another Passport")
-	}
-	return checked, nil
+	said, err := org.ReadSignedPassport(checked.Payload, rec)
+	return checked, said, err
 }
 
 func prefersSigned(r *http.Request) bool {
