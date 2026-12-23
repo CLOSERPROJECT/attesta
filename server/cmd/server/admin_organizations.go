@@ -209,7 +209,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		}
 		err = s.affiliation.ApproveOrganization(r.Context(), requestID, access.ForAffiliation(admin))
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: organizationRequestErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {
@@ -228,7 +228,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		err = s.affiliation.RejectOrganization(r.Context(), requestID, access.ForAffiliation(admin), reason)
 		if err != nil {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: organizationRequestErrorKey(err), SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
 		if next := page.HomeOr(r, ""); next != "" {

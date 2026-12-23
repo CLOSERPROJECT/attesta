@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -100,5 +101,20 @@ func taxonomyMutationErrorKey(err error, notFoundKey string) string {
 	default:
 		log.Printf("taxonomy mutation failed: %v", err)
 		return adminTaxonomyErrorSaveFailed
+	}
+}
+
+func organizationRequestErrorKey(err error) string {
+	switch {
+	case errors.Is(err, affiliation.ErrAlreadyAffiliated):
+		return "onboarding_error_already_affiliated"
+	case errors.Is(err, affiliation.ErrNotFound):
+		return "onboarding_error_org_creation_not_found"
+	case errors.Is(err, affiliation.ErrNotPending):
+		return "onboarding_error_org_creation_not_pending"
+	case errors.Is(err, affiliation.ErrOrganizationSlugExists):
+		return "onboarding_error_slug_exists"
+	default:
+		return "onboarding_error_org_creation_default"
 	}
 }

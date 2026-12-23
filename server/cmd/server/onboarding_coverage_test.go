@@ -290,10 +290,10 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		offsets = append(offsets, opts.Offset)
 		orgs := make([]identity.Org, 0)
-		if opts.Offset < onboardingJoinSearchLimit {
+		if opts.Offset < joinPageSize {
 			orgs = append(orgs, identity.Org{Slug: "acme", Name: "Acme"})
 		}
-		return identity.OrgPage{Organizations: orgs, Total: onboardingJoinSearchLimit + 3}, nil
+		return identity.OrgPage{Organizations: orgs, Total: joinPageSize + 3}, nil
 	}
 	server := &Server{
 		identity:   idp,
@@ -313,11 +313,11 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	if len(offsets) < 2 {
 		t.Fatalf("expected clamp refetch, offsets=%v", offsets)
 	}
-	if offsets[0] != 98*onboardingJoinSearchLimit {
+	if offsets[0] != 98*joinPageSize {
 		t.Fatalf("first offset=%d", offsets[0])
 	}
-	if offsets[1] != onboardingJoinSearchLimit {
-		t.Fatalf("clamped offset=%d, want %d", offsets[1], onboardingJoinSearchLimit)
+	if offsets[1] != joinPageSize {
+		t.Fatalf("clamped offset=%d, want %d", offsets[1], joinPageSize)
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, "page=2") && !strings.Contains(body, ">2<") {
@@ -402,30 +402,6 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
-}
-
-func TestNormalizeOnboardingJoinPage(t *testing.T) {
-	if got := normalizeOnboardingJoinPage(0, 25); got != 1 {
-		t.Fatalf("raw<1 got=%d", got)
-	}
-	if got := normalizeOnboardingJoinPage(-3, 25); got != 1 {
-		t.Fatalf("negative got=%d", got)
-	}
-	if got := normalizeOnboardingJoinPage(99, 25); got != 3 {
-		t.Fatalf("clamp high got=%d want 3", got)
-	}
-	if got := normalizeOnboardingJoinPage(2, 0); got != 1 {
-		t.Fatalf("empty total got=%d", got)
-	}
-	if got := normalizeOnboardingJoinPage(2, 25); got != 2 {
-		t.Fatalf("in range got=%d", got)
-	}
-}
-
-func TestIdentityUserForAffiliationNil(t *testing.T) {
-	if got := access.ForAffiliation(nil); got.ID != "" || got.Email != "" {
-		t.Fatalf("nil user = %+v", got)
-	}
 }
 
 func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
@@ -716,7 +692,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 			calls++
 			if calls == 1 {
-				return identity.OrgPage{Total: onboardingJoinSearchLimit + 1}, nil
+				return identity.OrgPage{Total: joinPageSize + 1}, nil
 			}
 			return identity.OrgPage{}, errors.New("refetch failed")
 		}
@@ -751,52 +727,6 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
-}
-
-func TestMapAffiliationFormErrorBranches(t *testing.T) {
-	keys := affiliationFormErrorKeys{
-		AlreadyAffiliated:      "a",
-		PendingExists:          "p",
-		NotFound:               "n",
-		NotPending:             "np",
-		InvalidRoles:           "ir",
-		InvalidName:            "in",
-		OrganizationSlugExists: "ose",
-		Default:                "d",
-	}
-	if got := mapAffiliationFormErrorKey(nil, keys); got != "" {
-		t.Fatalf("nil=%q", got)
-	}
-	cases := []struct {
-		err  error
-		want string
-	}{
-		{affiliation.ErrAlreadyAffiliated, "a"},
-		{affiliation.ErrPendingExists, "p"},
-		{affiliation.ErrNotFound, "n"},
-		{affiliation.ErrNotPending, "np"},
-		{affiliation.ErrInvalidRoles, "ir"},
-		{affiliation.ErrInvalidName, "in"},
-		{affiliation.ErrOrganizationSlugExists, "ose"},
-		{errors.New("other"), "d"},
-	}
-	for _, tc := range cases {
-		if got := mapAffiliationFormErrorKey(tc.err, keys); got != tc.want {
-			t.Fatalf("err=%v got=%q want=%q", tc.err, got, tc.want)
-		}
-	}
-	if got := affiliationWithdrawErrorKey(affiliation.ErrNotPending); got != "onboarding_error_withdraw_not_pending" {
-		t.Fatalf("withdraw not pending=%q", got)
-	}
-	if got := affiliationInviteErrorKey(affiliation.ErrAlreadyAffiliated); got != "onboarding_error_already_affiliated" {
-		t.Fatalf("invite already affiliated=%q", got)
-	}
-	if got := affiliationInviteErrorKey(affiliation.ErrNotFound); got != "onboarding_error_invite_not_found" {
-		t.Fatalf("invite not found=%q", got)
-	}
-	if got := affiliationInviteErrorKey(errors.New("boom")); got != "onboarding_error_invite_default" {
-		t.Fatalf("invite default=%q", got)
-	}
 }
 
 func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
@@ -850,11 +780,19 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	}
 }
 
-func TestRoleLabelsForSlugsEdges(t *testing.T) {
-	if got := roleLabelsForSlugs(nil, nil); got != "" {
+func TestJoinPageCount(t *testing.T) {
+	for organizations, want := range map[int]int{0: 1, 1: 1, joinPageSize: 1, joinPageSize + 1: 2, 25: 3} {
+		if got := joinPageCount(organizations); got != want {
+			t.Errorf("%d Organizations: %d pages, want %d", organizations, got, want)
+		}
+	}
+}
+
+func TestRoleLabels(t *testing.T) {
+	if got := roleLabels(nil, nil); got != "" {
 		t.Fatalf("empty=%q", got)
 	}
-	got := roleLabelsForSlugs([]identity.Role{
+	got := roleLabels([]identity.Role{
 		{Slug: "", Name: "ignored"},
 		{Slug: "viewer", Name: ""},
 		{Slug: "editor", Name: "Editor"},

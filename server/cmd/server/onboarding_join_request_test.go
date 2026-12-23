@@ -274,8 +274,8 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
-		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
-		for i := 0; i < onboardingJoinSearchLimit; i++ {
+		orgs := make([]identity.Org, 0, joinPageSize)
+		for i := 0; i < joinPageSize; i++ {
 			n := opts.Offset + i + 1
 			orgs = append(orgs, identity.Org{
 				ID:   "team-" + strconv.Itoa(n),
@@ -301,8 +301,8 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if sawOpts.Search != "org" || sawOpts.Limit != onboardingJoinSearchLimit || sawOpts.Offset != onboardingJoinSearchLimit {
-		t.Fatalf("list opts = %+v, want search=org limit=%d offset=%d", sawOpts, onboardingJoinSearchLimit, onboardingJoinSearchLimit)
+	if sawOpts.Search != "org" || sawOpts.Limit != joinPageSize || sawOpts.Offset != joinPageSize {
+		t.Fatalf("list opts = %+v, want search=org limit=%d offset=%d", sawOpts, joinPageSize, joinPageSize)
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
@@ -348,8 +348,8 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		sawOpts = opts
-		orgs := make([]identity.Org, 0, onboardingJoinSearchLimit)
-		for i := 0; i < onboardingJoinSearchLimit; i++ {
+		orgs := make([]identity.Org, 0, joinPageSize)
+		for i := 0; i < joinPageSize; i++ {
 			n := opts.Offset + i + 1
 			orgs = append(orgs, identity.Org{
 				ID:   "team-" + strconv.Itoa(n),
@@ -375,8 +375,8 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if sawOpts.Search != "" || sawOpts.Limit != onboardingJoinSearchLimit || sawOpts.Offset != onboardingJoinSearchLimit {
-		t.Fatalf("list opts = %+v, want empty search limit=%d offset=%d", sawOpts, onboardingJoinSearchLimit, onboardingJoinSearchLimit)
+	if sawOpts.Search != "" || sawOpts.Limit != joinPageSize || sawOpts.Offset != joinPageSize {
+		t.Fatalf("list opts = %+v, want empty search limit=%d offset=%d", sawOpts, joinPageSize, joinPageSize)
 	}
 	body := rec.Body.String()
 	for _, want := range []string{

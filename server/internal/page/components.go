@@ -14,6 +14,12 @@ type Breadcrumb struct {
 	Current bool
 }
 
+// BackLink is templates/components/back_link.html.
+type BackLink struct {
+	Href     string
+	LabelKey string
+}
+
 // Pagination is templates/components/pagination.html. Numbered fills in the pages.
 type Pagination struct {
 	AriaLabelKey string

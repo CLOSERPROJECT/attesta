@@ -620,3 +620,43 @@ func TestNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestBackLinkTemplateRendersHrefAndLabel(t *testing.T) {
+	tmpl := english(t)
+
+	var out bytes.Buffer
+	view := page.BackLink{Href: page.OnboardingPath, LabelKey: "onboarding_title"}
+	if err := tmpl.ExecuteTemplate(&out, "back_link", view); err != nil {
+		t.Fatalf("render back_link: %v", err)
+	}
+	body := out.String()
+	for _, want := range []string{
+		`class="back-link"`,
+		`href="/my/onboarding"`,
+		html.EscapeString(english(t).T("onboarding_title")),
+		`class="icon-svg`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in back_link, got:\n%s", want, body)
+		}
+	}
+}
+
+func TestBackLinkTemplateEmptyFieldsRenderNothing(t *testing.T) {
+	tmpl := english(t)
+
+	cases := []page.BackLink{
+		{},
+		{Href: "/my/onboarding"},
+		{LabelKey: "onboarding_title"},
+	}
+	for _, view := range cases {
+		var out bytes.Buffer
+		if err := tmpl.ExecuteTemplate(&out, "back_link", view); err != nil {
+			t.Fatalf("render back_link %+v: %v", view, err)
+		}
+		if strings.TrimSpace(out.String()) != "" {
+			t.Fatalf("expected empty output for %+v, got: %q", view, out.String())
+		}
+	}
+}

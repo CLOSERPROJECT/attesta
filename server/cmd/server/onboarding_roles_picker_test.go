@@ -11,7 +11,7 @@ import (
 
 func TestOnboardingJoinDialogDisablesSubmitUntilRoles(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := OnboardingJoinView{
+	view := joinView{
 		SelectedOrgSlug:  "acme",
 		SelectedOrgName:  "Acme Org",
 		SelectedOrgRoles: []page.RoleOption{{Slug: "viewer", Name: "Viewer", Palette: "sky"}},

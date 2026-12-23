@@ -4,25 +4,21 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
-	user := visitor.User
-	err := s.affiliation.Leave(r.Context(), visitor.Session.Secret, access.ForAffiliation(user))
+	person := access.ForAffiliation(visitor.User)
+	err := s.affiliation.Leave(r.Context(), visitor.Session.Secret, person)
 	switch {
-	case err == nil:
+	case err == nil, errors.Is(err, affiliation.ErrNotAffiliated):
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 	case errors.Is(err, affiliation.ErrSoleOrgAdmin):
 		redirectHomeWithError(w, r, "home_leave_sole_admin")
-	case errors.Is(err, affiliation.ErrNotAffiliated):
-		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 	default:
-		page.LogError(r, err, "failed to leave organization for user %s", access.ForAffiliation(user).ID)
+		page.LogError(r, err, "failed to leave organization for user %s", person.ID)
 		redirectHomeWithError(w, r, "home_leave_failed")
 	}
 }
