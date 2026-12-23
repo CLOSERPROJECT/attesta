@@ -78,6 +78,15 @@ func TestOrgAPIIsMadeOfTheRecordsAndTheSettings(t *testing.T) {
 	if api.DomainLoader.MaxFileBytes != 1024 || api.TaskCommitter.MaxFileBytes != 1024 || api.Files.MaxBytes != 1024 {
 		t.Errorf("limits: %d, %d, %d", api.DomainLoader.MaxFileBytes, api.TaskCommitter.MaxFileBytes, api.Files.MaxBytes)
 	}
+	if api.DomainLoader.LinkStore != records.links || api.TaskCommitter.LinkStore != records.links {
+		t.Errorf("links: %T, %T", api.DomainLoader.LinkStore, api.TaskCommitter.LinkStore)
+	}
+	if api.DomainLoader.DPPs != records.passports || api.TaskCommitter.DPPs != records.passports || api.DPPs != records.passports {
+		t.Errorf("Passports: %T, %T, %T", api.DomainLoader.DPPs, api.TaskCommitter.DPPs, api.DPPs)
+	}
+	if api.TaskCommitter.Changes != records.changes || api.Changes != records.changes {
+		t.Errorf("changes: %p, %p, want %p", api.TaskCommitter.Changes, api.Changes, records.changes)
+	}
 	if api.TaskCommitter.Files != records.files || api.Files.Files != records.files {
 		t.Errorf("files: %T, %T", api.TaskCommitter.Files, api.Files.Files)
 	}

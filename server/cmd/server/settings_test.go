@@ -8,18 +8,21 @@ import (
 )
 
 func TestSettingsFromEnv(t *testing.T) {
-	for _, name := range []string{"CERBOS_URL", "APP_DEV_SERVER", "VITE_DEV_SERVER", "PUBLIC_BASE_URL", "ORG_HTTP_URL", "ORG_HTTP_TOKEN", "ADMIN_EMAIL", "ADMIN_PASSWORD"} {
+	for _, name := range []string{"CERBOS_URL", "APP_DEV_SERVER", "VITE_DEV_SERVER", "PUBLIC_BASE_URL", "ORG_HTTP_URL", "ORG_HTTP_TOKEN", "ADMIN_EMAIL", "ADMIN_PASSWORD", "ATTESTA_APP_DIR", "ATTESTA_ROOT_DIR", "ATTACHMENT_MAX_BYTES"} {
 		t.Setenv(name, "  ")
 	}
 	set := settingsFromEnv()
 	if set.cerbos != "http://localhost:3592" || set.appDevServer != "" || set.site.ViteDevServer != "" || set.publicOrigin != "" || set.orgHTTP != nil || set.platformAdmins != nil {
 		t.Errorf("with nothing set: %+v", set)
 	}
+	if set.appFolder != filepath.Join("..", "app", "build") || set.maxFileBytes != 25<<20 {
+		t.Errorf("with nothing set: /app from %q, files up to %d bytes", set.appFolder, set.maxFileBytes)
+	}
 
 	for name, value := range map[string]string{
 		"CERBOS_URL": " http://cerbos:3592 ", "APP_DEV_SERVER": " http://app:5173/ ", "VITE_DEV_SERVER": " http://vite:5173/ ",
 		"PUBLIC_BASE_URL": " https://attesta.example/ ", "ORG_HTTP_URL": " http://org-http:8090/ ", "ORG_HTTP_TOKEN": " secret ",
-		"ADMIN_EMAIL": "admin@example.com", "ADMIN_PASSWORD": "change-me",
+		"ADMIN_EMAIL": "admin@example.com", "ADMIN_PASSWORD": "change-me", "ATTESTA_APP_DIR": " /built/app ", "ATTACHMENT_MAX_BYTES": " 1024 ",
 	} {
 		t.Setenv(name, value)
 	}
@@ -29,6 +32,9 @@ func TestSettingsFromEnv(t *testing.T) {
 	}
 	if set.publicOrigin != "https://attesta.example" || set.site.PublicOrigin != set.publicOrigin {
 		t.Errorf("public origin: %q, on pages %q", set.publicOrigin, set.site.PublicOrigin)
+	}
+	if set.appFolder != "/built/app" || set.maxFileBytes != 1024 {
+		t.Errorf("/app from %q, files up to %d bytes", set.appFolder, set.maxFileBytes)
 	}
 	if !slices.Equal(set.platformAdmins, []string{"admin@example.com"}) {
 		t.Errorf("Platform Admins: %q", set.platformAdmins)

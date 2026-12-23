@@ -64,6 +64,14 @@ func TestServeAppStaticSPAFallback(t *testing.T) {
 		}
 	})
 
+	t.Run("HEAD has no body", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		serveAppStatic(rec, httptest.NewRequest(http.MethodHead, "/app", nil), root)
+		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+			t.Fatalf("HEAD = %d %q", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("client route falls back to index", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/app/about", nil)
