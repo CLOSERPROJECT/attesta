@@ -1,0 +1,339 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+)
+
+func newStagesAdminServer(t *testing.T, store taxonomy.Store) *testArea {
+	t.Helper()
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Now().UTC()
+	server := &testArea{
+		authorizer: accesstest.Cerbos{},
+		store:      store,
+		identity: &identitytest.Store{
+			ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+				return []identity.Org{{Slug: "acme", Name: "Acme"}}, nil
+			},
+		},
+		site: consoleSite(t),
+		now:  func() time.Time { return now },
+	}
+	putConsoleStage(t, server, org.Scope{Org: "acme", Stream: "categorized"}, "Categorized stage", "supply-chain", "procurement")
+	return server
+}
+
+func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Now().UTC()
+	user := access.User{
+		Email:     "member@example.com",
+		RoleSlugs: []string{"org-admin"},
+		OrgSlug:   "acme",
+	}
+	server := &testArea{
+		authorizer: accesstest.Cerbos{},
+		store:      taxonomy.NewMemoryStore(),
+		identity: accesstest.People(now, map[string]access.User{
+			"member-session": user,
+		}),
+		site: pagetest.SiteOf(consoleTemplates()),
+		now:  func() time.Time { return now },
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	}
+}
+
+func TestHandleAdminStagesRendersCatalog(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	seedConsoleTaxonomy(t, store)
+	server := newStagesAdminServer(t, store)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`id="admin-console"`,
+		`href="/admin/stages"`,
+		`aria-current="page"`,
+		template.HTMLEscapeString(consoleText(t, "platform_admin_stages_lead")),
+		`id="platform-admin-stages"`,
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
+		`id="platform-admin-stage-results"`,
+		`name="category"`,
+		`name="subCategory"`,
+		`hx-push-url="false"`,
+		consoleText(t, "stream_taxonomy_all_categories"),
+		consoleText(t, "stream_taxonomy_all_subcategories"),
+		consoleText(t, "stream_taxonomy_uncategorized"),
+		"Supply Chain",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in streams catalog, got: %s", want, body)
+		}
+	}
+	if strings.Contains(body, consoleText(t, "my_home_org_requests_heading")) {
+		t.Fatalf("streams panel must not render organizations pending block, got: %s", body)
+	}
+	for _, gone := range []string{
+		`id="my-home-category-sidebar"`,
+		`class="category-sidebar"`,
+		`class="my-home-catalog"`,
+		`href="#cat-`,
+		`nav-drawer-trigger`,
+	} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("platform catalog must not render %q, got: %s", gone, body)
+		}
+	}
+}
+
+func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	seedConsoleTaxonomy(t, store)
+	server := newStagesAdminServer(t, store)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+	req.Header.Set("HX-Request", "true")
+	req.Header.Set("HX-Target", "admin-console")
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `id="admin-console"`) {
+		t.Fatalf("expected admin-console fragment, got: %s", body)
+	}
+	if strings.Contains(body, `class="topbar"`) || strings.Contains(body, "<html") {
+		t.Fatalf("HTMX soft-nav must not include layout, got: %s", body)
+	}
+	for _, want := range []string{
+		`hx-get="/admin/organizations"`,
+		`hx-get="/admin/stages"`,
+		`hx-get="/admin/categories"`,
+		`hx-target="#admin-console"`,
+		template.HTMLEscapeString(consoleText(t, "platform_admin_stages_lead")),
+		`id="platform-admin-stages"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in streams console, got: %s", want, body)
+		}
+	}
+}
+
+func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	seedConsoleTaxonomy(t, store)
+	server := newStagesAdminServer(t, store)
+	putConsoleStage(t, server, org.Scope{Org: "acme", Stream: "uncategorized"}, "Uncategorized stage", "", "")
+
+	request := func(target, rawQuery string) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages?"+rawQuery, nil)
+		req.Header.Set("HX-Request", "true")
+		req.Header.Set("HX-Target", target)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+		rec := httptest.NewRecorder()
+		server.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("target %q status = %d; body = %s", target, rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	categoryBody := request("platform-admin-stage-catalog", "category=supply-chain")
+	for _, want := range []string{
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
+		`id="platform-admin-stage-results"`,
+		`value="supply-chain"`,
+		"Procurement",
+		"Order Fulfillment",
+		"Categorized stage",
+	} {
+		if !strings.Contains(categoryBody, want) {
+			t.Fatalf("category partial missing %q in %s", want, categoryBody)
+		}
+	}
+	if strings.Contains(categoryBody, "<html") || strings.Contains(categoryBody, `id="admin-console"`) {
+		t.Fatalf("category partial must only return filter and results, got: %s", categoryBody)
+	}
+	if strings.Contains(categoryBody, "Uncategorized stage") {
+		t.Fatalf("category partial must exclude uncategorized stream, got: %s", categoryBody)
+	}
+
+	resultsBody := request("platform-admin-stage-results", "category=uncategorized")
+	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized stage") {
+		t.Fatalf("uncategorized results partial missing stream results: %s", resultsBody)
+	}
+	for _, gone := range []string{
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
+		"Categorized stage",
+		"<html",
+	} {
+		if strings.Contains(resultsBody, gone) {
+			t.Fatalf("results partial must not contain %q, got: %s", gone, resultsBody)
+		}
+	}
+}
+
+func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	seedConsoleTaxonomy(t, store)
+	server := newStagesAdminServer(t, store)
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/stages", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
+
+func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
+	for name, breakIt := range map[string]func(*testArea){
+		"organizations": func(s *testArea) {
+			s.identity = &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+				return nil, errors.New("identity down")
+			}}
+		},
+		"stages": func(s *testArea) { s.orgConfigs = unlistableStreamsStore{s.orgConfigs} },
+		"config": func(s *testArea) {
+			s.orgConfigs = brokenStreamConfigs{ConfigStore: s.orgConfigs, stream: "categorized"}
+		},
+		"domain": func(s *testArea) {
+			s.orgDomains = brokenStreamDomains{DomainStore: s.orgDomains, stream: "categorized"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := taxonomy.NewMemoryStore()
+			seedConsoleTaxonomy(t, store)
+			server := newStagesAdminServer(t, store)
+			breakIt(server)
+
+			req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+			rec := httptest.NewRecorder()
+			server.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
+	store := taxonomy.NewMemoryStore()
+	seedConsoleTaxonomy(t, store)
+	server := newStagesAdminServer(t, store)
+	seedDemo(t, server)
+	server.identity = &identitytest.Store{
+		ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
+			return []identity.Org{{Slug: "feragame", Name: "Feragame"}}, nil
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := rec.Body.String()
+	wantHref := `href="/admin/streams/org/feragame/pv-recovery/"`
+	if !strings.Contains(body, "Recupero materiali da pannelli fotovoltaici") {
+		t.Fatalf("expected Org stream title in catalog, got: %s", body)
+	}
+	if !strings.Contains(body, wantHref) {
+		t.Fatalf("expected Org card href %q, got: %s", wantHref, body)
+	}
+	if !strings.Contains(body, "Feragame") {
+		t.Fatalf("expected owning org visible on Org card, got: %s", body)
+	}
+	if strings.Contains(body, `href="/my/streams/`) {
+		t.Fatalf("Org cards must not use /my/streams/… hrefs, got: %s", body)
+	}
+	if strings.Contains(body, "stage-card-start") {
+		t.Fatalf("Platform Admin only reads: no card may offer Start, got: %s", body)
+	}
+}
+
+func TestHandleAdminStagesTemplateErrors(t *testing.T) {
+	broken := pagetest.SiteOf(`{{define "other"}}x{{end}}`)
+
+	t.Run("full page", func(t *testing.T) {
+		store := taxonomy.NewMemoryStore()
+		seedConsoleTaxonomy(t, store)
+		server := newStagesAdminServer(t, store)
+		server.site = broken
+
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+		rec := httptest.NewRecorder()
+		server.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("htmx console", func(t *testing.T) {
+		store := taxonomy.NewMemoryStore()
+		seedConsoleTaxonomy(t, store)
+		server := newStagesAdminServer(t, store)
+		server.site = broken
+
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
+		req.Header.Set("HX-Request", "true")
+		req.Header.Set("HX-Target", "admin-console")
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+		rec := httptest.NewRecorder()
+		server.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+}

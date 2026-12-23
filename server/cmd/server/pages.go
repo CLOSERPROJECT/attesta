@@ -5,19 +5,15 @@ import (
 	"html/template"
 	"net/http"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/router"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/account"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/admin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/onboarding"
 	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/public"
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -30,7 +26,7 @@ type pages struct {
 	stages       stages.Pages
 	organization organization.Pages
 	onboarding   onboarding.Pages
-	admin        adminPages
+	admin        admin.Pages
 	app          func(http.ResponseWriter, *http.Request, access.Verified)
 	orgAPI       http.Handler
 }
@@ -69,9 +65,9 @@ func (s *Server) stagePages() stages.Pages {
 	return stages.New(s.site, records, s.categories(), s.identity, s.affiliation, s.guards(), s.nowUTC)
 }
 
-func (s *Server) adminPages() adminPages {
+func (s *Server) adminPages() admin.Pages {
 	s.ensureOrgStores()
-	return newAdminPages(s.site, s.identity, s.affiliation, s.categories(), s.streams, s.stagePages())
+	return admin.New(s.site, s.identity, s.affiliation, s.categories(), s.streams, s.stagePages())
 }
 
 // categories is the taxonomy, which asks the Stream catalog what names a sub-category.
@@ -92,5 +88,5 @@ func (s *Server) greeting() (page.Members, page.Worklist) {
 }
 
 func areaTemplateFuncs() []template.FuncMap {
-	return []template.FuncMap{stages.TemplateFuncs(), organization.TemplateFuncs(), adminTemplateFuncs()}
+	return []template.FuncMap{stages.TemplateFuncs(), organization.TemplateFuncs(), admin.TemplateFuncs()}
 }
