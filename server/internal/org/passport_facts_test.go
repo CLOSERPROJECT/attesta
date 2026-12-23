@@ -121,6 +121,16 @@ func TestPassportFacts(t *testing.T) {
 			snapshot: map[string]any{"rows": row("Weight", "3 kg"), "secret": "x"},
 			facts:    []PassportFact{{Label: "Weight", Value: "3 kg"}},
 		},
+		"a row that the author marks with an error": {
+			expr: writesRows,
+			snapshot: map[string]any{"rows": []any{
+				map[string]any{"label": "Balance", "value": 3, "error": "Does not add up for ada@example.org"},
+				map[string]any{"label": "Weight", "value": 3, "error": ""},
+				map[string]any{"value": 3, "error": true},
+			}},
+			facts:   []PassportFact{{Label: "Weight", Value: 3.0}},
+			leftOut: []string{"rows[1]: marked with an error", "rows[3]: marked with an error"},
+		},
 		"a row without a label": {
 			expr:     writesRows,
 			snapshot: map[string]any{"rows": []any{row(" ", "3 kg"), "loose"}},

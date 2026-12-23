@@ -37,6 +37,7 @@ const (
 
 	leftOutEmail   = "an e-mail address"
 	leftOutNoLabel = "no label"
+	leftOutError   = "marked with an error"
 	leftOutNoRows  = "the Config writes them and there are none"
 )
 
@@ -69,6 +70,10 @@ func passportFacts(cfg OrgConfig, snapshot map[string]any) readablePassport {
 func (p *readablePassport) addRow(i int, raw any) {
 	at := fmt.Sprintf("%s[%d]", passportRowsKey, i+1)
 	row, _ := raw.(map[string]any)
+	if rowHasError(row) {
+		p.leaveOut(at, leftOutError)
+		return
+	}
 	label, _ := row["label"].(string)
 	if label = strings.TrimSpace(label); label == "" {
 		p.leaveOut(at, leftOutNoLabel)
@@ -77,12 +82,16 @@ func (p *readablePassport) addRow(i int, raw any) {
 	p.add(at, PassportFact{Label: label, Value: row["value"]}, nil)
 }
 
+func rowHasError(row map[string]any) bool {
+	return row["error"] != nil && row["error"] != "" && row["error"] != false
+}
+
 // passportPreview is what the Task that issues a Passport shows: the facts as they will be
-// frozen, with the tones and errors that the author put on rows. A row with an error stays even
-// when it gives no fact, because the operator has to see it.
+// frozen, with the tones that the author put on rows. A row with an error gives no fact, but it
+// stays here, because the operator has to see it.
 func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
 	readable := passportFacts(cfg, snapshot)
-	rows := []any{}
+	rows, errorsLeftOut := []any{}, false
 	show := func(facts []PassportFact, tone any) {
 		for _, fact := range facts {
 			rows = append(rows, map[string]any{
@@ -93,7 +102,8 @@ func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
 	if written, authored := authoredRows(cfg.DPP, cloneMapJSON(snapshot)); authored {
 		for i, raw := range written {
 			row, _ := raw.(map[string]any)
-			if row["error"] != nil {
+			if rowHasError(row) {
+				errorsLeftOut = true
 				rows = append(rows, row)
 				continue
 			}
@@ -105,6 +115,9 @@ func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
 		show(readable.Facts, nil)
 	}
 	preview := map[string]any{"rows": rows}
+	if errorsLeftOut {
+		preview["errorsLeftOut"] = true
+	}
 	if readable.Title != "" {
 		preview["title"] = readable.Title
 	}

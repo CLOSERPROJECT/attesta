@@ -33,6 +33,8 @@ export type ChromeDisplay = {
 	sections?: readonly ChromeDataReportSectionDisplay[];
 	/** What an e-mail address kept off a Passport; an empty name cannot be shown. */
 	emailLeftOut?: readonly string[];
+	/** The rows shown with an error will not be in the Passport. */
+	errorsLeftOut?: boolean;
 	/** The files that anyone can open once the Passport is issued. */
 	publicFiles?: readonly string[];
 };

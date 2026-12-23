@@ -151,6 +151,9 @@
 				</ul>
 			</div>
 		{/if}
+		{#if display.errorsLeftOut}
+			<p class="data-report__left-out">{m.data_report_errors_left_out()}</p>
+		{/if}
 		{#if leftOut.length > 0}
 			<p class="data-report__left-out">
 				{leftOutNames

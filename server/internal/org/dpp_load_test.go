@@ -201,7 +201,7 @@ func TestPassportPreviewKeepsTonesAndErrorsOfRows(t *testing.T) {
 		},
 	})
 	encoded, _ := json.Marshal(got)
-	want := `{"emailLeftOut":["Contact",""],"rows":[` +
+	want := `{"emailLeftOut":["Contact",""],"errorsLeftOut":true,"rows":[` +
 		`{"error":null,"label":"Weight","tone":"warning","value":3},` +
 		`{"error":"Does not add up","label":"Balance","tone":"danger","value":null}],"title":"Passport"}`
 	if string(encoded) != want {

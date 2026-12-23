@@ -57,6 +57,7 @@
 	"data_report_empty": "Ancora nulla da mostrare",
 	"data_report_left_out": "Escluso dal Passaporto perché contiene un indirizzo e-mail: {names}.",
 	"data_report_left_out_unnamed": "Qualcosa è escluso dal Passaporto perché contiene un indirizzo e-mail.",
+	"data_report_errors_left_out": "Le righe con un errore non saranno nel Passaporto.",
 	"data_report_public_files": "Quando il Passaporto è emesso, chiunque può aprire questi file. Non si può annullare.",
 	"also_secondary": "anche: {ids}",
 	"checkbox_dual_sources_default": "Fonti doppie",

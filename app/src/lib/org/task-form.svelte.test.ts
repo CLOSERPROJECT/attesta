@@ -142,6 +142,15 @@ describe('the preview of a Passport', () => {
 		expect(document.body.textContent).not.toContain(m.data_report_empty());
 	});
 
+	test('says that rows with an error stay off the Passport', async () => {
+		await open({
+			rows: [{ label: 'Balance', value: 3, error: 'Does not add up' }],
+			errorsLeftOut: true
+		});
+		await expect.element(page.getByText('Does not add up')).toBeInTheDocument();
+		await expect.element(page.getByText(m.data_report_errors_left_out())).toBeInTheDocument();
+	});
+
 	test('names the files that become public', async () => {
 		await open({
 			rows: [{ label: 'Weight', value: 3 }],
@@ -157,6 +166,7 @@ describe('the preview of a Passport', () => {
 		await open({ rows: [{ label: 'Weight', value: 3 }] });
 		await expect.element(page.getByText('Weight')).toBeInTheDocument();
 		expect(document.body.textContent).not.toContain(m.data_report_public_files());
+		expect(document.body.textContent).not.toContain(m.data_report_errors_left_out());
 	});
 
 	test('says so even when nothing that was left out can be named', async () => {
