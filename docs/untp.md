@@ -39,7 +39,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 
 ## Absolute URLs
 
-Credentials and linksets must carry absolute URIs. They are derived per request via `requestBaseURL` (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`). Behind a proxy, set `X-Forwarded-Proto: https`.
+Credentials and linksets must carry absolute URIs. They are derived per request via `page.RequestOrigin` (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`). Behind a proxy, set `X-Forwarded-Proto: https`.
 
 ## Code
 

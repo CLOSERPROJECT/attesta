@@ -126,7 +126,7 @@ Appwrite { slug, name, palette }  →  backend  →  data-role-palette="blue"
 Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rolePaletteKeyFromStyle()`. Unknown → `"fallback"`. The keys live in `server/internal/palette` and stay in sync with the CSS via `TestKeysMatchCSS`. Org Config catalog rows may carry `color: <key>` from the same set (validated by `palette.Valid`).
 
 ```html
-{{ template "role_pill_row" (rolePillRowFromOrgAdminOptions .Roles "sm") }}
+{{ template "role_pill_row" (rolePills .Roles "sm") }}
 <span class="role-pill" data-role-palette="{{ .Palette }}">{{ .Label }}</span>
 <span class="status-tag" data-stream-status="done">…</span>
 ```

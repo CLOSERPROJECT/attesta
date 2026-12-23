@@ -8,7 +8,7 @@ Attesta has three vocabularies. Every vocabulary file is named `GLOSSARY.md`; th
 
 ## Relationships
 
-- **Stage → Stream:** every **Stage** (code: Org stream) belongs to a calculated **Stream**. Passport inputs link Stages into one Stream; a Stage with no links is a Stream of its own. Known exception: a Stage left out by the materials rule belongs to none. The Platform Admin publishes Streams ([ADR-0026](docs/adr/0026-calculated-streams.md)).
+- **Stage → Stream:** every **Stage** (in the Org engine: Org stream) belongs to a calculated **Stream**. Passport inputs link Stages into one Stream; a Stage with no links is a Stream of its own. Known exception: a Stage left out by the materials rule belongs to none. The Platform Admin publishes Streams ([ADR-0026](docs/adr/0026-calculated-streams.md)).
 - **`/my` → `/app`:** `/my` lists the Organization's Stages and the instances of each; `/app` works one Org stream instance ([ADR-0014](docs/adr/0014-org-config-as-stream.md)).
 - **Feragame → Org:** Feragame is one Organization’s Config + Domain shape evaluated by the dumb executor. Plant entity names and open/close laws belong in the Feragame glossary / fixture, not in Attesta ADRs.
 - **Membership → Org:** Organization / Affiliation / Organization roles gate who may act; **Config role** slugs should align with **Organization role** slugs where Cerbos checks membership.

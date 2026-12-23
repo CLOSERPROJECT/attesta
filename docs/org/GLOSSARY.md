@@ -49,7 +49,7 @@ _Avoid_: Plant nouns in platform i18n or executors; titles authored per card or 
 **Stream** (it: flusso): The whole flow of a final product, across one or more Organizations, calculated from the **Passport inputs** that connect their Configs. The Platform Admin names and publishes it. See [ADR-0026](../adr/0026-calculated-streams.md).\
 _Avoid_: Passport chain; one Organization's part (that is a **Stage**); an authored list of Stages
 
-**Stage** (it: fase): One Organization's part of a **Stream**: one Org Config with its own Active Config version and Domain, isolated from the Organization's other Stages. Code, the Config key `stream:` and the entries below still call it an **Org stream**. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
+**Stage** (it: fase): One Organization's part of a **Stream**: one Org Config with its own Active Config version and Domain, isolated from the Organization's other Stages. The Org engine (`server/internal/org`), the Config key `stream:`, `/api/org` and the entries below still call it an **Org stream**. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Stream (for one Organization's part); step; treating all of an org’s Config as one Stage; sharing entities across Stages
 
 **Final product**: The product of a **Stream**'s last **Stage**: its Passports are taken by no other Stage. A Stream has one, or one for each material.\
@@ -66,7 +66,7 @@ _Avoid_: Stage card (the Operator home card), process card, landing stream tile,
 
 ### Org stream
 
-**Org stream**: The name code and older documents use for a **Stage**: one Org Config exposed on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
+**Org stream**: The name the Org engine, `/api/org` and older documents use for a **Stage**: one Org Config exposed on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: New prose or UI copy (say **Stage**)
 
 **Org stream instance**: A filtered view over an Org stream’s Domain, anchored on one **anchor Job** instance plus the Job instances its `each` steps select—not a Domain of its own. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
@@ -280,7 +280,7 @@ _Avoid_: Reviving split server/timeline status names; `available` for the other-
 
 **Step** / **Substep** / **Step instance**: Former names for Job / Task / Job instance. They live on in the Config keys `steps` and `substeps` and in the code of the **Stream timeline**. Timeline step+row nests are **branch**, not “step / step instance”.
 
-**workflow** / **process**: Names from the removed Formata runtime ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)) that server code, templates and CSS still use for a **Stage** and an **Org stream instance**. Code is to be renamed ([plan](../plans/formata-phase-out.md), step 5.6); do not use them in new code or prose.
+**workflow** / **process**: Names from the removed Formata runtime ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)) for a **Stage** and an **Org stream instance**. Some stored category slugs and marketing text keys still carry them; do not use them in new code or prose.
 
 **Stream dashboard** / **Stream discovery** / **Platform stream catalog**: Former names of the **Org stream page**, **Stage discovery** and the **Platform stage catalog**.
 

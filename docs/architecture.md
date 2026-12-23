@@ -17,7 +17,40 @@ There is one stream runtime, `server/internal/org`: it evaluates an Organization
 
 The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/streams/org/<org>/<stream>/…`, read-only (Cerbos `platform_admin`). `server/internal/stages` draws these; the console around the catalog is `server/internal/admin`. See [ADR-0017](adr/0017-platform-admin-org-stream-seam.md). `/admin/streams` is where the Platform Admin names and publishes the calculated Streams of [ADR-0026](adr/0026-calculated-streams.md); `server/internal/streams` decides, `server/internal/admin` only renders and posts.
 
-## Shell → Org executor → SPA
+## The server code
+
+Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `assemble` lists what the server is made of and puts it together, and the tests build their server with it. Then [`routes.go`](../server/cmd/server/routes.go): every address, and who gets in. `cmd/server` only starts and connects, serves the `/app` build and the API docs, and imports the packages under `server/internal` below. No package imports `cmd/server`.
+
+| Package | Answers | Hides | Imports |
+| --- | --- | --- | --- |
+| `stages` | `/my`, one Stage's page, and the same read-only for the Platform Admin, with its catalog | Act now, History and Past instances views | `access`, `affiliation`, `identity`, `org`, `page`, `palette`, `taxonomy`, `untp` |
+| `public` | the home, one Stream's page, Passports at their Digital Links | what anybody may see, the map of a Stream | `access`, `identity`, `org`, `page`, `streams`, `taxonomy`, `untp` |
+| `admin` | the Platform Admin console at `/admin` | Organizations, naming and publishing Streams, categories | `access`, `affiliation`, `identity`, `localized`, `org`, `organization`, `page`, `public`, `slug`, `stages`, `streams`, `taxonomy` |
+| `organization` | the Org admin console at `/my/organization`, and Organization logos | roles, members, join requests, logo forms | `access`, `affiliation`, `identity`, `page`, `slug` |
+| `onboarding` | `/my/onboarding`, and leaving an Organization | what an unaffiliated person can ask for and take back | `access`, `affiliation`, `identity`, `page`, `untp` |
+| `account` | sign in and up, email confirmation, invitations, password reset; the account menu | the forms and the Turnstile check | `access`, `affiliation`, `identity`, `page` |
+| `access` | who a visitor is and who may come in; the guards of the route rows | session cookies, the Cerbos console questions, where sign-in lands | `affiliation`, `identity`, `page`, `router`, `slug` |
+| `page` | how every server page is drawn, in the visitor's language | templates, messages, frame, breadcrumbs, page numbers, flash, error answers | `affiliation`, `identity`, `slug` |
+| `affiliation` | who belongs to which Organization, and what waits for whom | join and creation requests, invitations, leaving, their store | `identity`, `mail`, `mongoport`, `slug` |
+| `org` | the Org **dumb executor**: Load, Commit, Passports, timelines, `/api/org` | Config evaluation, Domain storage, Cerbos task checks | `palette`, `publicorigin`, `sse`, `untp` |
+| `streams` | the calculated Streams and which are public | how Stages are linked and matched to stored names | `localized`, `org`, `slug` |
+| `taxonomy` | Categories and Sub-categories | their order and store, the refusal to delete one in use | `localized`, `mongoport`, `slug`, `streams` |
+| `identity` | people, sessions, Organizations, memberships, roles, logos | Appwrite | `palette`, `slug` |
+| `demo` | the `prepare` and `seed` commands (`demo.Prepare`, `demo.Seed`) | every demo fixture | `identity`, `localized`, `mongoenv`, `org`, `page`, `slug`, `streams`, `taxonomy` |
+| `router` | a table of rows: address, methods, audience, checks | how checks and wrong methods are ordered | none |
+| `mail` | sending a message | the mail server | `publicorigin` |
+| `mongoenv` | opening the database | where the environment says it is | none |
+| `mongoport` | the few Mongo calls a store needs | the driver | none |
+| `publicorigin` | the configured absolute origin | how it is read and checked | none |
+| `localized` | text people edit in several languages | the fallback between them | none |
+| `palette` | the hue names a role may use | the list | none |
+| `slug` | a typed name as part of an address | the rules | none |
+| `sse` | Server-Sent Events | the response format | none |
+| `untp` | Digital Link paths, credential and linkset formats | the wire formats | none |
+
+`access/accesstest`, `identity/identitytest` and `page/pagetest` are for tests: sign-in through the real guards, a fake Appwrite, and real pages.
+
+## Server → Org executor → SPA
 
 ```text
 browser
@@ -34,18 +67,6 @@ browser
                          Passports at their Digital Link)
 ```
 
-- **`cmd/server`** only starts and connects. `main.go` lists what the server is made of and puts it together; the tests build their server with the same function, `assemble`. `routes.go` is the route table: every address, and who gets in. The rest is `settings.go` (what main reads from the environment), `wiring.go` (database, Org records, `org.API` with its gate), `app_spa.go` (serves `/app`) and `docs.go` (the API docs).
-- **`server/internal/page`** draws every server page in the visitor's language: messages and templates, the frame around each page, breadcrumbs, page numbers, flash messages, error answers, and the role options and request rows that several areas show. Each area hands over the template functions only it needs. `page/pagetest` draws the real pages in tests.
-- **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
-- **`server/internal/access`** knows who a visitor is and who may come in: the session cookies of members and of the Platform Admin, the questions to Cerbos about the two consoles, the guards that make the rows of the route table, and where somebody lands after signing in. `access/accesstest` lets the tests of an area sign in through the real guards.
-- **`server/internal/account`** is how somebody gets in: the pages for signing in and up, confirming the email, accepting an invitation and resetting a password, and the Turnstile check on the forms. It also gives every page the account menu and the marks for requests that wait. Its rows stay in `routes.go`.
-- **`server/internal/stages`** is the stage pages: `/my` with its home bands, one Stage with its Act now, History and Past instances, and the same Stage read-only for the Platform Admin, whose catalog it also builds. It tells the site whether work waits for the visitor. Its rows stay in `routes.go`.
-- **`server/internal/public`** is what anybody may read: the home with the published Streams, the page of one Stream with its finished products, and the Passports at their Digital Links. It also draws the map of a Stream, which `/admin/streams` shows too. Its rows stay in `routes.go`.
-- **`server/internal/organization`** is the Org admin console at `/my/organization`: the profile, roles and members of one Organization, and the join requests it decides. It also serves the logo of any Organization and reads the logo of the forms that bring one, for `/admin` too. Its rows stay in `routes.go`.
-- **`server/internal/admin`** is the Platform Admin console at `/admin`: the Organizations and the requests to create one, the naming and publishing of calculated Streams, the categories, and the catalog of Stages. Its rows stay in `routes.go`.
-- **`server/internal/onboarding`** is `/my/onboarding`, for who belongs to no Organization yet: the invitations to answer, asking to join one or for a new one, and taking that back. It also serves leaving an Organization. Its rows stay in `routes.go`.
-- **`server/internal/demo`** is behind the `prepare` and `seed` commands: it readies Appwrite and writes the demo organizations, people, taxonomy, Org Configs, demo work and public stream names. Its interface is `demo.Prepare` and `demo.Seed`; the server never calls it.
-- **`server/internal/affiliation`** decides who belongs to which Organization: join and creation requests with their store, invitations, leaving, and which of these wait for somebody.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
 - **`app/`** is a dumb client: Draft is browser-local (ADR-0009); Domain writes only happen through Commit on `/api/org`. Routes are scoped to one Org stream instance.
 - After Commit, the executor publishes the new **Domain revision** on an in-process, stream-scoped change feed; `/app` timelines subscribe per stream and refresh through the same Load path as after their own submit ([ADR-0015](adr/0015-org-domain-change-feed.md)).
@@ -70,7 +91,7 @@ stream_records ─────────────────────�
 ```text
 Appwrite ──session / teams / membership──► both /my and /app+/api/org
 Cerbos   ──one PDP──────────────────────► Org:    task (commit, upload)
-                                         Shell:  org_admin_console, platform_admin_console
+                                         Consoles: org_admin_console, platform_admin_console
 Mongo    ──one DB, split collections────► Org:    org_domain_heads, org_domain_entities,
                                                  org_domain_submissions,
                                                  org_domain_job_instances,
@@ -83,7 +104,7 @@ Mongo    ──one DB, split collections────► Org:    org_domain_heads
                                                   Config and Domain are per
                                                   (org, stream))
                                          Streams: stream_records
-                                         Shell:  categories, sub_categories, join_requests,
+                                         Server: categories, sub_categories, join_requests,
                                                  organization_creation_requests
 ```
 
@@ -113,7 +134,7 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
                                                 HTML, credential or linkset
 ```
 
-The shell looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
+`server/internal/public` looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
 
 ### Passport trace
 
@@ -129,7 +150,7 @@ Indexes in `org_dpps`: unique partial `(gtin, lot, serial)` for the Digital Link
 
 Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).
 
-**Request origin** (`requestBaseURL`: Host + forwarded proto) is for inbound-faithful links such as Digital Link / UNTP builders. Do not substitute it for `$qrEndpoint` or auth mail links when `PUBLIC_BASE_URL` is set.
+**Request origin** (`page.RequestOrigin`: Host + forwarded proto) is for inbound-faithful links such as Digital Link / UNTP builders. Do not substitute it for `$qrEndpoint` or auth mail links when `PUBLIC_BASE_URL` is set.
 
 ## Adjacent seams (not the executor)
 
