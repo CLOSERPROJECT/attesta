@@ -181,9 +181,9 @@ Also when the private key was lost, or when you stop signing:
 4. Delete the old private key everywhere, backups included. A former key is trusted for any date, so whoever has it can still make Passports that look old and genuine.
 5. Save the new `did.json`.
 
-If an old key is missing from the list, the pages of its Passports show no content and answer 500, until you add it.
+If an old key is missing from the list, the pages of its Passports show no content and answer 500, until you add it. Until then those Passports cannot be used as inputs either: a Task that would issue a new Passport from one is refused.
 
-**The private key was stolen:** set a new key, and take the old one out of `PASSPORT_FORMER_KEYS` and out of the file at any earlier address. No Passport that it signed can be checked any more, genuine ones included, because nobody can tell them from forged ones.
+**The private key was stolen:** set a new key, and take the old one out of `PASSPORT_FORMER_KEYS` and out of the file at any earlier address. No Passport that it signed can be checked any more, genuine ones included, because nobody can tell them from forged ones. For the same reason none of them can ever be used as an input of a new Passport again.
 
 ### From test to live
 
