@@ -40,6 +40,7 @@ browser
 - **`server/internal/account`** is how somebody gets in: the pages for signing in and up, confirming the email, accepting an invitation and resetting a password, and the Turnstile check on the forms. It also gives every page the account menu and the marks for requests that wait. Its rows stay in `routes.go`.
 - **`server/internal/stages`** is the stage pages: `/my` with its home bands, one Stage with its Act now, History and Past instances, and the same Stage read-only for the Platform Admin, whose catalog it also builds. It tells the site whether work waits for the visitor. Its rows stay in `routes.go`.
 - **`server/internal/public`** is what anybody may read: the home with the published Streams, the page of one Stream with its finished products, and the Passports at their Digital Links. It also draws the map of a Stream, which `/admin/streams` shows too. Its rows stay in `routes.go`.
+- **`server/internal/organization`** is the Org admin console at `/my/organization`: the profile, roles and members of one Organization, and the join requests it decides. It also serves the logo of any Organization and reads the logo of the forms that bring one, for `/admin` too. Its rows stay in `routes.go`.
 - **`server/internal/demo`** is behind the `prepare` and `seed` commands: it readies Appwrite and writes the demo organizations, people, taxonomy, Org Configs, demo work and public stream names. Its interface is `demo.Prepare` and `demo.Seed`; the server never calls it.
 - **`server/internal/affiliation`** decides who belongs to which Organization: join and creation requests with their store, invitations, leaving, and which of these wait for somebody.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
@@ -130,7 +131,7 @@ Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `
 ## Adjacent seams (not the executor)
 
 - **HttpPort** — Config-declared side effects after Commit; env sidecar (`ORG_HTTP_*`); artifact bytes via `/api/org/artifacts/` (ADR-0010). Not the passport issue path.
-- **Org admin console** at `/my/organization/…` — membership, roles and profile of one Organization, behind Cerbos `org_admin_console`; not `/app`.
+- **Org admin console** at `/my/organization/…` — `server/internal/organization`, behind Cerbos `org_admin_console`; not `/app`.
 - **Public origin** — configured absolute origin for QR + auth/mail; see above.
 
 ## Where to go next

@@ -1,3 +1,5 @@
+// Package organization is the console where the Org admins look after their Organization:
+// its profile, its roles and its members. It also serves the logo of any Organization.
 package organization
 
 import (
