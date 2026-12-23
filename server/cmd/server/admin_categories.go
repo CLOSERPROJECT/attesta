@@ -30,9 +30,9 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 	if form.Slug != "" {
 		form.Mode = "edit"
 	}
-	form.locale = chosenLanguage(r.Form.Get("locale"))
+	form.locale, _ = page.KnownLanguage(r.Form.Get("locale"))
 	if intent == "switch" {
-		form.locale = chosenLanguage(switchTo)
+		form.locale, _ = page.KnownLanguage(switchTo)
 	}
 	return intent, form
 }

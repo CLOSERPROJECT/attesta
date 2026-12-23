@@ -32,7 +32,7 @@ func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor acce
 }
 
 func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
-	locale := chosenLanguage(r.URL.Query().Get("lang"))
+	locale, _ := page.KnownLanguage(r.URL.Query().Get("lang"))
 	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
 }
 
@@ -97,7 +97,7 @@ type adminStreamForm struct {
 
 func parseAdminStreamForm(values url.Values) adminStreamForm {
 	form := adminStreamForm{text: postedAdminText(values)}
-	form.locale = chosenLanguage(values.Get("locale"))
+	form.locale, _ = page.KnownLanguage(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	if values.Has("sub_category") {
 		category, sub, _ := strings.Cut(values.Get("sub_category"), "/")
@@ -140,7 +140,7 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 
 	switch intent {
 	case "switch":
-		form.locale = chosenLanguage(switchTo)
+		form.locale, _ = page.KnownLanguage(switchTo)
 		s.renderAdminStream(w, r, admin, ref, http.StatusOK, form, page.Message{})
 	case "save":
 		s.saveAdminStreamText(w, r, admin, pages, review, form)

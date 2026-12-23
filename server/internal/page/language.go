@@ -15,7 +15,8 @@ const (
 
 var Languages = []string{"it", "en"}
 
-func knownLanguage(lang string) (string, bool) {
+// KnownLanguage is empty when the site does not speak lang.
+func KnownLanguage(lang string) (string, bool) {
 	lang = strings.TrimSpace(lang)
 	for _, locale := range Languages {
 		if lang == locale {
@@ -59,7 +60,7 @@ func Language(r *http.Request) string {
 		switch source {
 		case "cookie":
 			if c, err := r.Cookie(languageCookie); err == nil {
-				if locale, ok := knownLanguage(c.Value); ok {
+				if locale, ok := KnownLanguage(c.Value); ok {
 					return locale
 				}
 			}
@@ -103,11 +104,11 @@ func languageOfBrowser(header string) (string, bool) {
 	}
 	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].q > prefs[j].q })
 	for _, p := range prefs {
-		if locale, ok := knownLanguage(p.tag); ok {
+		if locale, ok := KnownLanguage(p.tag); ok {
 			return locale, true
 		}
 		base, _, _ := strings.Cut(p.tag, "-")
-		if locale, ok := knownLanguage(base); ok {
+		if locale, ok := KnownLanguage(base); ok {
 			return locale, true
 		}
 	}
@@ -119,7 +120,7 @@ func hasLanguageCookie(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	_, ok := knownLanguage(c.Value)
+	_, ok := KnownLanguage(c.Value)
 	return ok
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -85,7 +86,7 @@ func (s adminPages) platformAdminView(r *http.Request, user *access.User, confir
 		OrganizationDialogName:     errs.OrgName,
 		InviteError:                errs.Invite,
 		InviteDialogEmail:          errs.InviteEmail,
-		Error:                      firstNonEmpty(errs.Organization, errs.Invite),
+		Error:                      cmp.Or(errs.Organization, errs.Invite),
 	}
 	view.Console = platformAdminConsole(view)
 	return view

@@ -27,6 +27,19 @@ func TestTextIn(t *testing.T) {
 	}
 }
 
+func TestTextWith(t *testing.T) {
+	saved := Text{"en": "Glass", "it": "Vetro"}
+	if got := saved.With(Text{"it": "", "de": "Glas"}); !maps.Equal(got, Text{"en": "Glass", "it": "", "de": "Glas"}) {
+		t.Errorf("With() = %v", got)
+	}
+	if !maps.Equal(saved, Text{"en": "Glass", "it": "Vetro"}) {
+		t.Error("With changed its receiver")
+	}
+	if got := Text(nil).With(nil); got == nil || len(got) != 0 {
+		t.Errorf("With() of nothing = %v, want an empty text", got)
+	}
+}
+
 func TestTextClean(t *testing.T) {
 	dirty := Text{"en": "  Glass ", "it": " \n"}
 	if got := dirty.Clean(); !maps.Equal(got, Text{"en": "Glass"}) {

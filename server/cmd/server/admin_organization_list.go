@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -152,19 +153,7 @@ func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]
 		}
 		pending[email] = struct{}{}
 	}
-	return sortedStringKeys(accepted), sortedStringKeys(pending)
-}
-
-func sortedStringKeys(items map[string]struct{}) []string {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(items))
-	for item := range items {
-		out = append(out, item)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(accepted)), slices.Sorted(maps.Keys(pending))
 }
 
 func platformOrgAdminStatusKey(accepted []string, pending []string) (string, string) {

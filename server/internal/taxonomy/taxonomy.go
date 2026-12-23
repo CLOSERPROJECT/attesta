@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -123,7 +122,7 @@ func (t *Taxonomy) EditCategory(ctx context.Context, categorySlug string, names 
 		return err
 	}
 	saved.Slug = strings.TrimSpace(categorySlug)
-	if saved.Names, _, err = cleanText(over(saved.Names, names), nil); err != nil {
+	if saved.Names, _, err = cleanText(saved.Names.With(names), nil); err != nil {
 		return err
 	}
 	if saved.Icon, err = cleanIcon(icon); err != nil {
@@ -139,7 +138,7 @@ func (t *Taxonomy) EditSubCategory(ctx context.Context, categorySlug, subSlug st
 		return err
 	}
 	saved.CategorySlug, saved.Slug = strings.TrimSpace(categorySlug), strings.TrimSpace(subSlug)
-	if saved.Names, saved.Descriptions, err = cleanText(over(saved.Names, names), over(saved.Descriptions, descriptions)); err != nil {
+	if saved.Names, saved.Descriptions, err = cleanText(saved.Names.With(names), saved.Descriptions.With(descriptions)); err != nil {
 		return err
 	}
 	if saved.Icon, err = cleanIcon(icon); err != nil {
@@ -267,13 +266,6 @@ func neighbor(index, length int, direction string) (int, error) {
 	default:
 		return 0, fmt.Errorf("invalid reorder direction: %q", direction)
 	}
-}
-
-func over(saved, given localized.Text) localized.Text {
-	text := localized.Text{}
-	maps.Copy(text, saved)
-	maps.Copy(text, given)
-	return text
 }
 
 // cleanText is the one rule for the text a Category or Sub-category is stored with.

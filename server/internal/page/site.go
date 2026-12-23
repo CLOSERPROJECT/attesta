@@ -114,7 +114,7 @@ func (s *Site) Text(r *http.Request, key string, args ...any) string {
 
 func (s *Site) SetLanguage(w http.ResponseWriter, r *http.Request) {
 	next := NextPath(r, "/")
-	if lang, ok := knownLanguage(r.URL.Query().Get("lang")); ok {
+	if lang, ok := KnownLanguage(r.URL.Query().Get("lang")); ok {
 		writeLanguageCookie(w, r, lang)
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)

@@ -1,9 +1,7 @@
 package main
 
 import (
-	"maps"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
@@ -62,15 +60,6 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 	return view
 }
 
-// chosenLanguage is raw, or nothing when the site does not speak it.
-func chosenLanguage(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if !slices.Contains(page.Languages, raw) {
-		return ""
-	}
-	return raw
-}
-
 func postedAdminText(values url.Values) adminText {
 	return adminText{names: postedText(values, "name"), descriptions: postedText(values, "description")}
 }
@@ -89,16 +78,9 @@ func postedText(values url.Values, field string) localized.Text {
 
 func (typed adminText) over(saved adminText) adminText {
 	return adminText{
-		names:        typedOver(saved.names, typed.names),
-		descriptions: typedOver(saved.descriptions, typed.descriptions),
+		names:        saved.names.With(typed.names),
+		descriptions: saved.descriptions.With(typed.descriptions),
 	}
-}
-
-func typedOver(saved, typed localized.Text) localized.Text {
-	text := localized.Text{}
-	maps.Copy(text, saved)
-	maps.Copy(text, typed)
-	return text
 }
 
 func unsavedText(field, shown string, typed, saved localized.Text) []AdminTypedText {

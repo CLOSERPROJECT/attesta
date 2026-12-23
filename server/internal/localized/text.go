@@ -24,6 +24,14 @@ func (t Text) In(locale string) string {
 	return ""
 }
 
+// With puts the texts of given over those of t, blank ones too.
+func (t Text) With(given Text) Text {
+	out := Text{}
+	maps.Copy(out, t)
+	maps.Copy(out, given)
+	return out
+}
+
 // Clean trims every text and drops blank ones, so that In falls back past them.
 func (t Text) Clean() Text {
 	out := Text{}
