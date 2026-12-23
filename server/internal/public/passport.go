@@ -13,13 +13,18 @@ import (
 
 // Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
 func (s Pages) Passport(w http.ResponseWriter, r *http.Request) {
-	serve := s.servePassportChain
-	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
-	if !isChain {
-		serve = s.servePassport
-		gtin, lot, serial, err = untp.ParsePath(r.URL.Path)
-	}
+	gtin, lot, serial, below, err := untp.ParseAddress(r.URL.EscapedPath())
 	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var serve func(http.ResponseWriter, *http.Request, org.DPPRecord)
+	switch below {
+	case "":
+		serve = s.servePassport
+	case "chain":
+		serve = s.servePassportChain
+	default:
 		http.NotFound(w, r)
 		return
 	}

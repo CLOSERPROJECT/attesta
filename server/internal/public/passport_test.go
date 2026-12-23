@@ -1,9 +1,13 @@
 package public
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -202,6 +206,63 @@ func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
 	}
 	if strings.Contains(body, "secret-id") || strings.Contains(body, "/api/org/files") {
 		t.Errorf("the public page leads to the file: %s", body)
+	}
+}
+
+// The requests go over the wire: only there is an address escaped, cleaned and matched
+// as it is for a visitor.
+func TestPassportOpensWhateverItsLotAndSerialHold(t *testing.T) {
+	area, store, base := orgDPPTestServer(t)
+	server := httptest.NewServer(area)
+	defer server.Close()
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	get := func(address string) (int, string) {
+		resp, err := client.Get(server.URL + address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(body)
+	}
+
+	for _, lot := range []string{"A/B", "50%", "A%2FB", ".", "..", "a b"} {
+		t.Run(lot, func(t *testing.T) {
+			rec := base
+			rec.Lot, rec.Serial, rec.SubjectID = lot, lot, "subject "+lot
+			rec.DigitalLink = untp.URL(rec.GTIN, lot, lot)
+			if err := store.Create(t.Context(), rec); err != nil {
+				t.Fatal(err)
+			}
+			for _, suffix := range []string{"", "?format=json", "?linkType=linkset", "/chain"} {
+				status, body := get(rec.DigitalLink + suffix)
+				if status != http.StatusOK {
+					t.Fatalf("GET %s%s = %d %q", rec.DigitalLink, suffix, status, body)
+				}
+				if suffix != "" && !strings.Contains(body, rec.DigitalLink) {
+					t.Errorf("GET %s%s answers about another address: %s", rec.DigitalLink, suffix, body)
+				}
+			}
+		})
+	}
+
+	conn, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprintf(conn, "GET /01/%s/10/%%zz/21/s HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", base.GTIN)
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("broken escape: status = %d", resp.StatusCode)
 	}
 }
 

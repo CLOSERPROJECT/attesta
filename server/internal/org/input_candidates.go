@@ -193,7 +193,7 @@ func digitalLinkPathOf(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if strings.Contains(raw, "://") {
 		if u, err := url.Parse(raw); err == nil {
-			return u.Path
+			return u.EscapedPath()
 		}
 	}
 	return raw
