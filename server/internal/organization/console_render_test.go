@@ -1,0 +1,150 @@
+package organization
+
+import (
+	"context"
+
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+)
+
+func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
+	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	admin := &access.User{
+		IdentityUserID: "owner",
+		Email:          "owner@example.com",
+		OrgSlug:        "acme",
+		RoleSlugs:      []string{"org-admin"},
+		Status:         "active",
+	}
+
+	t.Run("organization not found returns 404", func(t *testing.T) {
+		server := &testArea{
+			site: pagetest.SiteOf(consoleTemplates()),
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return nil, identity.ErrNotFound
+				},
+			},
+			now: func() time.Time { return now },
+		}
+		rec := httptest.NewRecorder()
+
+		server.pages().render(rec, nil, admin, consoleErrors{})
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("loaded state renders org admin page", func(t *testing.T) {
+		server := &testArea{
+			site: pagetest.SiteOf(consoleTemplates()),
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{
+						ID:   "team-1",
+						Slug: "acme",
+						Name: "Acme",
+						Roles: []identity.Role{
+							{Slug: "qa-reviewer", Name: "QA Reviewer", Color: "#123", Border: "#456"},
+						},
+					}, nil
+				},
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+					return []identity.User{{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}}, nil
+				},
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
+					return []identity.Membership{{Email: "invitee@example.com", Confirmed: false, InvitedAt: now}}, nil
+				},
+			},
+			now: func() time.Time { return now },
+		}
+		rec := httptest.NewRecorder()
+
+		server.pages().render(rec, nil, admin, consoleErrors{Users: " user error "})
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "ORG_ADMIN acme") || !strings.Contains(body, "user error") {
+			t.Fatalf("body = %q", body)
+		}
+	})
+
+	t.Run("platform admin is hidden from organization users", func(t *testing.T) {
+		t.Setenv("ADMIN_EMAIL", "platform@example.com")
+		t.Setenv("ADMIN_PASSWORD", "secret-password")
+
+		server := &testArea{
+			site: pagetest.SiteOf(consoleTemplates()),
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{
+						ID:   "team-1",
+						Slug: "acme",
+						Name: "Acme",
+						Roles: []identity.Role{
+							{Slug: "qa-reviewer", Name: "QA Reviewer", Color: "#123", Border: "#456"},
+						},
+					}, nil
+				},
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+					return []identity.User{
+						{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"},
+						{ID: "user-2", Email: "platform@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"},
+					}, nil
+				},
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
+					return nil, nil
+				},
+			},
+			now: func() time.Time { return now },
+		}
+		rec := httptest.NewRecorder()
+
+		server.pages().render(rec, nil, admin, consoleErrors{})
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "USERS 1") {
+			t.Fatalf("expected filtered user count, got %q", body)
+		}
+	})
+
+	t.Run("template error returns 500", func(t *testing.T) {
+		server := &testArea{
+			site: pagetest.SiteOf(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`),
+			identity: &identitytest.Store{
+				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
+				},
+				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+					return nil, nil
+				},
+				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
+					return nil, nil
+				},
+			},
+			now: func() time.Time { return now },
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
+
+		server.pages().render(rec, req, admin, consoleErrors{})
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+}

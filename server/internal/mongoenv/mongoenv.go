@@ -1,4 +1,4 @@
-// Package mongoenv resolves the Mongo connection string shared by the server, seed commands, and integration tests.
+// Package mongoenv opens the Mongo database as the server, the seed commands and the integration tests find it.
 package mongoenv
 
 import "os"

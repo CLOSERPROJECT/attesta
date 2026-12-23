@@ -2,551 +2,501 @@ package main
 
 import (
 	"context"
-	"errors"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestAttentionHasAttentionOpenInvitation(t *testing.T) {
-	ctx := context.Background()
+func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	identity := &fakeIdentityStore{
-		listUserMembershipsFunc: func(_ context.Context, userID string) ([]IdentityMembership, error) {
-			if userID != "invitee-1" {
-				return nil, nil
-			}
-			return []IdentityMembership{{
-				ID:        "membership-1",
-				TeamID:    "team-acme",
-				OrgSlug:   "acme",
-				OrgName:   "Acme",
-				UserID:    "invitee-1",
-				Confirmed: false,
-				InvitedAt: now,
+	sessionID := "session-join-attention"
+	people := &identitytest.Store{
+		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+			return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
+		},
+		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+			return identity.User{
+				ID: "admin-1", Email: "admin@acme.example", OrgSlug: "acme",
+				IsOrgAdmin: true, Status: "active",
+			}, nil
+		},
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+			return &identity.Org{
+				ID: "team-1", Slug: "acme", Name: "Acme Org",
+				Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}},
+			}, nil
+		},
+		ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
+			return []identity.User{{
+				ID: "admin-1", Email: "admin@acme.example", OrgSlug: "acme", IsOrgAdmin: true, Status: "active",
 			}}, nil
 		},
-	}
-	aff := NewAffiliation(identity, NewMemoryStore(), nil, func() time.Time { return now }, nil)
-	attention := NewAttention(aff)
-
-	has, err := attention.HasAttention(ctx, IdentityUser{ID: "invitee-1", Email: "invitee@example.com"})
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
-	}
-	if !has {
-		t.Fatal("open Invitation must be an Attention item")
-	}
-}
-
-func TestAttentionHasAttentionWaitingAloneDoesNotCount(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	identity := &fakeIdentityStore{
-		listUserMembershipsFunc: func(_ context.Context, _ string) ([]IdentityMembership, error) {
+		ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) {
 			return nil, nil
 		},
-	}
-
-	t.Run("join request", func(t *testing.T) {
-		store := NewMemoryStore()
-		if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-			ID:              primitive.NewObjectID(),
-			RequesterUserID: "waiter-1",
-			RequesterEmail:  "waiter@example.com",
-			OrgSlug:         "acme",
-			RoleSlugs:       []string{"viewer"},
-			Status:          AffiliationStatusPending,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		}); err != nil {
-			t.Fatalf("InsertJoinRequest: %v", err)
-		}
-		has, err := NewAttention(NewAffiliation(identity, store, nil, func() time.Time { return now }, nil)).HasAttention(ctx, IdentityUser{ID: "waiter-1"})
-		if err != nil {
-			t.Fatalf("HasAttention: %v", err)
-		}
-		if has {
-			t.Fatal("Join Waiting must not light Attention")
-		}
-	})
-
-	t.Run("organization creation request", func(t *testing.T) {
-		store := NewMemoryStore()
-		if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
-			ID:              primitive.NewObjectID(),
-			RequesterUserID: "waiter-2",
-			RequesterEmail:  "founder@example.com",
-			ProposedName:    "New Co",
-			ProposedSlug:    "new-co",
-			Status:          AffiliationStatusPending,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		}); err != nil {
-			t.Fatalf("InsertOrganizationCreationRequest: %v", err)
-		}
-		has, err := NewAttention(NewAffiliation(identity, store, nil, func() time.Time { return now }, nil)).HasAttention(ctx, IdentityUser{ID: "waiter-2"})
-		if err != nil {
-			t.Fatalf("HasAttention: %v", err)
-		}
-		if has {
-			t.Fatal("Organization creation Waiting must not light Attention")
-		}
-	})
-}
-
-func TestAttentionHasAttentionSkipsAffiliatedWithoutInviteLookup(t *testing.T) {
-	ctx := context.Background()
-	called := false
-	identity := &fakeIdentityStore{
-		listUserMembershipsFunc: func(_ context.Context, _ string) ([]IdentityMembership, error) {
-			called = true
-			return []IdentityMembership{{
-				ID: "m1", OrgSlug: "acme", UserID: "member-1", Confirmed: false,
-			}}, nil
+		GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
+			if userID != "joiner-1" {
+				return identity.User{}, identity.ErrNotFound
+			}
+			return identity.User{ID: "joiner-1", Email: "joiner@example.com", Status: "active"}, nil
+		},
+		AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
+			return identity.Membership{ID: "mem-joiner", UserID: userID, OrgSlug: orgSlug, RoleSlugs: roleSlugs, Confirmed: true}, nil
+		},
+		SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, isOrgAdmin bool) (identity.User, error) {
+			userID := target.ID
+			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin, Status: "active"}, nil
 		},
 	}
-	has, err := NewAttention(NewAffiliation(identity, NewMemoryStore(), nil, time.Now, nil)).HasAttention(ctx, IdentityUser{
-		ID: "member-1", OrgSlug: "acme",
+
+	server := newTestServer(t, now, people)
+	saved, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		RequesterUserID: "joiner-1",
+		RequesterEmail:  "joiner@example.com",
+		OrgSlug:         "acme",
+		RoleSlugs:       []string{"viewer"},
+		CreatedAt:       now,
+		UpdatedAt:       now,
 	})
 	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
+		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	if has {
-		t.Fatal("affiliated Member must not get Invitation Attention")
+
+	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	homeRec := httptest.NewRecorder()
+	server.ServeHTTP(homeRec, getHome)
+	if homeRec.Code != http.StatusOK {
+		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
-	if called {
-		t.Fatal("affiliated path must not list memberships for Invitation Attention")
+	homeBody := homeRec.Body.String()
+	joinHeading := server.says("my_home_join_requests_heading")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
+	for _, want := range []string{
+		attentionAria,
+		joinHeading,
+		"joiner@example.com",
+		`attention-dot`,
+		dashboardAttention,
+		`name="intent" value="approve_join"`,
+		`name="next" value="/my"`,
+	} {
+		if !strings.Contains(homeBody, want) {
+			t.Fatalf("expected %q on Operator home Attention band, got:\n%s", want, homeBody)
+		}
+	}
+	if strings.Contains(homeBody, `My organization (needs attention)`) {
+		t.Fatalf("account-menu My organization must not carry section Attention, got:\n%s", homeBody)
+	}
+	joinIdx := strings.Index(homeBody, joinHeading)
+	chooseIdx := strings.Index(homeBody, chooseHeading)
+	if joinIdx < 0 || chooseIdx < 0 || joinIdx > chooseIdx {
+		t.Fatalf("expected join requests above choose stream, join=%d choose=%d body:\n%s", joinIdx, chooseIdx, homeBody)
+	}
+
+	membersReq := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
+	membersReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	membersRec := httptest.NewRecorder()
+	server.ServeHTTP(membersRec, membersReq)
+	if membersRec.Code != http.StatusOK {
+		t.Fatalf("members status=%d", membersRec.Code)
+	}
+	membersChrome := server.says("admin_console_nav_members") + " " + server.says("chrome_needs_attention_suffix")
+	if !strings.Contains(membersRec.Body.String(), membersChrome) {
+		t.Fatalf("expected Members soft-nav Attention chrome, got:\n%s", membersRec.Body.String())
+	}
+
+	approve := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader(
+		"intent=approve_join&request_id="+saved.ID.Hex()+"&next=/my",
+	))
+	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	approveRec := httptest.NewRecorder()
+	server.ServeHTTP(approveRec, approve)
+	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
+		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
+	}
+
+	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	afterRec := httptest.NewRecorder()
+	server.ServeHTTP(afterRec, afterHome)
+	if afterRec.Code != http.StatusOK {
+		t.Fatalf("after home status=%d", afterRec.Code)
+	}
+	afterBody := afterRec.Body.String()
+	if strings.Contains(afterBody, "joiner@example.com") || strings.Contains(afterBody, attentionAria) {
+		t.Fatalf("expected Join Attention band cleared after approve, got:\n%s", afterBody)
+	}
+	if strings.Contains(afterBody, `attention-dot`) {
+		t.Fatalf("expected Attention dots cleared after approve, got:\n%s", afterBody)
 	}
 }
 
-func TestAttentionHasAttentionPlatformAdminPendingOrgCreation(t *testing.T) {
-	ctx := context.Background()
+func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
-	if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{
-		ID:              primitive.NewObjectID(),
+	sessionID := "session-your-turn"
+	user := access.User{
+		IdentityUserID: "admin-1",
+		Email:          "admin@org1.example",
+		OrgSlug:        "org1",
+		RoleSlugs:      []string{"org-admin", "operator"},
+		Status:         "active",
+	}
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{
+			ID: "team-1", Slug: "org1", Name: "Org 1",
+			Roles: []identity.Role{{Slug: "dep1", Name: "Department 1"}},
+		}, nil
+	}
+
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		RequesterUserID: "joiner-1",
+		RequesterEmail:  "joiner@example.com",
+		OrgSlug:         "org1",
+		RoleSlugs:       []string{"dep1"},
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}); err != nil {
+		t.Fatalf("InsertJoinRequest: %v", err)
+	}
+
+	stage := org.Scope{Org: "org1", Stream: "weighing"}
+	putStage(t, server, stage, testStage{Title: "Weighing"})
+	putItems(t, server, stage, "I-needing-action")
+	instanceHref := org.AppOrgInstancePath("weighing", "I-needing-action")
+
+	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	homeRec := httptest.NewRecorder()
+	server.ServeHTTP(homeRec, getHome)
+	if homeRec.Code != http.StatusOK {
+		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
+	}
+	homeBody := homeRec.Body.String()
+	joinHeading := server.says("my_home_join_requests_heading")
+	yourTurnHeading := server.says("my_home_your_turn_heading")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
+	for _, want := range []string{
+		attentionAria,
+		joinHeading,
+		yourTurnHeading,
+		"I-needing-action",
+		instanceHref,
+		`attention-dot`,
+		dashboardAttention,
+	} {
+		if !strings.Contains(homeBody, want) {
+			t.Fatalf("expected %q on Operator home, got:\n%s", want, homeBody)
+		}
+	}
+	joinIdx := strings.Index(homeBody, joinHeading)
+	yourTurnIdx := strings.Index(homeBody, yourTurnHeading)
+	chooseIdx := strings.Index(homeBody, chooseHeading)
+	if joinIdx < 0 || yourTurnIdx < 0 || chooseIdx < 0 || !(joinIdx < yourTurnIdx && yourTurnIdx < chooseIdx) {
+		t.Fatalf("expected join above your-turn above choose; join=%d yourTurn=%d choose=%d", joinIdx, yourTurnIdx, chooseIdx)
+	}
+
+	putItems(t, server, stage)
+
+	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	afterRec := httptest.NewRecorder()
+	server.ServeHTTP(afterRec, afterHome)
+	if afterRec.Code != http.StatusOK {
+		t.Fatalf("after home status=%d", afterRec.Code)
+	}
+	afterBody := afterRec.Body.String()
+	if strings.Contains(afterBody, yourTurnHeading) || strings.Contains(afterBody, "I-needing-action") {
+		t.Fatalf("expected your-turn band cleared after resolve, got:\n%s", afterBody)
+	}
+	if !strings.Contains(afterBody, joinHeading) || !strings.Contains(afterBody, `attention-dot`) {
+		t.Fatalf("Join Attention should remain after stream resolve, got:\n%s", afterBody)
+	}
+}
+
+func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	idp := &identitytest.Store{
+		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+			return identitytest.Session(sessionSecret, "member-1", now.Add(time.Hour)), nil
+		},
+		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+			return identity.User{
+				ID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
+				RoleSlugs: []string{"viewer"}, Status: "active",
+			}, nil
+		},
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+			return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
+		},
+	}
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		RequesterUserID: "joiner-1",
+		RequesterEmail:  "joiner@example.com",
+		OrgSlug:         "acme",
+		RoleSlugs:       []string{"viewer"},
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}); err != nil {
+		t.Fatalf("InsertJoinRequest: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/my", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, server.says("my_home_join_requests_heading")) || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
+		t.Fatalf("Member must not see Join-request Attention, got:\n%s", body)
+	}
+}
+
+func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	idp := &identitytest.Store{
+		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+			return identity.OrgPage{}, nil
+		},
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+			return nil, identity.ErrNotFound
+		},
+		GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
+			if userID != "founder-1" {
+				return identity.User{}, identity.ErrNotFound
+			}
+			return identity.User{ID: "founder-1", Email: "founder@example.com", Status: "active"}, nil
+		},
+		CreateOrganizationAsAdminFunc: func(ctx context.Context, name string) (identity.Org, error) {
+			return identity.Org{ID: "team-fresh", Slug: "fresh-org", Name: name}, nil
+		},
+		AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
+			return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
+		},
+		SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, _ bool) (identity.User, error) {
+			userID := target.ID
+			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
+		},
+	}
+	server := newTestServer(t, now, idp)
+	saved, err := server.requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "founder-1",
 		RequesterEmail:  "founder@example.com",
-		ProposedName:    "New Co",
-		ProposedSlug:    "new-co",
-		Status:          AffiliationStatusPending,
+		ProposedName:    "Fresh Org",
+		ProposedSlug:    "fresh-org",
 		CreatedAt:       now,
 		UpdatedAt:       now,
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
-	attention := NewAttention(NewAffiliation(&fakeIdentityStore{}, store, nil, func() time.Time { return now }, nil))
 
-	pa := IdentityUser{Email: "admin@example.com", IsPlatformAdmin: true}
-	has, err := attention.HasAttention(ctx, pa)
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
+	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	homeRec := httptest.NewRecorder()
+	server.ServeHTTP(homeRec, getHome)
+	if homeRec.Code != http.StatusOK {
+		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
-	if !has {
-		t.Fatal("platform admin with pending Organization creation must have Attention")
+	homeBody := homeRec.Body.String()
+	orgRequestsHeading := server.says("my_home_org_requests_heading")
+	manageStreams := server.says("my_home_manage_stages")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
+	for _, want := range []string{
+		attentionAria,
+		orgRequestsHeading,
+		"Fresh Org",
+		"founder@example.com",
+		`attention-dot`,
+		dashboardAttention,
+		`name="intent" value="approve_org_creation"`,
+		`name="next" value="/my"`,
+		`action="/admin/organizations"`,
+	} {
+		if !strings.Contains(homeBody, want) {
+			t.Fatalf("expected %q on platform-admin home Attention band, got:\n%s", want, homeBody)
+		}
 	}
-	items, err := attention.PendingOrganizationCreationRequests(ctx, pa)
-	if err != nil {
-		t.Fatalf("PendingOrganizationCreationRequests: %v", err)
+	if strings.Contains(homeBody, `Admin (needs attention)`) {
+		t.Fatalf("account-menu Admin must not carry section Attention, got:\n%s", homeBody)
 	}
-	if len(items) != 1 || items[0].ProposedSlug != "new-co" {
-		t.Fatalf("PendingOrganizationCreationRequests = %+v", items)
+	orgIdx := strings.Index(homeBody, orgRequestsHeading)
+	quickIdx := strings.Index(homeBody, manageStreams)
+	if orgIdx < 0 || quickIdx < 0 || orgIdx > quickIdx {
+		t.Fatalf("expected org requests above manage streams, org=%d quick=%d body:\n%s", orgIdx, quickIdx, homeBody)
+	}
+	if strings.Contains(homeBody, chooseHeading) {
+		t.Fatalf("platform-admin home must not show stream catalog, got:\n%s", homeBody)
 	}
 
-	nonPA := IdentityUser{ID: "user-1", Email: "user@example.com"}
-	has, err = attention.HasAttention(ctx, nonPA)
-	if err != nil {
-		t.Fatalf("HasAttention non-PA: %v", err)
+	adminReq := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
+	adminReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	adminRec := httptest.NewRecorder()
+	server.ServeHTTP(adminRec, adminReq)
+	if adminRec.Code != http.StatusOK {
+		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
-	if has {
-		t.Fatal("non-platform-admin must not get Organization-creation Attention")
+	orgsChrome := server.says("admin_console_nav_organizations") + " " + server.says("chrome_needs_attention_suffix")
+	if !strings.Contains(adminRec.Body.String(), orgsChrome) {
+		t.Fatalf("expected Organizations soft-nav Attention chrome, got:\n%s", adminRec.Body.String())
 	}
-	items, err = attention.PendingOrganizationCreationRequests(ctx, nonPA)
-	if err != nil {
-		t.Fatalf("PendingOrganizationCreationRequests non-PA: %v", err)
+
+	approve := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(
+		"intent=approve_org_creation&request_id="+saved.ID.Hex()+"&next=/my",
+	))
+	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	approveRec := httptest.NewRecorder()
+	server.ServeHTTP(approveRec, approve)
+	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
+		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
 	}
-	if len(items) != 0 {
-		t.Fatalf("PendingOrganizationCreationRequests for non-PA = %+v", items)
+
+	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
+	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
+	afterRec := httptest.NewRecorder()
+	server.ServeHTTP(afterRec, afterHome)
+	if afterRec.Code != http.StatusOK {
+		t.Fatalf("after home status=%d", afterRec.Code)
+	}
+	afterBody := afterRec.Body.String()
+	if strings.Contains(afterBody, "founder@example.com") || strings.Contains(afterBody, attentionAria) {
+		t.Fatalf("expected org-creation Attention band cleared after approve, got:\n%s", afterBody)
+	}
+	if strings.Contains(afterBody, `attention-dot`) {
+		t.Fatalf("expected Attention dots cleared after approve, got:\n%s", afterBody)
 	}
 }
 
-func TestAttentionHasAttentionOrgAdminPendingJoin(t *testing.T) {
-	ctx := context.Background()
+func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
-	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "acme",
-		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
+	sessionID := "session-attention-invite"
+	user := access.User{
+		IdentityUserID: "user-attention",
+		Email:          "attention@example.com",
+		Status:         "active",
 	}
-	aff := NewAffiliation(&fakeIdentityStore{}, store, nil, func() time.Time { return now }, nil)
-	attention := NewAttention(aff)
-
-	has, err := attention.HasAttention(ctx, IdentityUser{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true})
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		if slug != "acme" {
+			return nil, identity.ErrNotFound
+		}
+		return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
-	if !has {
-		t.Fatal("Org admin with pending Join request must have Attention")
-	}
-
-	items, err := attention.PendingJoinRequests(ctx, IdentityUser{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true})
-	if err != nil {
-		t.Fatalf("PendingJoinRequests: %v", err)
-	}
-	if len(items) != 1 || items[0].RequesterEmail != "joiner@example.com" {
-		t.Fatalf("PendingJoinRequests = %+v", items)
-	}
-}
-
-func TestAttentionHasAttentionMemberNeverSeesJoinQueue(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
-	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "acme",
-		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
-	}
-	attention := NewAttention(NewAffiliation(&fakeIdentityStore{}, store, nil, func() time.Time { return now }, nil))
-
-	has, err := attention.HasAttention(ctx, IdentityUser{ID: "member-1", OrgSlug: "acme", IsOrgAdmin: false})
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
-	}
-	if has {
-		t.Fatal("Member without Org admin standing must not see Join-request Attention")
-	}
-	items, err := attention.PendingJoinRequests(ctx, IdentityUser{ID: "member-1", OrgSlug: "acme"})
-	if err != nil {
-		t.Fatalf("PendingJoinRequests: %v", err)
-	}
-	if len(items) != 0 {
-		t.Fatalf("PendingJoinRequests for Member = %+v", items)
-	}
-}
-
-func TestAttentionHasAttentionEmpty(t *testing.T) {
-	ctx := context.Background()
-	aff := NewAffiliation(&fakeIdentityStore{
-		listUserMembershipsFunc: func(_ context.Context, _ string) ([]IdentityMembership, error) {
+	pendingMemberships := []identity.Membership{{
+		ID: "membership-attention-1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme Org",
+		UserID: "user-attention", Email: "attention@example.com", RoleSlugs: []string{"viewer"},
+		Confirmed: false, InvitedAt: now,
+	}}
+	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
+		if userID != "user-attention" {
 			return nil, nil
-		},
-	}, NewMemoryStore(), nil, time.Now, nil)
-
-	has, err := NewAttention(aff).HasAttention(ctx, IdentityUser{ID: "user-1"})
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
+		}
+		return append([]identity.Membership(nil), pendingMemberships...), nil
 	}
-	if has {
-		t.Fatal("no Attention items expected")
+	idp.DeleteOrganizationMembershipAsAdminFunc = func(ctx context.Context, orgSlug, membershipID string) error {
+		pendingMemberships = nil
+		return nil
+	}
+
+	server := newTestServer(t, now, idp)
+
+	getWithInvite := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
+	getWithInvite.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	getRec := httptest.NewRecorder()
+	server.ServeHTTP(getRec, getWithInvite)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", getRec.Code, getRec.Body.String())
+	}
+	if !strings.Contains(getRec.Body.String(), `attention-dot`) {
+		t.Fatalf("expected attention-dot with open Invitation, got:\n%s", getRec.Body.String())
+	}
+
+	rejectReq := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=reject_invite&membership_id=membership-attention-1"))
+	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	rejectRec := httptest.NewRecorder()
+	server.ServeHTTP(rejectRec, rejectReq)
+	if rejectRec.Code != http.StatusSeeOther {
+		t.Fatalf("reject status=%d loc=%q body=%q", rejectRec.Code, rejectRec.Header().Get("Location"), rejectRec.Body.String())
+	}
+
+	getAfter := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
+	getAfter.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	afterRec := httptest.NewRecorder()
+	server.ServeHTTP(afterRec, getAfter)
+	if afterRec.Code != http.StatusOK {
+		t.Fatalf("after status=%d body=%q", afterRec.Code, afterRec.Body.String())
+	}
+	if strings.Contains(afterRec.Body.String(), `attention-dot`) {
+		t.Fatalf("expected no attention-dot after declining Invitation, got:\n%s", afterRec.Body.String())
 	}
 }
 
-func TestAttentionHasAttentionPropagatesInviteListError(t *testing.T) {
-	ctx := context.Background()
-	wantErr := errors.New("memberships unavailable")
-	aff := NewAffiliation(&fakeIdentityStore{
-		listUserMembershipsFunc: func(_ context.Context, _ string) ([]IdentityMembership, error) {
-			return nil, wantErr
-		},
-	}, NewMemoryStore(), nil, time.Now, nil)
-
-	has, err := NewAttention(aff).HasAttention(ctx, IdentityUser{ID: "user-1"})
-	if !errors.Is(err, wantErr) {
-		t.Fatalf("err=%v has=%v", err, has)
-	}
-	if has {
-		t.Fatal("error path must not report Attention")
-	}
-}
-
-func TestAttentionHasAttentionNilSafe(t *testing.T) {
-	var attention *Attention
-	has, err := attention.HasAttention(context.Background(), IdentityUser{ID: "user-1"})
-	if err != nil || has {
-		t.Fatalf("nil Attention: has=%v err=%v", has, err)
-	}
-	has, err = NewAttention(nil).HasAttention(context.Background(), IdentityUser{ID: "user-1"})
-	if err != nil || has {
-		t.Fatalf("nil affiliation: has=%v err=%v", has, err)
-	}
-	has, err = NewAttention(NewAffiliation(nil, NewMemoryStore(), nil, time.Now, nil)).HasAttention(context.Background(), IdentityUser{})
-	if err != nil || has {
-		t.Fatalf("empty userID: has=%v err=%v", has, err)
-	}
-
-	orgItems, err := attention.PendingOrganizationCreationRequests(context.Background(), IdentityUser{IsPlatformAdmin: true})
-	if err != nil || orgItems != nil {
-		t.Fatalf("nil Attention org queue: items=%v err=%v", orgItems, err)
-	}
-	orgItems, err = NewAttention(nil).PendingOrganizationCreationRequests(context.Background(), IdentityUser{IsPlatformAdmin: true})
-	if err != nil || orgItems != nil {
-		t.Fatalf("nil affiliation org queue: items=%v err=%v", orgItems, err)
-	}
-	joinItems, err := attention.PendingJoinRequests(context.Background(), IdentityUser{IsOrgAdmin: true, OrgSlug: "acme"})
-	if err != nil || joinItems != nil {
-		t.Fatalf("nil Attention join queue: items=%v err=%v", joinItems, err)
-	}
-	joinItems, err = NewAttention(nil).PendingJoinRequests(context.Background(), IdentityUser{IsOrgAdmin: true, OrgSlug: "acme"})
-	if err != nil || joinItems != nil {
-		t.Fatalf("nil affiliation join queue: items=%v err=%v", joinItems, err)
-	}
-}
-
-func TestAttentionPendingJoinRequestsEmptyOrgSlug(t *testing.T) {
-	ctx := context.Background()
+func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
-	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-		ID:              primitive.NewObjectID(),
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "acme",
-		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
+	sessionID := "session-attention-waiting"
+	user := access.User{
+		IdentityUserID: "user-waiting",
+		Email:          "waiting@example.com",
+		Status:         "active",
 	}
-	attention := NewAttention(NewAffiliation(&fakeIdentityStore{}, store, nil, func() time.Time { return now }, nil))
-
-	items, err := attention.PendingJoinRequests(ctx, IdentityUser{ID: "admin-1", IsOrgAdmin: true, OrgSlug: "  "})
-	if err != nil {
-		t.Fatalf("PendingJoinRequests: %v", err)
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
-	if len(items) != 0 {
-		t.Fatalf("empty OrgSlug must not load Join queue, got %+v", items)
-	}
-	has, err := attention.HasAttention(ctx, IdentityUser{ID: "admin-1", IsOrgAdmin: true, OrgSlug: ""})
-	if err != nil || has {
-		t.Fatalf("empty OrgSlug Org admin: has=%v err=%v", has, err)
-	}
-}
-
-type failingPendingOrgCreationStore struct {
-	*MemoryStore
-	err error
-}
-
-func (s *failingPendingOrgCreationStore) ListPendingOrganizationCreationRequests(context.Context) ([]OrganizationCreationRequest, error) {
-	return nil, s.err
-}
-
-type failingPendingJoinStore struct {
-	*MemoryStore
-	err error
-}
-
-func (s *failingPendingJoinStore) ListPendingJoinRequestsByOrg(context.Context, string) ([]JoinRequest, error) {
-	return nil, s.err
-}
-
-func TestAttentionHasAttentionPropagatesQueueErrors(t *testing.T) {
-	ctx := context.Background()
-	wantErr := errors.New("queue unavailable")
-
-	t.Run("organization creation", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, &failingPendingOrgCreationStore{MemoryStore: NewMemoryStore(), err: wantErr}, nil, time.Now, nil)
-		has, err := NewAttention(aff).HasAttention(ctx, IdentityUser{Email: "admin@example.com", IsPlatformAdmin: true})
-		if !errors.Is(err, wantErr) || has {
-			t.Fatalf("err=%v has=%v", err, has)
-		}
-	})
-
-	t.Run("join requests", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, &failingPendingJoinStore{MemoryStore: NewMemoryStore(), err: wantErr}, nil, time.Now, nil)
-		has, err := NewAttention(aff).HasAttention(ctx, IdentityUser{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true})
-		if !errors.Is(err, wantErr) || has {
-			t.Fatalf("err=%v has=%v", err, has)
-		}
-	})
-
-	t.Run("your-turn streams", func(t *testing.T) {
-		aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)
-		has, err := NewAttention(aff).WithYourTurnStreams(&stubYourTurnStreams{err: wantErr}).HasAttention(
-			ctx, IdentityUser{ID: "member-1", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("dep1")}},
-		)
-		if !errors.Is(err, wantErr) || has {
-			t.Fatalf("err=%v has=%v", err, has)
-		}
-	})
-}
-
-type stubYourTurnStreams struct {
-	items []StreamAttentionItem
-	err   error
-}
-
-func (s *stubYourTurnStreams) ListYourTurn(_ context.Context, _ *AccountUser) ([]StreamAttentionItem, error) {
-	if s == nil {
+	idp.ListUserMembershipsFunc = func(ctx context.Context, _ string) ([]identity.Membership, error) {
 		return nil, nil
 	}
-	if s.err != nil {
-		return nil, s.err
-	}
-	return append([]StreamAttentionItem(nil), s.items...), nil
-}
 
-func (s *stubYourTurnStreams) HasYourTurn(ctx context.Context, user *AccountUser) (bool, error) {
-	items, err := s.ListYourTurn(ctx, user)
-	return len(items) > 0, err
-}
-
-func TestAttentionPendingStreamActionsYourTurnForAffiliated(t *testing.T) {
-	ctx := context.Background()
-	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)
-	item := StreamAttentionItem{
-		WorkflowName: "Main workflow",
-		InstanceName: "Batch A",
-		SubstepTitle: "Input",
-		Href:         "/my/streams/workflow/instance/proc-1",
-	}
-	attention := NewAttention(aff).WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{item}})
-
-	member := IdentityUser{ID: "member-1", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("dep1")}}
-	items, err := attention.PendingStreamActions(ctx, member)
-	if err != nil {
-		t.Fatalf("PendingStreamActions: %v", err)
-	}
-	if len(items) != 1 || items[0] != item {
-		t.Fatalf("PendingStreamActions = %+v", items)
-	}
-
-	has, err := attention.HasAttention(ctx, member)
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
-	}
-	if !has {
-		t.Fatal("your-turn Stream instance must be Attention")
-	}
-}
-
-func TestAttentionPendingStreamActionsORsWithJoin(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
-	if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		ID:              primitive.NewObjectID(),
+		RequesterUserID: "user-waiting",
+		RequesterEmail:  "waiting@example.com",
 		OrgSlug:         "acme",
 		RoleSlugs:       []string{"viewer"},
-		Status:          AffiliationStatusPending,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	attention := NewAttention(NewAffiliation(&fakeIdentityStore{}, store, nil, func() time.Time { return now }, nil)).
-		WithYourTurnStreams(&stubYourTurnStreams{})
 
-	has, err := attention.HasAttention(ctx, IdentityUser{ID: "admin-1", OrgSlug: "acme", IsOrgAdmin: true})
-	if err != nil {
-		t.Fatalf("HasAttention: %v", err)
+	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if !has {
-		t.Fatal("Join Attention alone must still light HasAttention when stream source is empty")
+	body := rec.Body.String()
+	if !strings.Contains(body, html.EscapeString(server.says("onboarding_pending_join_lead"))) {
+		t.Fatalf("expected Waiting join content, got:\n%s", body)
 	}
-
-	attention = NewAttention(NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)).
-		WithYourTurnStreams(&stubYourTurnStreams{items: []StreamAttentionItem{{Href: "/x"}}})
-	has, err = attention.HasAttention(ctx, IdentityUser{ID: "member-1", OrgSlug: "acme", Labels: []string{encodeIdentityRoleLabel("dep1")}})
-	if err != nil || !has {
-		t.Fatalf("stream-only Attention: has=%v err=%v", has, err)
-	}
-}
-
-func TestAttentionPendingStreamActionsExcludedCases(t *testing.T) {
-	ctx := context.Background()
-	item := StreamAttentionItem{Href: "/x"}
-	source := &stubYourTurnStreams{items: []StreamAttentionItem{item}}
-	aff := NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)
-	attention := NewAttention(aff).WithYourTurnStreams(source)
-
-	t.Run("platform admin", func(t *testing.T) {
-		items, err := attention.PendingStreamActions(ctx, IdentityUser{
-			ID: "pa-1", Email: "admin@example.com", IsPlatformAdmin: true, OrgSlug: "acme",
-			Labels: []string{encodeIdentityRoleLabel("dep1")},
-		})
-		if err != nil || len(items) != 0 {
-			t.Fatalf("PA must not get stream Attention: items=%+v err=%v", items, err)
-		}
-		has, err := attention.HasAttention(ctx, IdentityUser{Email: "admin@example.com", IsPlatformAdmin: true})
-		if err != nil || has {
-			t.Fatalf("PA without org-creation queue: has=%v err=%v", has, err)
-		}
-	})
-
-	t.Run("unaffiliated", func(t *testing.T) {
-		items, err := attention.PendingStreamActions(ctx, IdentityUser{ID: "orphan-1", Labels: []string{encodeIdentityRoleLabel("dep1")}})
-		if err != nil || len(items) != 0 {
-			t.Fatalf("unaffiliated must not get stream Attention: items=%+v err=%v", items, err)
-		}
-	})
-
-	t.Run("waiting join does not count as stream", func(t *testing.T) {
-		now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-		store := NewMemoryStore()
-		if _, err := store.InsertJoinRequest(ctx, JoinRequest{
-			RequesterUserID: "waiter-1",
-			RequesterEmail:  "waiter@example.com",
-			OrgSlug:         "acme",
-			RoleSlugs:       []string{"viewer"},
-			Status:          AffiliationStatusPending,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		}); err != nil {
-			t.Fatalf("InsertJoinRequest: %v", err)
-		}
-		waitingAttention := NewAttention(NewAffiliation(&fakeIdentityStore{
-			listUserMembershipsFunc: func(_ context.Context, _ string) ([]IdentityMembership, error) {
-				return nil, nil
-			},
-		}, store, nil, func() time.Time { return now }, nil)).WithYourTurnStreams(source)
-		has, err := waitingAttention.HasAttention(ctx, IdentityUser{ID: "waiter-1"})
-		if err != nil {
-			t.Fatalf("HasAttention: %v", err)
-		}
-		if has {
-			t.Fatal("Waiting must not light Attention even when a stream source is wired")
-		}
-		items, err := waitingAttention.PendingStreamActions(ctx, IdentityUser{ID: "waiter-1"})
-		if err != nil || len(items) != 0 {
-			t.Fatalf("Waiting user is unaffiliated: items=%+v err=%v", items, err)
-		}
-	})
-}
-
-func TestAttentionPendingStreamActionsNilSafe(t *testing.T) {
-	var attention *Attention
-	items, err := attention.PendingStreamActions(context.Background(), IdentityUser{ID: "u1", OrgSlug: "acme"})
-	if err != nil || items != nil {
-		t.Fatalf("nil Attention: items=%v err=%v", items, err)
-	}
-	items, err = NewAttention(nil).PendingStreamActions(context.Background(), IdentityUser{ID: "u1", OrgSlug: "acme"})
-	if err != nil || items != nil {
-		t.Fatalf("nil affiliation: items=%v err=%v", items, err)
-	}
-	items, err = NewAttention(NewAffiliation(&fakeIdentityStore{}, NewMemoryStore(), nil, time.Now, nil)).
-		PendingStreamActions(context.Background(), IdentityUser{ID: "u1", OrgSlug: "acme"})
-	if err != nil || items != nil {
-		t.Fatalf("nil stream source: items=%v err=%v", items, err)
+	if strings.Contains(body, `attention-dot`) {
+		t.Fatalf("Waiting must not show attention-dot, got:\n%s", body)
 	}
 }

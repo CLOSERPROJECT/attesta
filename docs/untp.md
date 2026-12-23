@@ -39,12 +39,12 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 
 ## Absolute URLs
 
-Credentials and linksets must carry absolute URIs. They are derived per request via `requestBaseURL` (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`). Behind a proxy, set `X-Forwarded-Proto: https`.
+Credentials and linksets must carry absolute URIs. They are derived per request via `page.RequestOrigin` (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`). Behind a proxy, set `X-Forwarded-Proto: https`.
 
 ## Code
 
 - `server/internal/untp/`: Digital Link paths, credential and linkset formats.
 - `server/internal/org/dpp_credential.go`: maps a Passport record to the credential.
-- `server/cmd/server/main.go`: `handleDigitalLinkDPP` finds the Passport.
-- `server/cmd/server/org_dpp.go`: picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML) and serves `/chain`.
+- `server/internal/public/passport.go`: `Passport` finds the Passport and picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML).
+- `server/internal/public/passport_chain.go`: `/chain`, and who may see what a Passport is used in.
 - `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.

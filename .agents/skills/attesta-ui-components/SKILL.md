@@ -16,7 +16,7 @@ Done when: you can name the **tier** and why the other two do not fit.
 
 | Tier | Template | CSS | Go view struct |
 |------|----------|-----|----------------|
-| **Full** | `components/{name}.html` | `components/{name}.css` when ~10+ namespaced rules | Dedicated type in `components.go` |
+| **Full** | `components/{name}.html` | `components/{name}.css` when ~10+ namespaced rules | Dedicated type in the Go package that builds it |
 | **CSS-only** | None (or a narrow micro-partial) — inline HTML in the page | `components/{name}.css` with markup-tree header | None |
 | **Cluster** | inline | existing cluster file (`shared.css`, `forms.css`, …) | none |
 
@@ -36,7 +36,7 @@ Done when: paths match the tier, and define name / CSS prefix follow **stem** ru
 |-------|----------------------------------|---------------|
 | Templates | `server/templates/components/{name}.html` (full only) | `server/templates/pages/{name}.html` |
 | CSS | `web/src/styles/components/{name}.css` | `web/src/styles/pages/{name}.css` |
-| Go | view DTO in `components.go`; builders with real logic in peeled files (`breadcrumbs.go`, `org_stream_act_now_view.go`, …) | page fields on the page view / handler |
+| Go | view DTO in `server/internal/page/components.go` when several areas use it, else in the area package (`server/internal/stages/cards.go`, …) | page fields on the page view / handler, in the area package |
 
 `layout.html` stays at `server/templates/layout.html`. Root leftovers (`icons.html`, `role_palette_options.html`) migrate only when the task needs them.
 
@@ -50,26 +50,19 @@ Reused styles → `components/`; page-only → `pages/`. One selector, one layer
 
 ### Go DTOs (full tier)
 
-- Shared view DTOs live in `components.go`
+- DTOs that several areas share live in `server/internal/page/components.go`; the others live in the area package under `server/internal`, beside what builds them
 - Call sites use struct literals (not fluent `With*` chains)
-- Page-specific builders live beside the page (`breadcrumbs.go`, `org_stream_history_view.go`), not as presets in `components.go`
-- Split a type out of `components.go` only when logic or tests grow large (~80–100+ lines)
+- Page-specific builders live beside the page (`server/internal/stages/history.go`), not as presets in `components.go`
 - CSS-only: title/description/meta on the **page** view; markup inlined in the page template
 
 ```go
-view := StageCardView{
-    Name:        cfg.Workflow.Name,
-    Description: normalizeOptionalText(cfg.Workflow.Description),
+view := stageCardView{
+    Name:        stage.name(),
+    Description: stage.description(),
 }
 ```
 
-```go
-Title:       cfg.Workflow.Name,
-Description: strings.TrimSpace(cfg.Workflow.Description),
-Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
-```
-
-Templates load via `parseTemplates()` / `parseTestTemplates(t)` in `templates.go` (`templates/*.html`, `pages/*.html`, `components/*.html`).
+Templates load via `page.Load` (`server/internal/page/site.go`), in tests via `pagetest.Site(t, …)` (`templates/*.html`, `pages/*.html`, `components/*.html`). A template function that only one area calls goes into that area's `TemplateFuncs()`, not into `sharedTemplateFuncs()`.
 
 ## 3. Match a tracer
 
@@ -79,8 +72,8 @@ Done when: the new or changed piece mirrors a same-tier neighbor (paths, define,
 
 - `server/templates/components/stage_card.html`
 - `web/src/styles/components/stage-card.css`
-- `StageCardView` in `components.go`
-- Tests: `stage_card_test.go`
+- `stageCardView` in `server/internal/stages/cards.go`
+- Tests: `server/internal/stages/cards_test.go`
 
 Other full neighbors (same layout pattern): `stream_act_now_card`, `published_stream_card`, `breadcrumbs` (`Current: true` on last crumb; every crumb still has `Href`), `role_pill_row` (`Size` `sm`|`lg`|`""`), `substep_shell`.
 
@@ -91,8 +84,8 @@ Other full neighbors (same layout pattern): `stream_act_now_card`, `published_st
 Every touched template/CSS path is accounted for, and:
 
 ```bash
-cd server && go test ./cmd/server/ -count=1
-cd server && go test ./cmd/server/ -run 'Breadcrumbs|StageCard|ActNowCard|SubstepShell|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
+cd server && go test ./cmd/server/ ./internal/... -count=1
+cd server && go test ./internal/... -run 'Breadcrumbs|StageCard|ActNowCard|SubstepShell|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
 mise run web:lint
 ```
 

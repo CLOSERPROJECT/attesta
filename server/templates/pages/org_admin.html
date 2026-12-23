@@ -680,7 +680,7 @@
                     <span class="pill role-pill pill-accent">{{ t `org_admin_pending_invite_pill` }}</span>
                   {{ end }}
                 </span>
-                {{ template "role_pill_row" (rolePillRowSelectedFromOrgAdminOptions .RoleOptions "") }}
+                {{ template "role_pill_row" (selectedRolePills .RoleOptions "") }}
               </div>
               <div class="list-row-actions">
                 <button type="button"
@@ -726,7 +726,7 @@
                     <input type="hidden" name="userId" value="{{ .UserID }}" />
                     <div class="form-field">
                       <label>{{ t `org_admin_organization_roles_label` }}</label>
-                      {{ template "roles_picker" (rolesPickerFromOrgAdminOptions .RoleOptions false) }}
+                      {{ template "roles_picker" (rolesPicker .RoleOptions false) }}
                     </div>
                     <div class="form-field">
                       {{ if .OrgAdminStandingLocked }}
@@ -852,7 +852,7 @@
           </div>
           <div class="form-field">
             <label>{{ t `org_admin_organization_roles_label` }}</label>
-            {{ template "roles_picker" (rolesPickerFromRoles .Roles false) }}
+            {{ template "roles_picker" (rolesPicker .InviteRoleOptions false) }}
           </div>
           <div class="form-field">
             <label class="form-check">

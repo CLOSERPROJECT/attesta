@@ -1,0 +1,20 @@
+package admin
+
+import (
+	"net/http"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+)
+
+func (s Pages) Stages(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
+	catalog, ok := s.stages.ReadOnlyCatalog(w, r)
+	if !ok {
+		return
+	}
+	s.renderConsole(w, r, http.StatusOK, consoleView{
+		Base:         s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
+		ActivePanel:  "stages",
+		StageCatalog: catalog,
+		Breadcrumbs:  consoleBreadcrumbs("stages"),
+	})
+}

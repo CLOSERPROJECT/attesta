@@ -632,8 +632,6 @@ func timelineStatusLabel(status string) string {
 	switch strings.TrimSpace(status) {
 	case "all":
 		return "All"
-	case "terminated":
-		return "TERMINATED"
 	default:
 		return strings.TrimSpace(status)
 	}

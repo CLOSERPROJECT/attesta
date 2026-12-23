@@ -1,0 +1,192 @@
+package demo
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+)
+
+// Holds the taxonomy, the stream names and the Org Config inputs; the server reads the same directory.
+const defaultConfigDir = "config"
+
+type seedSession struct {
+	DB             *mongo.Database
+	Identity       identity.Store
+	Cleanup        func()
+	ConfigDir      string
+	CategoriesPath string
+}
+
+// Empty means seedFixtures should default to ConfigDir/categories.yaml.
+func categoriesSeedPathFromArgs(args []string) string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--file" && i+1 < len(args) {
+			return strings.TrimSpace(args[i+1])
+		}
+		if strings.HasPrefix(arg, "--file=") {
+			return strings.TrimSpace(strings.TrimPrefix(arg, "--file="))
+		}
+	}
+	return ""
+}
+
+// On identity open failure, store cleanup runs before return.
+func openSeedSession(
+	ctx context.Context,
+	args []string,
+	configDir string,
+	openDB func(context.Context) (*mongo.Database, func(), error),
+	openIdentity func() (identity.Store, error),
+) (seedSession, error) {
+	if openDB == nil {
+		return seedSession{}, fmt.Errorf("seed: store opener is required")
+	}
+	if strings.TrimSpace(configDir) == "" {
+		configDir = defaultConfigDir
+	}
+	db, cleanup, err := openDB(ctx)
+	if err != nil {
+		return seedSession{}, err
+	}
+	sess := seedSession{
+		DB:             db,
+		Cleanup:        cleanup,
+		ConfigDir:      configDir,
+		CategoriesPath: categoriesSeedPathFromArgs(args),
+	}
+	if openIdentity == nil {
+		return sess, nil
+	}
+	identity, err := openIdentity()
+	if err != nil {
+		if cleanup != nil {
+			cleanup()
+		}
+		return seedSession{}, err
+	}
+	sess.Identity = identity
+	return sess, nil
+}
+
+func withSeedSession(
+	ctx context.Context,
+	args []string,
+	configDir string,
+	openDB func(context.Context) (*mongo.Database, func(), error),
+	openIdentity func() (identity.Store, error),
+	fn func(seedSession) error,
+) error {
+	sess, err := openSeedSession(ctx, args, configDir, openDB, openIdentity)
+	if err != nil {
+		return err
+	}
+	if sess.Cleanup != nil {
+		defer sess.Cleanup()
+	}
+	return fn(sess)
+}
+
+// creds nil → ambient identity (standalone seed applies the runtime env file);
+// non-nil → prepare→seed by value (skip file apply; the file is for the server when it restarts).
+// Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
+// still opens for org stores.
+func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *identity.Config) error {
+	staging, err := seedStagingFromArgs(args, target, replace, time.Now())
+	if err != nil {
+		return err
+	}
+	needIdentity := !seedTargetFeragame(target) || seedTargetFeragameNeedsIdentity(target)
+	if needIdentity && creds == nil {
+		if err := identity.LoadKeys(); err != nil {
+			return err
+		}
+	}
+	var openIdentity func() (identity.Store, error)
+	if needIdentity {
+		openIdentity = func() (identity.Store, error) { return seedIdentityStore(creds) }
+	}
+	return withSeedSession(ctx, args, defaultConfigDir, mongoenv.Open, openIdentity, func(sess seedSession) error {
+		deps := seedDeps{
+			Identity:       sess.Identity,
+			Store:          taxonomy.NewMongoStore(sess.DB),
+			ConfigDir:      sess.ConfigDir,
+			CategoriesPath: sess.CategoriesPath,
+			Replace:        replace,
+			OrgTarget:      target,
+			KeepDomain:     keepDomain,
+			Staging:        staging,
+		}
+		// Mongo CLI seed must rewrite Active Org Config (e.g. tasks array shape).
+		if db := sess.DB; db != nil {
+			deps.OrgDomains = org.NewMongoDomainStore(db)
+			deps.OrgConfigs = org.NewMongoConfigStore(db)
+			dpps := org.NewMongoDPPStore(db)
+			if err := dpps.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.OrgDPPs = dpps
+			files := org.NewMongoFileStore(db)
+			if err := files.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.OrgFiles = files
+			records := streams.NewMongoRecords(db)
+			if err := records.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.StreamRecords = records
+		}
+		if err := seedFixtures(ctx, deps); err != nil {
+			return err
+		}
+		switch target {
+		case org.SeedTargetFeragameConfig:
+			if keepDomain {
+				log.Printf("seed: Feragame config ready (Active Config; Domain kept)")
+			} else {
+				log.Printf("seed: Feragame config ready (Active Config + empty Domain)")
+			}
+		case org.SeedTargetFeragameDomain:
+			log.Printf("seed: Feragame domain ready (Active Config + staged Domain, %s)", staging)
+		case org.SeedTargetFeragameIdentity:
+			if keepDomain {
+				log.Printf("seed: Feragame identity ready (Appwrite + Active Config; Domain kept)")
+			} else {
+				log.Printf("seed: Feragame identity ready (Appwrite + Active Config + empty Domain)")
+			}
+		case org.SeedTargetFeragameFull:
+			log.Printf("seed: Feragame full ready (Appwrite + Active Config + staged Domain, %s)", staging)
+		default:
+			if replace {
+				log.Printf("seed: replaced demo fixture")
+			} else {
+				log.Printf("seed: demo fixture ready (empty-only)")
+			}
+		}
+		return nil
+	})
+}
+
+// Seeding writes to Appwrite, so unlike the server it takes no default for any
+// of the three.
+func seedIdentityStore(creds *identity.Config) (identity.Store, error) {
+	cfg := identity.ConfigFromEnv()
+	if creds != nil {
+		cfg = *creds
+	}
+	if len(cfg.Missing()) > 0 {
+		return nil, fmt.Errorf("APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, and APPWRITE_API_KEY are required")
+	}
+	return identity.New(cfg, nil), nil
+}

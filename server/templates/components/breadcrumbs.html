@@ -1,8 +1,8 @@
 {{ define "breadcrumbs" }}
-  {{ if .Items }}
+  {{ if . }}
     <nav class="breadcrumbs" aria-label="{{ t `chrome_breadcrumb_aria` }}">
       <ol class="breadcrumbs-list">
-        {{ range .Items }}
+        {{ range . }}
           <li class="breadcrumbs-item">
             <a class="breadcrumbs-link"
                href="{{ .Href }}"

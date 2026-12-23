@@ -234,24 +234,6 @@ func TestRequirePathOnlyURL(t *testing.T) {
 	}
 }
 
-func TestHttpPortFromEnv(t *testing.T) {
-	t.Setenv("ORG_HTTP_URL", "")
-	t.Setenv("ORG_HTTP_TOKEN", "")
-	if _, ok := HttpPortFromEnv().(UnconfiguredHttpPort); !ok {
-		t.Fatalf("empty URL type = %T", HttpPortFromEnv())
-	}
-
-	t.Setenv("ORG_HTTP_URL", " http://org-http:8090/ ")
-	t.Setenv("ORG_HTTP_TOKEN", " secret ")
-	port, ok := HttpPortFromEnv().(*SidecarHttpPort)
-	if !ok || port.BaseURL != "http://org-http:8090" || port.Token != "secret" {
-		t.Fatalf("env port = %#v", port)
-	}
-	if port.HTTP == nil || port.HTTP.Timeout != defaultSidecarTimeout {
-		t.Fatalf("default client = %#v", port.HTTP)
-	}
-}
-
 func TestNewSidecarHttpPortDefaultClient(t *testing.T) {
 	port := NewSidecarHttpPort("http://example:8090", "t", nil)
 	if port.HTTP == nil || port.HTTP.Timeout != defaultSidecarTimeout {

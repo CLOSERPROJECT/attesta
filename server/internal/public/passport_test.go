@@ -1,0 +1,271 @@
+package public
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+)
+
+func orgDPPTestRecord() org.DPPRecord {
+	return org.DPPRecord{
+		Org:         "synth",
+		Stream:      "synth",
+		SubjectID:   "W-9",
+		GTIN:        "09506000134352",
+		Lot:         "LOT-9",
+		Serial:      "W-9",
+		ProductName: "Synth Widget",
+		Description: "Locked synthetic widget",
+		Snapshot: map[string]any{
+			"widget":    map[string]any{"color": "blue"},
+			"subjectId": "W-9",
+		},
+		ConfigVersion: "v1",
+		IssuedAt:      time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC).Format(time.RFC3339),
+		DigitalLink:   untp.URL("09506000134352", "LOT-9", "W-9"),
+	}
+}
+
+func orgDPPTestServer(t *testing.T) (*testArea, org.DPPStore, org.DPPRecord) {
+	t.Helper()
+	store := org.NewMemoryDPPStore()
+	rec := orgDPPTestRecord()
+	if err := store.Create(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	server := &testArea{
+		store:   taxonomy.NewMemoryStore(),
+		site:    pagetest.Site(t),
+		orgDPPs: store,
+	}
+	return server, store, rec
+}
+
+func TestHandleLivingPassportNotLocked404(t *testing.T) {
+	server := &testArea{
+		store:   taxonomy.NewMemoryStore(),
+		site:    pagetest.Site(t),
+		orgDPPs: org.NewMemoryDPPStore(),
+	}
+	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")
+	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusNotFound)
+	}
+}
+
+func TestPassportHasNothingBelowItsAddress(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	for _, suffix := range []string{"/events", "/attachments/a1", "/attachment/a1/file", "/anything"} {
+		req := httptest.NewRequest(http.MethodGet, rec.DigitalLink+suffix, nil)
+		rr := httptest.NewRecorder()
+		server.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNotFound {
+			t.Fatalf("GET %s status = %d, want %d", suffix, rr.Code, http.StatusNotFound)
+		}
+	}
+}
+
+func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+"?format=json", nil)
+	req.Header.Set("X-Forwarded-Proto", "https")
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	var cred untp.Credential
+	if err := json.Unmarshal(rr.Body.Bytes(), &cred); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := strings.Join(cred.Type, ","); !strings.Contains(got, "DigitalProductPassport") {
+		t.Fatalf("type = %q", got)
+	}
+	subject, ok := cred.CredentialSubject.(map[string]any)
+	if !ok {
+		t.Fatalf("subject type = %T", cred.CredentialSubject)
+	}
+	if subject["name"] != "Synth Widget" {
+		t.Fatalf("name = %#v", subject["name"])
+	}
+	chars, _ := subject["characteristics"].(map[string]any)
+	if chars["org"] != "synth" || chars["subjectId"] != "W-9" {
+		t.Fatalf("characteristics = %#v", chars)
+	}
+	snap, _ := chars["snapshot"].(map[string]any)
+	widget, _ := snap["widget"].(map[string]any)
+	if widget["color"] != "blue" {
+		t.Fatalf("snapshot = %#v", snap)
+	}
+	if cred.ID != "https://dl.example.com"+rec.DigitalLink {
+		t.Fatalf("id = %q", cred.ID)
+	}
+}
+
+func TestHandleLivingPassportHTMLHappyPath(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, `class="stack dpp-page`) || !strings.Contains(body, rec.GTIN) || !strings.Contains(body, "Synth Widget") {
+		t.Fatalf("body = %q", body)
+	}
+}
+
+func TestPassportLinkset(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	get := func(query, accept string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+query, nil)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("Accept", accept)
+		rr := httptest.NewRecorder()
+		server.ServeHTTP(rr, req)
+		return rr
+	}
+	anchor := "https://dl.example.com" + rec.DigitalLink
+	for name, tc := range map[string]struct {
+		query, accept string
+		wantDPP       bool
+		wantPIP       bool
+	}{
+		"asked by link type":     {query: "?linkType=linkset", wantDPP: true, wantPIP: true},
+		"asked by Accept header": {accept: "application/linkset+json", wantDPP: true, wantPIP: true},
+		"only the passport":      {query: "?linkType=dpp", wantDPP: true},
+		"only the page":          {query: "?linkType=pip", wantPIP: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rr := get(tc.query, tc.accept)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d", rr.Code)
+			}
+			if got := rr.Header().Get("Content-Type"); got != "application/linkset+json" {
+				t.Fatalf("content-type = %q", got)
+			}
+			if strings.Contains(rr.Body.String(), `"dte"`) {
+				t.Fatalf("the linkset points to an events address that does not exist: %s", rr.Body.String())
+			}
+			var linkset untp.Linkset
+			if err := json.Unmarshal(rr.Body.Bytes(), &linkset); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			got := linkset.Linkset[0]
+			if got.Anchor != anchor || (got.DPP != nil) != tc.wantDPP || (got.PIP != nil) != tc.wantPIP {
+				t.Fatalf("linkset = %#v", got)
+			}
+			if tc.wantDPP && got.DPP[0].Href != anchor+"?format=json" {
+				t.Fatalf("passport href = %q", got.DPP[0].Href)
+			}
+		})
+	}
+
+	for _, linkType := range []string{"dte", "bogus"} {
+		if rr := get("?linkType="+linkType, ""); rr.Code != http.StatusNotFound {
+			t.Fatalf("linkType=%s status = %d, want %d", linkType, rr.Code, http.StatusNotFound)
+		}
+	}
+}
+
+func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	rec.Serial, rec.SubjectID = "W-10", "W-10"
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	rec.Snapshot = map[string]any{"photos": []any{
+		map[string]any{"fileId": "secret-id", "name": "front.png", "type": "image/png", "size": 2048.0, "sha256": "abc123"},
+	}}
+	if err := store.Create(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
+	req.Header.Set("Accept", "text/html")
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, req)
+	body := rr.Body.String()
+	if rr.Code != http.StatusOK || !strings.Contains(body, "front.png (2 KB, SHA-256 abc123)") {
+		t.Fatalf("status = %d body = %s", rr.Code, body)
+	}
+	if strings.Contains(body, "secret-id") || strings.Contains(body, "/api/org/files") {
+		t.Errorf("the public page leads to the file: %s", body)
+	}
+}
+
+type failingDPPStore struct{ org.DPPStore }
+
+func (failingDPPStore) GetByIdentity(context.Context, string, string, string) (org.DPPRecord, error) {
+	return org.DPPRecord{}, errors.New("passport store down")
+}
+
+func TestPassportWhileTheStoreIsDown(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	server.orgDPPs = failingDPPStore{store}
+	logs := capturePublicLog(t)
+
+	for _, address := range []string{rec.DigitalLink, rec.DigitalLink + "/chain"} {
+		rr := httptest.NewRecorder()
+		server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
+		if rr.Code != http.StatusInternalServerError || rr.Body.String() != "failed to load passport\n" {
+			t.Errorf("%s: %d %q", address, rr.Code, rr.Body.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "passport store down") {
+		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}
+
+func TestPrefersJSONResponse(t *testing.T) {
+	tests := []struct {
+		name   string
+		path   string
+		accept string
+		want   bool
+	}{
+		{name: "format json query", path: "/dpp?format=json", want: true},
+		{name: "format json case insensitive", path: "/dpp?format=JSON", want: true},
+		{name: "accept json header", path: "/dpp", accept: "text/html, application/json", want: true},
+		{name: "accept text only", path: "/dpp", accept: "text/html", want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			if tc.accept != "" {
+				req.Header.Set("Accept", tc.accept)
+			}
+			if got := prefersJSON(req); got != tc.want {
+				t.Fatalf("prefersJSON() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPassportOfAProductWithoutANameIsTitledAsAPassport(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	rec.SubjectID, rec.Serial, rec.ProductName = "W-10", "W-10", ""
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	if err := store.Create(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil))
+	heading, _, found := strings.Cut(rr.Body.String(), "<br />")
+	_, title, hasHeading := strings.Cut(heading, "<h1>")
+	if !found || !hasHeading || strings.TrimSpace(title) != "Digital Product Passport" {
+		t.Fatalf("status = %d, heading = %q", rr.Code, title)
+	}
+}

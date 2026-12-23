@@ -1,0 +1,37 @@
+{{/* Used on /admin/streams/org/{org}/{stage}/{instance} to render one stream instance. */}}
+
+{{ define "instance_body" }}
+  <div id="instance-page" class="instance-page stack u-max-w-7xl u-mx-auto">
+    <section class="page-header">
+      {{ template "breadcrumbs" .Breadcrumbs }}
+      <div class="page-header-body">
+        <h1>
+          {{ .StageName }}
+          {{ if .InstanceName }}
+            <span aria-hidden="true">-</span>
+            <span class="page-header-subtitle">{{ .InstanceName }}</span>
+          {{ end }}
+        </h1>
+        <p class="instance-header-meta">
+          <span class="instance-header-meta-id">{{ .InstanceID }}</span>
+        </p>
+      </div>
+    </section>
+    {{ with .Outcome }}
+      <section class="ended-notice">
+        <h2>{{ .Label }}</h2>
+        <p class="ended-notice-reason">{{ .Reason }}</p>
+        <p class="u-text-xs">
+          {{ t "ended_by" "name" .By }} ·
+          {{ template "local_datetime" (dict "ISO" .At "Human" .AtHuman) }}
+        </p>
+        <p>{{ t "ended_notice_no_passport" }}</p>
+      </section>
+    {{ end }}
+    {{ template "stream_timeline" .Timeline }}
+  </div>
+{{ end }}
+
+{{ define "instance.html" }}
+  {{ template "layout.html" . }}
+{{ end }}

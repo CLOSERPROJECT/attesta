@@ -1,5 +1,5 @@
 {{ define "pagination_link_attrs" }}
-  {{- if .View.HxTarget }} hx-get="{{ .URL }}" hx-target="{{ .View.HxTarget }}" {{- if .View.HxSelect }} hx-select="{{ .View.HxSelect }}"{{ end }} hx-swap="outerHTML" {{- if .View.PushURL }} hx-push-url="true"{{ end }} {{- end -}}
+  {{- if .View.HxTarget }} hx-get="{{ .URL }}" hx-target="{{ .View.HxTarget }}" hx-select="{{ .View.HxTarget }}" hx-swap="outerHTML" {{- if .View.PushURL }} hx-push-url="true"{{ end }} {{- end -}}
 {{ end }}
 {{ define "pagination" }}
   <nav class="pagination{{ if .Inline }} pagination--inline{{ end }}"

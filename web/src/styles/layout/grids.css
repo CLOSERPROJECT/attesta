@@ -1,28 +1,3 @@
-.workflow-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: start;
-  gap: var(--space-3);
-}
-
-@media (--sm-up) {
-  .workflow-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (--lg-up) {
-  .workflow-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (--2xl-up) {
-  .workflow-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 /*
  * Rail layout — sticky sidebar + main (stream dashboard, org admin).
  * Side-by-side + sticky rail from --md-up (same breakpoint as .panel-sticky).

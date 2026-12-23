@@ -29,7 +29,7 @@ Load order from `web/src/styles.css`:
 Primary CSS for a template is the same **stem** under `components/` or `pages/` (underscore → kebab):
 
 - `components/stage_card.html` → `components/stage-card.css` (classes `.stage-card-*`)
-- `pages/process.html` → `pages/process.css` (classes `.process-*`)
+- `pages/instance.html` → `pages/instance.css` (classes `.instance-*`)
 
 If there is no matching CSS file, the markup is **CSS-only** (inline in the page; contract in the CSS file header) or a **cluster** (`shared.css`, `forms.css`, `org-admin.css`, `stream.css`).
 
@@ -37,7 +37,7 @@ Import new component/page modules from the matching barrel (`components.css` / `
 
 ### Exceptions (not inventable from the stem)
 
-- `pages/home.css` also styles `.home-workflow-panel-main`, used by `components/org_stream_page.html`
+- `pages/home.css` also styles `.home-stage-panel-main`, used by `components/org_stream_page.html`
 - `pages/public-home.css` ↔ `pages/public_home.html` (marketing landing; uses shared app topbar + `site_footer`)
 - `components/site_footer.html` → `components/site-footer.css` (shared chrome footer on all layout pages)
 - `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
@@ -59,7 +59,7 @@ Markup contract = the CSS file header (e.g. `page-header.css`, `panel.css`, `dia
 
 **Add one:** create `components/{name}.css` with a markup-tree header; import from `components.css`. Do not add `templates/components/{name}.html` unless it graduates.
 
-**Notes:** the instance ID under the title is `.process-header-meta*` in `pages/process.css`, not page-header. Page-scoped dialog sizing stays in page CSS (e.g. `#stream-preview-dialog` in `pages/stream.css`). Destructive dialog titles stack `.dialog-title u-text-danger`.
+**Notes:** the instance ID under the title is `.instance-header-meta*` in `pages/instance.css`, not page-header. Page-scoped dialog sizing stays in page CSS (e.g. `#stream-preview-dialog` in `pages/stream.css`). Destructive dialog titles stack `.dialog-title u-text-danger`.
 
 ## Theming
 
@@ -126,7 +126,7 @@ Appwrite { slug, name, palette }  →  backend  →  data-role-palette="blue"
 Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rolePaletteKeyFromStyle()`. Unknown → `"fallback"`. The keys live in `server/internal/palette` and stay in sync with the CSS via `TestKeysMatchCSS`. Org Config catalog rows may carry `color: <key>` from the same set (validated by `palette.Valid`).
 
 ```html
-{{ template "role_pill_row" (rolePillRowFromOrgAdminOptions .Roles "sm") }}
+{{ template "role_pill_row" (rolePills .Roles "sm") }}
 <span class="role-pill" data-role-palette="{{ .Palette }}">{{ .Label }}</span>
 <span class="status-tag" data-stream-status="done">…</span>
 ```

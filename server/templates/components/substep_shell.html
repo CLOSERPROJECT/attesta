@@ -1,6 +1,6 @@
 {{ define "substep_shell" }}
   {{ $substepDomID := replace .SubstepID "." "-" }}
-  {{ $statusLabel := taskStatus .Status }}
+  {{ $statusLabel := tm (taskStatus .Status) }}
   {{ if .NotDone }}{{ $statusLabel = t "stream_status_not_done" }}{{ end }}
   <li class="substep" data-task-status="{{ .Status }}">
     <details class="substep-accordion"

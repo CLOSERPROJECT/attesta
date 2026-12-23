@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"testing"
@@ -95,18 +96,17 @@ steps:
                             reviewed: "true"
 `
 
-func putStage(t *testing.T, server *Server, at org.Scope, stage testStage) {
+func putStage(t *testing.T, server *testServer, at org.Scope, stage testStage) {
 	t.Helper()
-	first, second := firstNonEmpty(stage.First, "operator"), firstNonEmpty(stage.Second, "reviewer")
+	first, second := cmp.Or(stage.First, "operator"), cmp.Or(stage.Second, "reviewer")
 	cfg, err := org.ParseOrgConfigYAML(fmt.Appendf(nil, testStageYAML, at.Org, at.Stream, stage.Title, stage.Description,
 		stage.Category, stage.SubCategory, first, first, second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.ensureOrgStores()
 	if err := errors.Join(
-		server.orgConfigs.Put(t.Context(), at, "1", cfg),
-		server.orgConfigs.SetActiveVersion(t.Context(), at, "1"),
+		server.records.configs.Put(t.Context(), at, "1", cfg),
+		server.records.configs.SetActiveVersion(t.Context(), at, "1"),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func putStage(t *testing.T, server *Server, at org.Scope, stage testStage) {
 
 // putItems replaces the open instances of a testStage: each one is started and
 // not weighed.
-func putItems(t *testing.T, server *Server, at org.Scope, ids ...string) {
+func putItems(t *testing.T, server *testServer, at org.Scope, ids ...string) {
 	t.Helper()
 	domain := org.EmptyDomain()
 	domain.Entities["item"] = org.EntityMap{}
@@ -126,7 +126,7 @@ func putItems(t *testing.T, server *Server, at org.Scope, ids ...string) {
 			Timestamp: fmt.Sprintf("2026-03-01T10:%02d:00Z", i), UserID: "ops@example.com",
 		})
 	}
-	if err := server.orgDomains.Put(t.Context(), at, domain); err != nil {
+	if err := server.records.domains.Put(t.Context(), at, domain); err != nil {
 		t.Fatal(err)
 	}
 }

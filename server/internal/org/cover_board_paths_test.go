@@ -57,9 +57,6 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 	if got := timelineStatusLabel("all"); got != "All" {
 		t.Fatalf("all = %q", got)
 	}
-	if got := timelineStatusLabel(" terminated "); got != "TERMINATED" {
-		t.Fatalf("terminated = %q", got)
-	}
 	if got := timelineStatusLabel(" todo "); got != "todo" {
 		t.Fatalf("default = %q", got)
 	}

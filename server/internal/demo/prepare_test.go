@@ -1,0 +1,565 @@
+package demo
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+)
+
+func TestPrepareDemoStackPublicEntrySeedDisabled(t *testing.T) {
+	// nil HTTPClient → DefaultClient via defaultPrepareHooks.
+	err := prepareDemo(t.Context(), prepareDeps{
+		SeedEnabled: boolPtr(false),
+		HTTPClient:  nil,
+	})
+	if err != nil {
+		t.Fatalf("prepareDemo: %v", err)
+	}
+}
+
+func TestPrepareReadyTimeoutEnv(t *testing.T) {
+	cases := []struct {
+		name string
+		env  string
+		want int
+	}{
+		{name: "empty default", env: "", want: defaultAppwriteReadyTimeoutSeconds},
+		{name: "invalid", env: "abc", want: defaultAppwriteReadyTimeoutSeconds},
+		{name: "negative", env: "-3", want: defaultAppwriteReadyTimeoutSeconds},
+		{name: "parsed", env: "45", want: 45},
+		{name: "zero", env: "0", want: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ATTESTA_APPWRITE_READY_TIMEOUT_SECONDS", tc.env)
+			got := prepareReadyTimeout(prepareDeps{})
+			if got != tc.want {
+				t.Fatalf("prepareReadyTimeout = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	t.Run("explicit override", func(t *testing.T) {
+		t.Setenv("ATTESTA_APPWRITE_READY_TIMEOUT_SECONDS", "45")
+		got := prepareReadyTimeout(prepareDeps{ReadyTimeoutSeconds: intPtr(7)})
+		if got != 7 {
+			t.Fatalf("got %d, want 7", got)
+		}
+	})
+}
+
+func TestPrepareSeedEnabledNilReadsEnv(t *testing.T) {
+	t.Setenv("ATTESTA_SEED", "true")
+	if !prepareSeedEnabled(prepareDeps{}) {
+		t.Fatal("expected ATTESTA_SEED=true to enable")
+	}
+	t.Setenv("ATTESTA_SEED", "0")
+	if prepareSeedEnabled(prepareDeps{}) {
+		t.Fatal("expected ATTESTA_SEED=0 to disable")
+	}
+	if !prepareSeedEnabled(prepareDeps{SeedEnabled: boolPtr(true)}) {
+		t.Fatal("explicit true should win")
+	}
+}
+
+func TestPreparePolicyIsSoftUnknown(t *testing.T) {
+	t.Parallel()
+	_, err := preparePolicyIsSoft("staging")
+	if err == nil || !strings.Contains(err.Error(), "unknown policy") {
+		t.Fatalf("err = %v, want unknown policy", err)
+	}
+	soft, err := preparePolicyIsSoft(preparePolicyWorktree)
+	if err != nil || !soft {
+		t.Fatalf("worktree soft=%v err=%v", soft, err)
+	}
+	soft, err = preparePolicyIsSoft(preparePolicyCoolify)
+	if err != nil || soft {
+		t.Fatalf("coolify soft=%v err=%v", soft, err)
+	}
+}
+
+func TestPrepareDemoStackNilWaitSeedError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(5),
+		Endpoint:            srv.URL + "/v1",
+		HealthURL:           srv.URL + "/v1/health",
+		HTTPClient:          srv.Client(),
+		Seed: func(context.Context, identity.Config) error {
+			return errors.New("seed boom")
+		},
+	}, prepareHooks{
+		Wait: nil, // falls back to defaultPrepareHooks.Wait
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			return identity.Config{ProjectID: "attesta", APIKey: "k"}, nil
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "seed boom") {
+		t.Fatalf("err = %v, want prepare: seed wrap", err)
+	}
+}
+
+func TestAttestaSeedEnabledTruthy(t *testing.T) {
+	t.Parallel()
+	for _, v := range []string{"1", "true", "TRUE", "yes", "YES", "on", "ON"} {
+		if !attestaSeedEnabled(v) {
+			t.Fatalf("attestaSeedEnabled(%q) = false, want true", v)
+		}
+	}
+	for _, v := range []string{"", "0", "false", "no", "off", "maybe"} {
+		if attestaSeedEnabled(v) {
+			t.Fatalf("attestaSeedEnabled(%q) = true, want false", v)
+		}
+	}
+}
+
+func TestPrepareDemoStackSeedDisabledNoop(t *testing.T) {
+	var calls []string
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled: boolPtr(false),
+		Seed: func(context.Context, identity.Config) error {
+			calls = append(calls, "seed")
+			return nil
+		},
+	}, prepareHooks{
+		Wait: func(context.Context, string, int) error {
+			calls = append(calls, "wait")
+			return nil
+		},
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			calls = append(calls, "bootstrap")
+			return identity.Config{}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if len(calls) != 0 {
+		t.Fatalf("calls = %#v, want no-op", calls)
+	}
+}
+
+func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
+	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
+
+	var mu sync.Mutex
+	var calls []string
+	envPath := filepath.Join(t.TempDir(), "attesta-appwrite.env")
+
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		Endpoint:            "http://appwrite/v1",
+		ReadyTimeoutSeconds: intPtr(30),
+		EnvFilePath:         envPath,
+		Seed: func(_ context.Context, creds identity.Config) error {
+			mu.Lock()
+			defer mu.Unlock()
+			calls = append(calls, "seed")
+			if creds.Endpoint != "http://appwrite/v1" || creds.ProjectID != "attesta" || creds.APIKey != "from-bootstrap" {
+				t.Fatalf("seed creds = %#v", creds)
+			}
+			return nil
+		},
+	}, prepareHooks{
+		Wait: func(_ context.Context, healthURL string, timeoutSec int) error {
+			mu.Lock()
+			defer mu.Unlock()
+			calls = append(calls, "wait")
+			if healthURL != "http://appwrite/v1/health" {
+				t.Fatalf("healthURL = %q", healthURL)
+			}
+			if timeoutSec != 30 {
+				t.Fatalf("timeoutSec = %d", timeoutSec)
+			}
+			return nil
+		},
+		Bootstrap: func(_ context.Context, keysFile string) (identity.Config, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			calls = append(calls, "bootstrap")
+			if keysFile != envPath {
+				t.Fatalf("keys file = %q", keysFile)
+			}
+			if err := os.WriteFile(envPath, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-bootstrap\n"), 0o600); err != nil {
+				t.Fatalf("write env: %v", err)
+			}
+			return identity.Config{ProjectID: "attesta", APIKey: "from-bootstrap"}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if got := strings.Join(calls, ","); got != "wait,bootstrap,seed" {
+		t.Fatalf("order = %q, want wait,bootstrap,seed", got)
+	}
+}
+
+func TestParsePrepareArgsPolicy(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		args    []string
+		policy  string
+		rest    []string
+		wantErr string
+	}{
+		{name: "default coolify", args: nil, policy: preparePolicyCoolify},
+		{name: "equals coolify", args: []string{"--policy=coolify"}, policy: preparePolicyCoolify},
+		{name: "equals worktree", args: []string{"--policy=worktree"}, policy: preparePolicyWorktree},
+		{name: "space worktree", args: []string{"--policy", "worktree"}, policy: preparePolicyWorktree},
+		{name: "unknown policy", args: []string{"--policy=staging"}, wantErr: "unknown policy"},
+		{name: "missing value", args: []string{"--policy"}, wantErr: "--policy requires"},
+		{name: "retired soft flag", args: []string{"--soft-bootstrap"}, wantErr: "unknown flag"},
+		{name: "help", args: []string{"--help"}, wantErr: "usage:"},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			policy, rest, err := parsePrepareArgs(tc.args)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parsePrepareArgs: %v", err)
+			}
+			if policy != tc.policy {
+				t.Fatalf("policy = %q, want %q", policy, tc.policy)
+			}
+			if len(rest) != len(tc.rest) {
+				t.Fatalf("rest = %#v, want %#v", rest, tc.rest)
+			}
+		})
+	}
+}
+
+func TestPrepareCredentialsAfterBootstrap(t *testing.T) {
+	t.Parallel()
+	fromBootstrap := identity.Config{
+		Endpoint:  "http://appwrite/v1",
+		ProjectID: "attesta",
+		APIKey:    "fresh",
+	}
+	ambient := identity.Config{
+		Endpoint:  "http://appwrite/v1",
+		ProjectID: "attesta",
+		APIKey:    "existing",
+	}
+	bootstrapErr := errors.New("console unavailable")
+
+	t.Run("success uses bootstrap", func(t *testing.T) {
+		t.Parallel()
+		creds, usedAmbient, err := prepareCredentialsAfterBootstrap(false, nil, fromBootstrap, ambient)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if usedAmbient {
+			t.Fatal("usedAmbient = true, want false")
+		}
+		if creds != fromBootstrap {
+			t.Fatalf("creds = %#v, want %#v", creds, fromBootstrap)
+		}
+	})
+
+	t.Run("soft error uses ambient", func(t *testing.T) {
+		t.Parallel()
+		creds, usedAmbient, err := prepareCredentialsAfterBootstrap(true, bootstrapErr, fromBootstrap, ambient)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if !usedAmbient {
+			t.Fatal("usedAmbient = false, want true")
+		}
+		if creds != ambient {
+			t.Fatalf("creds = %#v, want %#v", creds, ambient)
+		}
+	})
+
+	t.Run("hard error fails", func(t *testing.T) {
+		t.Parallel()
+		_, usedAmbient, err := prepareCredentialsAfterBootstrap(false, bootstrapErr, fromBootstrap, ambient)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		if !strings.Contains(err.Error(), "console unavailable") {
+			t.Fatalf("error = %v", err)
+		}
+		if usedAmbient {
+			t.Fatal("usedAmbient = true on hard failure")
+		}
+	})
+}
+
+func TestPrepareSeedCredentialGate(t *testing.T) {
+	t.Parallel()
+	complete := identity.Config{
+		Endpoint:  "http://appwrite/v1",
+		ProjectID: "attesta",
+		APIKey:    "k",
+	}
+	incomplete := identity.Config{Endpoint: "http://appwrite/v1"}
+
+	t.Run("complete", func(t *testing.T) {
+		t.Parallel()
+		skip, err := prepareSeedCredentialGate(false, complete)
+		if err != nil || skip {
+			t.Fatalf("skip=%v err=%v", skip, err)
+		}
+	})
+
+	t.Run("soft missing skips", func(t *testing.T) {
+		t.Parallel()
+		skip, err := prepareSeedCredentialGate(true, incomplete)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if !skip {
+			t.Fatal("skip = false, want true")
+		}
+	})
+
+	t.Run("hard missing errors", func(t *testing.T) {
+		t.Parallel()
+		skip, err := prepareSeedCredentialGate(false, incomplete)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		if skip {
+			t.Fatal("skip = true on hard failure")
+		}
+		if !strings.Contains(err.Error(), "APPWRITE_PROJECT_ID") || !strings.Contains(err.Error(), "APPWRITE_API_KEY") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+}
+
+func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
+	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
+	t.Setenv("APPWRITE_PROJECT_ID", "attesta")
+	t.Setenv("APPWRITE_API_KEY", "existing-key")
+
+	var calls []string
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(30),
+		Policy:              preparePolicyWorktree,
+		Endpoint:            "http://appwrite/v1",
+		Seed: func(_ context.Context, creds identity.Config) error {
+			calls = append(calls, "seed")
+			if creds.Endpoint != "http://appwrite/v1" || creds.ProjectID != "attesta" || creds.APIKey != "existing-key" {
+				t.Fatalf("seed creds after soft bootstrap = %#v", creds)
+			}
+			return nil
+		},
+	}, prepareHooks{
+		Wait: func(context.Context, string, int) error {
+			calls = append(calls, "wait")
+			return nil
+		},
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			calls = append(calls, "bootstrap")
+			return identity.Config{}, errors.New("console unavailable")
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if got := strings.Join(calls, ","); got != "wait,bootstrap,seed" {
+		t.Fatalf("order = %q, want wait,bootstrap,seed after soft bootstrap", got)
+	}
+}
+
+func TestPrepareDemoStackCoolifyPolicyHardBootstrapFails(t *testing.T) {
+	var calls []string
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(30),
+		Policy:              preparePolicyCoolify,
+		Seed: func(context.Context, identity.Config) error {
+			calls = append(calls, "seed")
+			return nil
+		},
+	}, prepareHooks{
+		Wait: func(context.Context, string, int) error {
+			calls = append(calls, "wait")
+			return nil
+		},
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			calls = append(calls, "bootstrap")
+			return identity.Config{}, errors.New("console unavailable")
+		},
+	})
+	if err == nil {
+		t.Fatal("prepareDemoWith: expected error")
+	}
+	if !strings.Contains(err.Error(), "console unavailable") {
+		t.Fatalf("error = %v", err)
+	}
+	if got := strings.Join(calls, ","); got != "wait,bootstrap" {
+		t.Fatalf("calls = %q, want wait,bootstrap without seed", got)
+	}
+}
+
+func TestPrepareDemoStackWorktreePolicySkipsMissingCredentials(t *testing.T) {
+	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
+	t.Setenv("APPWRITE_PROJECT_ID", "")
+	t.Setenv("APPWRITE_API_KEY", "")
+
+	var seeded bool
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(0),
+		Policy:              preparePolicyWorktree,
+		Endpoint:            "http://appwrite/v1",
+		Seed: func(context.Context, identity.Config) error {
+			seeded = true
+			return nil
+		},
+	}, prepareHooks{
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			return identity.Config{}, errors.New("console unavailable")
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if seeded {
+		t.Fatal("seed ran despite missing credentials under worktree policy")
+	}
+}
+
+func TestPrepareDemoStackTimeoutZeroSkipsWait(t *testing.T) {
+	t.Setenv("APPWRITE_ENDPOINT", "http://127.0.0.1:9/v1")
+
+	var waited bool
+	var seeded bool
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(0),
+		Endpoint:            "http://127.0.0.1:9/v1",
+		Seed: func(_ context.Context, creds identity.Config) error {
+			if creds.ProjectID != "attesta" || creds.APIKey != "k" {
+				t.Fatalf("seed creds = %#v", creds)
+			}
+			seeded = true
+			return nil
+		},
+	}, prepareHooks{
+		Wait: func(context.Context, string, int) error {
+			waited = true
+			return errors.New("wait should not run when timeout is 0")
+		},
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			return identity.Config{ProjectID: "attesta", APIKey: "k"}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if waited {
+		t.Fatal("Wait was called despite timeout 0")
+	}
+	if !seeded {
+		t.Fatal("seed did not run")
+	}
+}
+
+func TestPrepareDemoStackPassesBootstrapCredsWithoutMutatingEnv(t *testing.T) {
+	envPath := filepath.Join(t.TempDir(), "attesta-appwrite.env")
+	t.Setenv("APPWRITE_API_KEY", "stale-key")
+	t.Setenv("APPWRITE_PROJECT_ID", "attesta")
+	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
+
+	var seedCreds identity.Config
+	err := prepareDemoWith(t.Context(), prepareDeps{
+		SeedEnabled:         boolPtr(true),
+		ReadyTimeoutSeconds: intPtr(0),
+		EnvFilePath:         envPath,
+		Endpoint:            "http://appwrite/v1",
+		Seed: func(_ context.Context, creds identity.Config) error {
+			seedCreds = creds
+			return nil
+		},
+	}, prepareHooks{
+		Bootstrap: func(context.Context, string) (identity.Config, error) {
+			if err := os.WriteFile(envPath, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=fresh-key\n"), 0o600); err != nil {
+				return identity.Config{}, err
+			}
+			return identity.Config{ProjectID: "attesta", APIKey: "fresh-key"}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("prepareDemoWith: %v", err)
+	}
+	if seedCreds.Endpoint != "http://appwrite/v1" || seedCreds.ProjectID != "attesta" || seedCreds.APIKey != "fresh-key" {
+		t.Fatalf("seed creds = %#v", seedCreds)
+	}
+	if got := os.Getenv("APPWRITE_API_KEY"); got != "stale-key" {
+		t.Fatalf("process env APPWRITE_API_KEY=%q after prepare, want stale-key (unmutated)", got)
+	}
+}
+
+func TestRunSeedSessionStandaloneAppliesRuntimeEnvFile(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("ATTESTA_ROOT_DIR", root)
+	t.Setenv("APPWRITE_API_KEY", "stale")
+	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
+	t.Setenv("MONGODB_URI", "mongodb://127.0.0.1:1")
+	path := filepath.Join(root, ".env.appwrite")
+	if err := os.WriteFile(path, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	_ = runSeedSession(ctx, nil, false, org.SeedTargetBoth, false, nil)
+	if got := os.Getenv("APPWRITE_API_KEY"); got != "from-file" {
+		t.Fatalf("APPWRITE_API_KEY=%q after standalone seed, want from-file", got)
+	}
+}
+
+func TestRunSeedSessionWithCredsSkipsRuntimeEnvFile(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("ATTESTA_ROOT_DIR", root)
+	t.Setenv("APPWRITE_API_KEY", "stale")
+	t.Setenv("APPWRITE_PROJECT_ID", "stale-project")
+	t.Setenv("APPWRITE_ENDPOINT", "http://127.0.0.1:1/v1")
+	t.Setenv("MONGODB_URI", "mongodb://127.0.0.1:1")
+	path := filepath.Join(root, ".env.appwrite")
+	if err := os.WriteFile(path, []byte("APPWRITE_PROJECT_ID=attesta\nAPPWRITE_API_KEY=from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	creds := &identity.Config{
+		Endpoint:  "http://127.0.0.1:1/v1",
+		ProjectID: "explicit",
+		APIKey:    "explicit-key",
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	_ = runSeedSession(ctx, nil, false, org.SeedTargetBoth, false, creds)
+	if got := os.Getenv("APPWRITE_API_KEY"); got != "stale" {
+		t.Fatalf("APPWRITE_API_KEY=%q after prepare-path seed, want stale (file not applied)", got)
+	}
+	if got := os.Getenv("APPWRITE_PROJECT_ID"); got != "stale-project" {
+		t.Fatalf("APPWRITE_PROJECT_ID=%q after prepare-path seed, want stale-project", got)
+	}
+}
+
+func boolPtr(v bool) *bool { return &v }
+func intPtr(v int) *int    { return &v }

@@ -7,89 +7,35 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-func TestAppBuildDirEnvPrecedence(t *testing.T) {
-	t.Setenv("ATTESTA_APP_DIR", "")
-	t.Setenv("ATTESTA_ROOT_DIR", "/tmp/attesta-root")
-	if got := appBuildDir(); got != filepath.Join("/tmp/attesta-root", "app", "build") {
-		t.Fatalf("root dir = %q", got)
-	}
-	t.Setenv("ATTESTA_APP_DIR", "/explicit/app")
-	if got := appBuildDir(); got != "/explicit/app" {
-		t.Fatalf("app dir wins = %q", got)
-	}
-	t.Setenv("ATTESTA_APP_DIR", "")
-	t.Setenv("ATTESTA_ROOT_DIR", "")
-	if got := appBuildDir(); got != filepath.Join("..", "app", "build") {
-		t.Fatalf("default = %q", got)
-	}
-}
-
-func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("<html>app-shell</html>"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("ATTESTA_APP_DIR", root)
-
-	open := &Server{enforceAuth: false}
-
-	rec := httptest.NewRecorder()
-	open.handleAppSPA(rec, httptest.NewRequest(http.MethodPost, "/app", nil))
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("post status = %d", rec.Code)
-	}
-
-	rec = httptest.NewRecorder()
-	open.handleAppSPA(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "app-shell") {
-		t.Fatalf("static get = %d %q", rec.Code, rec.Body.String())
-	}
-
-	rec = httptest.NewRecorder()
-	open.handleAppSPA(rec, httptest.NewRequest(http.MethodHead, "/app", nil))
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("static head = %d body=%q", rec.Code, rec.Body.String())
-	}
-
-	gated := &Server{enforceAuth: true}
-	rec = httptest.NewRecorder()
-	gated.handleAppSPA(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("unauth redirect = %d", rec.Code)
-	}
-
+// TestRoutes asks for the built files; this is about the server that builds them as they change.
+func TestAppSPAAsksTheDevServer(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/app/dev" {
-			t.Fatalf("proxied path = %q", r.URL.Path)
+		if r.URL.Path != "/app/dev" || r.Header.Get("Origin") != "http://localhost:5173" {
+			t.Errorf("asked for %q from %q", r.URL.Path, r.Header.Get("Origin"))
 		}
 		w.Header().Set("X-Dev", "1")
 		_, _ = w.Write([]byte("from-dev"))
 	}))
 	t.Cleanup(backend.Close)
 
-	dev := &Server{enforceAuth: false, appDevServer: backend.URL}
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/app/dev", nil)
 	req.Header.Set("Origin", "http://localhost:5173")
-	dev.handleAppSPA(rec, req)
+	appSPA(backend.URL, "")(rec, req, access.Verified{})
 	if rec.Code != http.StatusOK || rec.Body.String() != "from-dev" || rec.Header().Get("X-Dev") != "1" {
-		t.Fatalf("dev proxy = %d %q hdr=%v", rec.Code, rec.Body.String(), rec.Header())
+		t.Fatalf("dev server = %d %q hdr=%v", rec.Code, rec.Body.String(), rec.Header())
 	}
 
-	bad := &Server{enforceAuth: false, appDevServer: "://bad"}
-	rec = httptest.NewRecorder()
-	bad.proxyAppDev(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("bad dev url = %d", rec.Code)
-	}
-
-	down := &Server{enforceAuth: false, appDevServer: "http://127.0.0.1:1"}
-	rec = httptest.NewRecorder()
-	down.proxyAppDev(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
-	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "unavailable") {
-		t.Fatalf("down proxy = %d %q", rec.Code, rec.Body.String())
+	for devServer, want := range map[string]string{"://bad": "invalid APP_DEV_SERVER", "http://127.0.0.1:1": "unavailable"} {
+		rec := httptest.NewRecorder()
+		appSPA(devServer, "")(rec, httptest.NewRequest(http.MethodGet, "/app", nil), access.Verified{})
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s = %d %q, want %q", devServer, rec.Code, rec.Body.String(), want)
+		}
 	}
 }
 
@@ -105,14 +51,11 @@ func TestServeAppStaticSPAFallback(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(assets, "entry.js"), []byte("console.log(1)"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ATTESTA_APP_DIR", root)
-
-	server := &Server{}
 
 	t.Run("root serves index", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/app", nil)
-		server.serveAppStatic(rec, req)
+		serveAppStatic(rec, req, root)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d", rec.Code)
 		}
@@ -121,10 +64,18 @@ func TestServeAppStaticSPAFallback(t *testing.T) {
 		}
 	})
 
+	t.Run("HEAD has no body", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		serveAppStatic(rec, httptest.NewRequest(http.MethodHead, "/app", nil), root)
+		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+			t.Fatalf("HEAD = %d %q", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("client route falls back to index", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/app/about", nil)
-		server.serveAppStatic(rec, req)
+		serveAppStatic(rec, req, root)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d", rec.Code)
 		}
@@ -136,7 +87,7 @@ func TestServeAppStaticSPAFallback(t *testing.T) {
 	t.Run("asset is served", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/app/_app/entry.js", nil)
-		server.serveAppStatic(rec, req)
+		serveAppStatic(rec, req, root)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, body=%q", rec.Code, rec.Body.String())
 		}
@@ -148,14 +99,14 @@ func TestServeAppStaticSPAFallback(t *testing.T) {
 	t.Run("missing asset 404", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/app/_app/missing.js", nil)
-		server.serveAppStatic(rec, req)
+		serveAppStatic(rec, req, root)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d", rec.Code)
 		}
 	})
 
 	t.Run("path escape rejected", func(t *testing.T) {
-		_, _, err := readAppBuildAsset("../outside")
+		_, _, err := readAppBuildAsset(root, "../outside")
 		if err == nil {
 			t.Fatal("expected escape error")
 		}

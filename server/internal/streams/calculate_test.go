@@ -296,3 +296,21 @@ func TestCalculateEmbeddedConfigSet(t *testing.T) {
 		t.Errorf("unplaced = %+v, missing = %+v", got.Unplaced, got.Missing)
 	}
 }
+
+func TestStageName(t *testing.T) {
+	for title, want := range map[string]string{" Glass ": "Glass", "  ": "s", "": "s"} {
+		if got := (Stage{Scope: org.Scope{Org: "a", Stream: "s"}, Title: title}).Name(); got != want {
+			t.Errorf("title %q: name = %q, want %q", title, got, want)
+		}
+	}
+}
+
+func TestOrganizationsOfNamesEachOnce(t *testing.T) {
+	var stages []Stage
+	for _, slug := range []string{"b", "a", "b", "c", "a"} {
+		stages = append(stages, Stage{Scope: org.Scope{Org: slug}})
+	}
+	if got, want := OrganizationsOf(stages), []string{"b", "a", "c"}; !slices.Equal(got, want) {
+		t.Errorf("organizations = %v, want %v", got, want)
+	}
+}

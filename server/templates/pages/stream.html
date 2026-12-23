@@ -1,4 +1,4 @@
-{{/* Used on /my/streams/{key} to render the stream page (home_body). */}}
+{{/* Used on /my/streams/{stage} to render the page of a Stage (home_body). */}}
 
 {{ define "home_body" }}
   <div class="stack stream-page u-max-w-7xl u-mx-auto">
@@ -6,9 +6,9 @@
       {{ template "breadcrumbs" .Breadcrumbs }}
       <div class="page-header-head">
         <div class="page-header-body">
-          <h1>{{ .WorkflowName }}</h1>
-          {{ if .WorkflowDescription }}
-            <p>{{ .WorkflowDescription }}</p>
+          <h1>{{ .StageName }}</h1>
+          {{ if .StageDescription }}
+            <p>{{ .StageDescription }}</p>
           {{ end }}
         </div>
         <div class="page-header-actions">
@@ -31,7 +31,7 @@
         <div class="dialog-card">
           <header class="dialog-head">
             <div>
-              <h3 class="dialog-title">{{ t "stream_chrome_preview_title" "name" .WorkflowName }}</h3>
+              <h3 class="dialog-title">{{ t "stream_chrome_preview_title" "name" .StageName }}</h3>
               <p class="dialog-subtitle">{{ t "stream_chrome_preview_subtitle" }}</p>
             </div>
             <button type="button"
@@ -53,7 +53,7 @@
             </div>
             <iframe src="{{ .PreviewIframeSrc }}"
                     class="stream-preview-iframe"
-                    title="{{ t `stream_chrome_preview_title` `name` .WorkflowName }}"
+                    title="{{ t `stream_chrome_preview_title` `name` .StageName }}"
                     data-stream-preview-iframe
                     loading="lazy"></iframe>
           </div>

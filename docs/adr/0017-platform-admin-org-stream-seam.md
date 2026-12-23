@@ -1,6 +1,6 @@
 # Platform Admin stream seam
 
-Affiliated operators discover and work streams on `/my` and `/app` ([ADR-0014](0014-org-config-as-stream.md)). Platform Admin needs the streams of every Organization without borrowing affiliation (`AccountUser.OrgSlug`) or a side-channel org cookie. **Decision:** Platform Admin stream pages live under `/admin`, the Organization is part of the path, and auth is Cerbos `platform_admin`.
+Affiliated operators discover and work streams on `/my` and `/app` ([ADR-0014](0014-org-config-as-stream.md)). Platform Admin needs the streams of every Organization without borrowing affiliation (`access.User.OrgSlug`) or a side-channel org cookie. **Decision:** Platform Admin stream pages live under `/admin`, the Organization is part of the path, and auth is Cerbos `platform_admin`.
 
 - `/admin/stages` is the Platform stage catalog: the Stages of every Organization.
 - `/admin/streams/org/<org>/<stream>/…` is one Org stream, with its instances under that path.

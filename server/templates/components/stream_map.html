@@ -12,7 +12,7 @@
                      {{ end }}>
               <div class="stream-map-stage-head">
                 {{ template "organization_mark" .Organization }}
-                {{ if .Mark }}<span class="stream-map-mark">{{ t .Mark.LabelKey }}</span>{{ end }}
+                {{ if .Mark }}<span class="stream-map-mark">{{ t .MarkLabelKey }}</span>{{ end }}
               </div>
               {{ if $.UnderSubheading }}
                 <h4 class="stream-map-stage-title">{{ template "stream_map_stage_title" . }}</h4>

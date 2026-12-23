@@ -8,7 +8,7 @@ Org Config work needs Stream-shaped discovery and timelines without a Domain per
 
 **Amends [ADR-0011](0011-org-qr-resolve.md):** QR resolve is stream-scoped and may jump the operator to another Org stream instance of the same stream.
 
-**Amended by [ADR-0017](0017-platform-admin-org-stream-seam.md):** Platform Admin stream access is under `/admin/streams/org/<org>/<stream>/…`, with the catalog at `/admin/stages` and `platform_admin` auth—not `AccountUser.OrgSlug`, cookies, or `/my`.
+**Amended by [ADR-0017](0017-platform-admin-org-stream-seam.md):** Platform Admin stream access is under `/admin/streams/org/<org>/<stream>/…`, with the catalog at `/admin/stages` and `platform_admin` auth—not `access.User.OrgSlug`, cookies, or `/my`.
 
 **Amended by [ADR-0028](0028-remove-the-formata-runtime.md):** Org streams are the only kind of stream an operator works on, each at `/my/streams/<stream>/`.
 
