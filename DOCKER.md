@@ -160,3 +160,43 @@ With `ATTESTA_SEED`, `attesta prepare` signs the demo Passports with the key of 
 The server does not start when a setting cannot be used. It names the setting and never shows what it holds. With any key set, `PUBLIC_BASE_URL` must be `https://` and a host name with nothing after it, or `http://localhost` with a port.
 
 `/.well-known/did.json` shows the public keys of the current address. Without keys it is 404.
+
+### Save the public keys
+
+Each time you set or change a key, save the public keys outside the server, with the date in the name:
+
+```bash
+curl -fsS -o did-2026-12-23.json https://attesta.example/.well-known/did.json
+```
+
+Without a saved copy, a lost or overwritten key takes with it the proof of every Passport that it signed. The file holds public keys only, so it is no secret. The private key needs no copy: if it is lost, set a new one. Every copy can be stolen.
+
+### Change the key
+
+Also when the private key was lost, or when you stop signing:
+
+1. Save `did.json` as above, or take the copy you have if the server no longer runs.
+2. In one step, set the new `PASSPORT_SIGNING_KEY` (empty to stop signing) and put the old public keys into `PASSPORT_FORMER_KEYS`. `did.json` already lists the former keys of this address, so its whole list is the new value: `jq -c .verificationMethod did-2026-12-23.json`. Keep the entries of an [earlier address](#move-to-another-address), which `did.json` does not show.
+3. Redeploy. `did.json` must now show the new key and the old ones. [Check a Passport](docs/check-a-passport.md) from before the change.
+4. Delete the old private key everywhere, backups included. A former key is trusted for any date, so whoever has it can still make Passports that look old and genuine.
+5. Save the new `did.json`.
+
+If an old key is missing from the list, the pages of its Passports show no content and answer 500, until you add it.
+
+**The private key was stolen:** set a new key, and take the old one out of `PASSPORT_FORMER_KEYS` and out of the file at any earlier address. No Passport that it signed can be checked any more, genuine ones included, because nobody can tell them from forged ones.
+
+### From test to live
+
+Make a new key for live use, do not promote the test key. Set it together with `PASSPORT_SIGNING_KEY_USE=live`, and follow the steps above.
+
+`test` or `live` is part of the key's name, and the name is in every signature. So Passports signed before stay test Passports for ever, and only new ones are live. Even the same key gets another name, so the test entry must be among the former keys, or the test Passports can no longer be opened.
+
+### Move to another address
+
+Every signed Passport names the address where it was issued, and its key is looked up there. The old address must keep answering for as long as those Passports matter. Whoever gets hold of it can speak as Attesta, so do not give it up.
+
+1. Before the move, save `did.json` of the old address.
+2. Set the new `PUBLIC_BASE_URL`, and add the list of the saved file to `PASSPORT_FORMER_KEYS`. Do this even if the key stays the same: its name begins with the address, so it has another name now. The new `did.json` does not show these entries, but the server needs them for its own pages.
+3. At the old address, serve the saved file at `/.well-known/did.json`, over `https`, as `application/json` and with `Access-Control-Allow-Origin: *`. Do not redirect it: the document at the new address names another issuer, and checkers refuse it.
+4. Redirect everything else from the old address to the same path and query at the new one, so that printed QR codes still work.
+5. [Check a Passport](docs/check-a-passport.md#if-attesta-has-moved) from before the move, with the old address as the one you trust.

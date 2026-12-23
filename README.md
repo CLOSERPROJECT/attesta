@@ -165,6 +165,8 @@ facts it is about and publishes them at a public Digital Link page,
 How a configuration declares its passport:
 [docs/agents/org-config-authoring.md](docs/agents/org-config-authoring.md).
 Endpoints and UNTP mapping: [docs/untp.md](docs/untp.md).
+How somebody outside Attesta checks a signed passport:
+[docs/check-a-passport.md](docs/check-a-passport.md).
 
 **[🔝 back to top](#toc)**
 

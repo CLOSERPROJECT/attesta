@@ -25,7 +25,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404. `?format=jwt` w
 | --- | --- |
 | **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)): to the signed text with its SHA-256 as `digestMultibase` if that input is signed, else to its Digital Link without a digest. It also carries one per public file, with its SHA-256 as `digestMultibase`. `characteristics` carries the Organization, the Stage, the entity kind, the subject id, the Config version, the Passport's facts (the labelled values frozen at issue, never the raw snapshot), all its files (label, type, size, SHA-256, public or not) and the GS1 element string `(01)…(10)…(21)…`. |
 | **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (the signed credential, or the JSON of an unsigned one) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
-| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP 0.8.0 context, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is Attesta, and `validFrom` is the time of issue. With a [signing key](../DOCKER.md#passport-signing-keys) the credential is signed when the Passport is issued, as VC-JOSE-COSE with ES256, and the issuer is a `did:web` whose keys are at `/.well-known/did.json` ([ADR-0030](adr/0030-signed-passports.md)). Without a key it stays unsigned, and the issuer is the address of the deployment, because nobody could resolve a DID. |
+| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP 0.8.0 context, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is Attesta, and `validFrom` is the time of issue. With a [signing key](../DOCKER.md#passport-signing-keys) the credential is signed when the Passport is issued, as VC-JOSE-COSE with ES256, and the issuer is a `did:web` whose keys are at `/.well-known/did.json` ([ADR-0030](adr/0030-signed-passports.md)). [How to check a Passport](check-a-passport.md) is for people outside Attesta. Without a key it stays unsigned, and the issuer is the address of the deployment, because nobody could resolve a DID. |
 | **Rendering** ("any maturity") | The HTML Passport page is the human rendering. It first says whether the signature holds, and it is drawn from the signed text. If the check fails it shows no content and answers 500. What the signature does not cover (the deeper chain, "Used in") says so. A "UNTP & machine links" section lists the linkset and credential URLs. |
 
 ## What Attesta does not know
@@ -41,12 +41,13 @@ UNTP requires a product category, a facility and a country of production. No Tas
 
 A stated country has a code and no `countryName`: the code says it all.
 
-The address of the UNTP 0.8.0 context, <https://vocabulary.uncefact.org/untp/0.8.0/context/>, answered 403 in December 2026. The schema requires it all the same. A program that must load the context cannot process the credential until UNTP publishes it. The JSON schema check does not load it.
+The address of the UNTP 0.8.0 context, <https://vocabulary.uncefact.org/untp/0.8.0/context/>, answered 403 in December 2026. The schema requires it all the same. A program that must load the context cannot process the credential until UNTP publishes it. Neither the check of the JSON schema nor that of the signature loads it.
 
 ## UNTP components not implemented
 
+- **Withdrawal** (`credentialStatus`): UNTP asks for a list where a reader can see that a credential was withdrawn. Attesta cannot withdraw a Passport, so there is no list, and the credential has no `credentialStatus`. A good signature does not say that the Passport is still good today ([ADR-0030](adr/0030-signed-passports.md)).
 - **DTE** (Digital Traceability Events): no events are published, and the linkset has no `dte` relation.
-- **DIA** (Digital Identity Anchor): the issuer is identified by the address of the deployment or by its `did:web`. Neither is linked to a register.
+- **DIA** (Digital Identity Anchor): the issuer is identified by the address of the deployment or by its `did:web`. Neither is linked to a register, so a reader must know from elsewhere which address is Attesta's.
 - **DCC** (Conformity Credential): no `dcc` linkset relation is emitted.
 - **DFR** (Digital Facility Record): there is no facility registry.
 - **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file is never one of its facts. The files that the Config makes public open for anyone at `{digital link}/file/{sha256}`, and the credential links them as `relatedDocument`. The page and the credential name the others with their SHA-256 and do not open them ([ADR-0027](adr/0027-org-task-form-files.md)).
@@ -54,7 +55,7 @@ The address of the UNTP 0.8.0 context, <https://vocabulary.uncefact.org/untp/0.8
 
 ## Absolute URLs
 
-Credentials and linksets must carry absolute URIs. They start with `PUBLIC_BASE_URL`, whatever host a request names (`Site.Origin`). Set it on every deployment. Without it they follow the request (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`); then set `X-Forwarded-Proto: https` behind a proxy. What is signed never takes an address from a request: with a signing key and no `PUBLIC_BASE_URL` the server does not start.
+Credentials and linksets must carry absolute URIs. They start with `PUBLIC_BASE_URL`, whatever host a request names (`Site.Origin`). Set it on every deployment. Without it they follow the request (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`); then set `X-Forwarded-Proto: https` behind a proxy. What is signed never takes an address from a request: with a signing key and no `PUBLIC_BASE_URL` the server does not start. A signed Passport keeps the addresses it was signed with, so a [move to another address](../DOCKER.md#move-to-another-address) needs a few steps.
 
 ## Code
 
