@@ -1,91 +1,91 @@
 package org
 
 import (
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
-func DPPProductIdentity(rec DPPRecord) untp.ProductIdentity {
-	name := strings.TrimSpace(rec.ProductName)
-	if name == "" {
-		name = "Digital Product Passport"
-	}
-	var validFrom time.Time
-	if issued := strings.TrimSpace(rec.IssuedAt); issued != "" {
-		if parsed, err := time.Parse(time.RFC3339, issued); err == nil {
-			validFrom = parsed
-		}
-	}
-	return untp.ProductIdentity{
-		Name:        name,
-		Description: strings.TrimSpace(rec.Description),
-		OwnerName:   strings.TrimSpace(rec.Org),
-		BatchNumber: strings.TrimSpace(rec.Lot),
-		ItemNumber:  strings.TrimSpace(rec.Serial),
-		GTIN:        strings.TrimSpace(rec.GTIN),
-		ValidFrom:   validFrom,
-	}
-}
-
-func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
+// BuildDPPCredential depends on nothing but its arguments: a signature is over its JSON. origin is
+// where the Passport can be opened. issuer is the address or the DID of Attesta.
+func BuildDPPCredential(origin, issuer string, rec DPPRecord) untp.Credential {
 	link := strings.TrimSpace(rec.DigitalLink)
 	if link == "" {
 		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
 	}
-	characteristics := map[string]interface{}{
-		"org":       strings.TrimSpace(rec.Org),
-		"subjectId": strings.TrimSpace(rec.SubjectID),
+	issuedAt, _ := time.Parse(time.RFC3339, strings.TrimSpace(rec.IssuedAt))
+	in := untp.DPPInput{
+		BaseURL: origin,
+		Link:    link,
+		Issuer:  issuer,
+		Product: untp.ProductIdentity{
+			Name:        rec.ProductName,
+			Description: rec.Description,
+			BatchNumber: rec.Lot,
+			ItemNumber:  rec.Serial,
+			GTIN:        rec.GTIN,
+			ValidFrom:   issuedAt,
+		},
+		Characteristics:  passportCharacteristics(rec),
+		RelatedDocuments: append(inputPassportLinks(origin, rec.Inputs), publicFileLinks(origin, link, rec.Files)...),
 	}
-	// Never the snapshot: it holds file ids and whatever the Config meant for downstream only.
-	if len(rec.Facts) > 0 {
-		characteristics["facts"] = slices.Clone(rec.Facts)
-	}
-	if v := strings.TrimSpace(rec.ConfigVersion); v != "" {
-		characteristics["configVersion"] = v
-	}
-	return untp.BuildDPPCredential(untp.DPPInput{
-		BaseURL:          baseURL,
-		Link:             link,
-		Product:          DPPProductIdentity(rec),
-		Characteristics:  characteristics,
-		RelatedDocuments: append(dppInputRelatedDocuments(baseURL, rec.Inputs), publicFileLinks(baseURL, link, rec.Files)...),
-	})
+	rec.UNTP.addTo(&in)
+	return untp.BuildDPPCredential(in)
 }
 
-// publicFileLinks says nothing of the other files: a link must open.
-func publicFileLinks(baseURL, digitalLink string, files []PassportFile) []untp.Link {
+// passportCharacteristics never holds the snapshot: that has file ids, and whatever the Config
+// meant for downstream only.
+func passportCharacteristics(rec DPPRecord) map[string]any {
+	out := map[string]any{}
+	for key, value := range map[string]string{
+		"organization":  rec.Org,
+		"stage":         rec.Stream,
+		"kind":          rec.Kind,
+		"subjectId":     rec.SubjectID,
+		"configVersion": rec.ConfigVersion,
+	} {
+		if value = strings.TrimSpace(value); value != "" {
+			out[key] = value
+		}
+	}
+	if len(rec.Facts) > 0 {
+		out["facts"] = rec.Facts
+	}
+	if len(rec.Files) > 0 {
+		out["files"] = rec.Files
+	}
+	return out
+}
+
+// publicFileLinks leaves out the other files: a link must open.
+func publicFileLinks(origin, digitalLink string, files []PassportFile) []untp.Link {
 	var links []untp.Link
 	for _, file := range files {
 		if file.Public {
 			links = append(links, untp.Link{
-				LinkURL:   untp.AbsoluteURL(baseURL, file.Address(digitalLink)),
-				LinkName:  file.Label,
-				MediaType: file.Type,
+				LinkURL:         untp.AbsoluteURL(origin, file.Address(digitalLink)),
+				LinkName:        file.Label,
+				MediaType:       file.Type,
+				DigestMultibase: untp.SHA256Multibase(file.SHA256),
 			})
 		}
 	}
 	return links
 }
 
-// A Passport has no events endpoint, so no DTE link is emitted.
-func dppInputRelatedDocuments(baseURL string, inputs []PassportInput) []untp.Link {
-	if len(inputs) == 0 {
-		return nil
-	}
-	links := make([]untp.Link, 0, len(inputs))
+func inputPassportLinks(origin string, inputs []PassportInput) []untp.Link {
+	var links []untp.Link
 	for _, in := range inputs {
 		name := strings.TrimSpace(in.ProductName)
 		if name == "" {
 			name = "Input passport " + strings.TrimSpace(in.Lot)
 		}
+		// No media type and no digest: a Digital Link answers with a page, a credential or a linkset.
 		links = append(links, untp.Link{
-			LinkURL:   untp.AbsoluteURL(baseURL, strings.TrimSpace(in.DigitalLink)),
-			LinkName:  name,
-			MediaType: "application/json",
-			LinkType:  untp.LinkTypeDPP,
+			LinkURL:  untp.AbsoluteURL(origin, strings.TrimSpace(in.DigitalLink)),
+			LinkName: name,
+			LinkType: untp.LinkTypeDPP,
 		})
 	}
 	return links

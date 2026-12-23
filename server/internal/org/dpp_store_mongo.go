@@ -40,6 +40,7 @@ type mongoDPPDoc struct {
 	Title         string          `bson:"title,omitempty"`
 	Facts         []PassportFact  `bson:"facts,omitempty"`
 	Files         []PassportFile  `bson:"files,omitempty"`
+	UNTP          *DPPUNTPConfig  `bson:"untp,omitempty"`
 	ConfigVersion string          `bson:"configVersion,omitempty"`
 	IssuedAt      string          `bson:"issuedAt"`
 	DigitalLink   string          `bson:"digitalLink"`
@@ -118,6 +119,7 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 		Title:         record.Title,
 		Facts:         slices.Clone(record.Facts),
 		Files:         slices.Clone(record.Files),
+		UNTP:          record.UNTP,
 		ConfigVersion: record.ConfigVersion,
 		IssuedAt:      record.IssuedAt,
 		DigitalLink:   record.DigitalLink,
@@ -268,6 +270,7 @@ func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
 		Title:         doc.Title,
 		Facts:         slices.Clone(doc.Facts),
 		Files:         slices.Clone(doc.Files),
+		UNTP:          doc.UNTP,
 		ConfigVersion: doc.ConfigVersion,
 		IssuedAt:      doc.IssuedAt,
 		DigitalLink:   doc.DigitalLink,

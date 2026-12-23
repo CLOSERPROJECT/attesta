@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 func TestMemoryDPPStoreContract(t *testing.T) {
@@ -40,6 +42,7 @@ func runDPPStoreContract(t *testing.T, newStore func(t *testing.T) DPPStore) {
 		{"consumers name the upstream and round trip inputs", contractDPPConsumers},
 		{"facts round trip in order, numbers as numbers", contractDPPFacts},
 		{"files round trip with the id of the upload", contractDPPFiles},
+		{"a stored record gives the same credential, byte for byte", contractDPPCredential},
 		{"identity is unique across streams", contractDPPUniqueIdentity},
 		{"delete by scope leaves other streams", contractDPPDeleteByScope},
 	}
@@ -264,6 +267,21 @@ func contractDPPFiles(t *testing.T, s DPPStore, org string) {
 			t.Fatalf("files %+v err=%v, want %+v", got.Files, err, want)
 		}
 		got.Files[1].Public = true
+	}
+}
+
+func contractDPPCredential(t *testing.T, s DPPStore, org string) {
+	rec := credentialRecord()
+	rec.Org, rec.Lot, rec.UNTP = org, org, statedUNTP()
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	want := credentialJSON(t, rec)
+	contractDPPCreate(t, s, rec)
+	got, err := s.Get(t.Context(), Scope{Org: org, Stream: rec.Stream}, rec.SubjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := credentialJSON(t, got); got != want {
+		t.Errorf("credential %s\nwant %s", got, want)
 	}
 }
 

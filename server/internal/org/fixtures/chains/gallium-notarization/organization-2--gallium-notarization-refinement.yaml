@@ -41,6 +41,10 @@ dpp:
         serial: '$subjectId'
         productName: '"Refined gallium"'
         description: '"Refined gallium output with recorded purity, derived from an incoming batch Passport."'
+    untp:
+        category: {code: "41601", name: "Gallium and other minor metals, unwrought", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
+        facility: {id: "https://example.org/facilities/demo-refinery", name: Demo refinery}
+        country: IT
     snapshot:
         expr: |-
             (

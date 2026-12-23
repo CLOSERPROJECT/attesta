@@ -103,7 +103,7 @@ func (s Pages) servePassportChain(w http.ResponseWriter, r *http.Request, rec or
 		page.Fail(w, r, http.StatusInternalServerError, "failed to trace passport chain", err, "failed to trace the chain of passport %s", rec.DigitalLink)
 		return
 	}
-	base := page.RequestOrigin(r)
+	base := s.site.Origin(r)
 	absolutizePassportLinks(&root, base)
 	writeJSON(w, chainResponse{Direction: dir, Root: root})
 }

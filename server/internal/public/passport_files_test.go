@@ -309,23 +309,31 @@ func TestPassportPageListsItsFiles(t *testing.T) {
 	}
 }
 
-func TestPassportJSONLinksItsPublicFiles(t *testing.T) {
+func TestPassportJSONNamesItsFilesAndLinksThePublicOnes(t *testing.T) {
 	b := newFilesBench(t)
 	opened, kept := public(b.upload("a", "Mario Rossi.pdf", "application/pdf", "opened")), b.upload("a", "kept.pdf", "application/pdf", "kept")
 	rec := b.passport("a", "1", nil, opened, kept)
 	body := b.ask(http.MethodGet, rec.DigitalLink+"?format=json").Body.String()
 	var cred struct {
-		CredentialSubject struct{ RelatedDocument []untp.Link }
+		CredentialSubject struct {
+			RelatedDocument []untp.Link
+			Characteristics struct{ Files []org.PassportFile }
+		}
 	}
 	if err := json.Unmarshal([]byte(body), &cred); err != nil {
 		t.Fatal(err)
 	}
 	links := cred.CredentialSubject.RelatedDocument
-	want := untp.Link{LinkURL: "http://example.com" + opened.Address(rec.DigitalLink), LinkName: "Report", MediaType: "application/pdf"}
+	want := untp.Link{LinkURL: "http://example.com" + opened.Address(rec.DigitalLink), LinkName: "Report", MediaType: "application/pdf", DigestMultibase: untp.SHA256Multibase(opened.SHA256)}
 	if !slices.Equal(links, []untp.Link{want}) {
 		t.Errorf("links %+v, want only %+v", links, want)
 	}
-	for _, secret := range []string{"Rossi", opened.FileID, kept.FileID, kept.SHA256} {
+	named := []org.PassportFile{opened, kept}
+	named[0].FileID, named[1].FileID = "", ""
+	if got := cred.CredentialSubject.Characteristics.Files; !slices.Equal(got, named) {
+		t.Errorf("files %+v, want %+v", got, named)
+	}
+	for _, secret := range []string{"Rossi", "kept.pdf", opened.FileID, kept.FileID, "/file/" + kept.SHA256} {
 		if strings.Contains(body, secret) {
 			t.Errorf("the JSON tells %q", secret)
 		}

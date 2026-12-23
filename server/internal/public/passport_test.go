@@ -22,6 +22,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp/untptest"
 )
 
 func orgDPPTestRecord() org.DPPRecord {
@@ -117,7 +118,7 @@ func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
 		t.Fatalf("name = %#v", subject["name"])
 	}
 	chars, _ := subject["characteristics"].(map[string]any)
-	if chars["org"] != "synth" || chars["subjectId"] != "W-9" {
+	if chars["organization"] != "synth" || chars["subjectId"] != "W-9" {
 		t.Fatalf("characteristics = %#v", chars)
 	}
 	facts, _ := chars["facts"].([]any)
@@ -131,6 +132,27 @@ func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
 	assertNothingRawIsPublished(t, rr.Body.String())
 	if cred.ID != "https://dl.example.com"+rec.DigitalLink {
 		t.Fatalf("id = %q", cred.ID)
+	}
+	// Not a DID: nobody could resolve it.
+	if cred.Issuer.ID != "https://dl.example.com" {
+		t.Errorf("issuer = %+v, want the address of the site", cred.Issuer)
+	}
+	if err := untptest.CheckCredential(rr.Body.Bytes()); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPassportNamesTheConfiguredOriginWhateverTheHost(t *testing.T) {
+	t.Setenv("PUBLIC_BASE_URL", "https://attesta.example")
+	server, _, rec := orgDPPTestServer(t)
+	for _, suffix := range []string{"?format=json", "?linkType=linkset", "/chain"} {
+		req := httptest.NewRequest(http.MethodGet, "http://other.example"+rec.DigitalLink+suffix, nil)
+		rr := httptest.NewRecorder()
+		server.ServeHTTP(rr, req)
+		body := rr.Body.String()
+		if rr.Code != http.StatusOK || !strings.Contains(body, "https://attesta.example"+rec.DigitalLink) || strings.Contains(body, "other.example") {
+			t.Errorf("GET %s = %d %s", suffix, rr.Code, body)
+		}
 	}
 }
 
@@ -189,6 +211,9 @@ func TestPassportLinkset(t *testing.T) {
 			}
 			if strings.Contains(rr.Body.String(), `"dte"`) {
 				t.Fatalf("the linkset points to an events address that does not exist: %s", rr.Body.String())
+			}
+			if err := untptest.CheckLinkset(rr.Body.Bytes()); err != nil {
+				t.Error(err)
 			}
 			var linkset untp.Linkset
 			if err := json.Unmarshal(rr.Body.Bytes(), &linkset); err != nil {

@@ -21,7 +21,8 @@ type DPPConfig struct {
 	Snapshot DPPSnapshotConfig `json:"snapshot" yaml:"snapshot"`
 	// Files are the snapshot keys whose files anyone may open; dots go down, lists are passed
 	// through. Files at other keys are only listed.
-	Files []string `json:"files,omitempty" yaml:"files"`
+	Files []string       `json:"files,omitempty" yaml:"files"`
+	UNTP  *DPPUNTPConfig `json:"untp,omitempty" yaml:"untp"`
 }
 
 // DPPSubjectConfig binds the Lock Job instance id to a Domain entity kind.
@@ -59,6 +60,7 @@ type DPPRecord struct {
 	Title         string         `json:"title,omitempty"`
 	Facts         []PassportFact `json:"facts,omitempty"`
 	Files         []PassportFile `json:"files,omitempty"`
+	UNTP          *DPPUNTPConfig `json:"untp,omitempty"`
 	ConfigVersion string         `json:"configVersion,omitempty"`
 	IssuedAt      string         `json:"issuedAt"`
 	DigitalLink   string         `json:"digitalLink"`
@@ -122,7 +124,10 @@ func validateDPPBlock(p *DPPConfig) error {
 	if strings.TrimSpace(p.Snapshot.Expr) == "" {
 		return fmt.Errorf("org: passport.snapshot.expr required")
 	}
-	return validatePassportFiles(p.Files)
+	if err := validatePassportFiles(p.Files); err != nil {
+		return err
+	}
+	return p.UNTP.validate()
 }
 
 func orgConfigHasDPPOptIn(cfg OrgConfig) bool {
@@ -221,6 +226,7 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 		Snapshot:      snapshot,
 		Title:         readable.Title,
 		Facts:         readable.Facts,
+		UNTP:          cfg.DPP.UNTP,
 		ConfigVersion: strings.TrimSpace(cfg.Version),
 		IssuedAt:      issuedAt,
 		DigitalLink:   untp.URL(identity.gtin, identity.lot, identity.serial),

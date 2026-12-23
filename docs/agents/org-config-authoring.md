@@ -241,6 +241,22 @@ Each entry is a key of the snapshot. Dots go down into objects, and lists are pa
 - **What counts as a file.** Only an upload that a Task of the same Org stream instance took, or a file that a Passport input names. Anything else that looks like a file is left out, and the server log names the key. To pass on a file of other work, take its Passport as an input.
 - **Files of an input** become public only if the Passport they come from made them public. Otherwise they are listed as private, whatever `files` says.
 
+### What UNTP asks for (`dpp.untp`)
+
+```yaml
+dpp:
+    untp:
+        category: {code: "41601", name: "Gallium and other minor metals, unwrought", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
+        facility: {id: "https://example.org/facilities/demo-refinery", name: Demo refinery}
+        country: IT
+```
+
+The category, the place and the country of production, which UNTP requires and no Task records. The block and each of its parts are optional: the credential says "Not stated" for what is missing. **State only what is true for every Passport of the stream.** The values are plain text, not expressions, and they become public with the Passport. A facility at a person's home address does not belong here.
+
+- **`category`** needs `code`, `name` and `scheme`. Quote the code, or YAML may read it as a number.
+- **`facility`** and `scheme` need a `name` and an `id`, which is a full web address or another URI.
+- **`country`** is the ISO 3166 code of two capitals (`GB`, not `UK`).
+
 ### Chain fixture set (`server/internal/org/fixtures/chains/`)
 
 `mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.

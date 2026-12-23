@@ -153,15 +153,17 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 			http.NotFound(w, r)
 			return
 		}
-		serveLinkset(w, r, link, scope)
+		s.serveLinkset(w, r, link, scope)
 		return
 	}
 	if untp.PrefersLinkset(r) {
-		serveLinkset(w, r, link, "all")
+		s.serveLinkset(w, r, link, "all")
 		return
 	}
 	if prefersJSON(r) {
-		writeJSON(w, org.BuildDPPCredential(page.RequestOrigin(r), rec))
+		origin := s.site.Origin(r)
+		// Unsigned, so the issuer is the address of the site: nobody could resolve a DID.
+		writeJSON(w, org.BuildDPPCredential(origin, origin, rec))
 		return
 	}
 
@@ -199,8 +201,8 @@ func issueDate(stored string) (human, iso string) {
 	return page.Timestamp(issued), untp.FormatRFC3339UTC(issued)
 }
 
-func serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
-	linkset := untp.BuildLinkset(page.RequestOrigin(r), link)
+func (s Pages) serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
+	linkset := untp.BuildLinkset(s.site.Origin(r), link)
 	if scope != "all" {
 		filtered, ok := untp.FilterLinkset(linkset, scope)
 		if !ok {
