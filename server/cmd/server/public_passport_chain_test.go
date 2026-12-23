@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
@@ -42,7 +43,7 @@ func chainTestRecord(orgSlug, stream, kind, id string, inputs ...org.DPPRecord) 
 
 // chainTestServer holds a diamond: entry E (org lab-a) feeds requests R1 and R2
 // (lab-b), which merge into M (lab-c).
-func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
+func chainTestServer(t *testing.T) (*publicTestArea, map[string]org.DPPRecord) {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "root@example.com")
 	t.Setenv("ADMIN_PASSWORD", "pw")
@@ -57,10 +58,10 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 			t.Fatal(err)
 		}
 	}
-	server := &Server{
+	server := &publicTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		orgDPPs:    store,
 		now:        func() time.Time { return now },
 	}
@@ -71,13 +72,13 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 	return server, map[string]org.DPPRecord{"E": e, "R1": r1, "R2": r2, "M": m}
 }
 
-func getChainPage(server *Server, path, session string) *httptest.ResponseRecorder {
+func getChainPage(server *publicTestArea, path, session string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	}
 	rr := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rr, req)
+	server.ServeHTTP(rr, req)
 	return rr
 }
 

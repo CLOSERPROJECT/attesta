@@ -8,46 +8,27 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-// issue stores n Passports of a stage, one hour apart; product 1 is the oldest.
-func (b *adminStreamsBench) issue(name string, n int) {
-	b.Helper()
-	b.server.ensureOrgStores()
-	for i := 1; i <= n; i++ {
-		err := b.server.orgDPPs.Create(b.Context(), org.DPPRecord{
-			Org: name, Stream: "s", SubjectID: fmt.Sprintf("subject-%s-%d", name, i),
-			GTIN: "09506000134352", Lot: fmt.Sprintf("%s-lot-%d", name, i), Serial: fmt.Sprintf("%s-serial-%d", name, i),
-			ProductName: fmt.Sprintf("Product %s%d.", name, i),
-			IssuedAt:    time.Date(2026, 7, 1, i, 0, 0, 0, time.UTC).Format(time.RFC3339),
-			Snapshot:    map[string]any{"signedBy": "worker@example.com"},
-		})
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
+var productLink = regexp.MustCompile(`<a class="public-stream-product-name" href="([^"]*)"> ([^<]*) </a>`)
 
-var productName = regexp.MustCompile(`<a class="public-stream-product-name" href="([^"]*)"> ([^<]*) </a>`)
-
-func products(p shownPage) string {
+func productNames(p visitedPage) string {
 	var names []string
-	for _, m := range productName.FindAllStringSubmatch(p.raw, -1) {
+	for _, m := range productLink.FindAllStringSubmatch(p.raw, -1) {
 		names = append(names, m[2])
 	}
 	return strings.Join(names, " ")
 }
 
 func TestPublicStreamPage(t *testing.T) {
-	inBothLocales(t, func(t *testing.T, locale string) {
-		b := newAdminStreamsBench(t, "a", "b<a")
+	inEachLanguage(t, func(t *testing.T, locale string) {
+		b := newPublicBench(t, "a", "b<a")
 		b.locale = locale
-		b.publish("b--s", procurement, localized.Text{"en": "Glass", "it": "Vetro"})
+		b.publish("b--s", atProcurement, localized.Text{"en": "Glass", "it": "Vetro"})
 		b.issue("a", 1)
 		b.issue("b", 2)
 
@@ -66,7 +47,7 @@ func TestPublicStreamPage(t *testing.T) {
 				t.Errorf("no %s", want)
 			}
 		}
-		if got := products(p); got != "Product b2. Product b1." {
+		if got := productNames(p); got != "Product b2. Product b1." {
 			t.Errorf("products = %q, want those of the last stage, newest first", got)
 		}
 		b.says(p, "public_stream_product_issuer")
@@ -79,8 +60,8 @@ func TestPublicStreamPage(t *testing.T) {
 }
 
 func TestPublicStreamPageOfASignedInMember(t *testing.T) {
-	b := newAdminStreamsBench(t, "a")
-	b.publish("a--s", procurement, english("Glass"))
+	b := newPublicBench(t, "a")
+	b.publish("a--s", atProcurement, inEnglish("Glass"))
 	rec := b.do(http.MethodGet, "/streams/glass", "member-session", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "account-menu") {
 		t.Errorf("status = %d, want the page with the account menu", rec.Code)
@@ -89,10 +70,10 @@ func TestPublicStreamPageOfASignedInMember(t *testing.T) {
 
 // A draft must not be told from an address that never existed.
 func TestPublicStreamNotFoundIsAlwaysTheSame(t *testing.T) {
-	b := newAdminStreamsBench(t, "a", "b", "c")
-	b.name("a--s", procurement, english("Draft"))
-	b.publish("b--s", procurement, english("Gone"))
-	b.publish("c--s", procurement, english("Glass"))
+	b := newPublicBench(t, "a", "b", "c")
+	b.name("a--s", atProcurement, inEnglish("Draft"))
+	b.publish("b--s", atProcurement, inEnglish("Gone"))
+	b.publish("c--s", atProcurement, inEnglish("Glass"))
 	b.remove("b")
 
 	unknown := b.do(http.MethodGet, "/streams/never-existed", "", nil)
@@ -112,8 +93,8 @@ func TestPublicStreamNotFoundIsAlwaysTheSame(t *testing.T) {
 }
 
 func TestPublicStreamPageWithoutItsCategory(t *testing.T) {
-	b := newAdminStreamsBench(t, "a")
-	b.publish("a--s", streams.SubCategory{Category: "supply-chain", Slug: "removed"}, english("Glass"))
+	b := newPublicBench(t, "a")
+	b.publish("a--s", streams.SubCategory{Category: "supply-chain", Slug: "removed"}, inEnglish("Glass"))
 	p := b.visit("/streams/glass")
 	if !strings.Contains(p.raw, `href="/#streams"`) || strings.Contains(p.raw, "removed") {
 		t.Error("the way back must lead to all streams only")
@@ -121,12 +102,12 @@ func TestPublicStreamPageWithoutItsCategory(t *testing.T) {
 }
 
 func TestPublicStreamProductsStates(t *testing.T) {
-	inBothLocales(t, func(t *testing.T, locale string) {
-		b := newAdminStreamsBench(t, "a", "b")
+	inEachLanguage(t, func(t *testing.T, locale string) {
+		b := newPublicBench(t, "a", "b")
 		b.locale = locale
 		b.putConfig(org.OrgConfig{Org: "b", Stream: &org.StreamConfig{Key: "s", Title: "B"}})
-		b.publish("a--s", procurement, english("Glass"))
-		b.publish("b--s", procurement, english("Paper"))
+		b.publish("a--s", atProcurement, inEnglish("Glass"))
+		b.publish("b--s", atProcurement, inEnglish("Paper"))
 
 		b.says(b.visit("/streams/glass"), "public_stream_products_none")
 		b.says(b.visit("/streams/glass?before=nonsense"), "public_stream_products_none")
@@ -137,8 +118,8 @@ func TestPublicStreamProductsStates(t *testing.T) {
 }
 
 func TestPublicStreamProductWithoutANameOrADate(t *testing.T) {
-	b := newAdminStreamsBench(t, "a")
-	b.publish("a--s", procurement, english("Glass"))
+	b := newPublicBench(t, "a")
+	b.publish("a--s", atProcurement, inEnglish("Glass"))
 	if err := b.server.orgDPPs.Create(t.Context(), org.DPPRecord{Org: "a", Stream: "s", SubjectID: "1", GTIN: "09506000134352", Lot: "l", Serial: "s"}); err != nil {
 		t.Fatal(err)
 	}
@@ -150,8 +131,8 @@ func TestPublicStreamProductWithoutANameOrADate(t *testing.T) {
 var olderLink = regexp.MustCompile(`href="(/streams/glass\?before=[^"#]*)#products"`)
 
 func TestPublicStreamProductsArePaged(t *testing.T) {
-	b := newAdminStreamsBench(t, "a")
-	b.publish("a--s", procurement, english("Glass"))
+	b := newPublicBench(t, "a")
+	b.publish("a--s", atProcurement, inEnglish("Glass"))
 	b.issue("a", 24)
 	name := func(from, to int) string {
 		var out []string
@@ -162,7 +143,7 @@ func TestPublicStreamProductsArePaged(t *testing.T) {
 	}
 
 	first := b.visit("/streams/glass")
-	if got := products(first); got != name(24, 13) {
+	if got := productNames(first); got != name(24, 13) {
 		t.Errorf("first page = %s", got)
 	}
 	b.saysNot(first, "public_stream_products_newest")
@@ -171,7 +152,7 @@ func TestPublicStreamProductsArePaged(t *testing.T) {
 		t.Fatal("no link to older products")
 	}
 	second := b.visit(older[1])
-	if got := products(second); got != name(12, 1) {
+	if got := productNames(second); got != name(12, 1) {
 		t.Errorf("second page = %s", got)
 	}
 	b.says(second, "public_stream_products_newest")
@@ -180,7 +161,7 @@ func TestPublicStreamProductsArePaged(t *testing.T) {
 	}
 	for _, damaged := range []string{"%21%21", "bm90IGEgY3Vyc29y"} {
 		p := b.visit("/streams/glass?before=" + damaged)
-		if got := products(p); got != name(24, 13) {
+		if got := productNames(p); got != name(24, 13) {
 			t.Errorf("before=%s shows %s, want the newest", damaged, got)
 		}
 		b.saysNot(p, "public_stream_products_newest")
@@ -194,12 +175,11 @@ func (brokenDPPStore) List(context.Context, org.PassportQuery) (org.PassportPage
 }
 
 func TestPublicStreamPageStaysUpWithoutPassports(t *testing.T) {
-	inBothLocales(t, func(t *testing.T, locale string) {
-		b := newAdminStreamsBench(t, "a")
+	inEachLanguage(t, func(t *testing.T, locale string) {
+		b := newPublicBench(t, "a")
 		b.locale = locale
-		b.publish("a--s", procurement, english("Glass"))
+		b.publish("a--s", atProcurement, inEnglish("Glass"))
 		b.server.orgDPPs = brokenDPPStore{b.server.orgDPPs}
-		b.mux = testMux(b.server)
 		p := b.visit("/streams/glass")
 		b.says(p, "public_stream_products_unavailable")
 		b.saysNot(p, "public_stream_products_none")
@@ -207,4 +187,13 @@ func TestPublicStreamPageStaysUpWithoutPassports(t *testing.T) {
 			t.Error("the page shows the error")
 		}
 	})
+}
+
+func TestPublicStreamPath(t *testing.T) {
+	if got := streamPath("  wf-a  "); got != "/streams/wf-a" {
+		t.Fatalf("streamPath = %q, want /streams/wf-a", got)
+	}
+	if got := streamPath(""); got != "/streams/" {
+		t.Fatalf("empty key = %q, want /streams/", got)
+	}
 }

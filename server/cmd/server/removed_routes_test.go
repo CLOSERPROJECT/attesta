@@ -8,6 +8,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 func TestRemovedRoutesAnswerNotFound(t *testing.T) {
@@ -15,7 +17,10 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	server := newMyOrgServer(t)
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	passport := orgDPPTestRecord()
+	passport := org.DPPRecord{
+		Org: "synth", Stream: "synth", SubjectID: "W-9", GTIN: "09506000134352", Lot: "LOT-9", Serial: "W-9",
+		DigitalLink: untp.URL("09506000134352", "LOT-9", "W-9"),
+	}
 	if err := server.orgDPPs.Create(t.Context(), passport); err != nil {
 		t.Fatal(err)
 	}

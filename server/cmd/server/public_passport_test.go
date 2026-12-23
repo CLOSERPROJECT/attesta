@@ -36,31 +36,31 @@ func orgDPPTestRecord() org.DPPRecord {
 	}
 }
 
-func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
+func orgDPPTestServer(t *testing.T) (*publicTestArea, org.DPPStore, org.DPPRecord) {
 	t.Helper()
 	store := org.NewMemoryDPPStore()
 	rec := orgDPPTestRecord()
 	if err := store.Create(t.Context(), rec); err != nil {
 		t.Fatal(err)
 	}
-	server := &Server{
+	server := &publicTestArea{
 		store:   taxonomy.NewMemoryStore(),
-		site:    pagetest.SiteOf(testTemplates()),
+		site:    pagetest.Site(t),
 		orgDPPs: store,
 	}
 	return server, store, rec
 }
 
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
-	server := &Server{
+	server := &publicTestArea{
 		store:   taxonomy.NewMemoryStore(),
-		site:    pagetest.SiteOf(testTemplates()),
+		site:    pagetest.Site(t),
 		orgDPPs: org.NewMemoryDPPStore(),
 	}
 	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")
 	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
 	rr := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rr, req)
+	server.ServeHTTP(rr, req)
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusNotFound)
 	}
@@ -71,7 +71,7 @@ func TestPassportHasNothingBelowItsAddress(t *testing.T) {
 	for _, suffix := range []string{"/events", "/attachments/a1", "/attachment/a1/file", "/anything"} {
 		req := httptest.NewRequest(http.MethodGet, rec.DigitalLink+suffix, nil)
 		rr := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rr, req)
+		server.ServeHTTP(rr, req)
 		if rr.Code != http.StatusNotFound {
 			t.Fatalf("GET %s status = %d, want %d", suffix, rr.Code, http.StatusNotFound)
 		}
@@ -83,7 +83,7 @@ func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "http://dl.example.com"+rec.DigitalLink+"?format=json", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rr := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rr, req)
+	server.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
 	}
@@ -119,12 +119,12 @@ func TestHandleLivingPassportHTMLHappyPath(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
 	rr := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rr, req)
+	server.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "ORG_DPP") || !strings.Contains(body, rec.GTIN) || !strings.Contains(body, "Synth Widget") {
+	if !strings.Contains(body, `class="stack dpp-page`) || !strings.Contains(body, rec.GTIN) || !strings.Contains(body, "Synth Widget") {
 		t.Fatalf("body = %q", body)
 	}
 }
@@ -136,7 +136,7 @@ func TestPassportLinkset(t *testing.T) {
 		req.Header.Set("X-Forwarded-Proto", "https")
 		req.Header.Set("Accept", accept)
 		rr := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rr, req)
+		server.ServeHTTP(rr, req)
 		return rr
 	}
 	anchor := "https://dl.example.com" + rec.DigitalLink
@@ -195,7 +195,7 @@ func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
 	req.Header.Set("Accept", "text/html")
 	rr := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rr, req)
+	server.ServeHTTP(rr, req)
 	body := rr.Body.String()
 	if rr.Code != http.StatusOK || !strings.Contains(body, "front.png (2 KB, SHA-256 abc123)") {
 		t.Fatalf("status = %d body = %s", rr.Code, body)
@@ -214,16 +214,42 @@ func (failingDPPStore) GetByIdentity(context.Context, string, string, string) (o
 func TestPassportWhileTheStoreIsDown(t *testing.T) {
 	server, store, rec := orgDPPTestServer(t)
 	server.orgDPPs = failingDPPStore{store}
-	logs := captureLog(t)
+	logs := capturePublicLog(t)
 
 	for _, address := range []string{rec.DigitalLink, rec.DigitalLink + "/chain"} {
 		rr := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
+		server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
 		if rr.Code != http.StatusInternalServerError || rr.Body.String() != "failed to load passport\n" {
 			t.Errorf("%s: %d %q", address, rr.Code, rr.Body.String())
 		}
 	}
 	if !strings.Contains(logs.String(), "passport store down") {
 		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}
+
+func TestPrefersJSONResponse(t *testing.T) {
+	tests := []struct {
+		name   string
+		path   string
+		accept string
+		want   bool
+	}{
+		{name: "format json query", path: "/dpp?format=json", want: true},
+		{name: "format json case insensitive", path: "/dpp?format=JSON", want: true},
+		{name: "accept json header", path: "/dpp", accept: "text/html, application/json", want: true},
+		{name: "accept text only", path: "/dpp", accept: "text/html", want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			if tc.accept != "" {
+				req.Header.Set("Accept", tc.accept)
+			}
+			if got := prefersJSON(req); got != tc.want {
+				t.Fatalf("prefersJSON() = %t, want %t", got, tc.want)
+			}
+		})
 	}
 }

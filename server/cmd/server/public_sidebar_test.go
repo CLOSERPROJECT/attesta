@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 
@@ -9,7 +10,7 @@ import (
 )
 
 func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := publicVisitor(t, "en")
 	var out bytes.Buffer
 	view := sidebarView{
 		TitleKey: "my_home_categories_title",
@@ -30,7 +31,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="category-sidebar"`,
-		`class="category-sidebar-title">` + testCatalogInHTML(t, "my_home_categories_title") + `<`,
+		`class="category-sidebar-title">` + html.EscapeString(publicVisitor(t, "en").T("my_home_categories_title")) + `<`,
 		`hx-get="/streams/public?category=supply-chain&amp;subCategory=procurement"`,
 		`hx-push-url="/?category=supply-chain&amp;subCategory=procurement"`,
 		`class="category-sidebar-subcategory-icon"`,
@@ -46,7 +47,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 }
 
 func TestCategorySidebarTemplateAnchorLeaf(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := publicVisitor(t, "en")
 	var out bytes.Buffer
 	view := sidebarView{
 		TitleKey: "my_home_categories_title",

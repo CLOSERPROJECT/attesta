@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -273,6 +274,71 @@ func (b *adminStreamsBench) publicStages(name string) string {
 	}
 	return "not public"
 }
+
+// visit is what somebody without an account gets.
+func (b *adminStreamsBench) visit(target string) shownPage {
+	b.Helper()
+	rec := b.do(http.MethodGet, target, "", nil)
+	if rec.Code != http.StatusOK {
+		b.Fatalf("GET %s = %d: %s", target, rec.Code, rec.Body)
+	}
+	return readPage(rec)
+}
+
+func (b *adminStreamsBench) publish(key string, at streams.SubCategory, names localized.Text) streams.Record {
+	b.Helper()
+	b.server.ensureOrgStores()
+	record, err := b.server.streams.SaveText(b.Context(), key, 0, streams.Text{
+		Names: names, Descriptions: localized.Text{"en": "About " + names["en"], "it": "Su " + names["it"]}, SubCategory: at,
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	overview, err := b.server.streams.Overview(b.Context())
+	if err != nil {
+		b.Fatal(err)
+	}
+	review, err := overview.Find(record.ID)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if record, err = b.server.streams.Publish(b.Context(), record.ID, review.Seen()); err != nil {
+		b.Fatal(err)
+	}
+	return record
+}
+
+func english(name string) localized.Text { return localized.Text{"en": name} }
+
+// issue stores n Passports of a stage, one hour apart; product 1 is the oldest.
+func (b *adminStreamsBench) issue(name string, n int) {
+	b.Helper()
+	b.server.ensureOrgStores()
+	for i := 1; i <= n; i++ {
+		err := b.server.orgDPPs.Create(b.Context(), org.DPPRecord{
+			Org: name, Stream: "s", SubjectID: fmt.Sprintf("subject-%s-%d", name, i),
+			GTIN: "09506000134352", Lot: fmt.Sprintf("%s-lot-%d", name, i), Serial: fmt.Sprintf("%s-serial-%d", name, i),
+			ProductName: fmt.Sprintf("Product %s%d.", name, i),
+			IssuedAt:    time.Date(2026, 7, 1, i, 0, 0, 0, time.UTC).Format(time.RFC3339),
+			Snapshot:    map[string]any{"signedBy": "worker@example.com"},
+		})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+var productName = regexp.MustCompile(`<a class="public-stream-product-name" href="([^"]*)"> ([^<]*) </a>`)
+
+func products(p shownPage) string {
+	var names []string
+	for _, m := range productName.FindAllStringSubmatch(p.raw, -1) {
+		names = append(names, m[2])
+	}
+	return strings.Join(names, " ")
+}
+
+var procurement = streams.SubCategory{Category: "supply-chain", Slug: "procurement"}
 
 func inBothLocales(t *testing.T, run func(t *testing.T, locale string)) {
 	for _, locale := range page.Languages {
@@ -892,5 +958,18 @@ func TestAdminStreamFormKeepsLanguagesThatWereNotOnScreen(t *testing.T) {
 	text := form.over(streams.Text{Names: localized.Text{"en": "Glass", "it": "Old"}, SubCategory: streams.SubCategory{Category: "c", Slug: "s"}})
 	if text.Names["en"] != "Glass" || text.Names["it"] != "Vetro" || text.SubCategory.Slug != "s" {
 		t.Errorf("text = %+v", text)
+	}
+}
+
+func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
+	b := newAdminStreamsBench(t, "a")
+	b.publish("a--s", procurement, english("Glass"))
+	for target, want := range map[string]string{
+		"/streams/glass":                      `<h3 class="stream-map-stage-title">`,
+		adminStreamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
+	} {
+		if p := b.get(target); !strings.Contains(p.raw, want) {
+			t.Errorf("%s has no %s", target, want)
+		}
 	}
 }

@@ -8,40 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
-
-func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
-	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
-	server := &Server{
-		site:     testSite(t),
-		identity: &identitytest.Store{},
-		store:    store,
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		`<html lang="en">`,
-		`id="locale-menu"`,
-		`icon-flag-en`,
-		`/locale?lang=it`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("missing %q in body:\n%s", want, body)
-		}
-	}
-}
 
 var writeHeaderBeforeRender = regexp.MustCompile(`w\.WriteHeader\([^)]*\)\s*\n\s*(_ = |if err := )?\w+(\.\w+)*\.Render\(`)
 

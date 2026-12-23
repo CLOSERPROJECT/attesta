@@ -2,13 +2,9 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"errors"
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
@@ -80,14 +76,13 @@ func TestStreamMapRendersAnOrderedListOfStages(t *testing.T) {
 	view.Rows[1].Stages[0].Mark = MarkHidden
 	view.Rows[1].Stages[0].Organization.LogoURL = "/organization/logo/c"
 
-	byLocale := loadTestCatalogs(t)
 	for locale, want := range map[string][]string{
 		"en": {`<ol class="stream-map">`, `<a href="/stage/a">A</a>`, "Cuts &lt;b&gt;glass&lt;/b&gt;", "Org a",
 			"Takes from A (Org a), B (Org b)", `data-mark="hidden"`, "New organization, hidden", `src="/organization/logo/c"`},
 		"it": {"Riceve da A (Org a), B (Org b)", "Nuova organizzazione, nascosta"},
 	} {
 		var out bytes.Buffer
-		if err := byLocale[locale].ExecuteTemplate(&out, "stream_map", view); err != nil {
+		if err := publicVisitor(t, locale).ExecuteTemplate(&out, "stream_map", view); err != nil {
 			t.Fatal(err)
 		}
 		if got := strings.Count(out.String(), "<li "); got != 2 {
@@ -101,19 +96,6 @@ func TestStreamMapRendersAnOrderedListOfStages(t *testing.T) {
 	}
 }
 
-func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
-	b := newAdminStreamsBench(t, "a")
-	b.publish("a--s", procurement, english("Glass"))
-	for target, want := range map[string]string{
-		"/streams/glass":                      `<h3 class="stream-map-stage-title">`,
-		adminStreamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
-	} {
-		if p := b.get(target); !strings.Contains(p.raw, want) {
-			t.Errorf("%s has no %s", target, want)
-		}
-	}
-}
-
 func TestStreamMapMarksHaveWords(t *testing.T) {
 	for locale, messages := range pagetest.Messages(t) {
 		for _, mark := range []StageMark{MarkHidden, MarkAdded, MarkUnconfirmed, MarkGone} {
@@ -121,31 +103,5 @@ func TestStreamMapMarksHaveWords(t *testing.T) {
 				t.Errorf("%s has no message for mark %q", locale, mark)
 			}
 		}
-	}
-}
-
-func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
-	calls := 0
-	idp := &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) {
-		calls++
-		return []identity.Org{{Slug: "acme", Name: "Acme Glass", LogoFileID: "f1"}, {Slug: "bare"}}, nil
-	}}
-	directory := loadOrganizations(t.Context(), idp)
-	for slug, want := range map[string]page.OrganizationMark{
-		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme"},
-		"bare":    {Name: "bare"},
-		"unknown": {Name: "unknown"},
-	} {
-		if got := directory.Mark(slug); got != want {
-			t.Errorf("Mark(%q) = %+v, want %+v", slug, got, want)
-		}
-	}
-	if calls != 1 {
-		t.Errorf("asked the identity store %d times, want once", calls)
-	}
-
-	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }
-	if got := loadOrganizations(t.Context(), idp).Mark("acme").Name; got != "acme" {
-		t.Errorf("name = %q while the store is down, want the slug", got)
 	}
 }
