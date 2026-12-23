@@ -249,7 +249,7 @@ func TestPassportPageShowsItsFactsAndNothingRaw(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
 	for _, tc := range []struct{ lang, heading, yes, no string }{
 		{lang: "en", heading: "What this Passport says", yes: "Yes", no: "No"},
-		{lang: "it", heading: "Cosa dice questo passaporto", yes: "Sì", no: "No"},
+		{lang: "it", heading: "Cosa dice questo Passaporto", yes: "Sì", no: "No"},
 	} {
 		t.Run(tc.lang, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)

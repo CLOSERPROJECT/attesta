@@ -180,7 +180,7 @@ steps:
                   type: object
                   required: [campaign, outputBatchId, materialOrFraction, weightKg]
                   properties:
-                      campaign: {type: string, title: Campagna di trattamento (passaporto)}
+                      campaign: {type: string, title: Campagna di trattamento (Passaporto)}
                       outputBatchId:
                           type: string
                           minLength: 1
@@ -269,7 +269,7 @@ steps:
                           enum: [RELEASED, ON_HOLD, REJECTED]
                       publicPassportRequired: {type: boolean, default: true, title: Passaporto pubblico richiesto}
                       reviewer: {type: string, title: Responsabile della decisione}
-                      releaseNotes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza passaporto: carica prima analisi e documenti."}
+                      releaseNotes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza Passaporto: carica prima analisi e documenti."}
               uiSchema:
                   confirmedLegalStatus:
                       ui:components:
@@ -431,7 +431,7 @@ steps:
                             shipmentsDocumented: true
             - id: lock
               roles: [responsabileambientale]
-              title: Verificare che tutte le uscite siano documentate ed emettere il passaporto
+              title: Verificare che tutte le uscite siano documentate ed emettere il Passaporto
               readyWhen: >-
                 (
                   $b := $lookup($domain.outputBatch, $instance.id);

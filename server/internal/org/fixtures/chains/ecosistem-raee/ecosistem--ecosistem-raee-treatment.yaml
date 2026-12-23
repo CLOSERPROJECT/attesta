@@ -263,7 +263,7 @@ steps:
                               title: Carico in trattamento
                               required: [load, sortedBatchIds, weightKg]
                               properties:
-                                  load: {type: string, title: Carico RAEE (passaporto)}
+                                  load: {type: string, title: Carico RAEE (Passaporto)}
                                   sortedBatchIds:
                                       type: array
                                       minItems: 1
@@ -560,7 +560,7 @@ steps:
                           type: string
                           title: Esito del bilancio
                           enum: [PASS, REVIEW_REQUIRED, FAIL]
-                      balanceNotes: {type: string, title: Motivazione di scostamenti e note, description: "Obbligatoria se l'esito è Non conforme. L'esito Non conforme chiude la campagna senza passaporto."}
+                      balanceNotes: {type: string, title: Motivazione di scostamenti e note, description: "Obbligatoria se l'esito è Non conforme. L'esito Non conforme chiude la campagna senza Passaporto."}
               uiSchema:
                   balanceResult:
                       ui:components:
@@ -653,7 +653,7 @@ steps:
                             closureNotes: $.closureNotes
             - id: lock
               roles: [responsabileambientale]
-              title: Emettere il passaporto della campagna
+              title: Emettere il Passaporto della campagna
               readyWhen: >-
                 (
                   $c := $lookup($domain.treatmentCampaign, $instance.id);

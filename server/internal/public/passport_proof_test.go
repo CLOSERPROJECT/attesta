@@ -70,7 +70,7 @@ func TestPassportPageSaysWhetherTheSignatureHolds(t *testing.T) {
 			"moved": "Quando ha firmato, Attesta aveva un altro indirizzo web.",
 			test:    "Firmato con una chiave di prova. Non prova ancora nulla.",
 			none:    "Non firmato. Attesta non può provare che non sia stato modificato.",
-			failed:  "Non è stato possibile verificare la firma. Non fare affidamento su questo passaporto.",
+			failed:  "Non è stato possibile verificare la firma. Non fare affidamento su questo Passaporto.",
 		},
 	}
 	testKeys := signingtest.Keys(t, signedOrigin)

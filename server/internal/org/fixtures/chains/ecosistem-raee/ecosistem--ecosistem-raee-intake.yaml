@@ -317,7 +317,7 @@ steps:
                                   visibleContents: {type: string, title: Contenuto visibile}
                                   discrepancyNotes: {type: string, title: Difformità e note}
                       rejectedWeightKg: {type: number, minimum: 0, title: Peso respinto (kg)}
-                      acceptanceNotes: {type: string, title: Note di accettazione, description: "Obbligatorie se il carico è respinto. Respingere chiude il carico senza passaporto: carica prima documenti e fotografie."}
+                      acceptanceNotes: {type: string, title: Note di accettazione, description: "Obbligatorie se il carico è respinto. Respingere chiude il carico senza Passaporto: carica prima documenti e fotografie."}
               uiSchema:
                   acceptanceOutcome:
                       ui:components:
@@ -517,7 +517,7 @@ steps:
                             correctiveActions: $.correctiveActions
             - id: lock
               roles: [responsabileambientale]
-              title: Emettere il passaporto del carico
+              title: Emettere il Passaporto del carico
               readyWhen: >-
                 (
                   $l := $lookup($domain.inboundLoad, $instance.id);
