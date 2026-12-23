@@ -118,6 +118,26 @@ func TestEmbeddedValuesAreNotCutAtAComma(t *testing.T) {
 	}
 }
 
+// The form numbers the rows of a list with the title of its items ("Load 1"), and falls back to
+// the title of the whole list ("Loads 1"). Files are shown without such titles.
+func TestEmbeddedListsNameTheirItems(t *testing.T) {
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cfg := range set.Configs {
+		for _, field := range choiceFields(configFormFields(cfg)) {
+			items, isList := field.schema["items"].(map[string]any)
+			if !isList || items["format"] == "file" {
+				continue
+			}
+			if title, _ := items["title"].(string); title == "" {
+				t.Errorf("%s: the items of %s have no title", cfg.Stream.Key, field.name)
+			}
+		}
+	}
+}
+
 // The words of a Passport are those of the demo data, so the codes of its Config must not be
 // among them, and two lines must not read alike.
 func TestEmbeddedDemoPassportsReadAsWords(t *testing.T) {

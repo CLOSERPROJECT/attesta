@@ -260,6 +260,7 @@ steps:
                           title: Carichi in trattamento
                           items:
                               type: object
+                              title: Carico in trattamento
                               required: [load, sortedBatchIds, weightKg]
                               properties:
                                   load: {type: string, title: Carico RAEE (passaporto)}

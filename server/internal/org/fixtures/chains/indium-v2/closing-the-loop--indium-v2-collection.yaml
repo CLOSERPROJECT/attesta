@@ -160,6 +160,7 @@ steps:
                           title: Measured fractions (LCD glass from dismantled waste)
                           items:
                               type: object
+                              title: Measured fraction
                               required: [name, weightKg]
                               properties:
                                   name: {type: string, minLength: 1, title: Fraction}

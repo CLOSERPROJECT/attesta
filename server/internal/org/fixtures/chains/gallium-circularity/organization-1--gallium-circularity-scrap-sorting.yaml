@@ -208,6 +208,7 @@ steps:
                           title: Accepted fractions
                           items:
                               type: object
+                              title: Accepted fraction
                               required: [fractionCode, netMassKg]
                               properties:
                                   fractionCode: {type: string, minLength: 1, title: Fraction code}

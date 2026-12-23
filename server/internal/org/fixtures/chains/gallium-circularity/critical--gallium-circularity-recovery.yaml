@@ -178,6 +178,7 @@ steps:
                           title: Feed samples
                           items:
                               type: object
+                              title: Feed sample
                               required: [sample, massG]
                               properties:
                                   sample: {type: string, title: Sample}
@@ -239,6 +240,7 @@ steps:
                           title: Key impurities
                           items:
                               type: object
+                              title: Key impurity
                               required: [element, ppm]
                               properties:
                                   element: {type: string, minLength: 1, title: Element}
