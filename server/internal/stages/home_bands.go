@@ -19,7 +19,7 @@ type homeBand struct {
 	Template     string
 }
 
-func (m homeBand) ID() string {
+func (m homeBand) id() string {
 	return homeBandID(m.Path)
 }
 
@@ -180,7 +180,7 @@ func buildOrgCreationBand(items []page.OrganizationRequestRow, page int) orgCrea
 func buildBandPage(meta homeBand, currentPage, totalPages int) bandPageView {
 	return bandPageView{
 		TotalPages: totalPages,
-		Pagination: buildBandPagination(meta.Path, meta.ID(), meta.AriaLabelKey, currentPage, totalPages),
+		Pagination: buildBandPagination(meta.Path, meta.id(), meta.AriaLabelKey, currentPage, totalPages),
 	}
 }
 

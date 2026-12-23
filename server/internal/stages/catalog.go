@@ -58,8 +58,8 @@ type stageCandidate struct {
 func candidateFor(stage Stage, card managedStageCardView) stageCandidate {
 	return stageCandidate{
 		Card:            card,
-		CategorySlug:    strings.TrimSpace(stage.Config.Stream.CategorySlug),
-		SubCategorySlug: strings.TrimSpace(stage.Config.Stream.SubCategorySlug),
+		CategorySlug:    strings.TrimSpace(stage.config.Stream.CategorySlug),
+		SubCategorySlug: strings.TrimSpace(stage.config.Stream.SubCategorySlug),
 	}
 }
 

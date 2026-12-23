@@ -39,22 +39,22 @@ func New(site *page.Site, records Records, categories *taxonomy.Taxonomy, people
 
 // Stage is one Organization's part of a Stream, as its Active Config has it.
 type Stage struct {
-	Org    string
-	Key    string
-	Config org.OrgConfig
+	org    string
+	key    string
+	config org.OrgConfig
 }
 
 func (s Stage) scope() org.Scope {
-	return org.Scope{Org: s.Org, Stream: s.Key}
+	return org.Scope{Org: s.org, Stream: s.key}
 }
 
 func (s Stage) name() string {
-	return strings.TrimSpace(s.Config.Stream.Title)
+	return strings.TrimSpace(s.config.Stream.Title)
 }
 
 // description drops the words that YAML and Python write for no value.
 func (s Stage) description() string {
-	description := strings.TrimSpace(s.Config.Stream.Description)
+	description := strings.TrimSpace(s.config.Stream.Description)
 	switch strings.ToLower(description) {
 	case "none", "null", "nil", "undefined":
 		return ""
@@ -63,10 +63,10 @@ func (s Stage) description() string {
 }
 
 func (s Stage) startableBy(user *access.User) bool {
-	if user.IsPlatformAdmin || user.OrgSlug != s.Org {
+	if user.IsPlatformAdmin || user.OrgSlug != s.org {
 		return false
 	}
-	return slices.ContainsFunc(org.AnchorStartRoles(s.Config), func(role string) bool {
+	return slices.ContainsFunc(org.AnchorStartRoles(s.config), func(role string) bool {
 		return slices.Contains(user.RoleSlugs, role)
 	})
 }
@@ -96,7 +96,7 @@ func (s Pages) find(w http.ResponseWriter, r *http.Request, scope org.Scope) (St
 
 func (s Pages) load(ctx context.Context, scope org.Scope) (Stage, error) {
 	config, err := org.LoadActiveConfig(ctx, s.records.Configs, scope)
-	return Stage{Org: scope.Org, Key: scope.Stream, Config: config}, err
+	return Stage{org: scope.Org, key: scope.Stream, config: config}, err
 }
 
 func stagePath(key string) string {

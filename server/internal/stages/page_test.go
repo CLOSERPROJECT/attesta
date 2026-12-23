@@ -49,10 +49,10 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 		if got := tc.paths.Stage + "/"; got != tc.base {
 			t.Fatalf("%s Stage = %q, want %q", tc.name, got, tc.base)
 		}
-		if got, want := tc.paths.PastInstances(1), tc.base+"?tab=past-instances"; got != want {
+		if got, want := tc.paths.pastInstances(1), tc.base+"?tab=past-instances"; got != want {
 			t.Fatalf("%s page 1 = %q, want %q", tc.name, got, want)
 		}
-		if got, want := tc.paths.PastInstances(3), tc.base+"?page=3&tab=past-instances"; got != want {
+		if got, want := tc.paths.pastInstances(3), tc.base+"?page=3&tab=past-instances"; got != want {
 			t.Fatalf("%s page 3 = %q, want %q", tc.name, got, want)
 		}
 	}
@@ -577,7 +577,7 @@ func TestOpenInstanceWhileTheDomainStoreIsDown(t *testing.T) {
 }
 
 func titledStage(key, title string) Stage {
-	return Stage{Org: "acme", Key: key, Config: org.OrgConfig{Stream: &org.StreamConfig{Title: title}}}
+	return Stage{org: "acme", key: key, config: org.OrgConfig{Stream: &org.StreamConfig{Title: title}}}
 }
 
 func TestStageBreadcrumbs(t *testing.T) {
@@ -693,7 +693,7 @@ func TestNormalizeOptionalText(t *testing.T) {
 		" None yet": "None yet",
 	}
 	for in, want := range cases {
-		if got := (Stage{Config: org.OrgConfig{Stream: &org.StreamConfig{Description: in}}}).description(); got != want {
+		if got := (Stage{config: org.OrgConfig{Stream: &org.StreamConfig{Description: in}}}).description(); got != want {
 			t.Fatalf("description of %q = %q, want %q", in, got, want)
 		}
 	}

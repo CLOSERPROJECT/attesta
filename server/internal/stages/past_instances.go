@@ -37,7 +37,7 @@ func mapPastInstances(past org.PastInstances, paths stagePaths) *pastInstancesVi
 		Noun:       past.Noun,
 		Rows:       make([]pastInstanceRowView, 0, len(past.Rows)),
 		TotalPages: past.TotalPages,
-		Pagination: pastInstancesPagination(paths.PastInstances, past.Page, past.TotalPages),
+		Pagination: pastInstancesPagination(paths.pastInstances, past.Page, past.TotalPages),
 	}
 	for _, row := range past.Rows {
 		out.Rows = append(out.Rows, pastInstanceRowView{

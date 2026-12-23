@@ -134,14 +134,14 @@ func (s Pages) ownStages(ctx context.Context, user *access.User) ([]stageCandida
 			log.Printf("discovery: load stage %s/%s: %v", user.OrgSlug, key, err)
 			continue
 		}
-		card, err := s.card(ctx, stage, stage.Org, user.RoleSlugs)
+		card, err := s.card(ctx, stage, stage.org, user.RoleSlugs)
 		if err != nil {
-			log.Printf("discovery: card for stage %s/%s: %v", stage.Org, stage.Key, err)
+			log.Printf("discovery: card for stage %s/%s: %v", stage.org, stage.key, err)
 			continue
 		}
-		card.Href = stagePath(stage.Key) + "/"
+		card.Href = stagePath(stage.key) + "/"
 		if stage.startableBy(user) {
-			managed := managedStageCardView{Card: card, Startable: true, StartAction: stageStartPath(stage.Key)}
+			managed := managedStageCardView{Card: card, Startable: true, StartAction: stageStartPath(stage.key)}
 			startable = append(startable, candidateFor(stage, managed))
 			continue
 		}

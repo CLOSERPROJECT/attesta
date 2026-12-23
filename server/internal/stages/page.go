@@ -23,7 +23,7 @@ func (s Pages) Start(w http.ResponseWriter, r *http.Request, visitor access.Veri
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	http.Redirect(w, r, org.AppOrgPlayPath(stage.Key), http.StatusSeeOther)
+	http.Redirect(w, r, org.AppOrgPlayPath(stage.key), http.StatusSeeOther)
 }
 
 func (s Pages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Verified, stage Stage) {
@@ -32,17 +32,17 @@ func (s Pages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Ver
 		return
 	}
 	instanceID := r.PathValue("instance")
-	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, stage.scope(), instanceID)
+	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.config, stage.scope(), instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.Key)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.key)
 		return
 	}
 	// The timeline of an instance has one home, in /app.
-	http.Redirect(w, r, org.AppOrgInstancePath(stage.Key, instanceID), http.StatusFound)
+	http.Redirect(w, r, org.AppOrgInstancePath(stage.key, instanceID), http.StatusFound)
 }
 
 // renderStage leaves the frame of the page out for a request that swaps the rest.
@@ -74,7 +74,7 @@ type startInstanceView struct {
 func (s Pages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) stageView {
 	shown, err := s.presentTab(r.Context(), stage, user.RoleSlugs, mode, r.URL.Query(), page.Language(r))
 	if err != nil {
-		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.Key)
+		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.key)
 	}
 	base := s.site.BaseFor(r, user.Person(), "home_body")
 	base.WorkflowName = stage.name()
@@ -87,7 +87,7 @@ func (s Pages) stageView(r *http.Request, user *access.User, stage Stage, mode s
 		Org:                 shown,
 	}
 	if !mode.Observer && stage.startableBy(user) {
-		view.Start = &startInstanceView{StartAction: stageStartPath(stage.Key)}
+		view.Start = &startInstanceView{StartAction: stageStartPath(stage.key)}
 	}
 	return view
 }
@@ -95,7 +95,7 @@ func (s Pages) stageView(r *http.Request, user *access.User, stage Stage, mode s
 func stageBreadcrumbs(stage Stage) []page.Breadcrumb {
 	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
-		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: stagePath(stage.Key), Current: true},
+		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.key)), Href: stagePath(stage.key), Current: true},
 	}
 }
 
@@ -128,9 +128,9 @@ type stagePaths struct {
 	Preview  string // empty offers no preview
 }
 
-// PastInstances keeps tab and page in the URL so the domain-revision
+// pastInstances keeps tab and page in the URL so the domain-revision
 // refresh, which re-fetches location, lands on the same tab and page.
-func (p stagePaths) PastInstances(page int) string {
+func (p stagePaths) pastInstances(page int) string {
 	query := url.Values{tabQueryKey: {tabPastInstances}}
 	if page > 1 {
 		query.Set("page", strconv.Itoa(page))
@@ -172,7 +172,7 @@ func tabLinks(cfg org.OrgConfig, paths stagePaths, tab string) []tabLinkView {
 	if cfg.Stream.History != nil {
 		tabs = append(tabs, tabLinkView{Key: tabHistory, LabelKey: "stream_history_heading", Href: historyHref(paths.Stage, org.HistoryQuery{}), Selected: tab == tabHistory})
 	}
-	return append(tabs, tabLinkView{Key: tabPastInstances, LabelKey: "stream_board_tab_past_instances", Href: paths.PastInstances(1), Selected: tab == tabPastInstances})
+	return append(tabs, tabLinkView{Key: tabPastInstances, LabelKey: "stream_board_tab_past_instances", Href: paths.pastInstances(1), Selected: tab == tabPastInstances})
 }
 
 // tabView carries exactly the body its Tab selects.
@@ -189,8 +189,8 @@ type tabView struct {
 // Open Domain, History and Past instances read closed records, never more than one.
 func (s Pages) presentTab(ctx context.Context, stage Stage, roles []string, mode stageMode, qv url.Values, locale string) (tabView, error) {
 	paths := mode.Paths
-	cfg, scope := stage.Config, stage.scope()
-	op := viewerIdentity(stage.Org, roles, mode.Observer)
+	cfg, scope := stage.config, stage.scope()
+	op := viewerIdentity(stage.org, roles, mode.Observer)
 	tab := chosenTab(cfg, qv)
 	// History keeps its range form state across Domain revisions, so only the other
 	// tabs refresh; the refresh re-fetches the URL and lands on the same tab.

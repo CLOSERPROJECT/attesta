@@ -110,13 +110,13 @@ func (s Pages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor 
 		return
 	}
 	instanceID := strings.TrimSpace(r.PathValue("instance"))
-	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, stage.scope(), instanceID)
+	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.config, stage.scope(), instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
 		return
 	}
 	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.Key)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.key)
 		return
 	}
 	if err := s.site.Render(w, r, "process.html", s.readOnlyInstanceView(r, visitor.User, stage, domain, instanceID)); err != nil {
@@ -143,7 +143,7 @@ func (s Pages) readOnlyInstanceView(r *http.Request, admin *access.User, stage S
 	if err != nil {
 		focus = org.TimelineBoot()
 	}
-	timeline := org.BuildOrgTimelineViewWith(stage.Config, domain, org.OperatorIdentity{Org: stage.Org}, stage.Key, focus, org.ReadOnlyTimelineHrefPolicy(stage.Key, focus))
+	timeline := org.BuildOrgTimelineViewWith(stage.config, domain, org.OperatorIdentity{Org: stage.org}, stage.key, focus, org.ReadOnlyTimelineHrefPolicy(stage.key, focus))
 	base := s.site.BaseFor(r, admin.Person(), "process_body")
 	base.WorkflowName = stage.name()
 	return instanceView{
@@ -161,7 +161,7 @@ func readOnlyBreadcrumbs(stage Stage) []page.Breadcrumb {
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
 		{Label: page.Say("admin_console_nav_stages"), Href: page.AdminPath("stages")},
-		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: strings.TrimSuffix(ReadOnlyPath(stage.scope()), "/"), Current: true},
+		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.key)), Href: strings.TrimSuffix(ReadOnlyPath(stage.scope()), "/"), Current: true},
 	}
 }
 

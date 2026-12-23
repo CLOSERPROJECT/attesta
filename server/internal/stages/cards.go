@@ -35,8 +35,8 @@ func (s Pages) card(ctx context.Context, stage Stage, organization string, roles
 	view := stageCardView{
 		Name:              stage.name(),
 		Description:       stage.description(),
-		StepCount:         len(stage.Config.Stream.Steps),
-		RoleCount:         len(stage.Config.Roles),
+		StepCount:         len(stage.config.Stream.Steps),
+		RoleCount:         len(stage.config.Roles),
 		OrganizationCount: 1,
 		Organizations:     []page.OrganizationMark{{Name: organization}},
 	}
@@ -47,14 +47,14 @@ func (s Pages) card(ctx context.Context, stage Stage, organization string, roles
 	if err != nil {
 		return stageCardView{}, err
 	}
-	for _, instance := range org.ListStreamInstances(stage.Config, domain, org.OperatorIdentity{Org: stage.Org, Roles: roles}) {
+	for _, instance := range org.ListStreamInstances(stage.config, domain, org.OperatorIdentity{Org: stage.org, Roles: roles}) {
 		view.InstanceCount++
 		if instance.Status == org.StreamInstanceActive {
 			view.ActiveCount++
 		}
 	}
 	// A limit of 0 counts the closed instances without loading their records.
-	_, closed, err := s.records.Domains.ListClosedJobInstances(ctx, stage.scope(), stage.Config.Stream.Instance.Job, 0, 0)
+	_, closed, err := s.records.Domains.ListClosedJobInstances(ctx, stage.scope(), stage.config.Stream.Instance.Job, 0, 0)
 	if err != nil {
 		return stageCardView{}, err
 	}

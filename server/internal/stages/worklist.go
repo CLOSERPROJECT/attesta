@@ -120,7 +120,7 @@ func (s Pages) actNowRows(ctx context.Context, user *access.User, kind org.ActNo
 					stageTitle: of.stage.name(),
 					name:       strings.TrimSpace(upperFirst(card.Noun) + " " + card.InstanceID),
 					tasks:      strings.Join(titles, ", "),
-					href:       org.AppOrgInstancePath(of.stage.Key, card.InstanceID),
+					href:       org.AppOrgInstancePath(of.stage.key, card.InstanceID),
 				})
 			}
 		}
@@ -166,7 +166,7 @@ func (s Pages) viewerActNow(ctx context.Context, user *access.User, enough func(
 		}
 		var actNow org.ActNow
 		if err == nil {
-			actNow, err = org.PresentActNow(ctx, s.records.Domains, stage.Config, stage.scope(), op)
+			actNow, err = org.PresentActNow(ctx, s.records.Domains, stage.config, stage.scope(), op)
 		}
 		if err != nil {
 			log.Printf("act now for stage %s/%s: %v", orgSlug, key, err)

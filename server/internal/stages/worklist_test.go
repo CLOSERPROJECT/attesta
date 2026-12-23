@@ -154,7 +154,7 @@ func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := stage.Config
+	cfg := stage.config
 	domain, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func TestMyHomeKeepsOtherStagesWhenOneFailsToLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := stage.Config
+	cfg := stage.config
 	if err := server.orgConfigs.Put(t.Context(), broken, "1", cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -263,10 +263,10 @@ func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := stage.Config
+	cfg := stage.config
 	card := func() stageCardView {
 		t.Helper()
-		view, err := server.pages().card(t.Context(), stage, stage.Org, nil)
+		view, err := server.pages().card(t.Context(), stage, stage.org, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

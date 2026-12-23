@@ -438,16 +438,16 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.Config, scope, org.SeedTruckID)
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.config, scope, org.SeedTruckID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Only the anchor step, every Task submitted: the instance is done.
-	stream := *stage.Config.Stream
+	stream := *stage.config.Stream
 	stream.Steps = stream.Steps[:1]
-	stage.Config.Stream = &stream
+	stage.config.Stream = &stream
 	for _, inst := range domain.JobInstances {
-		jobVal, _ := stage.Config.Jobs.Get(inst.JobID)
+		jobVal, _ := stage.config.Jobs.Get(inst.JobID)
 		job, _ := org.AsJob(jobVal)
 		for _, taskID := range org.OrderedTaskIDs(job.Tasks) {
 			domain.Submissions = append(domain.Submissions, org.Submission{
@@ -457,7 +457,7 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 		}
 	}
 
-	if got, ok := org.ProjectStreamInstanceSummary(stage.Config, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
+	if got, ok := org.ProjectStreamInstanceSummary(stage.config, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
 		t.Fatalf("instance = %+v, %v; want it done", got, ok)
 	}
 
@@ -489,12 +489,12 @@ func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.Config, scope, org.SeedTruckID)
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.config, scope, org.SeedTruckID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i, inst := range domain.JobInstances {
-		if inst.JobID == stage.Config.Stream.Instance.Job && inst.ID == org.SeedTruckID {
+		if inst.JobID == stage.config.Stream.Instance.Job && inst.ID == org.SeedTruckID {
 			domain.JobInstances[i].Closing = org.Closing{Instance: inst.ID, At: time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)}
 			domain.JobInstances[i].Outcome = org.Outcome{Key: "rejected", Reason: "wet\ncardboard", UserName: "Olga B."}
 		}

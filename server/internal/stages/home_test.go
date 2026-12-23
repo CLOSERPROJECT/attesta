@@ -317,7 +317,7 @@ func TestStageStartableBy(t *testing.T) {
 	if !stage.startableBy(&operator) {
 		t.Fatal("the role of the first Task must be able to start")
 	}
-	if (Stage{Org: "acme"}).startableBy(&operator) {
+	if (Stage{org: "acme"}).startableBy(&operator) {
 		t.Fatal("a Config without a stream must not be startable")
 	}
 	for name, user := range map[string]*access.User{

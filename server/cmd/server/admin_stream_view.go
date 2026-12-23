@@ -527,10 +527,10 @@ func organizationsToAsk(r streams.Review, s streams.Stream, intent string) []str
 func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 	var out []AdminStreamMapView
 	for _, s := range r.Streams {
-		stagesLocal, links := s.Stages, s.Links
+		shown, links := s.Stages, s.Links
 		if r.NeedsReview() && r.State == streams.Matched {
 			for _, scope := range r.Lost {
-				stagesLocal = append(slices.Clip(stagesLocal), p.stage(scope))
+				shown = append(slices.Clip(shown), p.stage(scope))
 			}
 			for _, l := range r.Record.Confirmed.Links {
 				if slices.Contains(r.Lost, l.From) || slices.Contains(r.Lost, l.To) {
@@ -538,7 +538,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				}
 			}
 		}
-		view := AdminStreamMapView{Map: buildStreamMap(stagesLocal, links, p.organizations)}
+		view := AdminStreamMapView{Map: buildStreamMap(shown, links, p.organizations)}
 		view.Map.UnderSubheading = true
 		if len(r.Streams) > 1 {
 			view.Heading = page.Say("admin_stream_map_of", "stage", p.streamSummary(s).Name)
