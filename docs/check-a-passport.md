@@ -33,6 +33,9 @@ async function get(address) {
 }
 
 async function check(passport, trusted) {
+  // Over http anybody on the way could send keys of their own.
+  if (trusted.protocol !== 'https:' && trusted.hostname !== 'localhost') throw new Error(`${trusted.origin} does not begin with https://`)
+
   const signed = String(await get(new URL('?format=jwt', passport)))
 
   // The signed text names its key. The key must belong to the address you trust.
@@ -79,7 +82,7 @@ try {
 }
 ```
 
-Run it with the two addresses, in quotes. The second one must begin with `https://`:
+Run it with the two addresses, in quotes. The second one must begin with `https://`, or the script refuses it. Only an Attesta on your own computer, at `http://localhost`, is let through:
 
 ```bash
 node check.mjs "https://attesta.example/01/09506000005034/10/GA-2026-014/21/NT-1" "https://attesta.example"
@@ -113,6 +116,7 @@ Every bad answer begins with `NOT GOOD`. Do not rely on the Passport, whatever i
 
 | After `NOT GOOD` | What it means |
 | --- | --- |
+| `… does not begin with https://` | The second address is not safe to get keys from. Use the one that begins with `https://` |
 | `signature verification failed` | The text or its signature was changed, or another key made the signature |
 | `the key is …, not one of …` | Somebody else signed it, or Attesta signed it [under an older address](#if-attesta-has-moved) |
 | `… does not list the key …` | Attesta does not know this key, or no longer stands behind it, for example because it was stolen |

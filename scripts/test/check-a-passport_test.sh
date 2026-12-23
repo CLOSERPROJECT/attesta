@@ -59,4 +59,9 @@ for case in good:0 kid:1 keys:1 id:1; do
 done
 [[ "$(CASE=good; run 0 good https://attesta.example; grep -c '^The signature is good' out)" == 1 ]] || fail "a text of the site makes a line of its own"
 
+run 0 good http://localhost:3000
+for origin in http://attesta.example http://localhost.attesta.example; do
+  run 1 good "$origin"
+  grep -qF "NOT GOOD: ${origin} does not begin with https://" out || fail "${origin}: $(cat -v out)"
+done
 echo "check-a-passport tests passed"
