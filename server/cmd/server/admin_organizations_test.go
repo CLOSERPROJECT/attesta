@@ -597,7 +597,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), logoErrorType) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "admin_error_logo_type") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
