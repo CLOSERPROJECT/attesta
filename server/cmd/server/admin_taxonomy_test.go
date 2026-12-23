@@ -132,7 +132,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 
 	server := &Server{store: store}
 	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
-	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "saved", nil)
+	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "saved", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 		"parent": {"supply-chain"},
 		"slug":   {"procurement"},
 	}
-	view, err := server.buildCategoriesEditorView(t.Context(), q, "en", "name required", "", nil)
+	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), q, "en", "name required", "", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"html/template"
 	"net/http"
 
@@ -17,10 +18,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/onboarding"
 	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/public"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-// pages is what the route table calls, by area. An area reaches into Server until it
-// has a package of its own.
+// pages is what the route table calls, by area.
 type pages struct {
 	site         *page.Site
 	public       public.Pages
@@ -33,8 +35,6 @@ type pages struct {
 	orgAPI       http.Handler
 }
 
-type adminPages struct{ *Server }
-
 func (s *Server) newMux() http.Handler {
 	return router.New(s.routes()...)
 }
@@ -42,7 +42,7 @@ func (s *Server) newMux() http.Handler {
 func (s *Server) routes() []router.Route {
 	return routeTable(s.guards(), pages{
 		site: s.site, public: s.publicPages(), account: s.accountPages(), stages: s.stagePages(),
-		organization: s.organizationPages(), onboarding: s.onboardingPages(), admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
+		organization: s.organizationPages(), onboarding: s.onboardingPages(), admin: s.adminPages(), app: s.appSPA, orgAPI: s.orgAPI(),
 	})
 }
 
@@ -67,6 +67,19 @@ func (s *Server) stagePages() stages.Pages {
 	s.ensureOrgStores()
 	records := stages.Records{Configs: s.orgConfigs, Domains: s.orgDomains, Passports: s.orgDPPs}
 	return stages.New(s.site, records, s.categories(), s.identity, s.affiliation, s.guards(), s.nowUTC)
+}
+
+func (s *Server) adminPages() adminPages {
+	s.ensureOrgStores()
+	return newAdminPages(s.site, s.identity, s.affiliation, s.categories(), s.streams, s.stagePages())
+}
+
+// categories is the taxonomy, which asks the Stream catalog what names a sub-category.
+func (s *Server) categories() *taxonomy.Taxonomy {
+	return taxonomy.New(s.store, page.Languages, func(ctx context.Context) (map[streams.SubCategory]streams.Use, error) {
+		s.ensureOrgStores()
+		return s.streams.UsedSubCategories(ctx)
+	})
 }
 
 func (s *Server) guards() access.Guards {

@@ -269,7 +269,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("expected procurement in GET body, got: %s", rec.Body.String())
 	}
 
-	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "", nil)
+	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}

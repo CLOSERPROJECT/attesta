@@ -29,17 +29,17 @@ type CategoriesEditorForm struct {
 
 // savedTaxonomyText is what the edited record holds; nothing when the form
 // creates one, or when the record is gone.
-func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (saved adminText, icon string, err error) {
+func (s adminPages) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (saved adminText, icon string, err error) {
 	switch {
 	case form.Mode != "edit":
 	case form.Level == "group":
 		var category taxonomy.Category
-		if category, err = s.categories().Category(ctx, form.Slug); err == nil {
+		if category, err = s.categories.Category(ctx, form.Slug); err == nil {
 			saved.names, icon = category.Names, category.Icon
 		}
 	case form.Level == "leaf":
 		var sub taxonomy.SubCategory
-		if sub, err = s.categories().SubCategory(ctx, form.ParentSlug, form.Slug); err == nil {
+		if sub, err = s.categories.SubCategory(ctx, form.ParentSlug, form.Slug); err == nil {
 			saved, icon = adminText{sub.Names, sub.Descriptions}, sub.Icon
 		}
 	}
@@ -147,13 +147,13 @@ func parseCategoriesEditorQuery(q url.Values) CategoriesEditorForm {
 	return form
 }
 
-func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
-	nodes, err := s.categories().Tree(ctx, locale)
+func (s adminPages) buildCategoriesEditorView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
+	nodes, err := s.categories.Tree(ctx, locale)
 	if err != nil {
 		return CategoriesEditorView{}, err
 	}
 
-	uses, useErr := s.categories().InUse(ctx)
+	uses, useErr := s.categories.InUse(ctx)
 	if useErr != nil {
 		log.Printf("taxonomy: %v", useErr)
 	}

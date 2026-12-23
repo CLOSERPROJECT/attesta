@@ -382,20 +382,6 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("identity unavailable", func(t *testing.T) {
-		server := &Server{
-			authorizer: accesstest.Cerbos{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
-		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-		rec := httptest.NewRecorder()
-
-		testMux(server).ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusServiceUnavailable {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
-		}
-	})
-
 	t.Run("invalid subpath", func(t *testing.T) {
 		server := &Server{
 			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}

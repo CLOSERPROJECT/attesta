@@ -32,7 +32,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
+		server.adminPages().renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -71,7 +71,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 
-		view := server.platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+		view := server.adminPages().platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 		if len(view.Organizations) != 3 {
 			t.Fatalf("organizations = %#v", view.Organizations)
 		}
@@ -106,7 +106,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdminResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
+		server.adminPages().renderPlatformAdminResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 "+paConfirmationOrganizationUpdated) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -134,7 +134,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	rec := httptest.NewRecorder()
 
-	server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{Invite: " invite failed "})
+	server.adminPages().renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{Invite: " invite failed "})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -144,10 +144,10 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	}
 
 	broken := &Server{
-		authorizer: accesstest.Cerbos{}, site: pagetest.SiteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
+		authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
 	errRec := httptest.NewRecorder()
 	broken.affiliation = testAffiliation(broken, affiliation.NewMemoryStore())
-	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	broken.adminPages().renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if errRec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", errRec.Code, http.StatusInternalServerError)
 	}

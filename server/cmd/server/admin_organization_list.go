@@ -85,7 +85,7 @@ func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, qu
 }
 
 // platformAdminConfirmation puts in the detail that redirectPlatformAdminWithMessage added.
-func (s *Server) platformAdminConfirmation(r *http.Request, key string) string {
+func (s adminPages) platformAdminConfirmation(r *http.Request, key string) string {
 	key = strings.TrimSpace(key)
 	detail := s.site.FlashCode(r, "flash_detail")
 	if key == "" || detail == "" {
@@ -106,7 +106,7 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []identity
 				Slug:             organization.Slug,
 				LogoAttachmentID: strings.TrimSpace(organization.LogoFileID),
 			}
-			if idp != nil && (strings.TrimSpace(organization.ID) != "" || strings.TrimSpace(organization.Slug) != "") {
+			if strings.TrimSpace(organization.ID) != "" || strings.TrimSpace(organization.Slug) != "" {
 				memberships, err := idp.ListOrganizationMembershipsLite(ctx, organization)
 				if err != nil {
 					log.Printf("failed to list organization memberships for %s: %v", organization.Slug, err)

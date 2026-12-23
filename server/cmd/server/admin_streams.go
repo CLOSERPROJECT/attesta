@@ -36,26 +36,25 @@ func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor acces
 	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
 }
 
-func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
-	s.ensureOrgStores()
+func (s adminPages) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	overview, err := s.streams.Overview(r.Context())
 	if err != nil {
 		return adminStreamPages{}, err
 	}
-	tree, err := s.categories().Tree(r.Context(), page.Language(r))
+	tree, err := s.categories.Tree(r.Context(), page.Language(r))
 	if err != nil {
 		return adminStreamPages{}, err
 	}
 	return adminStreamPages{
 		overview:      overview,
-		organizations: public.LoadOrganizations(r.Context(), s.identity),
+		organizations: public.LoadOrganizations(r.Context(), s.people),
 		taxonomy:      tree,
 		locale:        page.Language(r),
 	}, nil
 }
 
 // renderAdminStream shows the Stream as it is now, with what the admin typed.
-func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *access.User, ref string, status int, form adminStreamForm, problem page.Message) {
+func (s adminPages) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *access.User, ref string, status int, form adminStreamForm, problem page.Message) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
@@ -77,7 +76,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 	})
 }
 
-func (s *Server) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
+func (s adminPages) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
 	view.Console = platformAdminConsole(view)
 	name, data := "platform_admin.html", any(view)
 	if page.SwapsConsole(r) {
@@ -162,7 +161,7 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 	}
 }
 
-func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *access.User, pages adminStreamPages, review streams.Review, form adminStreamForm) {
+func (s adminPages) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *access.User, pages adminStreamPages, review streams.Review, form adminStreamForm) {
 	text := form.over(review.Record.Text)
 	published := review.Record.Status == streams.Published
 	refuse := func(status int, problem page.Message) {
@@ -206,7 +205,7 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 
 // renderAdminStreamVanished gives the typed text back when its Stream is no longer
 // calculated: a new Stream has no record that could keep it.
-func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *access.User, form adminStreamForm) {
+func (s adminPages) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *access.User, form adminStreamForm) {
 	view := AdminStreamVanishedView{}
 	for _, locale := range page.Languages {
 		text := AdminStreamVanishedText{Locale: locale, Name: form.text.names[locale], Description: form.text.descriptions[locale]}
@@ -225,7 +224,7 @@ func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Reques
 var errConsentMissing = errors.New("the admin did not say that the organizations agreed")
 
 // settleAdminStream returns the changed record and the message that says so.
-func (s *Server) settleAdminStream(ctx context.Context, pages adminStreamPages, review streams.Review, values url.Values) (record streams.Record, done string, err error) {
+func (s adminPages) settleAdminStream(ctx context.Context, pages adminStreamPages, review streams.Review, values url.Values) (record streams.Record, done string, err error) {
 	seen := streams.Seen{Fingerprint: values.Get("seen")}
 	seen.Revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	intent, id, streamKey := values.Get("intent"), review.Record.ID, values.Get("stream")

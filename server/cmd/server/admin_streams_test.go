@@ -943,6 +943,7 @@ func (brokenConfigStore) ListActive(context.Context) ([]org.ActiveConfig, error)
 func TestAdminStreamsWhenConfigsCannotBeRead(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.server.streams = streams.NewCatalog(brokenConfigStore{b.server.orgConfigs}, streams.NewMemoryRecords())
+	b.mux = testMux(b.server)
 	for _, target := range []string{"/admin/streams", adminStreamPath("a--s")} {
 		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); rec.Code != http.StatusInternalServerError {
 			t.Errorf("GET %s = %d, want 500", target, rec.Code)

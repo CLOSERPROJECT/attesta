@@ -38,7 +38,7 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 }
 
 // refuseCategoriesForm gives the form back, in English when English is what is missing.
-func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *access.User, errKey string, form *CategoriesEditorForm) {
+func (s adminPages) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *access.User, errKey string, form *CategoriesEditorForm) {
 	if errKey == adminTextErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
 		form.locale = localized.Primary
 	}
@@ -57,14 +57,14 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 	case "switch":
 		s.renderCategoriesEditor(w, r, admin, "", "", form)
 	case "create":
-		err := s.categories().AddCategory(r.Context(), form.typed.names, form.Icon)
+		err := s.categories.AddCategory(r.Context(), form.typed.names, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyGroupMutationErrorKey(err), form)
 			return
 		}
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryCreated, "", nil)
 	case "update":
-		err := s.categories().EditCategory(r.Context(), form.Slug, form.typed.names, form.Icon)
+		err := s.categories.EditCategory(r.Context(), form.Slug, form.typed.names, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyGroupMutationErrorKey(err), form)
 			return
@@ -72,7 +72,7 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryUpdated, "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
-		if err := s.categories().DeleteCategory(r.Context(), slug); err != nil {
+		if err := s.categories.DeleteCategory(r.Context(), slug); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
@@ -80,7 +80,7 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
-		if err := s.categories().MoveCategory(r.Context(), slug, direction); err != nil {
+		if err := s.categories.MoveCategory(r.Context(), slug, direction); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
@@ -102,14 +102,14 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 	case "switch":
 		s.renderCategoriesEditor(w, r, admin, "", "", form)
 	case "create":
-		err := s.categories().AddSubCategory(r.Context(), parentSlug, form.typed.names, form.typed.descriptions, form.Icon)
+		err := s.categories.AddSubCategory(r.Context(), parentSlug, form.typed.names, form.typed.descriptions, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)
 			return
 		}
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryCreated, "", nil)
 	case "update":
-		err := s.categories().EditSubCategory(r.Context(), parentSlug, form.Slug, form.typed.names, form.typed.descriptions, form.Icon)
+		err := s.categories.EditSubCategory(r.Context(), parentSlug, form.Slug, form.typed.names, form.typed.descriptions, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)
 			return
@@ -117,7 +117,7 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryUpdated, "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
-		if err := s.categories().DeleteSubCategory(r.Context(), parentSlug, slug); err != nil {
+		if err := s.categories.DeleteSubCategory(r.Context(), parentSlug, slug); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
@@ -125,7 +125,7 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
-		if err := s.categories().MoveSubCategory(r.Context(), parentSlug, slug, direction); err != nil {
+		if err := s.categories.MoveSubCategory(r.Context(), parentSlug, slug, direction); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
@@ -135,7 +135,7 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, admin *access.User, confirmation, formErr string, formState *CategoriesEditorForm) {
+func (s adminPages) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, admin *access.User, confirmation, formErr string, formState *CategoriesEditorForm) {
 	editor, err := s.buildCategoriesEditorView(r.Context(), r.URL.Query(), page.Language(r), formErr, confirmation, formState)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load categories editor", err, "failed to load platform admin categories")

@@ -7,7 +7,7 @@ import (
 )
 
 func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
-	catalog, ok := s.stagePages().ReadOnlyCatalog(w, r)
+	catalog, ok := s.stages.ReadOnlyCatalog(w, r)
 	if !ok {
 		return
 	}
