@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
 type AdminStreamsView struct {
@@ -80,7 +82,7 @@ type AdminStreamChoiceView struct {
 type AdminStreamMapView struct {
 	// Heading is zero when the page has one map.
 	Heading page.Message
-	Map     StreamMap
+	Map     public.StreamMap
 }
 
 // AdminStreamActionView is a button that posts Intent. It asks first when Title is set.
@@ -139,7 +141,7 @@ type AdminStreamVanishedText struct {
 // adminStreamPages builds views from one look at the Catalog, in one site language.
 type adminStreamPages struct {
 	overview      streams.Overview
-	organizations Organizations
+	organizations public.Organizations
 	taxonomy      []taxonomy.CategoryNode
 	locale        string
 }
@@ -537,7 +539,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 			for i := range row.Stages {
 				stage := &row.Stages[i]
 				stage.Mark = markOf(r, stage.Scope)
-				if stage.Mark != MarkGone {
+				if stage.Mark != public.MarkGone {
 					stage.Href = stages.ReadOnlyPath(stage.Scope)
 				}
 			}
@@ -547,20 +549,20 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 	return out
 }
 
-func markOf(r streams.Review, scope org.Scope) StageMark {
+func markOf(r streams.Review, scope org.Scope) public.StageMark {
 	is := func(s streams.Stage) bool { return s.Scope == scope }
 	added, hidden := slices.ContainsFunc(r.Added, is), slices.ContainsFunc(r.Hidden, is)
 	switch {
 	case !r.NeedsReview():
 		return ""
 	case r.State == streams.Matched && hidden:
-		return MarkHidden
+		return public.MarkHidden
 	case r.State == streams.Matched && added && !r.Replaced:
-		return MarkAdded
+		return public.MarkAdded
 	case added || hidden:
-		return MarkUnconfirmed
+		return public.MarkUnconfirmed
 	case r.State == streams.Matched && slices.Contains(r.Lost, scope):
-		return MarkGone
+		return public.MarkGone
 	}
 	return ""
 }

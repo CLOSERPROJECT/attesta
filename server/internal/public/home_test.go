@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"context"
@@ -280,7 +280,7 @@ func TestPublicStreamsPartialMethodAndMarkup(t *testing.T) {
 
 func TestPublicHomeWhileTheIdentityStoreIsDown(t *testing.T) {
 	idp := &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }}
-	server := &publicTestArea{store: taxonomy.NewMemoryStore(), identity: idp, site: pagetest.Site(t)}
+	server := &testArea{store: taxonomy.NewMemoryStore(), identity: idp, site: pagetest.Site(t)}
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {
@@ -289,7 +289,7 @@ func TestPublicHomeWhileTheIdentityStoreIsDown(t *testing.T) {
 }
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
-	server := &publicTestArea{
+	server := &testArea{
 		store:    taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{},
 		site:     pagetest.Site(t),
@@ -371,7 +371,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	seedPublicCategories(t, store)
-	server := &publicTestArea{
+	server := &testArea{
 		site:     pagetest.Site(t),
 		identity: &identitytest.Store{},
 		store:    store,

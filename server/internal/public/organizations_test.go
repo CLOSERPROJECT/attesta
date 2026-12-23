@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"context"
@@ -16,7 +16,7 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 		calls++
 		return []identity.Org{{Slug: "acme", Name: "Acme Glass", LogoFileID: "f1"}, {Slug: "bare"}}, nil
 	}}
-	directory := loadOrganizations(t.Context(), idp)
+	directory := LoadOrganizations(t.Context(), idp)
 	for slug, want := range map[string]page.OrganizationMark{
 		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme"},
 		"bare":    {Name: "bare"},
@@ -31,7 +31,7 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 	}
 
 	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }
-	if got := loadOrganizations(t.Context(), idp).Mark("acme").Name; got != "acme" {
+	if got := LoadOrganizations(t.Context(), idp).Mark("acme").Name; got != "acme" {
 		t.Errorf("name = %q while the store is down, want the slug", got)
 	}
 }

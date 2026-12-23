@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"bytes"
@@ -71,7 +71,7 @@ func capturePublicLog(t *testing.T) *bytes.Buffer {
 // its stage "A".
 type publicBench struct {
 	*testing.T
-	server   *publicTestArea
+	server   *testArea
 	words    map[string]pagetest.Visitor
 	locale   string
 	versions int
@@ -96,7 +96,7 @@ func newPublicBench(t *testing.T, stages ...string) *publicBench {
 	for _, language := range page.Languages {
 		words[language] = publicVisitor(t, language)
 	}
-	server := &publicTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   people,

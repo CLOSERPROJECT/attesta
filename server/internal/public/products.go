@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"context"
@@ -50,7 +50,7 @@ func productSources(p streams.PublicStream) []org.PassportSource {
 
 // products keeps the page up when Passports cannot be read, as the page of a
 // Passport does for its chain.
-func (s publicPages) products(ctx context.Context, p streams.PublicStream, organizations Organizations, before string) *productsView {
+func (s Pages) products(ctx context.Context, p streams.PublicStream, organizations Organizations, before string) *productsView {
 	sources := productSources(p)
 	if len(sources) == 0 {
 		return nil

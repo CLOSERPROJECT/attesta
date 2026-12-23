@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"cmp"
@@ -19,7 +19,7 @@ type Organizations struct {
 
 // loadOrganizations asks the identity store once, so a page should call it once.
 // Without an answer the page still works, with slugs for names.
-func loadOrganizations(ctx context.Context, people identity.Store) Organizations {
+func LoadOrganizations(ctx context.Context, people identity.Store) Organizations {
 	orgs, err := people.ListOrganizations(ctx)
 	if err != nil {
 		log.Printf("organization names: %v", err)

@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"errors"
@@ -24,7 +24,7 @@ type streamView struct {
 
 // Stream answers the same for a draft as for an address that never existed, so that
 // nobody can find out about it.
-func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Stream(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("key")
 	stream, err := s.streams.PublishedBySlug(r.Context(), slug)
 	if errors.Is(err, streams.ErrNotFound) {
@@ -41,7 +41,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	locale := page.Language(r)
-	organizations := loadOrganizations(r.Context(), s.people)
+	organizations := LoadOrganizations(r.Context(), s.people)
 	view := streamView{
 		Base:          s.base(r, "public_stream_body"),
 		Breadcrumbs:   streamBreadcrumbs(stream, tree, locale),

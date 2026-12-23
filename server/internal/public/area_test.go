@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 )
 
 // publicTestArea is the public pages behind the real guards. A test sets what it needs.
-type publicTestArea struct {
+type testArea struct {
 	identity   identity.Store
 	authorizer access.Authorizer
 	site       *page.Site
@@ -28,7 +28,7 @@ type publicTestArea struct {
 	streams    *streams.Catalog
 }
 
-func (a *publicTestArea) ensureOrgStores() {
+func (a *testArea) ensureOrgStores() {
 	if a.orgConfigs == nil {
 		a.orgConfigs = org.NewMemoryConfigStore()
 	}
@@ -40,7 +40,7 @@ func (a *publicTestArea) ensureOrgStores() {
 	}
 }
 
-func (a *publicTestArea) nowUTC() time.Time {
+func (a *testArea) nowUTC() time.Time {
 	if a.now == nil {
 		return time.Now().UTC()
 	}
@@ -48,13 +48,13 @@ func (a *publicTestArea) nowUTC() time.Time {
 }
 
 // ServeHTTP repeats the public rows of cmd/server, which judges them in its route tests.
-func (a *publicTestArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.ensureOrgStores()
 	members := affiliation.New(a.identity, affiliation.NewMemoryStore(), &mail.Recorder{}, a.nowUTC, nil)
 	is := access.New(a.identity, members, a.authorizer, a.nowUTC)
 	// No pages of this area change the taxonomy, so nobody asks which categories are in use.
 	categories := taxonomy.New(a.store, page.Languages, nil)
-	on := newPublicPages(a.site, a.streams, a.orgDPPs, categories, a.identity, is)
+	on := New(a.site, a.streams, a.orgDPPs, categories, a.identity, is)
 	a.site.Greet(plainMembers{}, plainMembers{})
 	nothingThere := func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 	router.New(

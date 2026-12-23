@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"net/http"
@@ -14,7 +14,7 @@ import (
 // per Passport: signed-in members of its issuing Org and Platform Admin only. It
 // is a predicate rather than a check on the root so a trace cannot expand into
 // other Organizations' consumers. The upstream tree is public and needs no check.
-func (s publicPages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
+func (s Pages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
 	visitor, err := s.guards.Visitor(r)
 	if err != nil {
 		return func(org.DPPRecord) bool { return false }
@@ -31,7 +31,7 @@ func (s publicPages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool 
 
 // chain is empty when the store fails: the page is still the Passport, only the
 // optional sections drop out.
-func (s publicPages) chain(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
+func (s Pages) chain(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
 	if len(rec.Inputs) > 0 {
 		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
 			inputs = tree.Children
@@ -52,7 +52,7 @@ type chainResponse struct {
 }
 
 // servePassportChain is GET {digital link}/chain?direction=up|down&depth=n.
-func (s publicPages) servePassportChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+func (s Pages) servePassportChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	dir := org.TraceUp
 	switch strings.TrimSpace(r.URL.Query().Get("direction")) {
 	case "", "up":

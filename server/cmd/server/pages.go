@@ -13,13 +13,15 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/account"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
 // pages is what the route table calls, by area. An area reaches into Server until it
 // has a package of its own.
 type pages struct {
 	site         *page.Site
-	public       publicPages
+	public       public.Pages
 	account      account.Pages
 	stages       stages.Pages
 	organization organizationPages
@@ -50,9 +52,9 @@ func (s *Server) accountPages() account.Pages {
 	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
-func (s *Server) publicPages() publicPages {
+func (s *Server) publicPages() public.Pages {
 	s.ensureOrgStores()
-	return newPublicPages(s.site, s.streams, s.orgDPPs, s.categories(), s.identity, s.guards())
+	return public.New(s.site, s.streams, s.orgDPPs, s.categories(), s.identity, s.guards())
 }
 
 func (s *Server) stagePages() stages.Pages {

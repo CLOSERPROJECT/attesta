@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
@@ -46,7 +48,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	}
 	return adminStreamPages{
 		overview:      overview,
-		organizations: loadOrganizations(r.Context(), s.identity),
+		organizations: public.LoadOrganizations(r.Context(), s.identity),
 		taxonomy:      tree,
 		locale:        page.Language(r),
 	}, nil

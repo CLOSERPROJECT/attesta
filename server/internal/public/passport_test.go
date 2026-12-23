@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"context"
@@ -36,14 +36,14 @@ func orgDPPTestRecord() org.DPPRecord {
 	}
 }
 
-func orgDPPTestServer(t *testing.T) (*publicTestArea, org.DPPStore, org.DPPRecord) {
+func orgDPPTestServer(t *testing.T) (*testArea, org.DPPStore, org.DPPRecord) {
 	t.Helper()
 	store := org.NewMemoryDPPStore()
 	rec := orgDPPTestRecord()
 	if err := store.Create(t.Context(), rec); err != nil {
 		t.Fatal(err)
 	}
-	server := &publicTestArea{
+	server := &testArea{
 		store:   taxonomy.NewMemoryStore(),
 		site:    pagetest.Site(t),
 		orgDPPs: store,
@@ -52,7 +52,7 @@ func orgDPPTestServer(t *testing.T) (*publicTestArea, org.DPPStore, org.DPPRecor
 }
 
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
-	server := &publicTestArea{
+	server := &testArea{
 		store:   taxonomy.NewMemoryStore(),
 		site:    pagetest.Site(t),
 		orgDPPs: org.NewMemoryDPPStore(),

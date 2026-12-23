@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 )
 
 // Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
-func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Passport(w http.ResponseWriter, r *http.Request) {
 	serve := s.servePassportChain
 	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
 	if !isChain {
@@ -53,7 +53,7 @@ type passportView struct {
 	ShowUsedIn bool
 }
 
-func (s publicPages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	link := strings.TrimSpace(rec.DigitalLink)
 	if link == "" {
 		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)

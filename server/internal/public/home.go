@@ -1,4 +1,4 @@
-package main
+package public
 
 import (
 	"cmp"
@@ -32,7 +32,7 @@ type homeSubCategoryView struct {
 	Description string
 }
 
-func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Home(w http.ResponseWriter, r *http.Request) {
 	view := struct {
 		page.Base
 		Streams homeStreamsView
@@ -47,7 +47,7 @@ func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
+func (s Pages) StreamList(w http.ResponseWriter, r *http.Request) {
 	view, err := s.homeStreams(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")
@@ -59,7 +59,7 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s publicPages) homeStreams(r *http.Request) (homeStreamsView, error) {
+func (s Pages) homeStreams(r *http.Request) (homeStreamsView, error) {
 	published, err := s.streams.Published(r.Context())
 	if err != nil {
 		return homeStreamsView{}, err
@@ -78,7 +78,7 @@ func (s publicPages) homeStreams(r *http.Request) (homeStreamsView, error) {
 		selected = streams.SubCategory{}
 	}
 	sortForReader(published, tree, locale)
-	return buildHomeStreams(published, tree, loadOrganizations(r.Context(), s.people), locale, selected), nil
+	return buildHomeStreams(published, tree, LoadOrganizations(r.Context(), s.people), locale, selected), nil
 }
 
 // sortForReader follows the sidebar, then the alphabet of locale. Streams whose
