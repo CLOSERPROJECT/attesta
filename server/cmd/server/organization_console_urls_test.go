@@ -10,19 +10,17 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
-func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
+func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *organizationTestArea {
 	t.Helper()
-	return &Server{
+	return &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -54,7 +52,7 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 				return nil, nil
 			},
 		},
-		site: testSite(t),
+		site: pagetest.Site(t, organizationTemplateFuncs()),
 		now:  func() time.Time { return now },
 	}
 }
@@ -68,7 +66,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -83,7 +81,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -97,7 +95,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -111,7 +109,7 @@ func TestOrgAdminSectionURLHandlers(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -191,7 +189,7 @@ func assertOrgAdminActivePanel(t *testing.T, body, panel string) {
 }
 
 func TestOrgAdminActivePanelTemplateRendering(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 	base := consoleView{
 		Organization: identity.Org{Name: "Acme Org", Slug: "acme"},
 	}
@@ -205,58 +203,6 @@ func TestOrgAdminActivePanelTemplateRendering(t *testing.T) {
 				t.Fatalf("render org admin template: %v", err)
 			}
 			assertOrgAdminActivePanel(t, out.String(), panel)
-		})
-	}
-}
-
-func TestLegacyOrgAdminRoutesReturnNotFound(t *testing.T) {
-	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := testMux(server)
-
-	req := httptest.NewRequest(http.MethodGet, "/org-admin/profile", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-}
-
-func TestMyOrganizationProfileRouteViaMux(t *testing.T) {
-	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := testMux(server)
-
-	req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code == http.StatusNotFound {
-		t.Fatalf("status = %d, want route registered (not 404)", rec.Code)
-	}
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-}
-
-func TestUnknownMyRoutesReturnNotFound(t *testing.T) {
-	server := orgAdminSectionURLTestServer(t, time.Now().UTC())
-	mux := testMux(server)
-
-	cases := []string{
-		"/my/not-a-page",
-		"/my/organization/not-a-section",
-	}
-	for _, path := range cases {
-		t.Run(path, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, path, nil)
-			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, req)
-			if rec.Code != http.StatusNotFound {
-				t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-			}
 		})
 	}
 }

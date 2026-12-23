@@ -10,7 +10,7 @@ import (
 )
 
 func TestOrgAdminListRowMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel:  "roles",

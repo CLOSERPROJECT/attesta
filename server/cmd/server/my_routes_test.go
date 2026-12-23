@@ -28,3 +28,29 @@ func TestTheLanguageLinkLeadsBackToThePage(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyOrgAdminRoutesReturnNotFound(t *testing.T) {
+	rec := appUnderTest(t).ask(t, "Org admin", http.MethodGet, "/org-admin/profile")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestMyOrganizationProfileRouteViaMux(t *testing.T) {
+	rec := appUnderTest(t).ask(t, "Org admin", http.MethodGet, "/my/organization/profile")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
+
+func TestUnknownMyRoutesReturnNotFound(t *testing.T) {
+	app := appUnderTest(t)
+	for _, path := range []string{"/my/not-a-page", "/my/organization/not-a-section"} {
+		t.Run(path, func(t *testing.T) {
+			rec := app.ask(t, "Org admin", http.MethodGet, path)
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+			}
+		})
+	}
+}

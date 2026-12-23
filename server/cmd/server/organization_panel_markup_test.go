@@ -10,9 +10,9 @@ import (
 )
 
 func TestOrgAdminRolesPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	rolesHeading := "<h2>" + testCatalogT(t, "org_admin_roles_heading") + "</h2>"
-	addRole := testCatalogT(t, "org_admin_add_role_button")
+	tmpl := consoleVisitor(t)
+	rolesHeading := "<h2>" + consoleText(t, "org_admin_roles_heading") + "</h2>"
+	addRole := consoleText(t, "org_admin_add_role_button")
 
 	view := consoleView{
 		ActivePanel: "roles",
@@ -76,8 +76,8 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 }
 
 func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[defaultLocale]
+	tmpl := consoleVisitor(t)
+	cat := consoleVisitor(t)
 	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
 	pendingJoin := cat.T("org_admin_pending_join_heading")
 	pendingInvites := cat.T("org_admin_pending_invites_heading")
@@ -131,7 +131,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		"pending@example.com",
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
-		testCatalogInHTML(t, "org_admin_invited_on") + ": 2026-03-20 10:00 UTC",
+		consoleTextInHTML(t, "org_admin_invited_on") + ": 2026-03-20 10:00 UTC",
 		`name="intent" value="delete_invite"`,
 		`name="membership_id" value="membership-pending"`,
 		`aria-label="` + deleteInviteAria + `"`,

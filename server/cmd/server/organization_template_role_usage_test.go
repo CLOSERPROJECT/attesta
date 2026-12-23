@@ -7,7 +7,7 @@ import (
 )
 
 func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "roles",
@@ -40,9 +40,9 @@ func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 	if !strings.Contains(body, `data-role-palette="blue"`) || !strings.Contains(body, `data-role-palette="emerald"`) {
 		t.Fatalf("expected role palette attributes in output, got: %s", body)
 	}
-	editRoleAria := testCatalogT(t, "org_admin_edit_role_aria")
-	deleteRoleAria := testCatalogT(t, "org_admin_delete_role_aria")
-	roleInUseTitle := testCatalogT(t, policyRoleInUse)
+	editRoleAria := consoleText(t, "org_admin_edit_role_aria")
+	deleteRoleAria := consoleText(t, "org_admin_delete_role_aria")
+	roleInUseTitle := consoleText(t, policyRoleInUse)
 	if !strings.Contains(compactBody, `aria-label="`+editRoleAria+`"`) || !strings.Contains(compactBody, `title="`+roleInUseTitle+`"`) || !strings.Contains(compactBody, `disabled`) {
 		t.Fatalf("expected in-use edit button to be disabled, got: %s", body)
 	}
@@ -52,7 +52,7 @@ func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 	if strings.Contains(body, `id="edit-role-approver"`) || strings.Contains(body, `id="delete-role-approver"`) {
 		t.Fatalf("did not expect dialogs for in-use role, got: %s", body)
 	}
-	if !strings.Contains(compactBody, testCatalogT(t, "org_admin_not_used")) {
+	if !strings.Contains(compactBody, consoleText(t, "org_admin_not_used")) {
 		t.Fatalf("expected unused role helper text, got: %s", body)
 	}
 	if !strings.Contains(body, `id="edit-role-qa-reviewer"`) || !strings.Contains(body, `id="delete-role-qa-reviewer"`) {

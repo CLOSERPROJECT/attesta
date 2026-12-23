@@ -12,7 +12,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
@@ -21,9 +20,8 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 	var invitedRoles []string
 	var invitedAdmin bool
 	var invitedRedirect string
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -64,7 +62,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -73,7 +71,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -92,9 +90,8 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 	now := time.Now().UTC()
 	inviteCalls := 0
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -117,7 +114,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -126,7 +123,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -142,9 +139,8 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	now := time.Now().UTC()
 	updatedUsers := make(map[string][]string)
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -178,7 +174,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -186,7 +182,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("existing member status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
@@ -201,7 +197,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	reqOther.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqOther.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recOther := httptest.NewRecorder()
-	testMux(server).ServeHTTP(recOther, reqOther)
+	server.ServeHTTP(recOther, reqOther)
 	if recOther.Code != http.StatusOK {
 		t.Fatalf("cross-org status = %d, want %d", recOther.Code, http.StatusOK)
 	}
@@ -214,9 +210,8 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 	now := time.Now().UTC()
 	deletedMemberships := []string{}
 	updatedUsers := map[string][]string{}
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -251,7 +246,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -259,7 +254,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
@@ -279,7 +274,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -296,7 +291,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}

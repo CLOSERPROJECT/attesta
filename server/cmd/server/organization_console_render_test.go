@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
@@ -28,8 +27,8 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	}
 
 	t.Run("organization not found returns 404", func(t *testing.T) {
-		server := &Server{
-			site: pagetest.SiteOf(testTemplates()),
+		server := &organizationTestArea{
+			site: pagetest.SiteOf(consoleTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -39,8 +38,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().render(rec, nil, admin, consoleErrors{})
+		server.pages().render(rec, nil, admin, consoleErrors{})
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -48,8 +46,8 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	})
 
 	t.Run("loaded state renders org admin page", func(t *testing.T) {
-		server := &Server{
-			site: pagetest.SiteOf(testTemplates()),
+		server := &organizationTestArea{
+			site: pagetest.SiteOf(consoleTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -72,8 +70,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().render(rec, nil, admin, consoleErrors{Users: " user error "})
+		server.pages().render(rec, nil, admin, consoleErrors{Users: " user error "})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -88,8 +85,8 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "platform@example.com")
 		t.Setenv("ADMIN_PASSWORD", "secret-password")
 
-		server := &Server{
-			site: pagetest.SiteOf(testTemplates()),
+		server := &organizationTestArea{
+			site: pagetest.SiteOf(consoleTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -115,8 +112,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().render(rec, nil, admin, consoleErrors{})
+		server.pages().render(rec, nil, admin, consoleErrors{})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -128,7 +124,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	})
 
 	t.Run("template error returns 500", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			site: pagetest.SiteOf(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -146,8 +142,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().render(rec, req, admin, consoleErrors{})
+		server.pages().render(rec, req, admin, consoleErrors{})
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

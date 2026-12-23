@@ -10,7 +10,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
@@ -23,21 +22,21 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 	}
 
 	t.Run("organization missing", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
 				},
 			},
 		}
-		if _, _, _, _, err := server.organizationPages().loadConsole(t.Context(), admin); !errors.Is(err, identity.ErrNotFound) {
+		if _, _, _, _, err := server.pages().loadConsole(t.Context(), admin); !errors.Is(err, identity.ErrNotFound) {
 			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
 		}
 	})
 
 	t.Run("list users error", func(t *testing.T) {
 		boom := errors.New("boom")
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
@@ -47,7 +46,7 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 				},
 			},
 		}
-		if _, _, _, _, err := server.organizationPages().loadConsole(t.Context(), admin); !errors.Is(err, boom) {
+		if _, _, _, _, err := server.pages().loadConsole(t.Context(), admin); !errors.Is(err, boom) {
 			t.Fatalf("loadOrgAdminState error = %v, want %v", err, boom)
 		}
 	})
@@ -55,9 +54,8 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 
 func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 	now := time.Now().UTC()
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 				return &identity.Org{
@@ -79,7 +77,7 @@ func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 		now: func() time.Time { return now },
 	}
 	admin := &access.User{IdentityUserID: "owner", Email: "owner@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
-	gotOrg, roles, users, invites, err := server.organizationPages().loadConsole(t.Context(), admin)
+	gotOrg, roles, users, invites, err := server.pages().loadConsole(t.Context(), admin)
 	if err != nil {
 		t.Fatalf("loadOrgAdminState error: %v", err)
 	}

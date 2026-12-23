@@ -15,7 +15,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -32,17 +32,16 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		}
 		sessions := map[string]access.User{sessionID: account}
 		identity := accesstest.People(now, sessions)
-		server := &Server{
+		server := &organizationTestArea{
 			identity:   identity,
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t, organizationTemplateFuncs()),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -62,10 +61,9 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		}
 		sessions := map[string]access.User{sessionID: account}
 		identity := accesstest.People(now, sessions)
-		server := &Server{
+		server := &organizationTestArea{
 			identity: identity,
-			store:    taxonomy.NewMemoryStore(),
-			site:     testSite(t),
+			site:     pagetest.Site(t, organizationTemplateFuncs()),
 			authorizer: accesstest.Cerbos{
 				Decide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
 					if resourceKind == "org_admin_console" && action == "access" {
@@ -79,7 +77,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -97,17 +95,16 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		}
 		sessions := map[string]access.User{sessionID: account}
 		identity := accesstest.People(now, sessions)
-		server := &Server{
+		server := &organizationTestArea{
 			identity:   identity,
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t, organizationTemplateFuncs()),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
@@ -125,17 +122,16 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			Status:         "active",
 		}
 		sessions := map[string]access.User{sessionID: account}
-		server := &Server{
+		server := &organizationTestArea{
 			identity:   accesstest.People(now, sessions),
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t, organizationTemplateFuncs()),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -152,10 +148,9 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	server := &Server{
+	server := &organizationTestArea{
 		identity: accesstest.People(now, map[string]access.User{sessionID: account}),
-		store:    taxonomy.NewMemoryStore(),
-		site:     testSite(t),
+		site:     pagetest.Site(t, organizationTemplateFuncs()),
 		authorizer: accesstest.Cerbos{
 			Decide: func(user *access.User, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
 				if resourceKind == "org_admin_console" {
@@ -169,7 +164,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.HomePath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -177,32 +172,30 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 
 func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &organizationTestArea{
 		identity:   accesstest.People(now, map[string]access.User{}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t, organizationTemplateFuncs()),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}
 }
 
 func TestHandleOrganizationRootUnauth(t *testing.T) {
-	server := &Server{
+	server := &organizationTestArea{
 		identity:   &identitytest.Store{},
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t, organizationTemplateFuncs()),
 		authorizer: accesstest.Cerbos{},
 		now:        time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
 	}
@@ -227,13 +220,4 @@ func TestLogCapabilityCheckError(t *testing.T) {
 	if !strings.Contains(output.String(), "capability check: boom") {
 		t.Fatalf("log output = %q, want capability check: boom", output.String())
 	}
-}
-
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	logs := &bytes.Buffer{}
-	previous := log.Writer()
-	log.SetOutput(logs)
-	t.Cleanup(func() { log.SetOutput(previous) })
-	return logs
 }

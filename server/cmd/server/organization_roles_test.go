@@ -14,7 +14,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
@@ -28,9 +27,8 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 	var updateSessionSecret string
 	var updatedRoles []identity.Role
 
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -56,7 +54,7 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 				return org, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -65,7 +63,7 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -87,9 +85,8 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 	}
 	var updatedRoles []identity.Role
 
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -107,7 +104,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 				return org, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -116,7 +113,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -128,10 +125,9 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 
 func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	now := time.Now().UTC()
-	newServer := func(org identity.Org, updateErr error) *Server {
-		return &Server{
+	newServer := func(org identity.Org, updateErr error) *organizationTestArea {
+		return &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -152,7 +148,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 					return current, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 	}
@@ -161,7 +157,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqDup.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqDup.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recDup := httptest.NewRecorder()
-	testMux(newServer(identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "qa-reviewer", Name: "QA Reviewer"}}}, nil)).ServeHTTP(recDup, reqDup)
+	newServer(identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "qa-reviewer", Name: "QA Reviewer"}}}, nil).ServeHTTP(recDup, reqDup)
 	if recDup.Code != http.StatusOK || !strings.Contains(recDup.Body.String(), oaErrorRoleSlugExists) {
 		t.Fatalf("duplicate role response = %d %q", recDup.Code, recDup.Body.String())
 	}
@@ -170,7 +166,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqFail.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	reqFail.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recFail := httptest.NewRecorder()
-	testMux(newServer(identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}, errors.New("boom"))).ServeHTTP(recFail, reqFail)
+	newServer(identity.Org{ID: "team-1", Slug: "acme", Name: "Acme Org"}, errors.New("boom")).ServeHTTP(recFail, reqFail)
 	if recFail.Code != http.StatusOK || !strings.Contains(recFail.Body.String(), oaErrorRoleCreateFailed) {
 		t.Fatalf("failed role response = %d %q", recFail.Code, recFail.Body.String())
 	}
@@ -178,10 +174,9 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 
 func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
-	baseServer := func(user identity.User, org *identity.Org, updateErr error) *Server {
-		return &Server{
+	baseServer := func(user identity.User, org *identity.Org, updateErr error) *organizationTestArea {
+		return &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -206,7 +201,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				},
 				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 	}
@@ -220,7 +215,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/roles", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "ORG_ADMIN acme") {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -236,7 +231,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.OnboardingPath {
 			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -252,7 +247,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameRequired) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -266,7 +261,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req2.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec2 := httptest.NewRecorder()
-		testMux(notFound).ServeHTTP(rec2, req2)
+		notFound.ServeHTTP(rec2, req2)
 		if rec2.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec2.Code, http.StatusNotFound)
 		}
@@ -282,7 +277,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameInvalid) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -299,7 +294,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -313,9 +308,8 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 			Roles: []identity.Role{{Slug: "qa-reviewer", Name: "QA Reviewer", Color: "var(--role-blue-bg)"}},
 		}
 		var updatedRoles []identity.Role
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -336,14 +330,14 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/roles", strings.NewReader("intent=set_role&role_slug=qa-reviewer&name=Lead+Reviewer"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -366,9 +360,8 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 			},
 		}
 		var updatedRoles []identity.Role
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -389,14 +382,14 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/roles", strings.NewReader("intent=delete_role&role_slug=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
@@ -415,9 +408,8 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 			},
 		}
 		updateCalled := false
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -436,14 +428,14 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/roles", strings.NewReader("intent=delete_role&role_slug=operator"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), policyLastCatalogRole) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -461,9 +453,8 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				{Slug: "approver", Name: "Approver", Color: "var(--role-blue-bg)"},
 			},
 		}
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
 				GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -482,7 +473,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return nil, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 
@@ -490,7 +481,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqEdit.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		reqEdit.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recEdit := httptest.NewRecorder()
-		testMux(server).ServeHTTP(recEdit, reqEdit)
+		server.ServeHTTP(recEdit, reqEdit)
 		if recEdit.Code != http.StatusOK || !strings.Contains(recEdit.Body.String(), policyRoleInUse) {
 			t.Fatalf("edit response = %d %q", recEdit.Code, recEdit.Body.String())
 		}
@@ -499,7 +490,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqDelete.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		reqDelete.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recDelete := httptest.NewRecorder()
-		testMux(server).ServeHTTP(recDelete, reqDelete)
+		server.ServeHTTP(recDelete, reqDelete)
 		if recDelete.Code != http.StatusOK || !strings.Contains(recDelete.Body.String(), policyRoleInUse) {
 			t.Fatalf("delete response = %d %q", recDelete.Code, recDelete.Body.String())
 		}
@@ -514,7 +505,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/my/organization/roles", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}

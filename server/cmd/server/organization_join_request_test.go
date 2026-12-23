@@ -13,12 +13,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-1",
@@ -32,9 +31,8 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
 
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      store,
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
@@ -69,22 +67,22 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site: testSite(t),
+		site: pagetest.Site(t, organizationTemplateFuncs()),
 		now:  func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, requests)
+	server.requests = requests
 
 	req := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		testCatalogT(t, "org_admin_pending_join_heading"),
+		consoleText(t, "org_admin_pending_join_heading"),
 		"newbie@example.com",
 		"Viewer",
 		`class="pill pill-sm role-pill"`,
@@ -92,7 +90,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		saved.ID.Hex(),
 		`name="intent" value="approve_join"`,
 		`name="intent" value="reject_join"`,
-		"<h2>" + testCatalogT(t, "org_admin_members_heading") + "</h2>",
+		"<h2>" + consoleText(t, "org_admin_members_heading") + "</h2>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in members page, got:\n%s", want, body)
@@ -102,7 +100,6 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 
 func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 
 	approveReq, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
@@ -128,9 +125,8 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	var stampedUserID string
 	var stampedRoles []string
 	stampedAdmin := false
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      store,
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
@@ -185,16 +181,16 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site: testSite(t),
+		site: pagetest.Site(t, organizationTemplateFuncs()),
 		now:  func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, requests)
+	server.requests = requests
 
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=approve_join&request_id="+approveReq.ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	approveRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(approveRec, approveHTTP)
+	server.ServeHTTP(approveRec, approveHTTP)
 
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status = %d, want %d body=%q", approveRec.Code, http.StatusSeeOther, approveRec.Body.String())
@@ -217,7 +213,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	rejectHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rejectRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rejectRec, rejectHTTP)
+	server.ServeHTTP(rejectRec, rejectHTTP)
 
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status = %d, want %d body=%q", rejectRec.Code, http.StatusSeeOther, rejectRec.Body.String())
@@ -246,13 +242,13 @@ func TestMembersPageListsJoinRequestsOfTheLoadedOrganization(t *testing.T) {
 	people.GetOrganizationBySlugFunc = func(context.Context, string) (*identity.Org, error) {
 		return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
-	server := &Server{authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: people, site: testSite(t), now: func() time.Time { return now }}
-	server.affiliation = testAffiliation(server, requests)
+	server := &organizationTestArea{authorizer: accesstest.Cerbos{}, identity: people, site: pagetest.Site(t, organizationTemplateFuncs()), now: func() time.Time { return now }}
+	server.requests = requests
 
 	req := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "admin-session"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "newbie@example.com") {
 		t.Fatalf("status = %d, want the pending request of acme on the page", rec.Code)

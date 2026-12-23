@@ -20,7 +20,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity:   &identitytest.Store{},
 			now:        func() time.Time { return now },
@@ -29,7 +29,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -37,7 +37,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("missing logo id returns not found", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity:   &identitytest.Store{},
 			now:        func() time.Time { return now },
@@ -46,7 +46,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -54,7 +54,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("logo lookup failures return not found", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationLogoFunc: func(ctx context.Context, logoID string) (identity.File, error) {
@@ -67,7 +67,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -75,7 +75,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 	})
 
 	t.Run("missing content type falls back to octet stream", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationLogoFunc: func(ctx context.Context, logoID string) (identity.File, error) {
@@ -88,7 +88,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -105,7 +105,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 			OrgSlug:   "acme",
 			Status:    "active",
 		}
-		server := &Server{
+		server := &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity:   accesstest.People(now, map[string]access.User{"session-member": user}),
 			now:        func() time.Time { return now },
@@ -114,7 +114,7 @@ func TestHandlePlatformAdminLogoAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)

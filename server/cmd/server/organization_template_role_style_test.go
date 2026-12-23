@@ -14,7 +14,7 @@ import (
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "members",
@@ -97,7 +97,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 		`name="is_org_admin"`,
 		`value="1"`,
 		"checked",
-		testCatalogT(t, "org_admin_organization_roles_label"),
+		consoleText(t, "org_admin_organization_roles_label"),
 	} {
 		if !strings.Contains(manageDialog, want) {
 			t.Fatalf("expected %q in manage-user dialog, got: %s", want, manageDialog)
@@ -109,7 +109,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 }
 
 func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 	view := consoleView{
 		ActivePanel: "members",
 		Users: []memberRow{
@@ -150,7 +150,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 			t.Fatalf("expected %q in locked manage-user dialog, got:\n%s", want, manageDialog)
 		}
 	}
-	soleAdminHint := html.EscapeString(testCatalogT(t, policySoleOrgAdminDemote))
+	soleAdminHint := html.EscapeString(consoleText(t, policySoleOrgAdminDemote))
 	if !strings.Contains(body, soleAdminHint) {
 		t.Fatalf("expected sole-org-admin hint in page, got:\n%s", body)
 	}
@@ -216,7 +216,7 @@ func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
 }
 
 func TestOrgAdminTemplateLastInviteCopyButton(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 	view := consoleView{
 		ActivePanel: "members",
 		InviteError: oaErrorEmailRequired,

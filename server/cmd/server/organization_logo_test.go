@@ -15,7 +15,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
@@ -43,9 +42,8 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 	var updateRoles []identity.Role
 	var deletedLogoFileID string
 
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -90,7 +88,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 				return nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -118,7 +116,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -142,9 +140,8 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 
 func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 	now := time.Now().UTC()
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -172,7 +169,7 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 				}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -180,7 +177,7 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -195,7 +192,7 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 
 func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 	now := time.Now().UTC()
-	baseServer := func(idp *identitytest.Store) *Server {
+	baseServer := func(idp *identitytest.Store) *organizationTestArea {
 		if idp.GetSessionFunc == nil {
 			idp.GetSessionFunc = func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -209,11 +206,10 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 		if idp.ListOrganizationUsersFunc == nil {
 			idp.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil }
 		}
-		return &Server{
+		return &organizationTestArea{
 			authorizer: accesstest.Cerbos{},
-			store:      taxonomy.NewMemoryStore(),
 			identity:   idp,
-			site:       pagetest.SiteOf(testTemplates()),
+			site:       pagetest.SiteOf(consoleTemplates()),
 			now:        func() time.Time { return now },
 		}
 	}
@@ -223,7 +219,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/logo/logo-1", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
@@ -272,7 +268,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 				req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 				req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 				rec := httptest.NewRecorder()
-				testMux(server).ServeHTTP(rec, req)
+				server.ServeHTTP(rec, req)
 				if rec.Code != http.StatusNotFound {
 					t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 				}
@@ -293,7 +289,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/logo/logo-1", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
@@ -305,9 +301,8 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 
 func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 	now := time.Now().UTC()
-	server := &Server{
+	server := &organizationTestArea{
 		authorizer: accesstest.Cerbos{},
-		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil
@@ -328,7 +323,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 			ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -364,7 +359,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		t.Setenv("ORG_LOGO_MAX_BYTES", "64")
 		req := buildRequest(t, [][]byte{[]byte(strings.Repeat("a", 4096))}, []string{"logo.png"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorLogoTooLarge) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -380,7 +375,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 			[]string{"logo-one.png", "logo-two.png"},
 		)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), logoErrorNotSingle) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
@@ -391,7 +386,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		req.Header.Set("Content-Type", "multipart/form-data; boundary=missing")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 		}

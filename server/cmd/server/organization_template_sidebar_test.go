@@ -9,7 +9,7 @@ import (
 )
 
 func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "profile",
@@ -77,7 +77,7 @@ func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
 }
 
 func TestOrgAdminTemplateRendersRolesPanelOnly(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 	view := consoleView{
 		ActivePanel: "roles",
 		Organization: identity.Org{

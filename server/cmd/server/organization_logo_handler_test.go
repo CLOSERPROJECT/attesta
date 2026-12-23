@@ -13,7 +13,7 @@ import (
 
 func TestHandleOrganizationLogo(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					if slug != "acme" {
@@ -37,7 +37,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -51,7 +51,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 	})
 
 	t.Run("public without session when auth enforced", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{Slug: slug, LogoFileID: "logo-1"}, nil
@@ -69,7 +69,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -80,17 +80,17 @@ func TestHandleOrganizationLogo(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{}
+		server := &organizationTestArea{}
 		req := httptest.NewRequest(http.MethodPost, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
 	})
 
 	t.Run("not found when org has no logo", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{Slug: slug}, nil
@@ -99,14 +99,14 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
 	})
 
 	t.Run("not found when logo download fails", func(t *testing.T) {
-		server := &Server{
+		server := &organizationTestArea{
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{Slug: slug, LogoFileID: "logo-1"}, nil
@@ -118,7 +118,7 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/organization/logo/acme", nil)
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
