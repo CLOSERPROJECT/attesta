@@ -5,9 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 // StreamMap shows a Stream from its sources, at the top, to its products.
@@ -123,9 +122,4 @@ func stageDepths(stages []streams.Stage, links []org.PassportLink) map[org.Scope
 		depth(s)
 	}
 	return depths
-}
-
-// StageName tells apart stages that have the same title.
-func (o Organizations) StageName(s streams.Stage) string {
-	return s.Name() + " (" + o.Mark(s.Scope.Org).Name + ")"
 }

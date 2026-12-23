@@ -24,7 +24,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"gopkg.in/yaml.v3"
@@ -1928,30 +1928,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
-func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
-	serve := s.servePassportChain
-	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
-	if !isChain {
-		serve = s.servePassport
-		gtin, lot, serial, err = untp.ParsePath(r.URL.Path)
-	}
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	rec, err := s.passports.GetByIdentity(r.Context(), gtin, lot, serial)
-	if errors.Is(err, org.ErrNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load passport", err, "failed to load Passport")
-		return
-	}
-	serve(w, r, rec)
-}
-
 func isRequestTooLarge(err error) bool {
 	var maxBytesErr *http.MaxBytesError
 	if errors.As(err, &maxBytesErr) {
@@ -1989,21 +1965,6 @@ func containsRole(roles []string, role string) bool {
 		}
 	}
 	return false
-}
-
-func writeJSON(w http.ResponseWriter, value interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	encoder := json.NewEncoder(w)
-	encoder.SetIndent("", "  ")
-	_ = encoder.Encode(value)
-}
-
-func prefersJSON(r *http.Request) bool {
-	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "json") {
-		return true
-	}
-	accept := strings.ToLower(strings.TrimSpace(r.Header.Get("Accept")))
-	return strings.Contains(accept, "application/json")
 }
 
 func (s *Server) nowUTC() time.Time {

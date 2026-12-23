@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 // Organizations knows the name and the logo of every Organization.
@@ -42,4 +42,9 @@ func (o Organizations) Mark(slug string) page.OrganizationMark {
 		return mark
 	}
 	return page.OrganizationMark{Name: slug}
+}
+
+// StageName tells apart stages that have the same title.
+func (o Organizations) StageName(s streams.Stage) string {
+	return s.Name() + " (" + o.Mark(s.Scope.Org).Name + ")"
 }
