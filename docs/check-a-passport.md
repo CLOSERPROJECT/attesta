@@ -21,6 +21,11 @@ Save this as `check.mjs` in the same folder:
 import { createHash } from 'node:crypto'
 import { compactVerify, decodeProtectedHeader, importJWK } from 'jose'
 
+// Texts from other sites can hold codes that move the cursor or hide a line of the terminal.
+const plain = (text) =>
+  String(text).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (found) =>
+    found.split('').map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''))
+
 async function get(address) {
   const answer = await fetch(address)
   if (!answer.ok) throw new Error(`${address} answered ${answer.status}`)
@@ -46,12 +51,12 @@ async function check(passport, trusted) {
   const expected = trusted.origin + passport.pathname
   if (content.id !== expected) throw new Error(`the signed text is that of ${content.id}, not of ${expected}`)
 
-  console.log(JSON.stringify(content, null, 2))
-  console.log(`\nThe signature is good. Key: ${kid}`)
+  for (const line of JSON.stringify(content, null, 2).split('\n')) console.log(plain(line))
+  console.log(`\nThe signature is good. Key: ${plain(kid)}`)
   if (kid.startsWith(`${did}#test-`)) console.log('BUT THIS IS A TEST KEY: it proves nothing.')
 
   for (const { linkName, linkURL, digestMultibase } of content.credentialSubject.relatedDocument ?? []) {
-    console.log(`${await compare(linkURL, digestMultibase)}: ${linkName}, ${linkURL}`)
+    console.log(plain(`${await compare(linkURL, digestMultibase)}: ${linkName}, ${linkURL}`))
   }
 }
 
@@ -69,7 +74,7 @@ async function compare(address, checksum) {
 try {
   await check(new URL(process.argv[2]), new URL(process.argv[3]))
 } catch (problem) {
-  console.error(`NOT GOOD: ${problem.message}`)
+  console.error(`NOT GOOD: ${plain(problem.message)}`)
   process.exitCode = 1
 }
 ```
@@ -98,7 +103,7 @@ Unchanged: Recycled gallium, https://attesta.example/01/…?format=jwt
 Unchanged: Evidence file, https://attesta.example/01/…/file/c4f58a2a…
 ```
 
-Read the facts here, not on the page: this is the text that the signature covers. The last lines are the [files and other Passports](#files-and-other-passports) that this Passport names.
+Read the facts here, not on the page: this is the text that the signature covers. An invisible character is printed as its code, such as `\u001b`, so that no text can change what your terminal shows. The last lines are the [files and other Passports](#files-and-other-passports) that this Passport names.
 
 **A test key proves nothing.** If the script says `BUT THIS IS A TEST KEY`, the Passport was made to try Attesta out. Do not rely on it, even though the signature is good. The mark `test-` stands in the name of the key, inside the signed text, so nobody can take it away later.
 
