@@ -157,6 +157,30 @@ func TestCredentialOfAPassportWithTheLeastItCanHold(t *testing.T) {
 	}
 }
 
+func TestLinksOfTheCredentialStayAtItsOrigin(t *testing.T) {
+	for _, before := range []string{"https://other.example", "//other.example", ".other.example", "@other.example", ":80@other.example", `\\other.example`} {
+		rec := credentialRecord()
+		rec.DigitalLink = before + rec.DigitalLink
+		for i := range rec.Inputs {
+			rec.Inputs[i].DigitalLink = before + rec.Inputs[i].DigitalLink
+		}
+		credential := BuildDPPCredential(credentialOrigin, credentialOrigin, rec)
+		subject := credential.CredentialSubject.(untp.Product)
+		links := []string{credential.ID, subject.ID}
+		for _, link := range subject.RelatedDocument {
+			links = append(links, link.LinkURL)
+		}
+		if len(links) != 5 {
+			t.Fatalf("%d links, want those of the Passport, two inputs and a file", len(links))
+		}
+		for _, link := range links {
+			if !strings.HasPrefix(link, credentialOrigin+"/") {
+				t.Errorf("%q leads to %s", before, link)
+			}
+		}
+	}
+}
+
 // The page of a signed Passport is drawn from what this reads, so nothing may get lost on the way.
 func TestReadDPPCredentialGivesBackWhatTheCredentialHolds(t *testing.T) {
 	full := credentialRecord()

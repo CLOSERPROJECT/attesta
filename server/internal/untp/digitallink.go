@@ -100,10 +100,7 @@ func GS1ElementString(gtin, lot, serial string) string {
 
 // AbsoluteURL returns the fully qualified resolver URI for a digital link path.
 // Per the UNTP IDR, identifiers used inside credentials are resolver URIs, not
-// relative paths.
+// relative paths. Whatever link holds, the result stays at the host of baseURL.
 func AbsoluteURL(baseURL, link string) string {
-	if baseURL == "" {
-		return link
-	}
-	return strings.TrimRight(baseURL, "/") + link
+	return strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(link, "/")
 }

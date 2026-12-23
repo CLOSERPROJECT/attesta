@@ -51,11 +51,17 @@ func TestNormalizeGTIN(t *testing.T) {
 }
 
 func TestAbsoluteURL(t *testing.T) {
-	if got := AbsoluteURL("https://dl.example.com/", "/01/x"); got != "https://dl.example.com/01/x" {
-		t.Fatalf("AbsoluteURL = %q", got)
-	}
-	if got := AbsoluteURL("", "/01/x"); got != "/01/x" {
-		t.Fatalf("AbsoluteURL empty base = %q", got)
+	for _, tc := range []struct{ base, link, want string }{
+		{"https://dl.example.com/", "/01/x", "https://dl.example.com/01/x"},
+		{"", "/01/x", "/01/x"},
+		{"https://dl.example.com", ".other.example/01/x", "https://dl.example.com/.other.example/01/x"},
+		{"https://dl.example.com", "@other.example/01/x", "https://dl.example.com/@other.example/01/x"},
+		{"https://dl.example.com", "https://other.example/01/x", "https://dl.example.com/https://other.example/01/x"},
+		{"", "//other.example/01/x", "/other.example/01/x"},
+	} {
+		if got := AbsoluteURL(tc.base, tc.link); got != tc.want {
+			t.Errorf("AbsoluteURL(%q, %q) = %q, want %q", tc.base, tc.link, got, tc.want)
+		}
 	}
 }
 
