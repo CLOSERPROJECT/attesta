@@ -58,12 +58,13 @@ func (s Pages) renderStage(w http.ResponseWriter, r *http.Request, view stageVie
 
 type stageView struct {
 	page.Base
-	Breadcrumbs         []page.Breadcrumb
-	WorkflowDescription string
-	Start               *startInstanceView
-	PreviewIframeSrc    string // empty hides the preview button
-	OrgEventsURL        string // /api/org/events?…; the page re-reads itself when it fires
-	Org                 tabView
+	Breadcrumbs      []page.Breadcrumb
+	StageName        string
+	StageDescription string
+	Start            *startInstanceView
+	PreviewIframeSrc string // empty hides the preview button
+	OrgEventsURL     string // /api/org/events?…; the page re-reads itself when it fires
+	Org              tabView
 }
 
 type startInstanceView struct {
@@ -77,14 +78,14 @@ func (s Pages) stageView(r *http.Request, user *access.User, stage Stage, mode s
 		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.key)
 	}
 	base := s.site.BaseFor(r, user.Person(), "home_body")
-	base.WorkflowName = stage.name()
 	view := stageView{
-		Base:                base,
-		Breadcrumbs:         breadcrumbs,
-		WorkflowDescription: stage.description(),
-		PreviewIframeSrc:    mode.Paths.Preview,
-		OrgEventsURL:        stageEventsPath(stage.scope()),
-		Org:                 shown,
+		Base:             base,
+		Breadcrumbs:      breadcrumbs,
+		StageName:        stage.name(),
+		StageDescription: stage.description(),
+		PreviewIframeSrc: mode.Paths.Preview,
+		OrgEventsURL:     stageEventsPath(stage.scope()),
+		Org:              shown,
 	}
 	if !mode.Observer && stage.startableBy(user) {
 		view.Start = &startInstanceView{StartAction: stageStartPath(stage.key)}

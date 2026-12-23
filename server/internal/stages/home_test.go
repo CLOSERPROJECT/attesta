@@ -352,7 +352,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 		Base: page.Base{Body: "home_picker_body"},
 		DiscoveryCatalog: &CatalogView{
 			ID: homeCatalogID,
-			Results: catalogResultsView{Streams: []managedStageCardView{
+			Results: catalogResultsView{Stages: []managedStageCardView{
 				{
 					Startable:   true,
 					StartAction: "/my/streams/wf-start/instance/start",

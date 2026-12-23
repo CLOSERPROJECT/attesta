@@ -21,9 +21,9 @@ func TestBuildDPPCredential(t *testing.T) {
 			ValidFrom:   validFrom,
 		},
 		Characteristics: map[string]interface{}{
-			"workflow":     "workflow",
-			"workflowName": "Demo",
-			"processId":    "abc",
+			"stage":      "demo",
+			"stageName":  "Demo",
+			"instanceId": "abc",
 		},
 	})
 

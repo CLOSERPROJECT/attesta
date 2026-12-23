@@ -37,7 +37,7 @@ type consoleView struct {
 	page.Base
 	ActivePanel                string
 	CategoriesEditor           categoriesView
-	StreamCatalog              stages.CatalogView
+	StageCatalog               stages.CatalogView
 	Streams                    streamListView
 	Stream                     *streamView
 	StreamVanished             *vanishedStreamView

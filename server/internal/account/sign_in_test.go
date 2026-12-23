@@ -50,7 +50,7 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 	form := url.Values{}
 	form.Set("email", "u1@example.com")
 	form.Set("password", "secure-password")
-	form.Set("next", "/my/streams/workflow/")
+	form.Set("next", "/my/streams/demo/")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -60,8 +60,8 @@ func TestHandleLoginCreatesSessionCookie(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if rec.Header().Get("Location") != "/my/streams/workflow/" {
-		t.Fatalf("location = %q, want /my/streams/workflow/", rec.Header().Get("Location"))
+	if rec.Header().Get("Location") != "/my/streams/demo/" {
+		t.Fatalf("location = %q, want /my/streams/demo/", rec.Header().Get("Location"))
 	}
 	cookies := rec.Result().Cookies()
 	if len(cookies) == 0 || cookies[0].Name != "attesta_session" {
@@ -128,7 +128,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		form := url.Values{}
 		form.Set("email", "newbie@example.com")
 		form.Set("password", "secure-password")
-		form.Set("next", "/my/streams/workflow/")
+		form.Set("next", "/my/streams/demo/")
 		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
@@ -138,8 +138,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if loc := rec.Header().Get("Location"); loc != "/my/streams/workflow/" {
-			t.Fatalf("location = %q, want /my/streams/workflow/", loc)
+		if loc := rec.Header().Get("Location"); loc != "/my/streams/demo/" {
+			t.Fatalf("location = %q, want /my/streams/demo/", loc)
 		}
 	})
 
@@ -191,7 +191,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		form := url.Values{}
 		form.Set("email", "pending@example.com")
 		form.Set("password", "secure-password")
-		form.Set("next", "/my/streams/workflow/")
+		form.Set("next", "/my/streams/demo/")
 		req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()

@@ -131,7 +131,8 @@ func readOnlyScope(r *http.Request) org.Scope {
 type instanceView struct {
 	page.Base
 	Breadcrumbs  []page.Breadcrumb
-	ProcessID    string
+	StageName    string
+	InstanceID   string
 	InstanceName string
 	// Outcome is nil unless the instance was ended early.
 	Outcome  *org.TimelineOutcomeDTO
@@ -145,11 +146,11 @@ func (s Pages) readOnlyInstanceView(r *http.Request, admin *access.User, stage S
 	}
 	timeline := org.BuildOrgTimelineViewWith(stage.config, domain, org.OperatorIdentity{Org: stage.org}, stage.key, focus, org.ReadOnlyTimelineHrefPolicy(stage.key, focus))
 	base := s.site.BaseFor(r, admin.Person(), "process_body")
-	base.WorkflowName = stage.name()
 	return instanceView{
 		Base:         base,
 		Breadcrumbs:  readOnlyInstanceBreadcrumbs(stage, instanceID, timeline.Label),
-		ProcessID:    instanceID,
+		StageName:    stage.name(),
+		InstanceID:   instanceID,
 		InstanceName: timeline.Label,
 		Outcome:      timeline.Outcome,
 		Timeline:     timelineStepsFromDTO(timeline.Steps, timeline.Status),

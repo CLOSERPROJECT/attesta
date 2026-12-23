@@ -62,7 +62,7 @@ func TestOpenSeedSessionSuccessWithoutIdentity(t *testing.T) {
 	}
 }
 
-func TestOpenSeedSessionEmptyConfigDirUsesWorkflowConfigDir(t *testing.T) {
+func TestOpenSeedSessionEmptyConfigDirUsesConfigDir(t *testing.T) {
 	db := &mongo.Database{}
 	sess, err := openSeedSession(t.Context(), nil, "  ", func(context.Context) (*mongo.Database, func(), error) {
 		return db, func() {}, nil

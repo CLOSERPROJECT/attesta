@@ -493,10 +493,10 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 	tmpl := stageVisitor(t, "en")
 	view := instanceView{
 		Base: page.Base{
-			Body:         "process_body",
-			WorkflowName: "Alpha Stream",
+			Body: "process_body",
 		},
-		ProcessID:    "abc123",
+		StageName:    "Alpha Stream",
+		InstanceID:   "abc123",
 		InstanceName: "Batch 1",
 		Breadcrumbs:  readOnlyInstanceBreadcrumbs(titledStage("alpha", "Alpha Stream"), "abc123", "Batch 1"),
 	}
@@ -704,9 +704,7 @@ func TestStreamPreviewDialogMarkup(t *testing.T) {
 
 	var out bytes.Buffer
 	view := stageView{
-		Base: page.Base{
-			WorkflowName: "Org stream",
-		},
+		StageName:        "Org stream",
 		PreviewIframeSrc: "/app/pv-recovery/preview",
 	}
 	if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
@@ -755,7 +753,7 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 	tmpl := stageVisitor(t, "en")
 	render := func(view stageView) string {
 		t.Helper()
-		view.WorkflowName, view.WorkflowDescription = "Demo workflow", "What it does"
+		view.StageName, view.StageDescription = "Demo stage", "What it does"
 		var out bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
 			t.Fatalf("render home_body: %v", err)
@@ -773,7 +771,7 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 	at := -1
 	for _, want := range []string{
 		`class="page-header-head"`,
-		"<h1>Demo workflow</h1>",
+		"<h1>Demo stage</h1>",
 		"<p>What it does</p>",
 		`class="page-header-actions"`,
 		stageText(t, "stream_chrome_view_preview"),

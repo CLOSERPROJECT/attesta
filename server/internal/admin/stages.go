@@ -12,9 +12,9 @@ func (s Pages) Stages(w http.ResponseWriter, r *http.Request, visitor access.Pla
 		return
 	}
 	s.renderConsole(w, r, http.StatusOK, consoleView{
-		Base:          s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
-		ActivePanel:   "stages",
-		StreamCatalog: catalog,
-		Breadcrumbs:   consoleBreadcrumbs("stages"),
+		Base:         s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
+		ActivePanel:  "stages",
+		StageCatalog: catalog,
+		Breadcrumbs:  consoleBreadcrumbs("stages"),
 	})
 }

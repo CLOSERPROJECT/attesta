@@ -17,7 +17,7 @@ import (
 // yourTurnItem is an active Stream instance whose next actionable Task
 // is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
 type yourTurnItem struct {
-	WorkflowName string
+	StageName    string
 	InstanceName string
 	SubstepTitle string
 	Href         string
@@ -35,7 +35,7 @@ func (s Pages) listYourTurn(ctx context.Context, user *access.User) ([]yourTurnI
 	items := make([]yourTurnItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, yourTurnItem{
-			WorkflowName: row.stageTitle,
+			StageName:    row.stageTitle,
 			InstanceName: row.name,
 			SubstepTitle: row.tasks,
 			Href:         row.href,
@@ -47,7 +47,7 @@ func (s Pages) listYourTurn(ctx context.Context, user *access.User) ([]yourTurnI
 // upcomingItem is an active stream instance the user cannot act on yet, from the
 // Later group of Act now. A watchlist, not an Attention item: it lights no dot.
 type upcomingItem struct {
-	WorkflowName string
+	StageName    string
 	InstanceName string
 	// The viewer's own next Tasks: Act now does not know who they wait on.
 	Detail page.Message
@@ -65,7 +65,7 @@ func (s Pages) listUpcoming(ctx context.Context, user *access.User) ([]upcomingI
 	items := make([]upcomingItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, upcomingItem{
-			WorkflowName: row.stageTitle,
+			StageName:    row.stageTitle,
 			InstanceName: row.name,
 			Detail:       page.Say("my_home_upcoming_next", "tasks", row.tasks),
 			Href:         row.href,

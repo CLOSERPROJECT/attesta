@@ -54,7 +54,7 @@ func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) Ca
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
-func streamTaxonomyStreamNames(streams []managedStageCardView) string {
+func stageCardNames(streams []managedStageCardView) string {
 	names := make([]string, 0, len(streams))
 	for _, stream := range streams {
 		names = append(names, stream.Card.Name)
@@ -67,53 +67,53 @@ func TestBuildStreamTaxonomyCatalogViewSelectionMatrix(t *testing.T) {
 		name                string
 		category            string
 		subCategory         string
-		wantStreams         string
+		wantStages          string
 		wantSubDisabled     bool
 		wantSubCategorySize int
 	}{
 		{
 			name:            "all",
-			wantStreams:     "Procurement Stream,Fulfillment Stream,Uncategorized Stream",
+			wantStages:      "Procurement Stream,Fulfillment Stream,Uncategorized Stream",
 			wantSubDisabled: true,
 		},
 		{
 			name:                "category",
 			category:            "supply-chain",
-			wantStreams:         "Procurement Stream,Fulfillment Stream",
+			wantStages:          "Procurement Stream,Fulfillment Stream",
 			wantSubCategorySize: 2,
 		},
 		{
 			name:                "subcategory",
 			category:            "supply-chain",
 			subCategory:         "procurement",
-			wantStreams:         "Procurement Stream",
+			wantStages:          "Procurement Stream",
 			wantSubCategorySize: 2,
 		},
 		{
 			name:            "uncategorized ignores subcategory",
 			category:        uncategorized,
 			subCategory:     "procurement",
-			wantStreams:     "Uncategorized Stream",
+			wantStages:      "Uncategorized Stream",
 			wantSubDisabled: true,
 		},
 		{
 			name:                "category with no matches",
 			category:            "circularity",
-			wantStreams:         "",
+			wantStages:          "",
 			wantSubCategorySize: 1,
 		},
 		{
 			name:            "invalid category resets to all",
 			category:        "missing",
 			subCategory:     "missing",
-			wantStreams:     "Procurement Stream,Fulfillment Stream,Uncategorized Stream",
+			wantStages:      "Procurement Stream,Fulfillment Stream,Uncategorized Stream",
 			wantSubDisabled: true,
 		},
 		{
 			name:                "invalid subcategory resets to category",
 			category:            "supply-chain",
 			subCategory:         "missing",
-			wantStreams:         "Procurement Stream,Fulfillment Stream",
+			wantStages:          "Procurement Stream,Fulfillment Stream",
 			wantSubCategorySize: 2,
 		},
 	}
@@ -121,8 +121,8 @@ func TestBuildStreamTaxonomyCatalogViewSelectionMatrix(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			view := streamTaxonomyTestCatalog(tt.category, tt.subCategory, true)
-			if got := streamTaxonomyStreamNames(view.Results.Streams); got != tt.wantStreams {
-				t.Fatalf("streams = %q, want %q", got, tt.wantStreams)
+			if got := stageCardNames(view.Results.Stages); got != tt.wantStages {
+				t.Fatalf("streams = %q, want %q", got, tt.wantStages)
 			}
 			if view.Filter.SubCategoryDisabled != tt.wantSubDisabled {
 				t.Fatalf("SubCategoryDisabled = %t, want %t", view.Filter.SubCategoryDisabled, tt.wantSubDisabled)
@@ -187,7 +187,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	if !ok {
 		t.Fatal("full page request must not write a partial")
 	}
-	if got := streamTaxonomyStreamNames(catalog.Results.Streams); got != "Procurement Stream,Fulfillment Stream,Uncategorized Stream" {
+	if got := stageCardNames(catalog.Results.Stages); got != "Procurement Stream,Fulfillment Stream,Uncategorized Stream" {
 		t.Fatalf("full page streams = %q", got)
 	}
 	if fullRec.Body.Len() != 0 {
@@ -204,7 +204,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	if ok {
 		t.Fatal("results HTMX target must write a partial")
 	}
-	if got := streamTaxonomyStreamNames(catalog.Results.Streams); got != "Procurement Stream" {
+	if got := stageCardNames(catalog.Results.Stages); got != "Procurement Stream" {
 		t.Fatalf("filtered streams = %q", got)
 	}
 	body := filterRec.Body.String()

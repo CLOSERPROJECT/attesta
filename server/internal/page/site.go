@@ -66,7 +66,6 @@ type Base struct {
 	BuildVersion     string
 	ViteDevServer    string
 	TurnstileSiteKey string
-	WorkflowName     string
 	UserEmail        string
 	IsPlatformAdmin  bool
 	LocaleNext       string

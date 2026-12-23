@@ -92,9 +92,9 @@
 
 {{ define "stream_taxonomy_results" }}
   <div id="{{ .ID }}" class="stream-taxonomy-results" aria-live="polite">
-    {{ if .Streams }}
+    {{ if .Stages }}
       <div class="public-home-stream-grid">
-        {{ range .Streams }}
+        {{ range .Stages }}
           {{ template "managed_stage_card" . }}
         {{ end }}
       </div>

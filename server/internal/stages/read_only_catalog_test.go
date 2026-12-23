@@ -55,7 +55,7 @@ func readOnlyCatalog(server *testArea, query, hxTarget string) (CatalogView, boo
 
 func catalogNames(catalog CatalogView) []string {
 	var names []string
-	for _, stage := range catalog.Results.Streams {
+	for _, stage := range catalog.Results.Stages {
 		names = append(names, stage.Card.Name)
 	}
 	return names
@@ -70,7 +70,7 @@ func TestReadOnlyCatalogListsEveryStageInTheOrderOfTheTaxonomy(t *testing.T) {
 	if got, want := catalogNames(catalog), []string{"Buying", "Shipping", "Loose end", "Odd one"}; !slices.Equal(got, want) {
 		t.Fatalf("stages = %v, want %v", got, want)
 	}
-	first, second := catalog.Results.Streams[0], catalog.Results.Streams[1]
+	first, second := catalog.Results.Stages[0], catalog.Results.Stages[1]
 	if first.Card.Href != "/admin/streams/org/acme/buy/" || first.Startable || first.StartAction != "" {
 		t.Fatalf("card = %+v, want a link to the read-only page and no Start", first)
 	}

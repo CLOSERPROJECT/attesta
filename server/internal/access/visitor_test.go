@@ -70,8 +70,8 @@ func TestLanding(t *testing.T) {
 		{
 			name: "unaffiliated explicit next wins",
 			user: &access.User{Email: "u@example.com", EmailVerified: true},
-			next: "/my/streams/workflow/",
-			want: "/my/streams/workflow/",
+			next: "/my/streams/demo/",
+			want: "/my/streams/demo/",
 		},
 		{
 			name: "affiliated empty next goes home",

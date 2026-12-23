@@ -45,7 +45,7 @@ type categoryOptionView struct {
 
 type catalogResultsView struct {
 	ID           string
-	Streams      []managedStageCardView
+	Stages       []managedStageCardView
 	EmptyHintKey string
 }
 
@@ -168,14 +168,14 @@ func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidat
 		}
 	}
 
-	streams := make([]managedStageCardView, 0, len(candidates))
+	cards := make([]managedStageCardView, 0, len(candidates))
 	for _, candidate := range candidates {
 		switch categorySlug {
 		case "":
-			streams = append(streams, candidate.Card)
+			cards = append(cards, candidate.Card)
 		case uncategorized:
 			if isUncategorized(candidate, categories) {
-				streams = append(streams, candidate.Card)
+				cards = append(cards, candidate.Card)
 			}
 		default:
 			if candidate.CategorySlug != categorySlug {
@@ -184,7 +184,7 @@ func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidat
 			if subCategorySlug != "" && candidate.SubCategorySlug != subCategorySlug {
 				continue
 			}
-			streams = append(streams, candidate.Card)
+			cards = append(cards, candidate.Card)
 		}
 	}
 
@@ -204,7 +204,7 @@ func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidat
 		},
 		Results: catalogResultsView{
 			ID:           spec.ResultsID,
-			Streams:      streams,
+			Stages:       cards,
 			EmptyHintKey: spec.EmptyHintKey,
 		},
 	}

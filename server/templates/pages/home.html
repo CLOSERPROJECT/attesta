@@ -22,7 +22,7 @@
         {{ template "my_home_stream_link_row" (dict
           "Href" .Href
           "Title" .InstanceName
-          "WorkflowName" .WorkflowName
+          "StageName" .StageName
           "Meta" .SubstepTitle
         ) }}
       {{ end }}
@@ -49,7 +49,7 @@
         {{ template "my_home_stream_link_row" (dict
           "Href" .Href
           "Title" .InstanceName
-          "WorkflowName" .WorkflowName
+          "StageName" .StageName
           "Meta" (tm .Detail)
         ) }}
       {{ end }}
