@@ -29,7 +29,8 @@ func RequestOrigin(r *http.Request) string {
 	return scheme + "://" + host
 }
 
-// Origin is how the outside reaches this server, for links that go into emails.
+// Origin is how the outside reaches this server. Whoever asks can choose the Host of a request, so
+// that one counts only when no origin is set.
 func (s *Site) Origin(r *http.Request) string {
 	if s.settings.PublicOrigin != "" {
 		return s.settings.PublicOrigin

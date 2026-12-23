@@ -24,7 +24,7 @@ Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` li
 | Package | Answers | Hides | Imports |
 | --- | --- | --- | --- |
 | `stages` | `/my`, one Stage's page, and the same read-only for the Platform Admin, with its catalog | Act now, History and Past instances views | `access`, `affiliation`, `identity`, `org`, `page`, `palette`, `taxonomy`, `untp` |
-| `public` | the home, one Stream's page, Passports at their Digital Links | what anybody may see, the map of a Stream | `access`, `identity`, `org`, `page`, `streams`, `taxonomy`, `untp` |
+| `public` | the home, one Stream's page, Passports at their Digital Links, the DID document | what anybody may see, the map of a Stream | `access`, `identity`, `org`, `page`, `signing`, `streams`, `taxonomy`, `untp` |
 | `admin` | the Platform Admin console at `/admin` | Organizations, naming and publishing Streams, categories | `access`, `affiliation`, `identity`, `localized`, `org`, `organization`, `page`, `public`, `slug`, `stages`, `streams`, `taxonomy` |
 | `organization` | the Org admin console at `/my/organization`, and Organization logos | roles, members, join requests, logo forms | `access`, `affiliation`, `identity`, `page`, `slug` |
 | `onboarding` | `/my/onboarding`, and leaving an Organization | what an unaffiliated person can ask for and take back | `access`, `affiliation`, `identity`, `page`, `untp` |
@@ -36,19 +36,20 @@ Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` li
 | `streams` | the calculated Streams and which are public | how Stages are linked and matched to stored names | `localized`, `org`, `slug` |
 | `taxonomy` | Categories and Sub-categories | their order and store, the refusal to delete one in use | `localized`, `mongoport`, `slug`, `streams` |
 | `identity` | people, sessions, Organizations, memberships, roles, logos | Appwrite | `palette`, `slug` |
-| `demo` | the `prepare` and `seed` commands (`demo.Prepare`, `demo.Seed`) | every demo fixture | `identity`, `localized`, `mongoenv`, `org`, `page`, `slug`, `streams`, `taxonomy` |
+| `demo` | the `prepare` and `seed` commands (`demo.Prepare`, `demo.Seed`) | every demo fixture | `identity`, `localized`, `mongoenv`, `org`, `page`, `publicorigin`, `signing`, `slug`, `streams`, `taxonomy` |
 | `router` | a table of rows: address, methods, audience, checks | how checks and wrong methods are ordered | none |
 | `mail` | sending a message | the mail server | `publicorigin` |
 | `mongoenv` | opening the database | where the environment says it is | none |
 | `mongoport` | the few Mongo calls a store needs | the driver | none |
 | `publicorigin` | the configured absolute origin | how it is read and checked | none |
+| `signing` | signing a text with Attesta's key, checking one, the DID document | the keys, the DID, the JWS format | none |
 | `localized` | text people edit in several languages | the fallback between them | none |
 | `palette` | the hue names a role may use | the list | none |
 | `slug` | a typed name as part of an address | the rules | none |
 | `sse` | Server-Sent Events | the response format | none |
 | `untp` | Digital Link paths, credential and linkset formats | the wire formats | none |
 
-`access/accesstest`, `identity/identitytest` and `page/pagetest` are for tests: sign-in through the real guards, a fake Appwrite, and real pages.
+`access/accesstest`, `identity/identitytest`, `page/pagetest` and `signing/signingtest` are for tests: sign-in through the real guards, a fake Appwrite, real pages, and new keys.
 
 ## Server → Org executor → SPA
 
@@ -131,16 +132,20 @@ Seed / prepare
 
 ```text
 Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{serial}
-                                                HTML, credential or linkset
+                                                HTML, signed credential, JSON or linkset
 ```
 
 `server/internal/public` looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
+
+### Signed Passports
+
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, or in a checkout from the test key that prepare makes, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key, and checks the signed inputs of a new Passport through its `Signatures`. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
 
 ### Passport trace
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
 
-- Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `server/internal/public`, not in the trace).
+- Public Org Passport page: an **Inputs** section (the upstream DAG, public; on a signed Passport it holds only the direct inputs that the signed text names, and the DAG follows as "Where the inputs come from", marked as not covered by the signature) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `server/internal/public`, not in the trace).
 - `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON. `up` is public; `down` is `403` for everyone else.
 - `/api/org/passports` items carry `inputs` and `usedIn` for the `/app` Passports aside; that route is scoped to the caller's own Org.
 
@@ -148,15 +153,15 @@ Indexes in `org_dpps`: unique partial `(gtin, lot, serial)` for the Digital Link
 
 ## Public origin vs request origin
 
-Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).
+Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR, the addresses in Passport credentials and linksets) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).
 
-**Request origin** (`page.RequestOrigin`: Host + forwarded proto) is for inbound-faithful links such as Digital Link / UNTP builders. Do not substitute it for `$qrEndpoint` or auth mail links when `PUBLIC_BASE_URL` is set.
+**Request origin** (`page.RequestOrigin`: Host + forwarded proto) counts only when no public origin is set, because whoever asks can choose the Host. `Site.Origin` makes that choice. Nothing signed may take an address from a request ([ADR-0030](adr/0030-signed-passports.md)).
 
 ## Adjacent seams (not the executor)
 
 - **HttpPort** — Config-declared side effects after Commit; env sidecar (`ORG_HTTP_*`); artifact bytes via `/api/org/artifacts/` (ADR-0010). Not the passport issue path.
 - **Org admin console** at `/my/organization/…` — `server/internal/organization`, behind Cerbos `org_admin_console`; not `/app`.
-- **Public origin** — configured absolute origin for QR + auth/mail; see above.
+- **Public origin** — configured absolute origin for QR, auth/mail and Passport addresses; see above.
 
 ## Where to go next
 

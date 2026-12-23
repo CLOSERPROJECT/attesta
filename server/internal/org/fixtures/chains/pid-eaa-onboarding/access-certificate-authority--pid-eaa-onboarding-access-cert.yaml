@@ -103,9 +103,9 @@ steps:
                       reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
                       reviewNotes: {type: string, title: Review notes, description: "Needed when rejecting. Rejecting ends this review: no certificate and no Passport is issued."}
               uiSchema:
-                  registryMatch: {ui:components: {selectWidget: radioWidget}}
-                  subjectValidation: {ui:components: {selectWidget: radioWidget}}
-                  policyValidation: {ui:components: {selectWidget: radioWidget}}
+                  registryMatch: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed]}}
+                  subjectValidation: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed]}}
+                  policyValidation: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed]}}
                   reviewOutcome: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Approve, Reject, Request changes]}}
                   reviewNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:

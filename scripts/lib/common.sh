@@ -63,6 +63,19 @@ public_base_url_is_loopback() {
   esac
 }
 
+# Call after checkout.sh export, which always stamps localhost. The server and
+# the seed must both use this: signed Passports hold the origin, so a server at
+# another one cannot check them. Primary checkouts may keep the value from .env
+# or the shell (e.g. Tailscale), passed as $2; linked ones stay on their port.
+restore_public_base_url() {
+  local root="$1"
+  if [[ $# -gt 1 ]] && is_primary_checkout "$root"; then
+    export PUBLIC_BASE_URL="$2"
+  else
+    export PUBLIC_BASE_URL="http://localhost:${PORT}"
+  fi
+}
+
 # Export KEY=VAL from file without overriding already-set environment variables.
 load_env_file() {
   local path="$1"
@@ -77,6 +90,10 @@ load_env_file() {
     if [[ -n "${!key+x}" ]]; then
       continue
     fi
+    # Quotes do not belong to the value, e.g. around the JSON of PASSPORT_FORMER_KEYS.
+    case "$val" in
+      \'*\' | \"*\") val="${val:1:${#val}-2}" ;;
+    esac
     export "$key=$val"
   done <"$path"
 }

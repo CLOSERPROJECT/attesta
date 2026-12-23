@@ -197,6 +197,19 @@ func TestInputResolve(t *testing.T) {
 	}
 }
 
+func TestInputResolveReadsThePrintedAddressOfALotThatHoldsASlash(t *testing.T) {
+	h := newChainHarness(t)
+	crate := DPPRecord{Org: "lab-a", Stream: "chain-collect", Kind: "crate", SubjectID: "C/1", GTIN: chainUpstreamGTIN, Lot: "C/1", Serial: "50%", IssuedAt: "t"}
+	crate.DigitalLink = untp.URL(crate.GTIN, crate.Lot, crate.Serial)
+	if err := h.passports.Create(t.Context(), crate); err != nil {
+		t.Fatal(err)
+	}
+	code, res := postResolve(t, chainAPI(t, h, "lab-b"), "references", "https://attesta.example"+crate.DigitalLink)
+	if code != http.StatusOK || res.Candidate == nil || res.Candidate.DigitalLink != crate.DigitalLink {
+		t.Fatalf("%d %#v", code, res)
+	}
+}
+
 func TestTaskFormProjectsPassportPickers(t *testing.T) {
 	h := newChainHarness(t)
 	cfg, err := h.committer.Configs.Get(t.Context(), chainDownstream, "1")

@@ -54,10 +54,10 @@ export function unpick(opts: PassportInputOptions, current: unknown, link: strin
 	return selectedLinks(current).filter((l) => l !== link);
 }
 
-/** Chip text: product, lot, and where it was issued. */
+/** Product, id, lot and issuer, each said once. */
 export function candidateIdentity(c: PassportCandidate): string {
-	const head = c.productName?.trim() || c.subjectId;
-	return `${head} · ${c.lot} · ${c.org}/${c.stream}`;
+	const names = new Set([c.productName?.trim(), c.subjectId, c.lot].filter(Boolean));
+	return [...names, `${c.org}/${c.stream}`].join(' · ');
 }
 
 /** A pasted URL or Digital Link path, which names one Passport rather than searching. */

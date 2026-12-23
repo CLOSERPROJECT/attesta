@@ -1,6 +1,9 @@
 package untp
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParsePathValidAndInvalid(t *testing.T) {
 	gtin, lot, serial, err := ParsePath("/01/09506000134352/10/LOT-001/21/SERIAL-001")
@@ -48,23 +51,47 @@ func TestNormalizeGTIN(t *testing.T) {
 }
 
 func TestAbsoluteURL(t *testing.T) {
-	if got := AbsoluteURL("https://dl.example.com/", "/01/x"); got != "https://dl.example.com/01/x" {
-		t.Fatalf("AbsoluteURL = %q", got)
-	}
-	if got := AbsoluteURL("", "/01/x"); got != "/01/x" {
-		t.Fatalf("AbsoluteURL empty base = %q", got)
+	for _, tc := range []struct{ base, link, want string }{
+		{"https://dl.example.com/", "/01/x", "https://dl.example.com/01/x"},
+		{"", "/01/x", "/01/x"},
+		{"https://dl.example.com", ".other.example/01/x", "https://dl.example.com/.other.example/01/x"},
+		{"https://dl.example.com", "@other.example/01/x", "https://dl.example.com/@other.example/01/x"},
+		{"https://dl.example.com", "https://other.example/01/x", "https://dl.example.com/https://other.example/01/x"},
+		{"", "//other.example/01/x", "/other.example/01/x"},
+	} {
+		if got := AbsoluteURL(tc.base, tc.link); got != tc.want {
+			t.Errorf("AbsoluteURL(%q, %q) = %q, want %q", tc.base, tc.link, got, tc.want)
+		}
 	}
 }
 
-func TestParseChainPath(t *testing.T) {
-	gtin, lot, serial, ok, err := ParseChainPath("/01/09506000134352/10/LOT-1/21/S-1/chain")
-	if err != nil || !ok || gtin != "09506000134352" || lot != "LOT-1" || serial != "S-1" {
-		t.Fatalf("got %q %q %q %v %v", gtin, lot, serial, ok, err)
+func TestParseAddressKeepsWhatFollowsTheIdentity(t *testing.T) {
+	gtin, lot, serial, below, err := ParseAddress("/01/09506000134352/10/LOT-1/21/S-1/chain")
+	if err != nil || gtin != "09506000134352" || lot != "LOT-1" || serial != "S-1" || below != "chain" {
+		t.Fatalf("got %q %q %q %q %v", gtin, lot, serial, below, err)
 	}
-	if _, _, _, ok, _ := ParseChainPath("/01/09506000134352/10/LOT-1/21/S-1/events"); ok {
-		t.Fatal("events path is not a chain path")
+	if _, _, _, below, err := ParseAddress("/01/09506000134352/10/LOT-1/21/S-1/a/b/"); err != nil || below != "a/b" {
+		t.Fatalf("below = %q, %v", below, err)
 	}
-	if _, _, _, ok, err := ParseChainPath("/01/bad/10/LOT-1/21/S-1/chain"); !ok || err == nil {
-		t.Fatalf("bad gtin: ok=%v err=%v", ok, err)
+	if _, _, _, _, err := ParseAddress("/01/bad/10/LOT-1/21/S-1/chain"); err == nil {
+		t.Fatal("expected invalid gtin error")
+	}
+	if _, _, _, err := ParsePath("/01/09506000134352/10/LOT-1/21/S-1/chain"); err == nil {
+		t.Fatal("a Passport path has nothing after the serial")
+	}
+}
+
+func TestURLRoundTripsEveryLot(t *testing.T) {
+	for _, lot := range []string{"A/B", "50%", "A%2FB", ".", "..", "a b", "a?b#c"} {
+		link := URL("09506000134352", lot, lot)
+		for _, segment := range strings.Split(link, "/") {
+			if segment == "." || segment == ".." {
+				t.Errorf("URL(%q) = %q, which a server or a browser rewrites", lot, link)
+			}
+		}
+		_, gotLot, gotSerial, err := ParsePath(link)
+		if err != nil || gotLot != lot || gotSerial != lot {
+			t.Errorf("ParsePath(%q) = %q %q %v, want %q", link, gotLot, gotSerial, err, lot)
+		}
 	}
 }

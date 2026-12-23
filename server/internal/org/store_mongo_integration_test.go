@@ -284,6 +284,16 @@ func TestMongoPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T) {
 	testPassportIsStoredWithTheDomainOrNotAtAll(t, mongoParcelStores)
 }
 
+func TestMongoIssuedPassportIsSigned(t *testing.T) { testIssuedPassportIsSigned(t, mongoParcelStores) }
+
+func TestMongoStoredPassportsAgreeWithTheirSignedText(t *testing.T) {
+	testStoredPassportsAgreeWithTheirSignedText(t, mongoParcelStores)
+}
+
+func TestMongoPassportThatCannotBeSignedIsNotIssued(t *testing.T) {
+	testPassportThatCannotBeSignedIsNotIssued(t, mongoParcelStores)
+}
+
 func TestMongoOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
 	testOfTwoCommitsIssuingTogetherOneIsStored(t, mongoParcelStores)
 }

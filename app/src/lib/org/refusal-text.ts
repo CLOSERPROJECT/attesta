@@ -102,6 +102,8 @@ const REFUSALS: Record<string, Entry> = {
 		commit: ({ id }) => (id ? m.refusal_already_exists_id({ id }) : m.refusal_already_exists())
 	},
 	'passport-exists': { commit: () => m.refusal_passport_exists() },
+	'passport-email': { commit: () => m.refusal_passport_email() },
+	'passport-dots': { commit: () => m.refusal_passport_dots() },
 	'config-rule': { commit: ({ detail }) => detail || m.refusal_general() },
 
 	schema: {
@@ -159,7 +161,8 @@ const REFUSALS: Record<string, Entry> = {
 	'input-wrong-source': onValue(({ link = '' }) => m.refusal_input_wrong_source({ link })),
 	'input-duplicate': onValue(({ link = '' }) => m.refusal_input_duplicate({ link })),
 	'input-too-few': onValue(({ min = 1 }) => m.refusal_input_too_few({ min })),
-	'input-too-many': onValue(({ max = 0 }) => m.refusal_input_too_many({ max }))
+	'input-too-many': onValue(({ max = 0 }) => m.refusal_input_too_many({ max })),
+	'input-signature': onValue(({ link = '' }) => m.refusal_input_signature({ link }))
 };
 
 // The page shows something that is no longer so.

@@ -67,33 +67,35 @@ func (s SeedStaging) window() feragameSeedPlanParams {
 	return s.plan
 }
 
-// stage wipes Domain first. With passports set, the stream's rows are deleted so
+// stage wipes Domain first. With opts.DPPs set, the stream's rows are deleted so
 // deterministic seed subject ids can Lock again after --replace; a nil store
 // stages through an ephemeral one.
-func (s SeedStaging) stage(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, scope Scope) error {
+func (s SeedStaging) stage(ctx context.Context, domains OpenDomainStore, configs ConfigStore, opts SeedOptions, scope Scope) error {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return err
 	}
-	if passports != nil {
-		if err := passports.DeleteByScope(ctx, scope); err != nil {
+	if opts.DPPs != nil {
+		if err := opts.DPPs.DeleteByScope(ctx, scope); err != nil {
 			return err
 		}
 	}
 	if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
 		return err
 	}
-	dppStore := passports
+	dppStore := opts.DPPs
 	if dppStore == nil {
 		dppStore = NewMemoryDPPStore()
 	}
 	c := &TaskCommitter{
-		Domains:    domains,
-		Configs:    configs,
-		Authorizer: AllowAllAuthorizer{},
-		DPPs:       dppStore,
-		Files:      files,
-		Now:        func() time.Time { return seedDemoClockDay },
+		Domains:      domains,
+		Configs:      configs,
+		Authorizer:   AllowAllAuthorizer{},
+		DPPs:         dppStore,
+		Files:        opts.Files,
+		Signer:       opts.Signer,
+		PublicOrigin: opts.PublicOrigin,
+		Now:          func() time.Time { return seedDemoClockDay },
 	}
 	if s.matrix {
 		return stageParallelTruckMatrix(ctx, c, scope)

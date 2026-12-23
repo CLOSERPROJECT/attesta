@@ -58,7 +58,7 @@ steps:
                       raeeComments: {type: string, title: RAEE commenti}
                       eerGroup:
                           type: string
-                          title: Choice field
+                          title: EER waste group
                           enum:
                               - "20.01.23* (R1 Frigo)"
                               - "20.01.36 (R2 grandi bianchi)"
@@ -93,13 +93,14 @@ steps:
                       testDescription: {type: string, title: Description of tests}
                       finalClassification: {type: string, title: Final classification of PV module}
                       measuredWp: {type: number, minimum: 0, title: Measured Wp (flash test results)}
-                      safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result (PASS/FAIL)}
+                      safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result}
                       testReport: {type: string, format: file, title: Test report, accept: [application/pdf, image/*]}
                       thermography:
                           type: array
                           title: Thermography images / photos
                           items: {type: string, format: file, accept: [image/*]}
               uiSchema:
+                  safetyResult: {ui:options: {enumNames: [Pass, Fail]}}
                   testDescription:
                       ui:components:
                           textWidget: textareaWidget
@@ -133,7 +134,7 @@ steps:
                           type: array
                           title: Photos before/after dismantling
                           items: {type: string, format: file, accept: [image/*]}
-                      observations: {type: string, title: Observations (e.g., severe breakage, contamination)}
+                      observations: {type: string, title: 'Observations (e.g., severe breakage, contamination)'}
               uiSchema:
                   observations:
                       ui:components:

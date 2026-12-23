@@ -73,7 +73,7 @@ steps:
                             bolla: $.bolla
             - id: lock
               roles: [supervisor]
-              title: Emetti passaporto arrivo
+              title: Emetti Passaporto arrivo
               readyWhen: '$type($lookup($domain.arrival, $instance.id).qrCode) = "string"'
               schema: {type: object, properties: {}}
               onSubmit:

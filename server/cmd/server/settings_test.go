@@ -3,16 +3,22 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing/signingtest"
 )
 
 func TestSettingsFromEnv(t *testing.T) {
-	for _, name := range []string{"CERBOS_URL", "APP_DEV_SERVER", "VITE_DEV_SERVER", "PUBLIC_BASE_URL", "ORG_HTTP_URL", "ORG_HTTP_TOKEN", "ADMIN_EMAIL", "ADMIN_PASSWORD", "ATTESTA_APP_DIR", "ATTESTA_ROOT_DIR", "ATTACHMENT_MAX_BYTES"} {
+	for _, name := range []string{"CERBOS_URL", "APP_DEV_SERVER", "VITE_DEV_SERVER", "PUBLIC_BASE_URL", "ORG_HTTP_URL", "ORG_HTTP_TOKEN", "ADMIN_EMAIL", "ADMIN_PASSWORD", "ATTESTA_APP_DIR", "ATTESTA_ROOT_DIR", "ATTACHMENT_MAX_BYTES", "PASSPORT_SIGNING_KEY", "PASSPORT_SIGNING_KEY_USE", "PASSPORT_FORMER_KEYS"} {
 		t.Setenv(name, "  ")
 	}
-	set := settingsFromEnv()
-	if set.cerbos != "http://localhost:3592" || set.appDevServer != "" || set.site.ViteDevServer != "" || set.publicOrigin != "" || set.orgHTTP != nil || set.platformAdmins != nil {
+	set, err := settingsFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.cerbos != "http://localhost:3592" || set.appDevServer != "" || set.site.ViteDevServer != "" || set.publicOrigin != "" || set.orgHTTP != nil || set.platformAdmins != nil || set.signing.CanSign() {
 		t.Errorf("with nothing set: %+v", set)
 	}
 	if set.appFolder != filepath.Join("..", "app", "build") || set.maxFileBytes != 25<<20 {
@@ -23,15 +29,21 @@ func TestSettingsFromEnv(t *testing.T) {
 		"CERBOS_URL": " http://cerbos:3592 ", "APP_DEV_SERVER": " http://app:5173/ ", "VITE_DEV_SERVER": " http://vite:5173/ ",
 		"PUBLIC_BASE_URL": " https://attesta.example/ ", "ORG_HTTP_URL": " http://org-http:8090/ ", "ORG_HTTP_TOKEN": " secret ",
 		"ADMIN_EMAIL": "admin@example.com", "ADMIN_PASSWORD": "change-me", "ATTESTA_APP_DIR": " /built/app ", "ATTACHMENT_MAX_BYTES": " 1024 ",
+		"PASSPORT_SIGNING_KEY": signingtest.Key(t),
 	} {
 		t.Setenv(name, value)
 	}
-	set = settingsFromEnv()
+	if set, err = settingsFromEnv(); err != nil {
+		t.Fatal(err)
+	}
 	if set.cerbos != "http://cerbos:3592" || set.appDevServer != "http://app:5173" || set.site.ViteDevServer != "http://vite:5173" {
 		t.Errorf("services: %q, %q, %q", set.cerbos, set.appDevServer, set.site.ViteDevServer)
 	}
 	if set.publicOrigin != "https://attesta.example" || set.site.PublicOrigin != set.publicOrigin {
 		t.Errorf("public origin: %q, on pages %q", set.publicOrigin, set.site.PublicOrigin)
+	}
+	if !set.signing.CanSign() || set.signing.Issuer() != "did:web:attesta.example" {
+		t.Errorf("signs %v, as %q", set.signing.CanSign(), set.signing.Issuer())
 	}
 	if set.appFolder != "/built/app" || set.maxFileBytes != 1024 {
 		t.Errorf("/app from %q, files up to %d bytes", set.appFolder, set.maxFileBytes)
@@ -41,6 +53,17 @@ func TestSettingsFromEnv(t *testing.T) {
 	}
 	if set.orgHTTP == nil || set.orgHTTP.BaseURL != "http://org-http:8090" || set.orgHTTP.Token != "secret" || set.orgHTTP.HTTP.Timeout != 8*time.Second {
 		t.Errorf("org-http: %+v", set.orgHTTP)
+	}
+}
+
+func TestServeStopsAtASigningKeyThatItCannotUse(t *testing.T) {
+	t.Setenv("ATTESTA_ROOT_DIR", t.TempDir())
+	t.Setenv("PUBLIC_BASE_URL", "")
+	t.Setenv("PASSPORT_SIGNING_KEY", signingtest.Key(t))
+	t.Setenv("PASSPORT_SIGNING_KEY_USE", "")
+	t.Setenv("PASSPORT_FORMER_KEYS", "")
+	if err := serve(t.Context()); err == nil || !strings.HasPrefix(err.Error(), "PUBLIC_BASE_URL ") {
+		t.Errorf("a key without a public origin: %v", err)
 	}
 }
 

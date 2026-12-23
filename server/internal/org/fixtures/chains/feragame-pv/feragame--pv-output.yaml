@@ -215,7 +215,6 @@ dpp:
               {
                 "title": "DPP lotto di output",
                 "subjectId": $subjectId,
-                "outputBatch": $b,
                 "material": $label($catalogs.materials, $b.material),
                 "legalStatus": $label($catalogs.legalStatuses, $b.legalStatus),
                 "contributions": $contributions,
@@ -323,6 +322,7 @@ steps:
                           title: Contributi dei lotti in ingresso
                           items:
                               type: object
+                              title: Contributo del lotto
                               required: [lot, kg]
                               properties:
                                   lot: {type: string, title: Lotto in ingresso}

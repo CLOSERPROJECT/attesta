@@ -51,7 +51,7 @@ describe('pick / unpick', () => {
 	});
 });
 
-test('candidateIdentity names product, lot and issuer', () => {
+describe('candidateIdentity', () => {
 	const c = {
 		productName: 'Batch',
 		subjectId: 'B1',
@@ -59,8 +59,19 @@ test('candidateIdentity names product, lot and issuer', () => {
 		org: 'lab-a',
 		stream: 'chain-collect'
 	} as PassportCandidate;
-	expect(candidateIdentity(c)).toBe('Batch · L1 · lab-a/chain-collect');
-	expect(candidateIdentity({ ...c, productName: '' })).toBe('B1 · L1 · lab-a/chain-collect');
+
+	test('names product, id, lot and issuer', () => {
+		expect(candidateIdentity(c)).toBe('Batch · B1 · L1 · lab-a/chain-collect');
+	});
+
+	test('tells apart two Passports that differ only in id', () => {
+		expect(candidateIdentity(c)).not.toBe(candidateIdentity({ ...c, subjectId: 'B2' }));
+	});
+
+	test('does not repeat the id', () => {
+		expect(candidateIdentity({ ...c, productName: '' })).toBe('B1 · L1 · lab-a/chain-collect');
+		expect(candidateIdentity({ ...c, lot: 'B1' })).toBe('Batch · B1 · lab-a/chain-collect');
+	});
 });
 
 describe('widget wiring', () => {

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 )
 
 const defaultAppwriteReadyTimeoutSeconds = 120
@@ -34,7 +35,8 @@ type prepareDeps struct {
 
 	EnvFilePath string
 
-	// Empty or "coolify" hard-fails; "worktree" soft-skips with warnings.
+	// Empty or "coolify" hard-fails; "worktree" soft-skips with warnings, and gives the
+	// checkout a test key to sign Passports with.
 	Policy string
 
 	HTTPClient *http.Client
@@ -92,6 +94,12 @@ func prepareDemoWith(ctx context.Context, deps prepareDeps, hooks prepareHooks) 
 	soft, err := preparePolicyIsSoft(deps.Policy)
 	if err != nil {
 		return err
+	}
+
+	if soft {
+		if err := signing.MakeLocalKey(); err != nil {
+			return fmt.Errorf("prepare: test key: %w", err)
+		}
 	}
 
 	bootstrapFn := hooks.Bootstrap

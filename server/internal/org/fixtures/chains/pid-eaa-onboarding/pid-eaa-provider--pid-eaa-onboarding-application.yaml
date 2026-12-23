@@ -50,7 +50,6 @@ dpp:
                 "officialName": $a.officialName,
                 "officialIdentifiers": $a.officialIdentifiers,
                 "memberState": $a.memberState,
-                "contactEmail": $a.contactEmail,
                 "providerTypes": $a.providerTypes,
                 "serviceDescription": $a.serviceDescription,
                 "intendedUse": $a.intendedUse,
@@ -61,8 +60,7 @@ dpp:
                   $row("Official provider name", $a.officialName),
                   $row("Official identifiers", $a.officialIdentifiers),
                   $row("Member State", $a.memberState),
-                  $row("Provider type(s)", $join($a.providerTypes, ", ")),
-                  $row("Contact email", $a.contactEmail)
+                  $row("Provider type(s)", $join($a.providerTypes, ", "))
                 ]
               }
             )

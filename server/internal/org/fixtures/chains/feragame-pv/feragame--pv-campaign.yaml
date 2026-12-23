@@ -223,10 +223,12 @@ dpp:
               {
                 "title": "DPP campagna di trattamento",
                 "subjectId": $subjectId,
-                "campaign": $c,
+                "campaign": {"treatmentLine": $c.treatmentLine, "balanceResult": $c.balanceResult},
                 "fedKg": $fed,
                 "lots": $lots,
-                "allocations": $allocs,
+                "allocations": $count($allocs) = 0 ? [] : $append([], $map($allocs, function($a){ {
+                  "id": $a.id, "lot": $a.lot, "palletIds": $a.palletIds, "netKg": $a.netKg
+                } })),
                 "rows": $append(
                   [
                     $row("Campagna", $subjectId),
@@ -292,6 +294,7 @@ steps:
                           title: Lotti assegnati alla campagna
                           items:
                               type: object
+                              title: Lotto assegnato
                               required: [lot, palletIds, netKg]
                               properties:
                                   lot: {type: string, title: Lotto in ingresso}
@@ -675,7 +678,7 @@ steps:
                       tolerancePct: {type: number, minimum: 0, title: Tolleranza bilancio di massa (%)}
                       expectedYieldPct: {type: number, minimum: 0, maximum: 100, title: Resa prodotto attesa (%)}
                       balanceResult: {type: string, title: Esito bilancio di massa}
-                      calculationNotes: {type: string, title: Formule, rettifiche e note}
+                      calculationNotes: {type: string, title: "Formule, rettifiche e note"}
               uiSchema:
                   ui:options:
                       layout: cols-2

@@ -7,6 +7,7 @@ server/tmp
 .env.checkout
 .env.worktree
 .env.appwrite
+.env.signing*
 *.pid
 
 # OS files

@@ -100,9 +100,7 @@ func TestLockFreezesPassportInputs(t *testing.T) {
 	if got, _ := json.Marshal(rec.Snapshot); string(got) != `{"references":1,"result":"ok","sample":"S1","sourceWeightKg":12.5}` {
 		t.Fatalf("snapshot %s", got)
 	}
-	if !reflect.DeepEqual(preview, rec.Snapshot) {
-		t.Fatalf("Lock preview %#v differs from frozen snapshot %#v", preview, rec.Snapshot)
-	}
+	assertPreviewIsFrozen(t, preview, rec)
 }
 
 func TestLockEnforcesInputMin(t *testing.T) {
@@ -178,9 +176,7 @@ func TestBlendCampaignFreezesManyInputs(t *testing.T) {
 	if !reflect.DeepEqual(rec.Snapshot, wantSnap) {
 		t.Fatalf("snapshot %#v, want %#v", rec.Snapshot, wantSnap)
 	}
-	if !reflect.DeepEqual(preview, rec.Snapshot) {
-		t.Fatalf("Lock preview %#v differs from frozen snapshot %#v", preview, rec.Snapshot)
-	}
+	assertPreviewIsFrozen(t, preview, rec)
 }
 
 // Example D: dpp.inputs gathers the Passports bound on allocation rows, and min
@@ -216,9 +212,7 @@ func TestDPPInputsGathersChildRowInputs(t *testing.T) {
 	if want := []PassportInput{h.wantFrozen("lot", "B2")}; !reflect.DeepEqual(rec.Inputs, want) {
 		t.Fatalf("inputs %#v, want only the allocation's %#v", rec.Inputs, want)
 	}
-	if !reflect.DeepEqual(preview, rec.Snapshot) {
-		t.Fatalf("Lock preview %#v differs from frozen snapshot %#v", preview, rec.Snapshot)
-	}
+	assertPreviewIsFrozen(t, preview, rec)
 
 	openCampaign("C2",
 		map[string]any{"lot": chainLink("B1"), "netKg": 1.0},

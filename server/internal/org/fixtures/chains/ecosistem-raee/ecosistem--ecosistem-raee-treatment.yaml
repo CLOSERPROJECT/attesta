@@ -166,6 +166,8 @@ dpp:
               $outputs := $mine("campaignOutput");
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $legal := function($code){ $filter($catalogs.legalStatuses, function($r){ $r.key = $code })[0].label };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               {
                 "title": "Passaporto campagna di trattamento RAEE",
                 "campaign": $subjectId,
@@ -222,9 +224,9 @@ dpp:
                     $append(
                       $map($outputs, function($o){ $row(
                         "Output " & $o.id,
-                        $o.materialOrFraction & " · " & $o.legalStatus & " · " & $kg($o.weightKg) & " kg"
+                        $o.materialOrFraction & " · " & $legal($o.legalStatus) & " · " & $kg($o.weightKg) & " kg"
                       ) }),
-                      [$row("Esito bilancio di massa", $c.balanceResult)]
+                      [$row("Esito bilancio di massa", $word({"PASS": "Conforme", "REVIEW_REQUIRED": "Da rivedere", "FAIL": "Non conforme"}, $c.balanceResult))]
                     )
                   )
                 )
@@ -258,9 +260,10 @@ steps:
                           title: Carichi in trattamento
                           items:
                               type: object
+                              title: Carico in trattamento
                               required: [load, sortedBatchIds, weightKg]
                               properties:
-                                  load: {type: string, title: Carico RAEE (passaporto)}
+                                  load: {type: string, title: Carico RAEE (Passaporto)}
                                   sortedBatchIds:
                                       type: array
                                       minItems: 1
@@ -441,7 +444,7 @@ steps:
                                       minItems: 1
                                       title: ID lotti smistati di origine
                                       items: {title: ID lotti smistati di origine, type: string, minLength: 1}
-                                  materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                                  materialOrFraction: {type: string, minLength: 1, title: "Materiale, componente o frazione"}
                                   weightKg: {type: number, minimum: 0, title: Peso del lotto (kg)}
                                   legalStatus:
                                       type: string
@@ -551,13 +554,13 @@ steps:
                   type: object
                   required: [processLossesKg, tolerancePct, balanceResult]
                   properties:
-                      processLossesKg: {type: number, minimum: 0, title: Perdite, emissioni o umidità (kg)}
+                      processLossesKg: {type: number, minimum: 0, title: "Perdite, emissioni o umidità (kg)"}
                       tolerancePct: {type: number, minimum: 0, title: Tolleranza ammessa (%)}
                       balanceResult:
                           type: string
                           title: Esito del bilancio
                           enum: [PASS, REVIEW_REQUIRED, FAIL]
-                      balanceNotes: {type: string, title: Motivazione di scostamenti e note, description: "Obbligatoria se l'esito è Non conforme. L'esito Non conforme chiude la campagna senza passaporto."}
+                      balanceNotes: {type: string, title: Motivazione di scostamenti e note, description: "Obbligatoria se l'esito è Non conforme. L'esito Non conforme chiude la campagna senza Passaporto."}
               uiSchema:
                   balanceResult:
                       ui:components:
@@ -650,7 +653,7 @@ steps:
                             closureNotes: $.closureNotes
             - id: lock
               roles: [responsabileambientale]
-              title: Emettere il passaporto della campagna
+              title: Emettere il Passaporto della campagna
               readyWhen: >-
                 (
                   $c := $lookup($domain.treatmentCampaign, $instance.id);

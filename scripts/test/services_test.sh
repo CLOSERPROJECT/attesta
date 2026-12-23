@@ -72,6 +72,10 @@ bun -e '
     "Coolify must still declare SERVICE_FQDN_ATTESTA_3000 for proxy routing");
   assert(!String(standalone.services.attesta.environment.PUBLIC_BASE_URL).includes("SERVICE_FQDN_ATTESTA_3000"),
     "Coolify PUBLIC_BASE_URL must not interpolate SERVICE_FQDN_ATTESTA_3000");
+  for (const name of ["PASSPORT_SIGNING_KEY", "PASSPORT_SIGNING_KEY_USE", "PASSPORT_FORMER_KEYS"]) {
+    assert(standalone.services.attesta.environment[name] === `\${${name}}`, `Coolify does not pass on ${name}`);
+    assert(name in localA.services.attesta.environment, `the local container does not get ${name}`);
+  }
   assert(standalone.services["appwrite-api"].volumes.some(volume =>
     volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
   assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>
@@ -291,7 +295,22 @@ assert_up_app_call_order() {
     || fail "up --with-attesta used docker run instead of compose up"
 }
 
-# Preserve a pre-existing checkout .env.appwrite across absent/present mount cases.
+# Preserve a pre-existing checkout .env.appwrite and .env.signing across
+# absent/present mount cases.
+created_env_signing=0
+restore_env_signing() {
+  if [[ "${created_env_signing}" -eq 1 ]]; then
+    rm -f -- "${ROOT}/.env.signing"
+    created_env_signing=0
+  fi
+  if [[ -e "${tmpdir}/.env.signing.preserved" ]]; then
+    mv "${tmpdir}/.env.signing.preserved" "${ROOT}/.env.signing"
+  fi
+}
+trap 'restore_env_signing; rm -rf -- "$tmpdir"' EXIT
+if [[ -e "${ROOT}/.env.signing" ]]; then
+  mv "${ROOT}/.env.signing" "${tmpdir}/.env.signing.preserved"
+fi
 had_env_appwrite=0
 created_env_appwrite=0
 if [[ -e "${ROOT}/.env.appwrite" ]]; then
@@ -306,7 +325,7 @@ restore_env_appwrite() {
     rm -f -- "${ROOT}/.env.appwrite"
   fi
 }
-trap 'restore_env_appwrite; rm -rf -- "$tmpdir"' EXIT
+trap 'restore_env_appwrite; restore_env_signing; rm -rf -- "$tmpdir"' EXIT
 
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
@@ -332,6 +351,8 @@ else
   printf 'APPWRITE_API_KEY=test-key\n' >"${ROOT}/.env.appwrite"
   created_env_appwrite=1
 fi
+printf '# no key: only the mount matters here\n' >"${ROOT}/.env.signing"
+created_env_signing=1
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   /bin/bash "${ROOT}/scripts/services.sh" up --build --with-attesta
@@ -340,10 +361,19 @@ grep -q 'COMPOSE_OVERRIDE_BEGIN' "${tmpdir}/calls" \
   || fail "up --with-attesta did not pass a compose override when .env.appwrite exists"
 grep -Fq "${ROOT}/.env.appwrite:/app/.env.appwrite:ro" "${tmpdir}/calls" \
   || fail "up --with-attesta override did not bind-mount .env.appwrite read-only into attesta"
+grep -Fq "${ROOT}/.env.signing:/app/.env.signing:ro" "${tmpdir}/calls" \
+  || fail "up --with-attesta did not give the container the test key of this checkout"
+restore_env_signing
 if [[ "${created_env_appwrite}" -eq 1 ]]; then
   rm -f -- "${ROOT}/.env.appwrite"
   created_env_appwrite=0
 fi
+
+for file in .env.signing .env.signing.draft; do
+  git -C "${ROOT}" check-ignore -q "${file}" || fail "${file} could be committed"
+done
+grep -Fxq '**/.env*' "${ROOT}/.dockerignore" \
+  || fail "local env files could enter an image"
 
 # Pit-of-success: DOCKER.md must not claim prepare applies .env.appwrite into the
 # process for seed (seed-by-value / mount-for-runtime handoff).

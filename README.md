@@ -141,7 +141,11 @@ Common environment variables (see `.env.example` for local defaults):
   `?directConnection=true`
 - `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` - prepare writes runtime creds to
   checkout-scoped `.env.appwrite`
-- `PUBLIC_BASE_URL` - public origin for invite/reset/verify links (no trailing slash)
+- `PUBLIC_BASE_URL` - public origin for invite/reset/verify links and signed Passports (no trailing slash)
+- `PASSPORT_SIGNING_KEY`, `PASSPORT_SIGNING_KEY_USE`, `PASSPORT_FORMER_KEYS` -
+  the keys for signed Passports; without a key a checkout uses the test key in
+  its `.env.signing`, and a deployment issues them unsigned. See
+  [DOCKER.md](DOCKER.md#passport-signing-keys)
 - `APPWRITE_ORG_ASSETS_BUCKET` - default `org-assets`
 - `ATTACHMENT_MAX_BYTES` - largest file in a Task form; default 25 MiB
 - `ANYONE_CAN_CREATE_ACCOUNT` - default `true`; set `false` as an emergency kill switch
@@ -161,6 +165,8 @@ facts it is about and publishes them at a public Digital Link page,
 How a configuration declares its passport:
 [docs/agents/org-config-authoring.md](docs/agents/org-config-authoring.md).
 Endpoints and UNTP mapping: [docs/untp.md](docs/untp.md).
+How somebody outside Attesta checks a signed passport:
+[docs/check-a-passport.md](docs/check-a-passport.md).
 
 **[🔝 back to top](#toc)**
 
@@ -191,8 +197,9 @@ Before deploying:
 3. Open registration is the product default (`ANYONE_CAN_CREATE_ACCOUNT` defaults to `true`); set it to `false` only as an emergency kill switch.
 4. Verify MongoDB and Cerbos connectivity.
 5. Bootstrap initial organizations and org-admin users in Appwrite.
-6. Know that there is no way yet to load your own Org Configs. Today only `attesta seed` writes them, and only the demo set built into the binary; [DOCKER.md](DOCKER.md) says to leave `ATTESTA_SEED` off in production.
-7. Decide whether public DPP Digital Link routes should be exposed.
+6. Set a key for signed Passports, see [DOCKER.md](DOCKER.md#passport-signing-keys). Passports issued without one stay unsigned.
+7. Know that there is no way yet to load your own Org Configs. Today only `attesta seed` writes them, and only the demo set built into the binary; [DOCKER.md](DOCKER.md) says to leave `ATTESTA_SEED` off in production.
+8. Decide whether public DPP Digital Link routes should be exposed.
 
 Docker and Coolify details live in [DOCKER.md](DOCKER.md).
 

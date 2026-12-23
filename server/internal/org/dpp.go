@@ -3,6 +3,7 @@ package org
 import (
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 
@@ -18,6 +19,10 @@ type DPPConfig struct {
 	// subject. Empty means the subject entity's own input fields.
 	Inputs   string            `json:"inputs,omitempty" yaml:"inputs"`
 	Snapshot DPPSnapshotConfig `json:"snapshot" yaml:"snapshot"`
+	// Files are the snapshot keys whose files anyone may open; dots go down, lists are passed
+	// through. Files at other keys are only listed.
+	Files []string       `json:"files,omitempty" yaml:"files"`
+	UNTP  *DPPUNTPConfig `json:"untp,omitempty" yaml:"untp"`
 }
 
 // DPPSubjectConfig binds the Lock Job instance id to a Domain entity kind.
@@ -41,21 +46,30 @@ type DPPSnapshotConfig struct {
 
 // DPPRecord is one issued Passport (org + stream + subject), with frozen snapshot.
 type DPPRecord struct {
-	Org           string         `json:"org"`
-	Stream        string         `json:"stream"`
-	SubjectID     string         `json:"subjectId"`
-	GTIN          string         `json:"gtin"`
-	Lot           string         `json:"lot"`
-	Serial        string         `json:"serial"`
-	ProductName   string         `json:"productName,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	Snapshot      map[string]any `json:"snapshot"`
+	Org         string `json:"org"`
+	Stream      string `json:"stream"`
+	SubjectID   string `json:"subjectId"`
+	GTIN        string `json:"gtin"`
+	Lot         string `json:"lot"`
+	Serial      string `json:"serial"`
+	ProductName string `json:"productName,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Snapshot is what the Config projected. Downstream Configs read it; people read Facts.
+	Snapshot map[string]any `json:"snapshot"`
+	// Title is the author's heading for Facts, or empty.
+	Title         string         `json:"title,omitempty"`
+	Facts         []PassportFact `json:"facts,omitempty"`
+	Files         []PassportFile `json:"files,omitempty"`
+	UNTP          *DPPUNTPConfig `json:"untp,omitempty"`
 	ConfigVersion string         `json:"configVersion,omitempty"`
 	IssuedAt      string         `json:"issuedAt"`
 	DigitalLink   string         `json:"digitalLink"`
 	// Kind is the subject entity kind, so a stream's Passports can be listed per kind.
 	Kind   string          `json:"kind,omitempty"`
 	Inputs []PassportInput `json:"inputs,omitempty"`
+	// Signed is the credential as Attesta signed it at issue, a compact JWS, or empty. It is only
+	// ever served as it is. No JSON of the record holds it, so passportDigest leaves it out too.
+	Signed string `json:"-"`
 }
 
 // PassportInput is a frozen edge to an upstream Passport, copied at issue so the
@@ -73,6 +87,8 @@ type PassportInput struct {
 	ProductName string `json:"productName,omitempty" bson:"productName,omitempty"`
 	IssuedAt    string `json:"issuedAt" bson:"issuedAt"`
 	Digest      string `json:"digest" bson:"digest"`
+	// SignedDigest is over the exact signed text of the upstream Passport, empty if it had none.
+	SignedDigest string `json:"signedDigest,omitempty" bson:"signedDigest,omitempty"`
 }
 
 // ErrDPPExists is returned when create-once rejects a second lock for the same subject.
@@ -113,7 +129,10 @@ func validateDPPBlock(p *DPPConfig) error {
 	if strings.TrimSpace(p.Snapshot.Expr) == "" {
 		return fmt.Errorf("org: passport.snapshot.expr required")
 	}
-	return nil
+	if err := validatePassportFiles(p.Files); err != nil {
+		return err
+	}
+	return p.UNTP.validate()
 }
 
 func orgConfigHasDPPOptIn(cfg OrgConfig) bool {
@@ -187,6 +206,9 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 	if err != nil {
 		return DPPRecord{}, refuseExpr(err)
 	}
+	if err := refusePassportIdentity(subjectID, identity); err != nil {
+		return DPPRecord{}, err
+	}
 	snapshot, err := evalDPPSnapshot(cfg.DPP.Snapshot.Expr, evalBindings)
 	if err != nil {
 		return DPPRecord{}, refuseExpr(err)
@@ -196,7 +218,8 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 	if cfg.Stream != nil {
 		stream = cfg.Stream.Key
 	}
-	return DPPRecord{
+	readable := passportFacts(cfg, snapshot)
+	record := DPPRecord{
 		Org:           strings.TrimSpace(cfg.Org),
 		Stream:        strings.TrimSpace(stream),
 		SubjectID:     subjectID,
@@ -206,12 +229,23 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 		ProductName:   identity.productName,
 		Description:   identity.description,
 		Snapshot:      snapshot,
+		Title:         readable.Title,
+		Facts:         readable.Facts,
+		UNTP:          cfg.DPP.UNTP,
 		ConfigVersion: strings.TrimSpace(cfg.Version),
 		IssuedAt:      issuedAt,
 		DigitalLink:   untp.URL(identity.gtin, identity.lot, identity.serial),
 		Kind:          entity,
 		Inputs:        frozenInputs(inputs),
-	}, nil
+	}
+	record.logLeftOut(readable.LeftOut)
+	return record, nil
+}
+
+func (r DPPRecord) logLeftOut(reasons []string) {
+	for _, reason := range reasons {
+		log.Printf("org: passport %s/%s %q: left out %q", r.Org, r.Stream, r.SubjectID, reason)
+	}
 }
 
 func (r DPPRecord) link() HttpLinkItem {
@@ -319,6 +353,8 @@ func cloneAnyMap(in map[string]any) map[string]any {
 func clonePassportRecord(in DPPRecord) DPPRecord {
 	out := in
 	out.Snapshot = cloneAnyMap(in.Snapshot)
+	out.Facts = slices.Clone(in.Facts)
+	out.Files = slices.Clone(in.Files)
 	out.Inputs = slices.Clone(in.Inputs)
 	return out
 }

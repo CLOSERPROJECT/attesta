@@ -155,7 +155,7 @@ steps:
 When the Lock issues the Passport, the platform gathers its inputs, checks `min`, and freezes one edge per upstream Passport on the record: link, identity, kind, the downstream field that held it, and a digest of the upstream record. It never copies the upstream snapshot; read what you need from it in the snapshot expression instead.
 
 - **Which inputs.** By default, the subject entity's own input fields, in field order. Set `dpp.inputs` when they sit elsewhere (Example D).
-- **`$inputs`.** An array of the gathered upstream records, each with `field`, `digitalLink`, `org`, `stream`, `kind`, `subjectId`, `gtin`, `lot`, `serial`, `productName`, `description`, `issuedAt`, `configVersion`, `digest` and its frozen `snapshot`. It is bound in `dpp.identity` and `dpp.snapshot.expr` only, at issue and in the Lock preview, so the preview shows what freezes. Transforms, `readyWhen`, `derived` and other chrome never see it. An input that no longer resolves shows as the preview's error and blocks the Lock.
+- **`$inputs`.** An array of the gathered upstream records, each with `field`, `digitalLink`, `org`, `stream`, `kind`, `subjectId`, `gtin`, `lot`, `serial`, `productName`, `description`, `issuedAt`, `configVersion`, `digest` and its frozen `snapshot`. It is bound in `dpp.identity` and `dpp.snapshot.expr` only, at issue and in the Lock preview. Transforms, `readyWhen`, `derived` and other chrome never see it. An input that no longer resolves shows as the preview's error and blocks the Lock.
 - **`min`.** Checked on every entity whose inputs feed the Passport: the subject, and with `dpp.inputs` also each entity one declared ref away from it (rows that ref the subject, and an entity the subject refs). Each such entity must hold `min` Passports in the field, so an allocation row without its lot blocks the Lock. How many rows a Passport needs is not an input rule: state it with `minItems` and the lock's `readyWhen`.
 
 **Example B: many of one kind, with per-input quantities.** A campaign takes several batch Passports and says how many kg it draws from each on allocation rows. The quantities are ordinary facts: the platform reserves nothing, and one batch may feed any number of campaigns.
@@ -210,12 +210,62 @@ dpp:
 
 A gathered path is tagged with the input field that holds it on the subject or a linked entity (`lot` here). A path that no such field holds is frozen with an empty `field`, and must still come from a source declared somewhere in this Config.
 
+### What people read: the facts of a Passport
+
+At issue the platform turns `dpp.snapshot.expr` into the Passport's **facts**: lines with a label and a value, frozen with the record. The raw snapshot is kept as well, because downstream Configs read it as `$inputs.snapshot`.
+
+The Task that issues the Passport shows it first: the facts, the product name, description, lot and serial, what `dpp.untp` states, and the files. A part of `dpp.identity` that reads a name bound by the transform of that very Task (`as`) is not known yet and is not shown. The preview reads the Domain as it is before the Task's own changes. So a value that this Task changes shows as it was, while the Passport gets the new one.
+
+**A Passport is public and cannot be taken back. Never put a person's name in the snapshot**, nor a contact, nor free text such as notes and comments, where people write names. No program can recognise a name, so this is the author's duty. Name the values one by one; do not copy a whole entity (`"lot": $lot`), because it brings along every field, also those added later. The facts stay in the Domain either way.
+
+- **With `rows`.** When `dpp.snapshot.expr` writes the key `"rows"` (a list of `{label, value}`), those are the facts, in your order and with your words, and `title` is their heading. Every other key of the snapshot is left out of the facts, also when `rows` comes to nothing: then the Passport has no facts, and the server log says so. The platform looks for the quoted key in the expression, so write it out also when the rows come from elsewhere (`"rows": $report.rows`), and do not use that key for something else. A row without a label is left out.
+- **Without `rows`.** Each key is a fact, also one called `rows` that the expression does not write but copies from the data. Its label is the `title` of the Task form field with the same name, otherwise the key in words (`sourceBatchKg` becomes "Source batch kg"). The fields come first, in the order of the forms, then the other keys by name. So name a key like its form field, or write `rows`, to get good words.
+- **Objects and lists.** An object becomes a group of facts. A list of plain values is joined with commas. A list of objects becomes groups numbered from 1.
+- **Codes.** A value from a list of choices is shown with that list's label (`enumNames`, `oneOf` titles or `enumCatalogs`) when the key has the field's name and stands where the form has the field: at the top of the snapshot for a field at the top of a form, inside the same object for a field inside an object. The `title` of the field is found in the same way. So in `"qa": {"grade": $lot.grade}` the grade stays a code when no form has a field `qa` with `grade` in it, even if a form has a field `grade`. In `rows` you write the label yourself.
+- **Errors in `rows`.** A row is left out of the Passport when its `error` is a text that is not blank, `true`, or a list or object that is not empty. Anything else, a number included, is no error. The server log names the position of the row. The preview still shows it with its error, and says that it will not be in the Passport. The Passport is issued all the same. If it must not be, refuse the work with the rules of the Task: a `readyWhen`, or `$error` in its `onSubmit` transform.
+- **Left out.** Empty values, files, and any value or label that holds an e-mail address, also one written as in a link (`ada%40example.org`). For the last one the server log names the key.
+- **Refused.** The Passport is not issued when the subject id, `lot`, `serial`, `productName` or `description` holds an e-mail address, or when `lot` or `serial` is only `.` or `..`, which no browser can open.
+
+### Which files of a Passport become public (`dpp.files`)
+
+```yaml
+dpp:
+    files: [certificateOfAnalysis, qa.evidence]
+```
+
+The files at these keys open for anyone who has the Passport, at `{digital link}/file/{sha256}`.
+
+Each entry is a key of the snapshot. Dots go down into objects, and lists are passed through: `panels.photo` names the photos of every row. An entry must lead to the file itself; the key of an object that holds files names nothing. An empty or missing key is fine.
+
+**A file named here becomes public with the Passport and cannot be taken back.** The Task that issues the Passport lists these files before the operator confirms. A file sent in that very Task cannot be listed there yet, so ask for it in an earlier Task.
+
+- **Files you do not name** stay private. The Passport still lists them, with label, type, size and SHA-256, also when the snapshot has `rows`. Leave a file out of the snapshot if nobody should know of it.
+- **Label.** The `title` of the File field as you write it, or the name of the field in words if it has no title, never the name of the uploaded file. Files with the same title are numbered.
+- **What counts as a file.** Only an upload that a Task of the same Org stream instance took, or a file that a Passport input names. Anything else that looks like a file is left out, and the server log names the key. To pass on a file of other work, take its Passport as an input.
+- **Files of an input** become public only if the Passport they come from made them public. Otherwise they are listed as private, whatever `files` says.
+
+### What UNTP asks for (`dpp.untp`)
+
+```yaml
+dpp:
+    untp:
+        category: {code: "41601", name: "Tungsten, molybdenum, tantalum, magnesium, cobalt, cadmium, titanium, zirconium, beryllium, gallium, hafnium, indium, niobium, rhenium and thallium, germanium and vanadium, unwrought, and powders thereof, except powders of magnesium; waste and scrap of gallium, hafnium, indium, niobium, rhenium, germanium and vanadium; cobalt mattes and other intermediate products of cobalt metallurgy", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
+        facility: {id: "https://example.org/facilities/demo-refinery", name: Demo refinery}
+        country: IT
+```
+
+The category, the place and the country of production, which UNTP requires and no Task records. The block and each of its parts are optional: the credential says "Not stated" for what is missing. **State only what is true for every Passport of the stream.** The values are plain text, not expressions, and they become public with the Passport. A facility at a person's home address does not belong here, and a Config with an e-mail address in this block does not load.
+
+- **`category`** needs `code`, `name` and `scheme`. The code is text and stays as you write it, with or without quotes (`0123` keeps its zero).
+- **`facility`** and `scheme` need a `name` and an `id`, which is a full web address or another URI. Write a space or an accented letter in it as `%20`, `%C3%A8` and so on.
+- **`country`** is the ISO 3166 code of two capitals (`GB`, not `UK`).
+
 ### Chain fixture set (`server/internal/org/fixtures/chains/`)
 
 `mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.
 
 - **Layout.** `chains/<chain>/<org>--<stream.key>.yaml`, one Org stream per file; the file stem equals the YAML `id`. `chains/orgs.yaml` is `orgs: [{slug, name}]` for every org that owns a file; `canonifySlug(name)` must equal `slug`. `demo.yaml` beside a chain's files is not a Config.
-- **Set lint.** Every `inputs.from` names an Org stream in the set that has a `dpp` block, and a given `kind` equals that stream's `dpp.subject.entity`. A literal `dpp.identity.gtin` has a valid GS1 check digit (the error names the right one) and is unique across the set. A role slug has one name and palette per org.
+- **Set lint.** Every `inputs.from` names an Org stream in the set that has a `dpp` block, and a given `kind` equals that stream's `dpp.subject.entity`. A literal `dpp.identity.gtin` has a valid GS1 check digit (the error names the right one) and is unique across the set. A role slug has one name and palette per org. Inside `{…}`, a value that holds a comma is in quotes, because YAML would end it at the comma.
 - **GTIN blocks.** `09506000` + chain number (3 digits) + stream index in the chain (2 digits, from 01) + check digit.
 - **Versions.** A parsed file's Config version is a short digest of its content, so an edited file seeds as a new version and becomes the Active one. A stored version is never overwritten; older versions stay until the stream is deleted.
 - **Seed.** A stream that leaves the set is pruned (Config, Domain, Passports) only in orgs the set contains. `--replace` empties each stream's Domain and Passports per scope. The default seed creates each listed org with a demo org admin `<slug>@demo.attesta.test` (password = email) holding every role its Configs name.

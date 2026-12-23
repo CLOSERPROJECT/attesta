@@ -52,6 +52,7 @@ dpp:
               $reg := $inputs[field = "registration"][0];
               $ac := $inputs[field = "accessCertificate"][0];
               $row := function($label, $value){ {"label": $label, "value": $value} };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               {
                 "title": "Registration certificate request",
                 "request": $subjectId,
@@ -69,7 +70,7 @@ dpp:
                   $row("Registry entry ID", $reg.lot),
                   $row("Registry URI", $reg.snapshot.apiUrl),
                   $row("Access certificate serial", $ac.lot),
-                  $row("Entitlements", $join($q.entitlements, ", ")),
+                  $row("Entitlements", $join($map($q.entitlements, function($e){ $word({"QEAA_Provider": "QEAA Provider", "PUB_EAA_Provider": "PuB-EAA Provider", "Non_Q_EAA_Provider": "Non-qualified EAA Provider", "PID_Provider": "PID Provider"}, $e) }), ", ")),
                   $row("Status endpoint", $q.statusEndpoint)
                 ]
               }
@@ -108,6 +109,7 @@ steps:
                       statusEndpoint: {type: string, format: uri, title: Status endpoint}
                       requestPackage: {type: string, format: file, title: Registration certificate request package}
               uiSchema:
+                  entitlements: {ui:options: {enumNames: [QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider, PID Provider]}}
                   providedAttestations: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

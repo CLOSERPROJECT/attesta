@@ -64,6 +64,8 @@ type BundleDeps struct {
 	// Passports resolves the Lock preview's `$inputs`. Nil binds none, which only
 	// matches what would freeze when the subject holds no inputs.
 	Passports DPPStore
+	// Files says which files of the Lock preview exist.
+	Files FileStore
 	// MaxFileBytes is the largest upload; 0 when the reader cannot upload anyway.
 	MaxFileBytes int64
 	// ReaderRoles are the roles of the person the form is for; nil offers no role choice.
@@ -151,7 +153,7 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
-		bindings: bindings, locale: locale, passports: deps.Passports,
+		bindings: bindings, locale: locale, passports: deps.Passports, files: deps.Files,
 	})
 	if err != nil {
 		return nil, err

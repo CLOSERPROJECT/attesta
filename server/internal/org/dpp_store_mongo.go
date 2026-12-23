@@ -37,11 +37,16 @@ type mongoDPPDoc struct {
 	ProductName   string          `bson:"productName,omitempty"`
 	Description   string          `bson:"description,omitempty"`
 	Snapshot      map[string]any  `bson:"snapshot"`
+	Title         string          `bson:"title,omitempty"`
+	Facts         []PassportFact  `bson:"facts,omitempty"`
+	Files         []PassportFile  `bson:"files,omitempty"`
+	UNTP          *DPPUNTPConfig  `bson:"untp,omitempty"`
 	ConfigVersion string          `bson:"configVersion,omitempty"`
 	IssuedAt      string          `bson:"issuedAt"`
 	DigitalLink   string          `bson:"digitalLink"`
 	Kind          string          `bson:"kind,omitempty"`
 	Inputs        []PassportInput `bson:"inputs,omitempty"`
+	Signed        string          `bson:"signed,omitempty"`
 }
 
 func (s *MongoDPPStore) coll() *mongo.Collection {
@@ -112,11 +117,16 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 		ProductName:   record.ProductName,
 		Description:   record.Description,
 		Snapshot:      cloneAnyMap(record.Snapshot),
+		Title:         record.Title,
+		Facts:         slices.Clone(record.Facts),
+		Files:         slices.Clone(record.Files),
+		UNTP:          record.UNTP,
 		ConfigVersion: record.ConfigVersion,
 		IssuedAt:      record.IssuedAt,
 		DigitalLink:   record.DigitalLink,
 		Kind:          record.Kind,
 		Inputs:        slices.Clone(record.Inputs),
+		Signed:        record.Signed,
 	}
 	if doc.Snapshot == nil {
 		doc.Snapshot = map[string]any{}
@@ -259,10 +269,15 @@ func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
 		ProductName:   doc.ProductName,
 		Description:   doc.Description,
 		Snapshot:      cloneAnyMap(doc.Snapshot),
+		Title:         doc.Title,
+		Facts:         slices.Clone(doc.Facts),
+		Files:         slices.Clone(doc.Files),
+		UNTP:          doc.UNTP,
 		ConfigVersion: doc.ConfigVersion,
 		IssuedAt:      doc.IssuedAt,
 		DigitalLink:   doc.DigitalLink,
 		Kind:          doc.Kind,
 		Inputs:        slices.Clone(doc.Inputs),
+		Signed:        doc.Signed,
 	}
 }

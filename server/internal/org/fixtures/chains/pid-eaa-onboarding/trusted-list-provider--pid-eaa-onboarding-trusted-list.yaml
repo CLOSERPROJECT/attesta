@@ -54,6 +54,7 @@ dpp:
               $e := $lookup($domain.trustedListEntry, $subjectId);
               $rc := $inputs[field = "registrationCertificate"][0];
               $row := function($label, $value){ {"label": $label, "value": $value} };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               {
                 "title": "Trusted List entry",
                 "trustedListEntry": $subjectId,
@@ -73,7 +74,7 @@ dpp:
                   $row("Registration certificate", $rc.lot),
                   $row("Provider", $rc.snapshot.legalName),
                   $row("Entity type", $e.entityType),
-                  $row("Notification", $e.notificationScope & " (" & $e.notificationStatus & ")"),
+                  $row("Notification", $e.notificationScope & " (" & $word({"not_applicable": "Not applicable", "submitted": "Submitted", "acknowledged": "Acknowledged", "rejected": "Rejected"}, $e.notificationStatus) & ")"),
                   $row("Trusted List type", $e.trustedListType),
                   $row("Trust anchor reference", $e.trustAnchorReference),
                   $row("Published at", $e.publishedAt),
@@ -147,7 +148,7 @@ steps:
                       trustedListUrl: {type: string, format: uri, title: Trusted List URL}
                       rejectionReason: {type: string, title: Rejection reason, description: Needed when rejecting. Rejecting ends this entry without a Passport.}
               uiSchema:
-                  publicationStatus: {ui:components: {selectWidget: radioWidget}}
+                  publicationStatus: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Published, Pending, Rejected]}}
                   rejectionReason: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

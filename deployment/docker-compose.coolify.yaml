@@ -234,6 +234,9 @@ services:
       # Public origin must use the base FQDN (hostname only) so QR/invite/reset links omit the listen port.
       SERVICE_FQDN_ATTESTA_3000:
       PUBLIC_BASE_URL: https://${SERVICE_FQDN_ATTESTA}
+      PASSPORT_SIGNING_KEY: ${PASSPORT_SIGNING_KEY}
+      PASSPORT_SIGNING_KEY_USE: ${PASSPORT_SIGNING_KEY_USE}
+      PASSPORT_FORMER_KEYS: ${PASSPORT_FORMER_KEYS}
       ORG_HTTP_URL: http://${SERVICE_NAME_ORG_HTTP:-org-http}:8090
       ORG_HTTP_TOKEN: ${ORG_HTTP_TOKEN}
     depends_on:

@@ -52,24 +52,34 @@ dpp:
         serial: '$subjectId'
         productName: '"Incoming gallium batch"'
         description: '"Incoming recycled gallium batch with QA record and certification."'
+    files: [certification]
     snapshot:
         expr: |-
             (
               $b := $lookup($domain.batch, $subjectId);
+              $label := function($list, $key){ $filter($list, function($c){ $c.key = $key })[0].label };
+              $row := function($l, $v){ {"label": $l, "value": $v} };
               {
                 "batchId": $subjectId,
                 "incomingKg": $b.incomingKg,
                 "qa": {
-                  "inspector": $b.qaInspector,
                   "method": $b.qaMethod,
                   "result": $b.qaResult,
                   "riskBand": $b.qaRiskBand,
                   "purityScore": $b.qaPurityScore,
                   "confidence": $b.qaConfidence,
-                  "notes": $b.qaNotes,
                   "evidence": $b.qaEvidenceFile
                 },
-                "certification": $b.certification
+                "certification": $b.certification,
+                "rows": [
+                  $row("Batch ID", $subjectId),
+                  $row("Incoming gallium (kg)", $b.incomingKg),
+                  $row("Test method", $label($catalogs.testMethods, $b.qaMethod)),
+                  $row("QA result", $label($catalogs.qaResults, $b.qaResult)),
+                  $row("Risk band", $label($catalogs.riskBands, $b.qaRiskBand)),
+                  $row("Purity score (0-100)", $b.qaPurityScore),
+                  $row("Confidence level (1-5)", $b.qaConfidence)
+                ]
               }
             )
 steps:

@@ -69,7 +69,7 @@ steps:
                           minItems: 1
                           title: TMIn canisters used
                           items: {title: TMIn canisters used, type: string}
-                      synthesisConditions: {type: string, minLength: 1, title: Synthesis conditions (solvents, temperatures, parameters, ligands)}
+                      synthesisConditions: {type: string, minLength: 1, title: 'Synthesis conditions (solvents, temperatures, parameters, ligands)'}
               uiSchema:
                   synthesisConditions: {ui:components: {textWidget: textareaWidget}}
               onSubmit:

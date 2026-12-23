@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"reflect"
 	"slices"
@@ -26,6 +27,8 @@ const inputsBinding = "inputs"
 type inputResolver struct {
 	store DPPStore
 	cache map[string]DPPRecord
+	// signatures nil checks no signature.
+	signatures SignatureChecker
 }
 
 func newInputResolver(store DPPStore) *inputResolver {
@@ -271,9 +274,10 @@ func (s PassportSources) String() string {
 // Field is the input field holding it, or "" when dpp.inputs returned a path that
 // no input field of the subject or its linked entities holds.
 type passportInputView struct {
-	Field  string
-	Record DPPRecord
-	Digest string
+	Field        string
+	Record       DPPRecord
+	Digest       string
+	SignedDigest string
 }
 
 // gatherPassportInputs resolves the upstream Passports a Passport for subjectID
@@ -346,7 +350,11 @@ func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, su
 		if err != nil {
 			return nil, err
 		}
-		views = append(views, passportInputView{Field: p.field, Record: rec, Digest: digest})
+		view := passportInputView{Field: p.field, Record: rec, Digest: digest}
+		if rec.Signed != "" {
+			view.SignedDigest = sha256Multibase([]byte(rec.Signed))
+		}
+		views = append(views, view)
 	}
 	return views, nil
 }
@@ -462,7 +470,8 @@ func allInputSpecs(dc DomainConfig) []PassportInputSpec {
 }
 
 // resolveInput re-checks a value at issue: the Config may have changed since the
-// value was written, and dpp.inputs paths were never checked on write.
+// value was written, and dpp.inputs paths were never checked on write. Signatures are checked only
+// here, because what is signed next says that it was made from these Passports.
 func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r *inputResolver) (DPPRecord, error) {
 	if err := canonicalPassportPath(link); err != nil {
 		return DPPRecord{}, inputValueError{code: CodeInputNotPassport, link: link, reason: err}
@@ -473,6 +482,12 @@ func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r
 	}
 	if refusal != nil {
 		return DPPRecord{}, inputValueError{code: refusal.code(), link: link, reason: refusal.err(nil)}
+	}
+	if r.signatures != nil && rec.Signed != "" {
+		if err := checkSignedRecord(r.signatures, rec); err != nil {
+			log.Printf("org: input %s: signature: %v", link, err)
+			return DPPRecord{}, inputValueError{code: CodeInputSignature, link: link, reason: errors.New("the signature of this Passport could not be confirmed, ask the administrator")}
+		}
 	}
 	return rec, nil
 }
@@ -544,18 +559,20 @@ func frozenInputs(views []passportInputView) []PassportInput {
 	for i, v := range views {
 		rec := v.Record
 		out[i] = PassportInput{
-			Field:       v.Field,
-			Org:         rec.Org,
-			Stream:      rec.Stream,
-			Kind:        rec.Kind,
-			SubjectID:   rec.SubjectID,
-			DigitalLink: rec.DigitalLink,
-			GTIN:        rec.GTIN,
-			Lot:         rec.Lot,
-			Serial:      rec.Serial,
-			ProductName: rec.ProductName,
-			IssuedAt:    rec.IssuedAt,
-			Digest:      v.Digest,
+			Field:     v.Field,
+			Org:       rec.Org,
+			Stream:    rec.Stream,
+			Kind:      rec.Kind,
+			SubjectID: rec.SubjectID,
+			// Not rec.DigitalLink: records are found by these three.
+			DigitalLink:  untp.URL(rec.GTIN, rec.Lot, rec.Serial),
+			GTIN:         rec.GTIN,
+			Lot:          rec.Lot,
+			Serial:       rec.Serial,
+			ProductName:  rec.ProductName,
+			IssuedAt:     rec.IssuedAt,
+			Digest:       v.Digest,
+			SignedDigest: v.SignedDigest,
 		}
 	}
 	return out
@@ -563,11 +580,11 @@ func frozenInputs(views []passportInputView) []PassportInput {
 
 // passportDigest fingerprints an issued record: a multibase (base64url) sha2-256
 // multihash of the record's JSON with keys sorted and no HTML escaping. Issued
-// records never change, so every field counts; the store's own id is not part of
-// the record. Going through a generic map sorts keys independently of struct
-// field order and makes a Mongo-decoded record hash like the one that was
-// created. It is not the credential's digestMultibase: that waits for byte-stable,
-// signed credentials.
+// records never change, so every field counts, except the signed text, which is
+// made from the others; the store's own id is not part of the record. Going through
+// a generic map sorts keys independently of struct field order and makes a
+// Mongo-decoded record hash like the one that was created. It is not the
+// credential's digestMultibase: that is SignedDigest.
 func passportDigest(rec DPPRecord) (string, error) {
 	raw, err := json.Marshal(rec)
 	if err != nil {
@@ -583,6 +600,10 @@ func passportDigest(rec DPPRecord) (string, error) {
 	if err := enc.Encode(generic); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
-	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x12, 0x20}, sum[:]...)), nil
+	return sha256Multibase(bytes.TrimSuffix(buf.Bytes(), []byte("\n"))), nil
+}
+
+func sha256Multibase(data []byte) string {
+	sum := sha256.Sum256(data)
+	return untp.SHA256Multibase(hex.EncodeToString(sum[:]))
 }

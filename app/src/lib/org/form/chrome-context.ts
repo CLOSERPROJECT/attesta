@@ -1,5 +1,6 @@
 import { getContext, hasContext, setContext } from 'svelte';
 import type { ChromeTone } from './chrome-tone.js';
+import type { PassportStatement } from './passport-statement.js';
 
 export type ChromeRecapRowDisplay = {
 	label: string;
@@ -31,6 +32,16 @@ export type ChromeDisplay = {
 	 * Sections mode when non-empty; flat `rows` paint when sections empty/absent.
 	 */
 	sections?: readonly ChromeDataReportSectionDisplay[];
+	/** What an e-mail address kept off a Passport; an empty name cannot be shown. */
+	emailLeftOut?: readonly string[];
+	/** The rows shown with an error will not be in the Passport. */
+	errorsLeftOut?: boolean;
+	/** The files that anyone can open once the Passport is issued. */
+	publicFiles?: readonly string[];
+	/** The files that the Passport only says to exist. */
+	keptFiles?: readonly string[];
+	/** Present on the preview of a Passport. */
+	passport?: PassportStatement;
 };
 
 export type ChromeContext = {

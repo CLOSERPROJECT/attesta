@@ -63,6 +63,10 @@ func openToAll(is access.Guards, on pages) []router.Route {
 		// what it was made from or what it went into.
 		is.ChecksItself("anyone; what the product went into: only members of the Organization that issued the Passport, and the Platform Admin",
 			"/01/", on.public.Passport),
+		// A file of the Passport, if the Passport makes it public. Any other is 404 for everybody.
+		is.Anyone("GET,HEAD /01/{gtin}/10/{lot}/21/{serial}/file/{sha256}", on.public.PassportFile),
+		// The public keys that show who signed a Passport.
+		is.Anyone("GET,HEAD /.well-known/did.json", on.public.DIDDocument),
 
 		is.Anyone("GET /locale", on.site.SetLanguage),
 		is.Anyone("/docs", apiDocs),

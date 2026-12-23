@@ -14,6 +14,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -39,7 +40,7 @@ func newTestServer(t *testing.T, at time.Time, people identity.Store) *testServe
 		taxonomy: categories,
 		requests: requests,
 		parts: parts{
-			settings:       settings{maxFileBytes: 25 << 20},
+			settings:       settings{maxFileBytes: 25 << 20, signing: new(signing.Keys)},
 			site:           pagetest.Site(t, areaTemplateFuncs()...),
 			people:         people,
 			members:        affiliation.New(people, requests, &mail.Recorder{}, clock, nil),

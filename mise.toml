@@ -180,11 +180,12 @@ run = "bash scripts/check/djlint.sh server/templates --lint"
 
 [tasks."scripts:test"]
 hide = true
-description = "Checkout, services, and host-dev script tests."
+description = "Tests of the checkout, services and host-dev scripts, and of the script in the Passport guide."
 run = [
   "bash scripts/test/common_test.sh",
   "bash scripts/test/checkout_test.sh",
   "bash scripts/test/host-env_test.sh",
   "bash scripts/test/services_test.sh",
   "bash scripts/test/prune_test.sh",
+  "bash scripts/test/check-a-passport_test.sh",
 ]

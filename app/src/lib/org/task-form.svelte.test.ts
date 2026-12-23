@@ -98,3 +98,110 @@ describe('TaskForm after a refused Commit', () => {
 		expect(commit.mock.calls[0]![0].role).toBe('op');
 	});
 });
+
+describe('the preview of a Passport', () => {
+	const preview = (display: Record<string, unknown>): TaskFormBundle => ({
+		...bundle,
+		jobInstanceId: 'L3',
+		schema: { type: 'object', properties: { passportSnapshot: { type: 'string' } } },
+		uiSchema: {
+			passportSnapshot: {
+				'ui:components': { stringField: 'dataReportField' },
+				'ui:options': { chromeId: 'passportSnapshot' }
+			}
+		},
+		chrome: [{ id: 'passportSnapshot', kind: 'dataReport', expr: '{}' }],
+		chromeFieldIds: ['passportSnapshot'],
+		sealFieldIds: [],
+		bindings: { domain: {}, chromeDisplay: { passportSnapshot: display } }
+	});
+	const open = (display: Record<string, unknown>) =>
+		render(TaskForm, {
+			stream: 's',
+			instance: 'i',
+			jobId: 'intake',
+			taskId: 'weigh',
+			jobInstanceId: 'L3',
+			bundle: preview(display),
+			draftGeneration: 0
+		});
+
+	test('says that there is nothing to show', async () => {
+		await open({ rows: [] });
+		await expect.element(page.getByText(m.data_report_empty())).toBeInTheDocument();
+	});
+
+	test('says which values an e-mail address kept off', async () => {
+		await open({
+			rows: [{ label: 'Weight', value: 3 }],
+			emailLeftOut: ['Note', '', 'Qa · By']
+		});
+		await expect
+			.element(page.getByText(m.data_report_left_out({ names: 'Note, Qa · By' })))
+			.toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(m.data_report_empty());
+	});
+
+	test('says that rows with an error stay off the Passport', async () => {
+		await open({
+			rows: [{ label: 'Balance', value: 3, error: 'Does not add up' }],
+			errorsLeftOut: true
+		});
+		await expect.element(page.getByText('Does not add up')).toBeInTheDocument();
+		await expect.element(page.getByText(m.data_report_errors_left_out())).toBeInTheDocument();
+	});
+
+	test('names the files that become public', async () => {
+		await open({
+			rows: [{ label: 'Weight', value: 3 }],
+			publicFiles: ['Photo 1', 'Photo 2']
+		});
+		const warning = page.getByText(m.data_report_public_files());
+		await expect.element(warning).toBeInTheDocument();
+		expect(warning.element().closest('[data-tone="warning"]')).not.toBeNull();
+		const names = page.getByRole('listitem').filter({ hasText: 'Photo' });
+		await expect.element(names.nth(0)).toHaveTextContent('Photo 1');
+		await expect.element(names.nth(1)).toHaveTextContent('Photo 2');
+	});
+
+	test('says what everyone will read beside the facts', async () => {
+		await open({
+			rows: [],
+			keptFiles: ['Contract'],
+			passport: {
+				productName: 'Gallium',
+				lot: 'LOT-7',
+				untp: {
+					category: { code: '41601', name: 'Metals', scheme: { name: 'UN CPC' } },
+					facility: { name: 'Refinery' },
+					country: 'IT'
+				}
+			}
+		});
+		const preview = page.getByTestId('data-report-field');
+		await expect.element(preview.getByText(m.passport_preview_lead())).toBeInTheDocument();
+		const lines = preview.getByRole('listitem').elements();
+		expect(lines.map((line) => line.textContent.trim().replace(/\s+/g, ' '))).toEqual([
+			`${m.passport_preview_name()} Gallium`,
+			`${m.passport_preview_lot()} LOT-7`,
+			`${m.passport_preview_category()} Metals (UN CPC, 41601)`,
+			`${m.passport_preview_facility()} Refinery`,
+			`${m.passport_preview_country()} Italy (IT)`,
+			'Contract'
+		]);
+		await expect.element(preview.getByText(m.passport_preview_kept_files())).toBeInTheDocument();
+		expect(preview.element().textContent).not.toContain(m.data_report_empty());
+	});
+
+	test('does not speak of public files when there are none', async () => {
+		await open({ rows: [{ label: 'Weight', value: 3 }] });
+		await expect.element(page.getByText('Weight')).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(m.data_report_public_files());
+		expect(document.body.textContent).not.toContain(m.data_report_errors_left_out());
+	});
+
+	test('says so even when nothing that was left out can be named', async () => {
+		await open({ rows: [], emailLeftOut: [''] });
+		await expect.element(page.getByText(m.data_report_left_out_unnamed())).toBeInTheDocument();
+	});
+});

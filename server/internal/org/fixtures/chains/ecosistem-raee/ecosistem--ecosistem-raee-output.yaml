@@ -122,6 +122,7 @@ dpp:
               $ships := $sort($append([], $each($sift($domain.shipment, function($v){ $v.batchId = $subjectId }), function($v, $k){ $merge([$v, {"id": $k}]) })), function($x, $y){ $x.id > $y.id });
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $legal := function($code){ $filter($catalogs.legalStatuses, function($r){ $r.key = $code })[0].label };
               {
                 "title": "Passaporto lotto di output RAEE",
                 "outputBatch": $subjectId,
@@ -151,7 +152,7 @@ dpp:
                     $row("Lotto di output", $subjectId),
                     $row("Materiale", $b.materialOrFraction),
                     $row("Peso (kg)", $kg($b.weightKg)),
-                    $row("Stato giuridico", $b.confirmedLegalStatus),
+                    $row("Stato giuridico", $legal($b.confirmedLegalStatus)),
                     $row("Codice EER", $proposed.eerCode),
                     $row("Campagna", $camp.lot)
                   ],
@@ -179,13 +180,13 @@ steps:
                   type: object
                   required: [campaign, outputBatchId, materialOrFraction, weightKg]
                   properties:
-                      campaign: {type: string, title: Campagna di trattamento (passaporto)}
+                      campaign: {type: string, title: Campagna di trattamento (Passaporto)}
                       outputBatchId:
                           type: string
                           minLength: 1
                           title: ID lotto di output
                           description: Lo stesso ID registrato nella campagna di trattamento.
-                      materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                      materialOrFraction: {type: string, minLength: 1, title: "Materiale, componente o frazione"}
                       weightKg: {type: number, exclusiveMinimum: 0, title: Peso del lotto (kg)}
                       storageUnitId: {type: string, title: ID unità di stoccaggio}
               onSubmit:
@@ -268,7 +269,7 @@ steps:
                           enum: [RELEASED, ON_HOLD, REJECTED]
                       publicPassportRequired: {type: boolean, default: true, title: Passaporto pubblico richiesto}
                       reviewer: {type: string, title: Responsabile della decisione}
-                      releaseNotes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza passaporto: carica prima analisi e documenti."}
+                      releaseNotes: {type: string, title: Note, description: "Obbligatorie se il lotto è respinto. Respingere chiude il lotto senza Passaporto: carica prima analisi e documenti."}
               uiSchema:
                   confirmedLegalStatus:
                       ui:components:
@@ -430,7 +431,7 @@ steps:
                             shipmentsDocumented: true
             - id: lock
               roles: [responsabileambientale]
-              title: Verificare che tutte le uscite siano documentate ed emettere il passaporto
+              title: Verificare che tutte le uscite siano documentate ed emettere il Passaporto
               readyWhen: >-
                 (
                   $b := $lookup($domain.outputBatch, $instance.id);

@@ -12,6 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 )
 
 // settings is what main needs from the environment. What concerns one package alone, such
@@ -27,12 +28,17 @@ type settings struct {
 	appFolder      string               // the built files of /app
 	appDevServer   string               // serves /app in place of appFolder; empty in production
 	publicOrigin   string               // empty: unknown
+	signing        *signing.Keys        // signs Passports, unless there is no key
 	orgHTTP        *org.SidecarHttpPort // nil: there is no such service
 	maxFileBytes   int64
 }
 
-func settingsFromEnv() settings {
+func settingsFromEnv() (settings, error) {
 	turnstile, publicOrigin := account.TurnstileFromEnv(), publicorigin.FromEnv()
+	keys, err := signing.FromEnv(publicOrigin)
+	if err != nil {
+		return settings{}, err
+	}
 	return settings{
 		address: listenAddrFromEnv(),
 		site: page.Settings{
@@ -51,9 +57,10 @@ func settingsFromEnv() settings {
 		appFolder:      appBuildDir(),
 		appDevServer:   strings.TrimRight(envOr("APP_DEV_SERVER", ""), "/"),
 		publicOrigin:   publicOrigin,
+		signing:        keys,
 		orgHTTP:        orgHTTPFromEnv(),
 		maxFileBytes:   attachmentMaxBytes(),
-	}
+	}, nil
 }
 
 // envOr takes a blank value for none.

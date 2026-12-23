@@ -28,6 +28,7 @@
 
 	import { getChromeContext, type ChromeRecapRowDisplay } from './chrome-context.js';
 	import type { ChromeTone } from './chrome-tone.js';
+	import { identityLines, originLines } from './passport-statement.js';
 
 	let { config, value = $bindable(), uiOption }: ComponentProps['dataReportField'] = $props();
 	// Parent binding only — display comes from chrome context.
@@ -43,7 +44,12 @@
 	const sections = $derived(display.sections ?? []);
 	const rows = $derived(display.rows ?? []);
 	const flatMode = $derived(rows.length > 0 && sections.length === 0);
-	const sectionsEmpty = $derived(!flatMode && sections.length === 0 && display.rows === undefined);
+	const empty = $derived(!flatMode && sections.length === 0);
+	const leftOut = $derived(display.emailLeftOut ?? []);
+	const publicFiles = $derived(display.publicFiles ?? []);
+	const keptFiles = $derived(display.keptFiles ?? []);
+	const passport = $derived(display.passport);
+	const leftOutNames = $derived(leftOut.filter(Boolean).join(', '));
 
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
 	const errors = $derived(getFieldErrors(ctx, config.path));
@@ -72,6 +78,22 @@
 			/>
 		</svg>
 	{/if}
+{/snippet}
+
+{#snippet statedLines(lines: readonly { label: string; value: string }[])}
+	{#if lines.length > 0}
+		<div class="data-report__stated">
+			{@render reportRows(lines.map((line) => ({ ...line, error: null, tone: null })))}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet fileNames(names: readonly string[])}
+	<ul>
+		{#each names as name (name)}
+			<li>{name}</li>
+		{/each}
+	</ul>
 {/snippet}
 
 {#snippet reportRows(rowList: readonly ChromeRecapRowDisplay[])}
@@ -114,6 +136,10 @@
 	{errors}
 >
 	<section class="data-report" data-testid="data-report-field" data-chrome-id={id}>
+		{#if passport}
+			<p class="data-report__lead">{m.passport_preview_lead()}</p>
+			{@render statedLines(identityLines(passport))}
+		{/if}
 		{#if title}
 			<h3 class="data-report__title">{title}</h3>
 		{/if}
@@ -121,8 +147,8 @@
 			<p class="data-report__error" data-testid="data-report-error">{chromeError}</p>
 		{:else if flatMode}
 			{@render reportRows(rows)}
-		{:else if sectionsEmpty}
-			<p class="data-report__empty">{m.no_primary_load()}</p>
+		{:else if empty && !passport}
+			<p class="data-report__empty">{m.data_report_empty()}</p>
 		{:else}
 			{#each sections as section (section.id)}
 				<article class="data-report__section" data-section-id={section.id}>
@@ -138,11 +164,46 @@
 				</article>
 			{/each}
 		{/if}
+		{#if passport}
+			{@render statedLines(originLines(passport))}
+		{/if}
+		{#if publicFiles.length > 0}
+			<div class="data-report__files">
+				<p class="data-report__warning" data-tone="warning">
+					{@render statusIcon('warning')}
+					<span>{m.data_report_public_files()}</span>
+				</p>
+				{@render fileNames(publicFiles)}
+			</div>
+		{/if}
+		{#if keptFiles.length > 0}
+			<div class="data-report__files">
+				<p>{m.passport_preview_kept_files()}</p>
+				{@render fileNames(keptFiles)}
+			</div>
+		{/if}
+		{#if display.errorsLeftOut}
+			<p class="data-report__left-out">{m.data_report_errors_left_out()}</p>
+		{/if}
+		{#if leftOut.length > 0}
+			<p class="data-report__left-out">
+				{leftOutNames
+					? m.data_report_left_out({ names: leftOutNames })
+					: m.data_report_left_out_unnamed()}
+			</p>
+		{/if}
 	</section>
 </Template>
 
 <style>
 	.data-report {
+		/* The open Task is mid-grey in dark, where only nearly white text reaches 4.5:1. */
+		--report-warning: light-dark(oklch(0.5 0.12 75), oklch(0.94 0.09 90));
+		--report-label: light-dark(
+			color-mix(in srgb, var(--foreground) 72%, transparent),
+			color-mix(in srgb, var(--foreground) 92%, transparent)
+		);
+
 		margin: 0 0 1rem;
 		padding: 0;
 		border: none;
@@ -168,6 +229,50 @@
 		margin: 0;
 		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
+	}
+
+	.data-report__lead {
+		margin: 0 0 0.75rem;
+		font-weight: var(--font-weight-semibold);
+		color: var(--foreground);
+	}
+
+	.data-report__stated {
+		margin: 0.75rem 0;
+	}
+
+	.data-report__files p {
+		margin: 0;
+	}
+
+	.data-report__files {
+		margin: 0.75rem 0 0;
+		color: var(--foreground);
+		overflow-wrap: anywhere;
+	}
+
+	.data-report__warning {
+		display: flex;
+		gap: 0.35rem;
+		color: var(--report-warning);
+		font-weight: var(--font-weight-medium);
+	}
+
+	.data-report__warning .data-report__icon {
+		margin-top: 0.2em;
+	}
+
+	.data-report__files ul {
+		margin: 0.25rem 0 0;
+		padding-left: 1.25rem;
+		list-style: disc;
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.data-report__left-out {
+		margin: 0.75rem 0 0;
+		color: var(--report-warning);
+		overflow-wrap: anywhere;
 	}
 
 	.data-report__section {
@@ -200,9 +305,10 @@
 		gap: 0.4rem;
 	}
 
+	/* A long value must not squeeze the label to a column of letters. */
 	.data-report__row {
-		display: flex;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: fit-content(60%) minmax(0, 1fr);
 		align-items: baseline;
 		gap: 1rem;
 		min-width: 0;
@@ -211,13 +317,14 @@
 
 	.data-report__label {
 		min-width: 0;
-		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
+		color: var(--report-label);
 		overflow-wrap: anywhere;
 	}
 
 	.data-report__value,
 	.data-report__row > .data-report__error {
 		display: inline-flex;
+		justify-self: end;
 		align-items: center;
 		gap: 0.35rem;
 		min-width: 0;
@@ -245,7 +352,7 @@
 	}
 
 	.data-report__row--warning .data-report__value {
-		color: light-dark(oklch(0.58 0.15 75), oklch(0.78 0.12 75));
+		color: var(--report-warning);
 	}
 
 	.data-report__row--danger .data-report__value {

@@ -59,6 +59,7 @@ dpp:
               $r := $lookup($domain.registration, $subjectId);
               $app := $inputs[field = "application"][0];
               $row := function($label, $value){ {"label": $label, "value": $value} };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               {
                 "title": "Provider register entry",
                 "registration": $subjectId,
@@ -83,12 +84,12 @@ dpp:
                   $row("Registration", $subjectId),
                   $row("Application", $app.lot),
                   $row("Provider", $app.snapshot.officialName),
-                  $row("Decision", $r.decision),
+                  $row("Decision", $word({"accepted": "Accepted", "rejected": "Rejected"}, $r.decision)),
                   $row("Decision date", $r.decisionDate),
                   $row("Registry entry ID", $r.registryEntryId),
                   $row("Register URL", $r.registryUrl),
                   $row("API URL", $r.apiUrl),
-                  $row("Signature status", $r.signatureStatus)
+                  $row("Signature status", $word({"signed": "Signed", "sealed": "Sealed", "pending": "Pending"}, $r.signatureStatus))
                 ]
               }
             )
@@ -128,7 +129,7 @@ steps:
                       reviewNotes: {type: string, title: Review notes}
               uiSchema:
                   completeness: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Complete, Clarification needed, Incomplete]}}
-                  identityCheck: {ui:components: {selectWidget: radioWidget}}
+                  identityCheck: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed]}}
                   entitlementCheck: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed, Not applicable]}}
                   reviewOutcome: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Recommend acceptance, Request clarification, Recommend rejection]}}
                   reviewNotes: {ui:components: {textWidget: textareaWidget}}
@@ -161,7 +162,7 @@ steps:
                       rejectionReason: {type: string, title: Rejection or restriction reason, description: Needed when rejecting. Rejecting ends this registration without a Passport.}
                       decisionRecord: {type: string, format: file, title: Decision record, accept: [application/pdf, image/*]}
               uiSchema:
-                  decision: {ui:components: {selectWidget: radioWidget}}
+                  decision: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Accepted, Rejected]}}
                   rejectionReason: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -196,7 +197,7 @@ steps:
                           title: Signed or sealed JSON status
                           enum: [signed, sealed, pending]
               uiSchema:
-                  signatureStatus: {ui:components: {selectWidget: radioWidget}}
+                  signatureStatus: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Signed, Sealed, Pending]}}
               onSubmit:
                   transform:
                       - op: patch

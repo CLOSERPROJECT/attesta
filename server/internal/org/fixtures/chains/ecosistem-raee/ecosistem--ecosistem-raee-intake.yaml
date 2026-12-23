@@ -131,6 +131,7 @@ dpp:
               $eer := function($code, $other){ $code = "OTHER" ? $other : $code };
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               $accepted := $sum($append([], $incoming.acceptedWeightKg));
               {
                 "title": "Passaporto carico RAEE",
@@ -149,7 +150,7 @@ dpp:
                 "sortedBatches": $map($sorted, function($b){ {
                   "id": $b.id, "parentIncomingBatchIds": $b.parentIncomingBatchIds, "raeeGroup": $b.raeeGroup,
                   "eerCode": $eer($b.confirmedEerCode, $b.otherConfirmedEerCode), "hazardous": $b.hazardous,
-                  "hpCodes": $b.hpCodes, "weightKg": $b.weightKg, "storageUnitId": $b.storageUnitId
+                  "hpCodes": $b.hpCodes, "weightKg": $b.weightKg
                 } }),
                 "classificationApproved": $l.classificationApproved,
                 "reviewDate": $l.reviewDate,
@@ -159,7 +160,7 @@ dpp:
                     $row("Data di ingresso", $l.arrivalDate),
                     $row("Centro di raccolta", $l.collectionCentreName),
                     $row("Peso dichiarato (kg)", $kg($l.totalDeclaredWeightKg)),
-                    $row("Esito accettazione", $l.acceptanceOutcome),
+                    $row("Esito accettazione", $word({"ACCEPTED": "Accettato", "PARTIALLY_ACCEPTED": "Parzialmente accettato", "REJECTED": "Respinto"}, $l.acceptanceOutcome)),
                     $row("Peso accettato (kg)", $kg($accepted))
                   ],
                   $map($sorted, function($b){ $row(
@@ -297,7 +298,7 @@ steps:
                               required: [incomingBatchId, physicalUnitId, raeeGroup, declaredEerCode, hazardous, acceptedWeightKg]
                               properties:
                                   incomingBatchId: {type: string, minLength: 1, title: ID lotto in ingresso}
-                                  physicalUnitId: {type: string, minLength: 1, title: ID contenitore, scarrabile, cesta o pallet}
+                                  physicalUnitId: {type: string, minLength: 1, title: "ID contenitore, scarrabile, cesta o pallet"}
                                   raeeGroup:
                                       type: string
                                       title: Raggruppamento RAEE
@@ -316,7 +317,7 @@ steps:
                                   visibleContents: {type: string, title: Contenuto visibile}
                                   discrepancyNotes: {type: string, title: Difformità e note}
                       rejectedWeightKg: {type: number, minimum: 0, title: Peso respinto (kg)}
-                      acceptanceNotes: {type: string, title: Note di accettazione, description: "Obbligatorie se il carico è respinto. Respingere chiude il carico senza passaporto: carica prima documenti e fotografie."}
+                      acceptanceNotes: {type: string, title: Note di accettazione, description: "Obbligatorie se il carico è respinto. Respingere chiude il carico senza Passaporto: carica prima documenti e fotografie."}
               uiSchema:
                   acceptanceOutcome:
                       ui:components:
@@ -516,7 +517,7 @@ steps:
                             correctiveActions: $.correctiveActions
             - id: lock
               roles: [responsabileambientale]
-              title: Emettere il passaporto del carico
+              title: Emettere il Passaporto del carico
               readyWhen: >-
                 (
                   $l := $lookup($domain.inboundLoad, $instance.id);

@@ -128,6 +128,7 @@ type chromeSubject struct {
 	locale           string
 	// passports resolves the Lock preview's `$inputs`; nil binds none.
 	passports DPPStore
+	files     FileStore
 }
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.
@@ -208,7 +209,8 @@ func (c taskChrome) paintDataReports(s chromeSubject, in measureInput) (map[stri
 	return display, nil
 }
 
-// Same gate as ensureDPPSnapshotChrome so the rule and its display stay in lockstep.
+// Same gate as ensureDPPSnapshotChrome so the rule and its display stay in lockstep. The display
+// is the preview of the Passport, not the raw snapshot.
 // An input that does not resolve shows as the chrome's error: the form must still
 // open so the operator can fix the field.
 func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any, bool, error) {
@@ -230,7 +232,28 @@ func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any,
 	if err != nil {
 		return nil, false, fmt.Errorf("org: passport snapshot chrome: %w", err)
 	}
-	return snap, true, nil
+	preview := passportPreview(c.cfg, snap)
+	source := passportFileSource{files: s.files, cfg: c.cfg, ev: s.ev, job: jobKey{s.jobID, s.jobInstanceID}, inputs: inputs}
+	files, _, err := source.named(ctx, snap)
+	if err != nil {
+		return nil, false, fmt.Errorf("org: passport files preview: %w", err)
+	}
+	var public, kept []string
+	for _, file := range files {
+		if file.Public {
+			public = append(public, file.Label)
+		} else {
+			kept = append(kept, file.Label)
+		}
+	}
+	if len(public) > 0 {
+		preview["publicFiles"] = public
+	}
+	if len(kept) > 0 {
+		preview["keptFiles"] = kept
+	}
+	preview["passport"] = c.statement(s.ev, s.jobInstanceID, inputs)
+	return preview, true, nil
 }
 
 // peekNumbering never reserves counters (ADR-0021). The result is nil only when no

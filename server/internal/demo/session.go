@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -106,6 +108,11 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 	if err != nil {
 		return err
 	}
+	publicOrigin := publicorigin.FromEnv()
+	keys, err := signing.FromEnv(publicOrigin)
+	if err != nil {
+		return err
+	}
 	needIdentity := !seedTargetFeragame(target) || seedTargetFeragameNeedsIdentity(target)
 	if needIdentity && creds == nil {
 		if err := identity.LoadKeys(); err != nil {
@@ -126,6 +133,8 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 			OrgTarget:      target,
 			KeepDomain:     keepDomain,
 			Staging:        staging,
+			Signer:         seedSigner(keys),
+			PublicOrigin:   publicOrigin,
 		}
 		// Mongo CLI seed must rewrite Active Org Config (e.g. tasks array shape).
 		if db := sess.DB; db != nil {

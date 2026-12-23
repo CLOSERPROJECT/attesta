@@ -26,12 +26,9 @@ _shell_has_app=0
 [[ -n "${APP_PORT+x}" ]] && _shell_has_app=1 && _shell_app="$APP_PORT"
 unset PORT VITE_PORT APP_PORT 2>/dev/null || true
 load_env_file "$REPO_ROOT/.env"
-# checkout.sh export always stamps localhost origins. Primary checkouts may
-# restore PUBLIC_BASE_URL from .env / shell (e.g. Tailscale); linked checkouts
-# keep the localhost stamp so Vite stays on loopback.
-_had_public_base_url=0
+_public_base_url=()
 _had_vite_dev_server=0
-[[ -n "${PUBLIC_BASE_URL+x}" ]] && _had_public_base_url=1 && _keep_public_base_url="$PUBLIC_BASE_URL"
+[[ -n "${PUBLIC_BASE_URL+x}" ]] && _public_base_url=("$PUBLIC_BASE_URL")
 # Non-empty only: empty/unset → derive from PUBLIC_BASE_URL after ports resolve.
 [[ -n "${VITE_DEV_SERVER:-}" ]] && _had_vite_dev_server=1 && _keep_vite_dev_server="$VITE_DEV_SERVER"
 
@@ -68,11 +65,7 @@ fi
 [[ -n "${ATTESTA_ROOT_DIR:-}" ]] || ATTESTA_ROOT_DIR="${REPO_ROOT}"
 export ATTESTA_ROOT_DIR
 export PORT VITE_PORT APP_PORT
-if [[ "$_is_primary" -eq 1 && "$_had_public_base_url" -eq 1 ]]; then
-  export PUBLIC_BASE_URL="$_keep_public_base_url"
-else
-  export PUBLIC_BASE_URL="http://localhost:${PORT}"
-fi
+restore_public_base_url "$REPO_ROOT" ${_public_base_url[@]+"${_public_base_url[@]}"}
 if [[ "$_had_vite_dev_server" -eq 1 ]]; then
   export VITE_DEV_SERVER="$_keep_vite_dev_server"
 elif public_base_url_is_loopback "$PUBLIC_BASE_URL"; then

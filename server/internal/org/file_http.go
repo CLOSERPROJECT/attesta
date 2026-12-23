@@ -364,7 +364,9 @@ func (h *API) handleFileOpen(w http.ResponseWriter, r *http.Request, id string) 
 		writeFileOpenError(w, err)
 		return
 	}
-	serveFile(w, r, a.Files, upload, "private, no-store")
+	if err := serveFile(w, r, a.Files, upload, "private, no-store"); err != nil {
+		writeFileOpenError(w, err)
+	}
 }
 
 func writeFileOpenError(w http.ResponseWriter, err error) {
@@ -376,14 +378,14 @@ func writeFileOpenError(w http.ResponseWriter, err error) {
 }
 
 // serveFile sends a file that the caller has decided the viewer may open. Who may open it
-// also decides how long it may be cached, so cacheControl comes from the caller.
-func serveFile(w http.ResponseWriter, r *http.Request, files FileStore, upload Upload, cacheControl string) {
+// also decides how long it may be cached, so cacheControl comes from the caller. After an error
+// nothing is written yet.
+func serveFile(w http.ResponseWriter, r *http.Request, files FileStore, upload Upload, cacheControl string) error {
 	var content io.ReadCloser
 	if r.Method != http.MethodHead {
 		var err error
 		if content, err = files.Open(r.Context(), upload.ID); err != nil {
-			writeFileOpenError(w, err)
-			return
+			return err
 		}
 		defer content.Close()
 	}
@@ -395,6 +397,7 @@ func serveFile(w http.ResponseWriter, r *http.Request, files FileStore, upload U
 	if content != nil {
 		_, _ = io.Copy(w, content)
 	}
+	return nil
 }
 
 // shownFile returns ErrNotFound unless the Org stream instance shows the file.
@@ -425,18 +428,7 @@ func (a *FileAccess) shownFile(ctx context.Context, org, stream, instanceID, id 
 }
 
 func instanceShowsFile(cfg OrgConfig, domain Domain, instanceID, id string) bool {
-	members := resolveStreamMembers(cfg, configExprDomain(cfg, domain, time.Now()), instanceID)
-	// A Job instance that closed with this instance stays its member, whatever the facts say now.
-	closedWith := map[jobKey]bool{}
-	for _, inst := range domain.JobInstances {
-		if inst.Closing.Instance == instanceID {
-			closedWith[inst.key()] = true
-		}
-	}
-	for _, sub := range domain.Submissions {
-		if !closedWith[jobKey{sub.JobID, sub.JobInstanceID}] && !members.has(sub.JobID, sub.JobInstanceID) {
-			continue
-		}
+	for _, sub := range instanceSubmissions(cfg, configExprDomain(cfg, domain, time.Now()), instanceID) {
 		if slices.Contains(sub.Files, id) {
 			return true
 		}
@@ -447,6 +439,24 @@ func instanceShowsFile(cfg OrgConfig, domain Domain, instanceID, id string) bool
 		}
 	}
 	return false
+}
+
+func instanceSubmissions(cfg OrgConfig, ev *exprDomain, instanceID string) []Submission {
+	members := resolveStreamMembers(cfg, ev, instanceID)
+	// A Job instance that closed with this instance stays its member, whatever the facts say now.
+	closedWith := map[jobKey]bool{}
+	for _, inst := range ev.JobInstances {
+		if inst.Closing.Instance == instanceID {
+			closedWith[inst.key()] = true
+		}
+	}
+	var out []Submission
+	for _, sub := range ev.Submissions {
+		if closedWith[jobKey{sub.JobID, sub.JobInstanceID}] || members.has(sub.JobID, sub.JobInstanceID) {
+			out = append(out, sub)
+		}
+	}
+	return out
 }
 
 func holdsFile(v any, id string) bool {

@@ -55,7 +55,15 @@ func serve(ctx context.Context) error {
 	if err := identity.LoadKeys(); err != nil {
 		return err
 	}
-	env := settingsFromEnv()
+	env, err := settingsFromEnv()
+	if err != nil {
+		return err
+	}
+	if env.signing.CanSign() {
+		log.Printf("Passports are signed with %s", env.signing.Name())
+	} else {
+		log.Print("no PASSPORT_SIGNING_KEY: Passports are issued without a signature")
+	}
 	db, err := openDatabase(ctx)
 	if err != nil {
 		return err
@@ -131,7 +139,7 @@ func assemble(p parts) []router.Route {
 
 	return routeTable(guards, pages{
 		site:         p.site,
-		public:       public.New(p.site, p.catalog, p.records.passports, p.categories, p.people, guards),
+		public:       public.New(p.site, p.catalog, p.records.passports, p.records.files, p.categories, p.people, p.settings.signing, guards),
 		account:      accountPages,
 		stages:       stagePages,
 		organization: organization.New(p.site, p.people, p.members, guards, p.now),

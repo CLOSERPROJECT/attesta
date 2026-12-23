@@ -98,8 +98,13 @@ type TaskCommitter struct {
 	// wins over any qrEndpoint planted here. Nil/empty is fine.
 	SubmitBindings ExprBindings
 	// PublicOrigin is the configured absolute origin (PUBLIC_BASE_URL). Empty omits
-	// $qrEndpoint. Wired by cmd/server; org does not getenv.
+	// $qrEndpoint, and refuses every Passport if there is a Signer. Wired by cmd/server; org does
+	// not getenv.
 	PublicOrigin string
+	// Signer signs each Passport when it is issued. Nil issues them unsigned.
+	Signer Signer
+	// Signatures checks the signed Passports that a new one is made from. Nil checks none.
+	Signatures SignatureChecker
 	// LinkStore persists Commit links[] after HttpPort. Nil skips persist.
 	LinkStore LinkStore
 	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook, and
@@ -195,6 +200,7 @@ func (c *TaskCommitter) commitUnder(ctx context.Context, scope Scope, cfg OrgCon
 	var passport *DPPRecord
 	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
+	inputs.signatures = c.Signatures
 	_, revision, err := c.Domains.Update(ctx, asked.scope, func(ctx context.Context, domain Domain) (Domain, error) {
 		role, err := c.authorize(ctx, asked, domain)
 		if err != nil {
@@ -458,7 +464,7 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
 	result := t.result(applied, wl)
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, Files: c.Files, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
 	result.Navigation, result.ContinueNavigation, result.NextTaskFormBundle = nav, continueNav, nextBundle
 	if err != nil {
 		result.FailedEffects = append(result.FailedEffects, t.effectFailed(EffectNextFormFailed, err))

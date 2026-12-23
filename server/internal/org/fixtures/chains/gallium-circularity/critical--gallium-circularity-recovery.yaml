@@ -178,6 +178,7 @@ steps:
                           title: Feed samples
                           items:
                               type: object
+                              title: Feed sample
                               required: [sample, massG]
                               properties:
                                   sample: {type: string, title: Sample}
@@ -194,6 +195,7 @@ steps:
                               enum: [crushing, sieving, roasting, alkaline-leach, acidic-leach, solvent-extraction, cementation, precipitation, electrowinning]
                       processNotes: {type: string, title: Process notes}
               uiSchema:
+                  keyOperations: {ui:options: {enumNames: [Crushing, Sieving, Roasting, Alkaline leach, Acidic leach, Solvent extraction, Cementation, Precipitation, Electrowinning]}}
                   recoveryRoute:
                       ui:components: {selectWidget: radioWidget}
                   processNotes:
@@ -238,6 +240,7 @@ steps:
                           title: Key impurities
                           items:
                               type: object
+                              title: Key impurity
                               required: [element, ppm]
                               properties:
                                   element: {type: string, minLength: 1, title: Element}

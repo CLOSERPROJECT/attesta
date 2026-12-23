@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing/signingtest"
 )
 
 func TestLogRequests(t *testing.T) {
@@ -73,7 +75,7 @@ func TestLogRequestsLetsAHandlerSetADeadline(t *testing.T) {
 func TestOrgAPIIsMadeOfTheRecordsAndTheSettings(t *testing.T) {
 	records, tasks, effects := memoryRecords(), org.DenyAllAuthorizer{}, &org.FakeHttpPort{}
 	service := org.NewSidecarHttpPort("http://org-http:8090", "token", nil)
-	set := settings{maxFileBytes: 1024, publicOrigin: "https://plant.example", orgHTTP: service}
+	set := settings{maxFileBytes: 1024, publicOrigin: "https://plant.example", orgHTTP: service, signing: signingtest.Keys(t, "https://plant.example")}
 	api := orgAPI(records, access.Guards{}, tasks, effects, set)
 	if api.DomainLoader.MaxFileBytes != 1024 || api.TaskCommitter.MaxFileBytes != 1024 || api.Files.MaxBytes != 1024 {
 		t.Errorf("limits: %d, %d, %d", api.DomainLoader.MaxFileBytes, api.TaskCommitter.MaxFileBytes, api.Files.MaxBytes)
@@ -95,6 +97,16 @@ func TestOrgAPIIsMadeOfTheRecordsAndTheSettings(t *testing.T) {
 	}
 	if api.TaskCommitter.HttpPort != effects || api.TaskCommitter.PublicOrigin != "https://plant.example" || api.Artifacts != service {
 		t.Errorf("effects = %T, origin = %q, artifacts = %v", api.TaskCommitter.HttpPort, api.TaskCommitter.PublicOrigin, api.Artifacts)
+	}
+	if api.TaskCommitter.Signer != set.signing {
+		t.Errorf("signer = %v, want the keys of the settings", api.TaskCommitter.Signer)
+	}
+	if api.TaskCommitter.Signatures != set.signing {
+		t.Errorf("signatures = %v, want the keys of the settings", api.TaskCommitter.Signatures)
+	}
+	set.signing = new(signing.Keys)
+	if unsigned := orgAPI(records, access.Guards{}, tasks, effects, set); unsigned.TaskCommitter.Signer != nil || unsigned.TaskCommitter.Signatures != nil {
+		t.Error("without a key there is a signer or a checker, so no Passport could be issued")
 	}
 }
 

@@ -4,8 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 func TestMemoryDPPStoreContract(t *testing.T) {
@@ -36,6 +40,10 @@ func runDPPStoreContract(t *testing.T, newStore func(t *testing.T) DPPStore) {
 		{"list searches by identity prefix", contractDPPListSearch},
 		{"list refuses a missing source or a bad cursor", contractDPPListInvalid},
 		{"consumers name the upstream and round trip inputs", contractDPPConsumers},
+		{"facts round trip in order, numbers as numbers", contractDPPFacts},
+		{"files round trip with the id of the upload", contractDPPFiles},
+		{"a stored record gives the same credential, byte for byte", contractDPPCredential},
+		{"the signed text is stored once and read back as it was", contractDPPSigned},
 		{"identity is unique across streams", contractDPPUniqueIdentity},
 		{"delete by scope leaves other streams", contractDPPDeleteByScope},
 	}
@@ -223,6 +231,100 @@ func contractDPPConsumers(t *testing.T, s DPPStore, org string) {
 	stored, err := s.Get(t.Context(), Scope{Org: org, Stream: "down"}, "S-1")
 	if err != nil || stored.Kind != "batch" || len(stored.Inputs) != 1 {
 		t.Fatalf("Get = %#v err=%v", stored, err)
+	}
+}
+
+func contractDPPFacts(t *testing.T, s DPPStore, org string) {
+	rec := contractPassport(org, "a", "lot", 1, "2026-01-01T00:00:01Z")
+	rec.Title = "Lot passport"
+	rec.Facts = []PassportFact{
+		{Label: "Weight", Value: 3.0}, {Label: "Approved", Value: false},
+		{Group: "Test 2", Label: "Result", Value: "ok"}, {Group: "Test 1", Label: "Result", Value: "3"},
+	}
+	want := slices.Clone(rec.Facts)
+	contractDPPCreate(t, s, rec)
+	rec.Facts[0].Value = 4.0
+	for range 2 {
+		got, err := s.Get(t.Context(), Scope{Org: org, Stream: "a"}, "S-1")
+		if err != nil || got.Title != "Lot passport" || !reflect.DeepEqual(got.Facts, want) {
+			t.Fatalf("title %q facts %#v err=%v, want %#v", got.Title, got.Facts, err, want)
+		}
+		got.Facts[0].Value = 5.0
+	}
+}
+
+func contractDPPFiles(t *testing.T, s DPPStore, org string) {
+	rec := contractPassport(org, "a", "lot", 1, "2026-01-01T00:00:01Z")
+	rec.Files = []PassportFile{
+		{Label: "Report", Type: mimePDF, Size: 5 << 30, SHA256: "ab", Public: true, FileID: "f1"},
+		{Label: "Contract", Type: mimePDF, Size: 1, SHA256: "cd", FileID: "f2"},
+	}
+	want := slices.Clone(rec.Files)
+	contractDPPCreate(t, s, rec)
+	rec.Files[1].Public = true
+	for range 2 {
+		got, err := s.Get(t.Context(), Scope{Org: org, Stream: "a"}, "S-1")
+		if err != nil || !slices.Equal(got.Files, want) {
+			t.Fatalf("files %+v err=%v, want %+v", got.Files, err, want)
+		}
+		got.Files[1].Public = true
+	}
+}
+
+func contractDPPCredential(t *testing.T, s DPPStore, org string) {
+	rec := credentialRecord()
+	rec.Org, rec.Lot, rec.UNTP = org, org, statedUNTP()
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	want := credentialJSON(t, rec)
+	contractDPPCreate(t, s, rec)
+	got, err := s.Get(t.Context(), Scope{Org: org, Stream: rec.Stream}, rec.SubjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := credentialJSON(t, got); got != want {
+		t.Errorf("credential %s\nwant %s", got, want)
+	}
+}
+
+func contractDPPSigned(t *testing.T, s DPPStore, org string) {
+	up, down := contractPassport(org, "up", "lot", 1, "2026-01-01T00:00:01Z"), contractPassport(org, "down", "lot", 1, "2026-01-01T00:00:02Z")
+	const signed = "eyJhbGciOiJFUzI1NiJ9.eyJpZCI6IjEifQ.c2lnbmF0dXJl"
+	down.Signed = signed
+	down.Inputs = []PassportInput{{Org: org, Stream: "up", SubjectID: "S-1", SignedDigest: "of-the-signed-text"}}
+	contractDPPCreate(t, s, up, down)
+
+	again := down
+	again.Signed = "another"
+	if err := s.Create(t.Context(), again); !errors.Is(err, ErrDPPExists) {
+		t.Fatalf("a second signature = %v, want ErrDPPExists", err)
+	}
+
+	read := map[string]DPPRecord{}
+	var err error
+	if read["Get"], err = s.Get(t.Context(), Scope{Org: org, Stream: "down"}, "S-1"); err != nil {
+		t.Fatal(err)
+	}
+	if read["GetByIdentity"], err = s.GetByIdentity(t.Context(), down.GTIN, down.Lot, down.Serial); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.List(t.Context(), PassportQuery{Sources: []PassportSource{{Org: org, Stream: "down"}}})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("List = %v err=%v", contractSubjects(page.Items), err)
+	}
+	read["List"] = page.Items[0]
+	consumers, err := s.ListConsumers(t.Context(), PassportKey{Org: org, Stream: "up", SubjectID: "S-1"})
+	if err != nil || len(consumers) != 1 {
+		t.Fatalf("ListConsumers = %v err=%v", contractSubjects(consumers), err)
+	}
+	read["ListConsumers"] = consumers[0]
+	for by, rec := range read {
+		if rec.Signed != signed || rec.Inputs[0].SignedDigest != "of-the-signed-text" {
+			t.Errorf("%s: signed %q, inputs %+v", by, rec.Signed, rec.Inputs)
+		}
+	}
+	unsigned, err := s.Get(t.Context(), Scope{Org: org, Stream: "up"}, "S-1")
+	if err != nil || unsigned.Signed != "" {
+		t.Errorf("unsigned = %q err=%v", unsigned.Signed, err)
 	}
 }
 

@@ -148,6 +148,10 @@ steps:
                                       title: Test report
                                   thermography: {type: string, format: file, title: Thermography images / photos, accept: [image/*]}
               uiSchema:
+                  panels:
+                      items:
+                          classification: {ui:options: {enumNames: [Reuse, Repair, Recycle]}}
+                          safetyResult: {ui:options: {enumNames: [Pass, Fail]}}
                   testDescription: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

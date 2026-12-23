@@ -110,7 +110,7 @@ steps:
                       classification: {type: string, minLength: 1, title: Final classification of PV module}
               uiSchema:
                   testDescription: {ui:components: {textWidget: textareaWidget}}
-                  safetyResult: {ui:components: {stringField: enumField, selectWidget: radioWidget}}
+                  safetyResult: {ui:components: {stringField: enumField, selectWidget: radioWidget}, ui:options: {enumNames: [Pass, Fail]}}
               onSubmit:
                   transform:
                       - op: patch

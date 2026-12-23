@@ -73,6 +73,23 @@ var reportedTypes = func() map[string]bool {
 	return out
 }()
 
+var extensionByType = func() map[string]string {
+	out := map[string]string{
+		mimeHTML: ".html", mimeSVG: ".svg", mimePDF: ".pdf", "text/plain": ".txt",
+		"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp",
+		"image/bmp": ".bmp", "image/tiff": ".tiff", "image/avif": ".avif", "image/heic": ".heic", "image/heif": ".heif",
+		"video/mp4": ".mp4", "video/webm": ".webm", "video/avi": ".avi", "video/quicktime": ".mov", "video/3gpp": ".3gp", "video/3gpp2": ".3g2",
+		"audio/mp4": ".m4a", "audio/mpeg": ".mp3", "audio/wave": ".wav",
+		"application/zip": ".zip", "application/x-gzip": ".gz", "application/x-rar-compressed": ".rar",
+	}
+	for _, typeByExtension := range []map[string]string{zipTypeByExtension, oleTypeByExtension, textTypeByExtension} {
+		for extension, mimeType := range typeByExtension {
+			out[mimeType] = extension
+		}
+	}
+	return out
+}()
+
 // detectFileType decides from head, the first fileSniffBytes. name only refines a type that
 // the content leaves open; it never makes an image or a safe type out of something else.
 func detectFileType(head []byte, name string) string {

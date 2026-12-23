@@ -1,7 +1,10 @@
 package public
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -90,6 +93,11 @@ func TestOrgDPPPageShowsInputsToAnonymousButNotUsedIn(t *testing.T) {
 	}
 	if strings.Count(body, "already shown above") != 1 {
 		t.Fatalf("shared ancestor must be expanded once and referenced once:\n%s", body)
+	}
+
+	upstream := `<time class="js-local-datetime" datetime="2026-12-19T09:00:00Z">2026-12-19</time>`
+	if !strings.Contains(body, upstream) {
+		t.Fatalf("an input must be dated for the reader, missing %q:\n%s", upstream, body)
 	}
 
 	body = getChainPage(server, recs["E"].DigitalLink, "").Body.String()
@@ -230,5 +238,65 @@ func TestOrgDPPChainRejectsBadParamsAndUnknownPassports(t *testing.T) {
 	missing := untp.URL(chainTestGTIN, "NOPE", "NOPE") + "/chain"
 	if rr := getChainPage(server, missing, ""); rr.Code != http.StatusNotFound {
 		t.Fatalf("unknown passport status = %d", rr.Code)
+	}
+}
+
+// unreadableChain answers for the Passport on the page and fails for the ones around it.
+type unreadableChain struct{ org.DPPStore }
+
+func (unreadableChain) Get(context.Context, org.Scope, string) (org.DPPRecord, error) {
+	return org.DPPRecord{}, errors.New("upstream read failed")
+}
+
+func (unreadableChain) ListConsumers(context.Context, org.PassportKey) ([]org.DPPRecord, error) {
+	return nil, errors.New("consumer read failed")
+}
+
+func TestPassportPageSaysWhenItsChainCannotBeLoaded(t *testing.T) {
+	server, recs := chainTestServer(t)
+	server.orgDPPs = unreadableChain{server.orgDPPs}
+
+	for _, tc := range []struct{ language, inputs, usedIn string }{
+		{"en", "Inputs could not be loaded. Try again later.", "The Passports that use this one could not be loaded. Try again later."},
+		{"it", "Non è stato possibile caricare gli ingressi. Riprova più tardi.", "Non è stato possibile caricare i Passaporti che usano questo. Riprova più tardi."},
+	} {
+		logs := capturePublicLog(t)
+		view := func(rec org.DPPRecord, session string) string {
+			req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
+			req.Header.Set("Accept-Language", tc.language)
+			if session != "" {
+				req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
+			}
+			rr := httptest.NewRecorder()
+			server.ServeHTTP(rr, req)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d", rr.Code)
+			}
+			return html.UnescapeString(rr.Body.String())
+		}
+
+		body := view(recs["M"], "")
+		if !strings.Contains(body, `id="dpp-inputs"`) || !strings.Contains(body, tc.inputs) {
+			t.Errorf("%s: the inputs are not said to be unavailable:\n%s", tc.language, body)
+		}
+		body = view(recs["E"], "")
+		if strings.Contains(body, `id="dpp-used-in"`) || strings.Contains(body, tc.usedIn) {
+			t.Errorf("%s: a stranger is told about Used in:\n%s", tc.language, body)
+		}
+		body = view(recs["E"], memberSession)
+		if !strings.Contains(body, `id="dpp-used-in"`) || !strings.Contains(body, tc.usedIn) || strings.Contains(body, "No Passport uses this one yet.") || strings.Contains(body, "Nessun Passaporto usa ancora questo.") {
+			t.Errorf("%s: Used in is not said to be unavailable:\n%s", tc.language, body)
+		}
+		for _, cause := range []string{"upstream read failed", "consumer read failed"} {
+			if !strings.Contains(logs.String(), cause) {
+				t.Errorf("%s: %q is not logged:\n%s", tc.language, cause, logs)
+			}
+		}
+	}
+
+	logs := capturePublicLog(t)
+	rr := getChainPage(server, recs["M"].DigitalLink+"/chain", "")
+	if rr.Code != http.StatusInternalServerError || !strings.Contains(logs.String(), "upstream read failed") {
+		t.Fatalf("status = %d, log:\n%s", rr.Code, logs)
 	}
 }

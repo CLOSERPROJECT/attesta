@@ -58,11 +58,18 @@ dpp:
         serial: '$subjectId'
         productName: '"Recycled Gallium Batch"'
         description: '"Gallium intake and refinement process with notarized checkpoints."'
+    files: [qa.evidence]
+    untp:
+        category: {code: "41601", name: "Tungsten, molybdenum, tantalum, magnesium, cobalt, cadmium, titanium, zirconium, beryllium, gallium, hafnium, indium, niobium, rhenium and thallium, germanium and vanadium, unwrought, and powders thereof, except powders of magnesium; waste and scrap of gallium, hafnium, indium, niobium, rhenium, germanium and vanadium; cobalt mattes and other intermediate products of cobalt metallurgy", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
+        facility: {id: "https://example.org/facilities/demo-refinery", name: Demo refinery}
+        country: IT
     snapshot:
         expr: |-
             (
               $n := $lookup($domain.notarization, $subjectId);
               $in := $inputs[field = "refinedBatch"][0];
+              $label := function($list, $key){ $filter($list, function($c){ $c.key = $key })[0].label };
+              $row := function($l, $v){ {"label": $l, "value": $v} };
               {
                 "notarization": $subjectId,
                 "batchId": $in.lot,
@@ -70,16 +77,27 @@ dpp:
                 "refinedKg": $in.snapshot.refinedKg,
                 "purityPct": $in.snapshot.purityPct,
                 "qa": {
-                  "inspector": $n.qaInspector,
                   "method": $n.qaMethod,
                   "result": $n.qaResult,
                   "riskBand": $n.qaRiskBand,
                   "purityScore": $n.qaPurityScore,
                   "confidence": $n.qaConfidence,
-                  "notes": $n.qaNotes,
                   "evidence": $n.qaEvidenceFile
                 },
-                "finalHash": $n.finalHash
+                "finalHash": $n.finalHash,
+                "rows": [
+                  $row("Notarization", $subjectId),
+                  $row("Batch ID", $in.lot),
+                  $row("Incoming gallium (kg)", $in.snapshot.sourceBatchKg),
+                  $row("Refined gallium output (kg)", $in.snapshot.refinedKg),
+                  $row("Purity (%)", $in.snapshot.purityPct),
+                  $row("Test method", $label($catalogs.testMethods, $n.qaMethod)),
+                  $row("QA result", $label($catalogs.qaResults, $n.qaResult)),
+                  $row("Risk band", $label($catalogs.riskBands, $n.qaRiskBand)),
+                  $row("Purity score (0-100)", $n.qaPurityScore),
+                  $row("Confidence level (1-5)", $n.qaConfidence),
+                  $row("Final hash", $n.finalHash)
+                ]
               }
             )
 steps:

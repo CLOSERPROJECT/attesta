@@ -45,6 +45,8 @@ type DomainLoader struct {
 	LinkStore LinkStore
 	// DPPs resolves Passport inputs for the Lock form's snapshot preview.
 	DPPs DPPStore
+	// Files says which files of that preview exist.
+	Files FileStore
 	// MaxFileBytes is told to the forms; TaskCommitter enforces it.
 	MaxFileBytes int64
 }
@@ -236,7 +238,7 @@ func (l *DomainLoader) loadTaskBundle(
 }
 
 func (l *DomainLoader) buildTaskFormBundle(ctx context.Context, m taskFormMount, locale string) (*TaskFormBundle, error) {
-	return BuildTaskFormBundleWith(ctx, m.Config, m.Domain, m.Ref, locale, BundleDeps{Passports: l.DPPs, MaxFileBytes: l.MaxFileBytes, ReaderRoles: m.Roles})
+	return BuildTaskFormBundleWith(ctx, m.Config, m.Domain, m.Ref, locale, BundleDeps{Passports: l.DPPs, Files: l.Files, MaxFileBytes: l.MaxFileBytes, ReaderRoles: m.Roles})
 }
 
 // prepareTaskFormMount loads Active Config then gates open Domain + Worklist.
