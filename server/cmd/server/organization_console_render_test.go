@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,46 +16,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
-
-func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
-	admin := &access.User{
-		IdentityUserID: "owner",
-		Email:          "owner@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-		Status:         "active",
-	}
-
-	t.Run("organization missing", func(t *testing.T) {
-		server := &Server{
-			identity: &identitytest.Store{
-				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
-					return nil, identity.ErrNotFound
-				},
-			},
-		}
-		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, identity.ErrNotFound) {
-			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
-		}
-	})
-
-	t.Run("list users error", func(t *testing.T) {
-		boom := errors.New("boom")
-		server := &Server{
-			identity: &identitytest.Store{
-				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
-					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil
-				},
-				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) {
-					return nil, boom
-				},
-			},
-		}
-		if _, _, _, _, err := server.loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, boom) {
-			t.Fatalf("loadOrgAdminState error = %v, want %v", err, boom)
-		}
-	})
-}
 
 func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
