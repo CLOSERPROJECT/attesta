@@ -133,10 +133,10 @@ func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]
 func platformOrgAdminStatusKey(accepted []string, pending []string) (string, string) {
 	switch {
 	case len(accepted) > 0:
-		return paStatusOrgAdminAccepted, "accepted"
+		return "pa_status_org_admin_accepted", "accepted"
 	case len(pending) > 0:
-		return paStatusOrgAdminPending, "pending"
+		return "pa_status_org_admin_pending", "pending"
 	default:
-		return paStatusOrgAdminMissing, "missing"
+		return "pa_status_org_admin_missing", "missing"
 	}
 }

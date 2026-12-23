@@ -128,7 +128,7 @@ func TestSubCategoryUsedByAStage(t *testing.T) {
 	b := newSubCategoryUseBench(t)
 	b.stage("a", "energy", "solar")
 	b.stage("b", "energy", "solar")
-	b.refuses("energy", adminTaxonomyInUseByStage)
+	b.refuses("energy", "admin_taxonomy_in_use_by_stage")
 	b.deletes("metals")
 }
 
@@ -147,7 +147,7 @@ func TestSubCategoryUsedByAnUnplacedStage(t *testing.T) {
 	if err != nil || len(overview.Unplaced) != 1 {
 		t.Fatalf("unplaced = %+v, %v; want one", overview.Unplaced, err)
 	}
-	b.refuses("energy", adminTaxonomyInUseByStage)
+	b.refuses("energy", "admin_taxonomy_in_use_by_stage")
 }
 
 func TestSubCategoryUsedByAStreamRecord(t *testing.T) {
@@ -172,7 +172,7 @@ func TestSubCategoryUsedByAStreamRecord(t *testing.T) {
 			if state == "gone" {
 				b.remove("a")
 			}
-			b.refuses("energy", adminTaxonomyInUseByStream)
+			b.refuses("energy", "admin_taxonomy_in_use_by_stream")
 			b.deletes("metals")
 		})
 	}
@@ -182,7 +182,7 @@ func TestSubCategoryUsedByAStageAndAStreamRecord(t *testing.T) {
 	b := newSubCategoryUseBench(t)
 	b.stage("a", "energy", "solar")
 	b.record("a--s", "energy", "solar")
-	b.refuses("energy", adminTaxonomyInUseByBoth)
+	b.refuses("energy", "admin_taxonomy_in_use_by_both")
 }
 
 func TestUnusedSubCategoryIsDeleted(t *testing.T) {
@@ -201,5 +201,5 @@ func TestSubCategoryIsKeptWhenItsUseCannotBeChecked(t *testing.T) {
 	b := newSubCategoryUseBench(t)
 	b.server.streams = streams.NewCatalog(unlistableConfigs{b.server.orgConfigs}, streams.NewMemoryRecords())
 
-	b.refuses("energy", adminTaxonomyUseUnknown)
+	b.refuses("energy", subCategoryUseUnknownKey)
 }

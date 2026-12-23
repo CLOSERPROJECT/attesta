@@ -23,7 +23,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 
 	blocked := func(categorySlug, subSlug string) string {
 		if categorySlug == "group-a" && subSlug == "leaf-referenced" {
-			return adminTaxonomyInUseByStream
+			return "admin_taxonomy_in_use_by_stream"
 		}
 		return ""
 	}
@@ -34,7 +34,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 	if groupA.CanDelete {
 		t.Fatal("group with subcategories should not be deletable")
 	}
-	if groupA.DeleteReason != adminTaxonomyReasonHasSubcategories {
+	if groupA.DeleteReason != "admin_taxonomy_reason_has_subcategories" {
 		t.Fatalf("group DeleteReason = %q", groupA.DeleteReason)
 	}
 	if groupA.CanMoveUp {
@@ -48,7 +48,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 	if refLeaf.CanDelete {
 		t.Fatal("referenced leaf should not be deletable")
 	}
-	if refLeaf.DeleteReason != adminTaxonomyInUseByStream {
+	if refLeaf.DeleteReason != "admin_taxonomy_in_use_by_stream" {
 		t.Fatalf("referenced leaf DeleteReason = %q", refLeaf.DeleteReason)
 	}
 	if refLeaf.CanMoveUp {
@@ -150,7 +150,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	if cat.CanDelete {
 		t.Fatal("group with leaves should not be deletable")
 	}
-	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != adminTaxonomyInUseByStage {
+	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != "admin_taxonomy_in_use_by_stage" {
 		t.Fatalf("procurement leaf = CanDelete:%v reason:%q", cat.SubCategories[0].CanDelete, cat.SubCategories[0].DeleteReason)
 	}
 	if !cat.SubCategories[1].CanDelete {

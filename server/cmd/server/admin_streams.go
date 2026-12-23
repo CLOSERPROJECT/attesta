@@ -178,7 +178,7 @@ func (s adminPages) saveAdminStreamText(w http.ResponseWriter, r *http.Request, 
 	switch {
 	case errors.Is(err, streams.ErrNameMissing):
 		form.locale = localized.Primary
-		refuse(http.StatusUnprocessableEntity, page.Say(adminTextErrorNameEnglish))
+		refuse(http.StatusUnprocessableEntity, page.Say(englishNameMissingKey))
 	case errors.Is(err, streams.ErrRecordChanged):
 		// Read again: the other admin may have saved after this request loaded the Stream.
 		name := review.Record.Names.In(pages.locale)

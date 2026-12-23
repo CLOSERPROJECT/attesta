@@ -8,6 +8,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
+const (
+	englishNameMissingKey        = "admin_text_error_name_english"
+	englishDescriptionMissingKey = "admin_taxonomy_error_description_english"
+)
+
 // AdminTextView shows a name and a description in one language, with a switch to the
 // others.
 type AdminTextView struct {

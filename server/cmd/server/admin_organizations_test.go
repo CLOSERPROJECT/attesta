@@ -117,7 +117,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 
 	testMux(server).ServeHTTP(rec, req)
 
-	if want := testCatalogInHTML(t, paErrorLogoTooLarge); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+	if want := testCatalogInHTML(t, "pa_error_logo_too_large"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("response = %d, want %q in:\n%s", rec.Code, want, rec.Body.String())
 	}
 }
@@ -297,7 +297,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		if updatedCurrentSlug != "acme" || updatedName != "Acme Updated" {
 			t.Fatalf("updated = %q %q", updatedCurrentSlug, updatedName)
 		}
-		if !strings.Contains(rec.Body.String(), paConfirmationOrganizationUpdated) {
+		if !strings.Contains(rec.Body.String(), "pa_confirmation_organization_updated") {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})
@@ -345,7 +345,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		if deletedOrgSlug != "acme" || deletedLogoID != "logo-1" {
 			t.Fatalf("deleted org/logo = %q %q", deletedOrgSlug, deletedLogoID)
 		}
-		if !strings.Contains(rec.Body.String(), paConfirmationOrganizationDeleted) {
+		if !strings.Contains(rec.Body.String(), "pa_confirmation_organization_deleted") {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})
@@ -406,7 +406,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgNameRequired) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationNameRequiredKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -430,7 +430,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgSlugExists) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationSlugExistsKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -470,7 +470,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationCreateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -613,7 +613,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationCreateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -662,7 +662,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorLogoUploadFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), logoUploadFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -714,7 +714,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgUpdateFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationUpdateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})

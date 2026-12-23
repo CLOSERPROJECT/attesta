@@ -24,19 +24,19 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 				Slug:                    "accepted",
 				OrgAdminEmails:          []string{"owner@example.com"},
 				PendingOrgAdminEmails:   []string{"pending@example.com"},
-				OrgAdminStatus:          paStatusOrgAdminAccepted,
+				OrgAdminStatus:          "pa_status_org_admin_accepted",
 				OrgAdminStatusClassName: "accepted",
 			},
 			{
 				Name:                    "Pending Org",
 				Slug:                    "pending",
-				OrgAdminStatus:          paStatusOrgAdminPending,
+				OrgAdminStatus:          "pa_status_org_admin_pending",
 				OrgAdminStatusClassName: "pending",
 			},
 			{
 				Name:                    "Missing Org",
 				Slug:                    "missing",
-				OrgAdminStatus:          paStatusOrgAdminMissing,
+				OrgAdminStatus:          "pa_status_org_admin_missing",
 				OrgAdminStatusClassName: "missing",
 			},
 		},
@@ -203,7 +203,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 					Slug:         "supply-chain",
 					IconURL:      "/static/taxonomy/batch-traceability.svg",
 					CanDelete:    false,
-					DeleteReason: adminTaxonomyReasonHasSubcategories,
+					DeleteReason: "admin_taxonomy_reason_has_subcategories",
 					CanMoveDown:  false,
 					SubCategories: []editorSubCategory{
 						{
@@ -271,7 +271,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 							Slug:         "leaf",
 							IconURL:      "/static/taxonomy/weee.svg",
 							CanDelete:    false,
-							DeleteReason: adminTaxonomyInUseByStream,
+							DeleteReason: "admin_taxonomy_in_use_by_stream",
 						},
 					},
 				},
@@ -291,7 +291,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyInUseByStream)+`"`) {
+	if !strings.Contains(body, `title="`+testCatalogT(t, "admin_taxonomy_in_use_by_stream")+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }
@@ -350,7 +350,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			Form: CategoriesEditorForm{
 				Open:  false,
-				Error: adminTaxonomyErrorReorderBoundary,
+				Error: "admin_taxonomy_error_reorder_boundary",
 			},
 		},
 	}
@@ -362,7 +362,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	body := out.String()
 
 	if !strings.Contains(body, `class="error platform-admin-taxonomy-panel-error"`) ||
-		!strings.Contains(body, testCatalogT(t, adminTaxonomyErrorReorderBoundary)) {
+		!strings.Contains(body, testCatalogT(t, "admin_taxonomy_error_reorder_boundary")) {
 		t.Fatalf("expected panel-level error when form is closed, got:\n%s", body)
 	}
 	if strings.Contains(body, `id="categories-editor-form"`) {
@@ -375,7 +375,7 @@ func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 
 	view := PlatformAdminView{
 		ActivePanel:  "organizations",
-		Confirmation: paConfirmationOrganizationUpdated,
+		Confirmation: "pa_confirmation_organization_updated",
 	}
 
 	var out bytes.Buffer
@@ -384,7 +384,7 @@ func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, testCatalogT(t, paConfirmationOrganizationUpdated)) {
+	if !strings.Contains(body, testCatalogT(t, "pa_confirmation_organization_updated")) {
 		t.Fatalf("expected confirmation text, got:\n%s", body)
 	}
 	if !strings.Contains(body, `<p class="confirmation" data-toast>`) {
@@ -398,7 +398,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	view := PlatformAdminView{
 		ActivePanel: "categories",
 		CategoriesEditor: CategoriesEditorView{
-			Confirmation: adminTaxonomyConfirmSubcategoryReordered,
+			Confirmation: "admin_taxonomy_confirm_subcategory_reordered",
 		},
 	}
 

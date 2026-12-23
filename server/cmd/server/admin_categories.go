@@ -39,7 +39,7 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 
 // refuseCategoriesForm gives the form back, in English when English is what is missing.
 func (s adminPages) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *access.User, errKey string, form *CategoriesEditorForm) {
-	if errKey == adminTextErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
+	if errKey == englishNameMissingKey || errKey == englishDescriptionMissingKey {
 		form.locale = localized.Primary
 	}
 	s.renderCategoriesEditor(w, r, admin, "", errKey, form)
@@ -62,21 +62,21 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 			s.refuseCategoriesForm(w, r, admin, taxonomyGroupMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryCreated, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_category_created", "", nil)
 	case "update":
 		err := s.categories.EditCategory(r.Context(), form.Slug, form.typed.names, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyGroupMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryUpdated, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_category_updated", "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		if err := s.categories.DeleteCategory(r.Context(), slug); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryDeleted, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_category_deleted", "", nil)
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
@@ -84,7 +84,7 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryReordered, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_category_reordered", "", nil)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
 	}
@@ -107,21 +107,21 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryCreated, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_subcategory_created", "", nil)
 	case "update":
 		err := s.categories.EditSubCategory(r.Context(), parentSlug, form.Slug, form.typed.names, form.typed.descriptions, form.Icon)
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryUpdated, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_subcategory_updated", "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		if err := s.categories.DeleteSubCategory(r.Context(), parentSlug, slug); err != nil {
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryDeleted, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_subcategory_deleted", "", nil)
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
@@ -129,7 +129,7 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryReordered, "", nil)
+		s.renderCategoriesEditor(w, r, admin, "admin_taxonomy_confirm_subcategory_reordered", "", nil)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
 	}

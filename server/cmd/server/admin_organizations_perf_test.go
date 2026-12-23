@@ -74,13 +74,13 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	if len(view.Organizations) != 3 {
 		t.Fatalf("organizations = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
+	if view.Organizations[0].OrgAdminStatus != "pa_status_org_admin_accepted" {
 		t.Fatalf("accepted status = %q", view.Organizations[0].OrgAdminStatus)
 	}
-	if view.Organizations[2].OrgAdminStatus != paStatusOrgAdminPending {
+	if view.Organizations[2].OrgAdminStatus != "pa_status_org_admin_pending" {
 		t.Fatalf("pending status = %q", view.Organizations[2].OrgAdminStatus)
 	}
-	if view.Organizations[1].OrgAdminStatus != paStatusOrgAdminMissing {
+	if view.Organizations[1].OrgAdminStatus != "pa_status_org_admin_missing" {
 		t.Fatalf("missing status = %q", view.Organizations[1].OrgAdminStatus)
 	}
 }
@@ -244,7 +244,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	if len(view.Organizations) != 1 || view.Organizations[0].Slug != "renamed-org-slug" {
 		t.Fatalf("rows = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
+	if view.Organizations[0].OrgAdminStatus != "pa_status_org_admin_accepted" {
 		t.Fatalf("status = %q", view.Organizations[0].OrgAdminStatus)
 	}
 	if view.Organizations[0].LogoAttachmentID != "logo-1" {

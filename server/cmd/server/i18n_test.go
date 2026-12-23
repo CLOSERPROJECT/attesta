@@ -37,12 +37,12 @@ func TestPlatformAdminConfirmation(t *testing.T) {
 	for _, tc := range []struct {
 		name, query, want string
 	}{
-		{"known code", "confirmation=" + paConfirmationOrganizationCreated, it.T(paConfirmationOrganizationCreated)},
-		{"known code with known detail", "confirmation=" + paConfirmationOrganizationCreatedNamed + "&flash_detail=" + paConfirmationInviteSent,
-			it.T(paConfirmationOrganizationCreatedNamed, "detail", it.T(paConfirmationInviteSent))},
+		{"known code", "confirmation=pa_confirmation_organization_created", it.T("pa_confirmation_organization_created")},
+		{"known code with known detail", "confirmation=pa_confirmation_organization_created_named&flash_detail=pa_confirmation_invite_sent",
+			it.T("pa_confirmation_organization_created_named", "detail", it.T("pa_confirmation_invite_sent"))},
 		{"free text code", "confirmation=Your+account+is+suspended", ""},
-		{"free text detail is dropped", "confirmation=" + paConfirmationOrganizationCreatedNamed + "&flash_detail=call+555",
-			it.T(paConfirmationOrganizationCreatedNamed)},
+		{"free text detail is dropped", "confirmation=pa_confirmation_organization_created_named&flash_detail=call+555",
+			it.T("pa_confirmation_organization_created_named")},
 		{"missing", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -101,7 +101,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	if inviteRedirect != "http://attesta.local/invite/accept" {
 		t.Fatalf("invite redirect = %q", inviteRedirect)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 pa_confirmation_invite_sent") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -179,7 +179,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	if inviteRedirect != "http://attesta.local/invite/accept" || deletedSecret != "platform-session" {
 		t.Fatalf("redirect=%q deleted=%q", inviteRedirect, deletedSecret)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 pa_confirmation_invite_sent") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -250,7 +250,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	if loginEmail != "admin@example.com" || deletedSecret != "platform-session" {
 		t.Fatalf("login=%q deleted=%q", loginEmail, deletedSecret)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationOrgAdminAccessUpdated) {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 pa_confirmation_org_admin_access_updated") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -297,7 +297,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paConfirmationOrgAdminAccessAssigned) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pa_confirmation_org_admin_access_assigned") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -338,7 +338,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailCrossOrg) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), emailInOtherOrgKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -356,7 +356,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailRequired) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pa_error_email_required") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -374,7 +374,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationRequired) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pa_error_organization_required") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -401,7 +401,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationNotFound) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationNotFoundKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -432,7 +432,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), inviteFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -473,7 +473,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), inviteFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -517,7 +517,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		testMux(server).ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), inviteFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})

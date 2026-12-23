@@ -16,7 +16,7 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 			{
 				Name:                    "Accepted Org",
 				Slug:                    "accepted",
-				OrgAdminStatus:          paStatusOrgAdminAccepted,
+				OrgAdminStatus:          "pa_status_org_admin_accepted",
 				OrgAdminStatusClassName: "accepted",
 			},
 		},

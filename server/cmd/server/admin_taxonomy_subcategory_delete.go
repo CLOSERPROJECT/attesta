@@ -6,11 +6,11 @@ import "github.com/CLOSERPROJECT/attesta/server/internal/streams"
 func subCategoryInUseKey(use streams.Use) string {
 	switch {
 	case use.Stage && use.Record:
-		return adminTaxonomyInUseByBoth
+		return "admin_taxonomy_in_use_by_both"
 	case use.Stage:
-		return adminTaxonomyInUseByStage
+		return "admin_taxonomy_in_use_by_stage"
 	case use.Record:
-		return adminTaxonomyInUseByStream
+		return "admin_taxonomy_in_use_by_stream"
 	}
 	return ""
 }

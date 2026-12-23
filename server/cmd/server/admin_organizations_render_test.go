@@ -32,8 +32,8 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		rec := httptest.NewRecorder()
-		server.adminPages().renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
+		server.adminPages().renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "pa_confirmation_invite_sent", PlatformAdminErrors{})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 pa_confirmation_invite_sent") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -75,16 +75,16 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		if len(view.Organizations) != 3 {
 			t.Fatalf("organizations = %#v", view.Organizations)
 		}
-		if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
+		if view.Organizations[0].OrgAdminStatus != "pa_status_org_admin_accepted" {
 			t.Fatalf("accepted status = %q", view.Organizations[0].OrgAdminStatus)
 		}
 		if len(view.Organizations[0].OrgAdminEmails) != 1 || view.Organizations[0].OrgAdminEmails[0] != "owner@example.com" {
 			t.Fatalf("accepted admins = %#v", view.Organizations[0].OrgAdminEmails)
 		}
-		if view.Organizations[2].OrgAdminStatus != paStatusOrgAdminPending {
+		if view.Organizations[2].OrgAdminStatus != "pa_status_org_admin_pending" {
 			t.Fatalf("pending status = %q", view.Organizations[2].OrgAdminStatus)
 		}
-		if view.Organizations[1].OrgAdminStatus != paStatusOrgAdminMissing {
+		if view.Organizations[1].OrgAdminStatus != "pa_status_org_admin_missing" {
 			t.Fatalf("missing status = %q", view.Organizations[1].OrgAdminStatus)
 		}
 	})
@@ -106,8 +106,8 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.adminPages().renderPlatformAdminResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 "+paConfirmationOrganizationUpdated) {
+		server.adminPages().renderPlatformAdminResults(rec, req, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "pa_confirmation_organization_updated", PlatformAdminErrors{SearchQuery: "acme", Page: 2})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 pa_confirmation_organization_updated") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 		if got := platformAdminPath("acme", 2); got != "/admin/organizations?page=2&q=acme" && got != "/admin/organizations?q=acme&page=2" {

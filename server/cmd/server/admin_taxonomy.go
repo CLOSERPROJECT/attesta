@@ -94,7 +94,7 @@ func enrichTaxonomyEditorTree(nodes []taxonomy.CategoryNode, blocked func(catego
 			CanMoveDown: i < len(nodes)-1,
 		}
 		if !row.CanDelete {
-			row.DeleteReason = adminTaxonomyReasonHasSubcategories
+			row.DeleteReason = "admin_taxonomy_reason_has_subcategories"
 		}
 		row.SubCategories = make([]editorSubCategory, len(category.SubCategories))
 		for j, sub := range category.SubCategories {
@@ -159,7 +159,7 @@ func (s adminPages) buildCategoriesEditorView(ctx context.Context, q url.Values,
 	}
 	categories := enrichTaxonomyEditorTree(nodes, func(categorySlug, subCategorySlug string) string {
 		if useErr != nil {
-			return adminTaxonomyUseUnknown
+			return subCategoryUseUnknownKey
 		}
 		return subCategoryInUseKey(uses[streams.SubCategory{Category: categorySlug, Slug: subCategorySlug}])
 	})
