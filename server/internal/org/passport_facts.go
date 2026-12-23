@@ -191,6 +191,10 @@ func (p *readablePassport) addObject(at, group string, object map[string]any, sc
 			p.leaveOutEmail(joinPath(at, "*"), group)
 			continue
 		}
+		if strings.TrimSpace(name) == "" {
+			p.leaveOut(joinPath(at, "(empty)"), leftOutNoLabel)
+			continue
+		}
 		label, fields := scope.find(name)
 		p.add(joinPath(at, name), PassportFact{Group: group, Label: label, Value: object[name]}, fields)
 	}

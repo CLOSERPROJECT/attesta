@@ -211,7 +211,11 @@ func TestPassportFacts(t *testing.T) {
 			facts:   []PassportFact{{Label: "Kept", Value: 1.0}},
 			leftOut: []string{"title: an e-mail address", "rows[1]: an e-mail address", "rows[2]: an e-mail address"},
 		},
-
+		"a key that is empty": {
+			snapshot: map[string]any{"": "x", "qa": map[string]any{" ": "y", "ok": true}, " ": map[string]any{"a": 1}},
+			facts:    []PassportFact{{Group: "Qa", Label: "Ok", Value: true}},
+			leftOut:  []string{"(empty): no label", "(empty): no label", "qa.(empty): no label"},
+		},
 		"a file is never a fact": {
 			snapshot: map[string]any{"report": file, "photos": []any{file, file}, "qa": map[string]any{"evidence": file}},
 		},
