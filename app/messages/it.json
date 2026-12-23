@@ -104,7 +104,7 @@
 	"org_domain_load_failed": "caricamento dominio org non riuscito ({status})",
 	"org_timeline_load_failed": "caricamento timeline org non riuscito ({status})",
 	"org_passports_load_failed": "caricamento Passaporti org non riuscito ({status})",
-	"org_board_passports_heading": "Passaporti digitali del prodotto",
+	"org_board_passports_heading": "Passaporti digitali di prodotto",
 	"org_board_passport_open": "Apri DPP",
 	"org_board_passport_inputs": "Ingressi",
 	"org_board_passport_used_in": "Usato in",
