@@ -95,6 +95,11 @@ func TestOrgDPPPageShowsInputsToAnonymousButNotUsedIn(t *testing.T) {
 		t.Fatalf("shared ancestor must be expanded once and referenced once:\n%s", body)
 	}
 
+	upstream := `<time class="js-local-datetime" datetime="2026-12-19T09:00:00Z">2026-12-19</time>`
+	if !strings.Contains(body, upstream) {
+		t.Fatalf("an input must be dated for the reader, missing %q:\n%s", upstream, body)
+	}
+
 	body = getChainPage(server, recs["E"].DigitalLink, "").Body.String()
 	if strings.Contains(body, `id="dpp-used-in"`) || strings.Contains(body, recs["R1"].DigitalLink) {
 		t.Fatalf("anonymous viewer must not see consumers:\n%s", body)

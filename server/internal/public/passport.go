@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
@@ -82,6 +83,7 @@ type passportView struct {
 	Lot         string
 	Serial      string
 	IssuedAt    string
+	IssuedAtISO string
 	ProductName string
 	Description string
 	Org         string
@@ -122,17 +124,27 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 		GTIN:        rec.GTIN,
 		Lot:         rec.Lot,
 		Serial:      rec.Serial,
-		IssuedAt:    rec.IssuedAt,
 		ProductName: productName,
 		Description: strings.TrimSpace(rec.Description),
 		Org:         rec.Org,
 		Facts:       s.factBlocks(r, rec.Facts),
 	}
+	view.IssuedAt, view.IssuedAtISO = issueDate(rec.IssuedAt)
 	view.Chain = s.chain(r, rec)
 	w.Header().Add("Vary", "Cookie")
 	if err := s.site.Render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+// issueDate is the text shown before JavaScript, and the value it localizes;
+// both are empty when the stored date cannot be read.
+func issueDate(stored string) (human, iso string) {
+	issued, err := time.Parse(time.RFC3339, stored)
+	if err != nil {
+		return "", ""
+	}
+	return page.Timestamp(issued), untp.FormatRFC3339UTC(issued)
 }
 
 func serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {

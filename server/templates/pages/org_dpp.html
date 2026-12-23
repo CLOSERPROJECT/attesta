@@ -20,7 +20,7 @@
             <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
             <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
             {{ if .IssuedAt }}
-              <span class="dpp-id"><strong>{{ t "dpp_chrome_issued_label" }}</strong> {{ .IssuedAt }}</span>
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_issued_label" }}</strong> {{ template "local_datetime" (dict "ISO" .IssuedAtISO "Human" .IssuedAt) }}</span>
             {{ end }}
           </div>
         </div>
@@ -125,7 +125,9 @@
       {{ if .Passport.Kind }}{{ .Passport.Kind }} ·{{ end }}
       {{ .Passport.Org }}/{{ .Passport.Stream }}
       {{ if .Passport.Lot }}· {{ .Passport.Lot }}{{ end }}
-      {{ if .Passport.IssuedAt }}· {{ .Passport.IssuedAt }}{{ end }}
+      {{ if .Passport.IssuedAt }}
+        · {{ template "local_datetime" (dict "ISO" .Passport.IssuedAt "Human" (printf "%.10s" .Passport.IssuedAt)) }}
+      {{ end }}
       {{ if .Field }}· {{ .Field }}{{ end }}
     </span>
     {{ if .Missing }}<span class="dpp-chain-note">{{ t "dpp_chrome_chain_missing" }}</span>{{ end }}

@@ -26,7 +26,7 @@ describe('chainRows', () => {
 				key: '/01/1/10/B1/21/B1#lots',
 				href: '/01/1/10/B1/21/B1',
 				label: 'Collected batch',
-				meta: 'lab-a/chain-collect · lots'
+				meta: 'B1 · lab-a/chain-collect · lots'
 			},
 			{
 				key: '/01/1/10/B2/21/B2#',
@@ -35,6 +35,25 @@ describe('chainRows', () => {
 				meta: 'lab-a/chain-collect'
 			}
 		]);
+	});
+
+	test('two Passports of one product differ by id, and are dated in the reader language', () => {
+		const link = {
+			org: 'o',
+			stream: 's',
+			label: 'Batch',
+			issuedAt: '2026-01-15T12:00:00Z',
+			digitalLink: '/x'
+		};
+		const [first, second] = chainRows(
+			[
+				{ ...link, subjectId: 'B1' },
+				{ ...link, subjectId: 'B2' }
+			],
+			'it'
+		);
+		expect(first.meta).toMatch(/^B1 · 15 gen 2026, .+ · o\/s$/);
+		expect(second.meta).toMatch(/^B2 · /);
 	});
 
 	test('the same Passport through two fields stays two keyed rows', () => {

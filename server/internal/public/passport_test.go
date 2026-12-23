@@ -148,6 +148,16 @@ func TestHandleLivingPassportHTMLHappyPath(t *testing.T) {
 	}
 }
 
+func TestPassportPageDatesItsIssueForTheReader(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil))
+	want := `<time class="js-local-datetime" datetime="2026-11-04T10:00:00Z">2026-11-04 10:00 UTC</time>`
+	if !strings.Contains(rr.Body.String(), want) {
+		t.Fatalf("missing %q in:\n%s", want, rr.Body.String())
+	}
+}
+
 func TestPassportLinkset(t *testing.T) {
 	server, _, rec := orgDPPTestServer(t)
 	get := func(query, accept string) *httptest.ResponseRecorder {

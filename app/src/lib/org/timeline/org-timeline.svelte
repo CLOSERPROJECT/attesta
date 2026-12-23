@@ -754,6 +754,11 @@
 								{#each passports as passport (passport.subjectId)}
 									<li class="org-board-passports-item flex min-w-0 flex-col items-start gap-0.5">
 										<span class="text-sm">{passport.label}</span>
+										{#if passport.subjectId !== passport.label}
+											<span class="text-xs break-all text-muted-foreground"
+												>{passport.subjectId}</span
+											>
+										{/if}
 										{#if passport.issuedAt}
 											<span class="text-xs text-muted-foreground">
 												{formatSubmissionTimestamp(passport.issuedAt)}

@@ -30,6 +30,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import type { InputRef, PassportCandidate } from '#lib/org/input-candidates-port.js';
 	import ScanDialog from '#lib/org/scan-dialog.svelte';
+	import { formatSubmissionTimestamp } from '#lib/org/submission-table.js';
 	import { Badge } from '#lib/shadcn/ui/badge/index.js';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 
@@ -196,6 +197,9 @@
 							<a href={link} target="_blank" rel="noreferrer" title={m.passport_input_open()}>
 								{c ? candidateIdentity(c) : link}
 							</a>
+							{#if c}
+								<span class="passport-input__meta">{formatSubmissionTimestamp(c.issuedAt)}</span>
+							{/if}
 							{#if c && c.usedIn !== undefined}
 								<Badge variant="secondary">{m.passport_input_used_in({ count: c.usedIn })}</Badge>
 							{/if}
@@ -253,7 +257,7 @@
 							>
 								<span>{candidateIdentity(c)}</span>
 								<span class="passport-input__meta">
-									{c.issuedAt.slice(0, 10)}{c.usedIn === undefined
+									{formatSubmissionTimestamp(c.issuedAt)}{c.usedIn === undefined
 										? ''
 										: ` · ${m.passport_input_used_in({ count: c.usedIn })}`}
 								</span>
@@ -292,6 +296,9 @@
 <style>
 	.passport-input {
 		display: grid;
+		/* Long ids must wrap in the column, not widen the list past it. */
+		grid-template-columns: minmax(0, 1fr);
+		overflow-wrap: anywhere;
 		gap: 0.5rem;
 	}
 	.passport-input__chips,
@@ -304,6 +311,7 @@
 	}
 	.passport-input__chip {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
 		font-size: 0.875rem;
@@ -314,11 +322,12 @@
 	}
 	.passport-input__search {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 	}
 	.passport-input__query {
 		min-width: 0;
-		flex: 1;
+		flex: 1 1 10rem;
 		border: 1px solid var(--border);
 		border-radius: 0.375rem;
 		background: var(--background);

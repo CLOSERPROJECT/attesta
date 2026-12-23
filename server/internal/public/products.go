@@ -7,10 +7,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
@@ -87,8 +85,6 @@ func buildProduct(passport org.DPPRecord, organizations Organizations) productVi
 		Organization: organizations.Mark(passport.Org).Name,
 		Href:         untp.URL(passport.GTIN, passport.Lot, passport.Serial),
 	}
-	if issued, err := time.Parse(time.RFC3339, passport.IssuedAt); err == nil {
-		view.IssuedAt, view.IssuedAtISO = page.Timestamp(issued), untp.FormatRFC3339UTC(issued)
-	}
+	view.IssuedAt, view.IssuedAtISO = issueDate(passport.IssuedAt)
 	return view
 }
