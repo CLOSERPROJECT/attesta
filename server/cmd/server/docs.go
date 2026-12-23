@@ -65,9 +65,6 @@ func openAPIDocCandidates(filename string) []string {
 }
 
 func openAPIRequestOrigin(r *http.Request) string {
-	if r == nil {
-		return ""
-	}
 	proto := firstForwardedHeaderValue(r.Header.Get("X-Forwarded-Proto"))
 	if proto == "" {
 		proto = forwardedHeaderParam(r.Header.Get("Forwarded"), "proto")
@@ -109,11 +106,7 @@ func firstForwardedHeaderValue(value string) string {
 }
 
 func forwardedHeaderParam(value, key string) string {
-	value = firstForwardedHeaderValue(value)
-	if value == "" || key == "" {
-		return ""
-	}
-	for _, part := range strings.Split(value, ";") {
+	for _, part := range strings.Split(firstForwardedHeaderValue(value), ";") {
 		name, raw, ok := strings.Cut(strings.TrimSpace(part), "=")
 		if !ok || !strings.EqualFold(strings.TrimSpace(name), key) {
 			continue

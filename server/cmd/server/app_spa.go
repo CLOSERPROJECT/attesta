@@ -55,7 +55,7 @@ func serveAppStatic(w http.ResponseWriter, r *http.Request, folder string) {
 		relativePath = "index.html"
 	}
 	cleaned := strings.TrimPrefix(path.Clean("/"+relativePath), "/")
-	if cleaned == "" || cleaned == "." {
+	if cleaned == "" {
 		cleaned = "index.html"
 	}
 
@@ -72,9 +72,7 @@ func serveAppStatic(w http.ResponseWriter, r *http.Request, folder string) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	if contentType != "" {
-		w.Header().Set("Content-Type", contentType)
-	}
+	w.Header().Set("Content-Type", contentType)
 	if r.Method == http.MethodHead {
 		return
 	}

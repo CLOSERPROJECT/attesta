@@ -138,8 +138,8 @@ func orgGate(guards access.Guards) func(http.ResponseWriter, *http.Request) (org
 	}
 }
 
-// operatorOrgSlug picks the org for Org API / list SSE: PA uses explicit query org;
-// affiliates keep session OrgSlug and ignore client org. No cookie (ADR-0017).
+// operatorOrgSlug takes ?org= from the Platform Admin only. Members work in their own
+// Organization, whatever they ask for (ADR-0017).
 func operatorOrgSlug(isPlatformAdmin bool, sessionOrg, queryOrg string) string {
 	if isPlatformAdmin {
 		return strings.TrimSpace(queryOrg)
