@@ -196,7 +196,7 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 		return
 	}
 	// Before the others: a digest is over what this address answers, whatever Accept says.
-	if prefersSigned(r) {
+	if prefersSigned(r, rec) {
 		serveSigned(w, r, rec)
 		return
 	}

@@ -87,9 +87,21 @@ func (s Pages) checkSigned(rec org.DPPRecord) (signing.Checked, org.DPPRecord, e
 	return checked, said, err
 }
 
-func prefersSigned(r *http.Request) bool {
+// prefersSigned leaves an unsigned Passport to the other formats, if the request takes one.
+func prefersSigned(r *http.Request, rec org.DPPRecord) bool {
 	if format := strings.TrimSpace(r.URL.Query().Get("format")); format != "" {
 		return strings.EqualFold(format, "jwt")
 	}
-	return strings.Contains(strings.ToLower(r.Header.Get("Accept")), untp.SignedMediaType)
+	accept := strings.ToLower(r.Header.Get("Accept"))
+	return strings.Contains(accept, untp.SignedMediaType) && (rec.Signed != "" || acceptsOnlySigned(accept))
+}
+
+func acceptsOnlySigned(accept string) bool {
+	for accepted := range strings.SplitSeq(accept, ",") {
+		mediaType, _, _ := strings.Cut(accepted, ";")
+		if mediaType = strings.TrimSpace(mediaType); mediaType != "" && mediaType != untp.SignedMediaType {
+			return false
+		}
+	}
+	return true
 }

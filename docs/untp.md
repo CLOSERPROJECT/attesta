@@ -11,7 +11,7 @@ All endpoints live under the Digital Link of an issued Passport:
 | Request | Response |
 | --- | --- |
 | `GET /01/{gtin}/10/{lot}/21/{serial}` | HTML Passport page (default link, works for any human scanner) |
-| `GET /01/{gtin}/10/{lot}/21/{serial}?format=jwt` or `Accept: application/vc+jwt` | The **signed** UNTP Digital Product Passport credential, exactly as it was stored at issue (`application/vc+jwt`). 404 when the Passport is not signed |
+| `GET /01/{gtin}/10/{lot}/21/{serial}?format=jwt` or `Accept: application/vc+jwt` | The **signed** UNTP Digital Product Passport credential, exactly as it was stored at issue (`application/vc+jwt`). When the Passport is not signed, `?format=jwt` is 404, and `Accept` gives the next format that it names, or 404 if it names no other |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?format=json` or `Accept: application/json` | The same credential for reading, without the proof (W3C VC 2.0 envelope, `DigitalProductPassport` type). For a signed Passport it is the signed content, once the signature has been checked, and 500 when that check fails. For an unsigned one it is built on request |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=linkset` (or `all`, or `Accept: application/linkset+json`) | Full **Identity Resolver linkset** (RFC 9264, `application/linkset+json`) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=dpp\|pip` | Linkset filtered to one relation (GS1 resolver convention, UNTP IDR-07) |

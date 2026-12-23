@@ -107,11 +107,30 @@ func TestUnsignedPassportHasNoSignedText(t *testing.T) {
 	rec := orgDPPTestRecord()
 	server := passportServer(t, signingtest.Keys(t, signedOrigin), rec)
 	for name, rr := range map[string]*httptest.ResponseRecorder{
-		"by query":  getPassport(server, rec.DigitalLink+"?format=jwt", ""),
-		"by Accept": getPassport(server, rec.DigitalLink, "application/vc+jwt"),
+		"by query":                getPassport(server, rec.DigitalLink+"?format=jwt", ""),
+		"by query, JSON accepted": getPassport(server, rec.DigitalLink+"?format=jwt", "application/json"),
+		"by Accept":               getPassport(server, rec.DigitalLink, "application/vc+jwt"),
+		"by Accept with a weight": getPassport(server, rec.DigitalLink, " Application/VC+JWT;q=0.9 ,"),
 	} {
 		if rr.Code != http.StatusNotFound {
 			t.Errorf("%s: %d %s", name, rr.Code, rr.Body)
+		}
+	}
+}
+
+func TestUnsignedPassportAnswersWithTheNextFormatThatIsAccepted(t *testing.T) {
+	rec := orgDPPTestRecord()
+	server := passportServer(t, signingtest.Keys(t, signedOrigin), rec)
+	for accept, begins := range map[string]string{
+		"application/vc+jwt, application/json":         `{ "@context"`,
+		"application/json;q=0.5, application/vc+jwt":   `{ "@context"`,
+		"application/vc+jwt, application/linkset+json": `{ "linkset"`,
+		"application/vc+jwt, text/html":                "<!DOCTYPE html>",
+		"application/vc+jwt, */*;q=0.1":                "<!DOCTYPE html>",
+	} {
+		rr := getPassport(server, rec.DigitalLink, accept)
+		if body := strings.Join(strings.Fields(rr.Body.String()), " "); rr.Code != http.StatusOK || !strings.HasPrefix(body, begins) {
+			t.Errorf("%s: %d %.80s, want %s", accept, rr.Code, body, begins)
 		}
 	}
 }
