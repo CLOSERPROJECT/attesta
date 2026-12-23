@@ -70,7 +70,6 @@ type OrgAdminView struct {
 	Users               []OrgAdminUserRow
 	Invites             []OrgAdminInviteRow
 	PendingJoinRequests []page.JoinRequestRow
-	InviteLink          string
 	Error               string
 }
 
@@ -137,7 +136,7 @@ func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
 
 // InviteDialogAutoOpen reports whether the add-user dialog should reopen.
 func (v OrgAdminView) InviteDialogAutoOpen() bool {
-	return strings.TrimSpace(v.InviteError) != "" || strings.TrimSpace(v.InviteLink) != ""
+	return strings.TrimSpace(v.InviteError) != ""
 }
 
 func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {

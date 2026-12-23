@@ -134,7 +134,7 @@ func TestResolveOrgAdminActivePanelFromPath(t *testing.T) {
 	}
 	for _, tc := range tests {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
-		if got := resolveOrgAdminActivePanel(req, OrgAdminErrors{}, ""); got != tc.want {
+		if got := resolveOrgAdminActivePanel(req, OrgAdminErrors{}); got != tc.want {
 			t.Fatalf("resolveOrgAdminActivePanel(%q) = %q, want %q", tc.path, got, tc.want)
 		}
 	}

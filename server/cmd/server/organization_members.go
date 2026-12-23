@@ -24,7 +24,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			if isRequestTooLarge(err) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorLogoTooLarge})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorLogoTooLarge})
 				return
 			}
 			page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin multipart form")
@@ -46,7 +46,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 	case "invite":
 		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 		if email == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailRequired})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Invite: oaErrorEmailRequired})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -66,18 +66,18 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		for _, roleSlug := range selectedRoles {
 			if identity.IsOrgAdminSlug(roleSlug) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteOrgAdminNotRole})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteOrgAdminNotRole})
 				return
 			}
 			if _, ok := allowed[strings.TrimSpace(roleSlug)]; !ok {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorRoleNotFound})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Invite: oaErrorRoleNotFound})
 				return
 			}
 		}
 		businessRoles := append([]string(nil), selectedRoles...)
 		memberships, err := s.people.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUsersFailed}, err, "failed to list memberships for organization %s during invite", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteLoadUsersFailed}, err, "failed to list memberships for organization %s during invite", admin.OrgSlug)
 			return
 		}
 		for _, membership := range memberships {
@@ -86,7 +86,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 			if membership.Confirmed {
 				if _, err := s.people.SetUserRoles(r.Context(), identity.User{ID: membership.UserID}, businessRoles, isOrgAdmin); err != nil {
-					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
+					s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
 					return
 				}
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
@@ -97,7 +97,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				return
 			}
 			if _, err := s.people.UpdateOrganizationMembership(r.Context(), sessionSecret, admin.OrgSlug, membership.ID, businessRoles, isOrgAdmin); err != nil {
-				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
+				s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
 				return
 			}
 			http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
@@ -108,34 +108,34 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		case err == nil:
 			if strings.EqualFold(strings.TrimSpace(existingUser.OrgSlug), strings.TrimSpace(admin.OrgSlug)) {
 				if _, err := s.people.SetUserRoles(r.Context(), identity.User{ID: existingUser.ID}, businessRoles, isOrgAdmin); err != nil {
-					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
+					s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
 					return
 				}
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 				return
 			}
 			if affiliation.IsAffiliated(existingUser) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
 		case err != nil && !errors.Is(err, identity.ErrNotFound):
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUserFailed}, err, "failed to look up existing user %s during invite", email)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteLoadUserFailed}, err, "failed to look up existing user %s during invite", email)
 			return
 		}
 		invitation := affiliation.Invitation{OrgSlug: admin.OrgSlug, Email: email, RoleSlugs: businessRoles, IsOrgAdmin: isOrgAdmin}
 		if err := s.affiliation.Invite(r.Context(), sessionSecret, invitation, s.site.InviteURL(r)); err != nil {
 			if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to create invite for %s in organization %s", email, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to create invite for %s in organization %s", email, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 	case "update_org":
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgNameRequired})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgNameRequired})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -149,13 +149,13 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		targetOrgSlug := canonifySlug(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
 			if existing, err := s.people.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
 		}
 		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
 		if logoErrMsg != "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: logoErrMsg})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: logoErrMsg})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
@@ -167,7 +167,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				Data:        logoUpload.Data,
 			})
 			if err != nil {
-				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorLogoUploadFailed}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+				s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Organization: oaErrorLogoUploadFailed}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
 			}
 			logoFileID = logoFile.ID
@@ -175,10 +175,10 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		updatedOrg, err := s.people.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
 			if isDuplicateSlugError(err) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgUpdateFailed}, err, "failed to update organization %s", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgUpdateFailed}, err, "failed to update organization %s", admin.OrgSlug)
 			return
 		}
 		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
@@ -190,7 +190,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 	case "set_roles":
 		userID := strings.TrimSpace(r.FormValue("userId"))
 		if userID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
 		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -203,7 +203,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		targetUsers, err := s.people.ListOrganizationUsers(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list organization users for %s", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list organization users for %s", admin.OrgSlug)
 			return
 		}
 		var target *identity.User
@@ -215,11 +215,11 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 		}
 		if target == nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if identity.IsPlatformAdmin(target.Email) {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		selectedRoles := requestedRoleSlugs(r.Form)
@@ -231,32 +231,32 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		for _, roleSlug := range selectedRoles {
 			if identity.IsOrgAdminSlug(roleSlug) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteOrgAdminNotRole})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorInviteOrgAdminNotRole})
 				return
 			}
 			if _, ok := allowed[strings.TrimSpace(roleSlug)]; !ok {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorRoleNotFound})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorRoleNotFound})
 				return
 			}
 		}
 		if target.IsOrgAdmin && !isOrgAdmin && !affiliation.CanLoseOrgAdmin(targetUsers) {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: adminPolicySoleOrgAdminDemote})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: adminPolicySoleOrgAdminDemote})
 			return
 		}
 		if _, err := s.people.SetUserRoles(r.Context(), *target, selectedRoles, isOrgAdmin); err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 	case "delete_user":
 		userID := strings.TrimSpace(r.FormValue("userId"))
 		if userID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
 		memberships, err := s.people.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list memberships for organization %s during delete", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list memberships for organization %s during delete", admin.OrgSlug)
 			return
 		}
 		var target *identity.Membership
@@ -268,34 +268,34 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 		}
 		if target == nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if identity.IsPlatformAdmin(target.Email) {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if decision := CanDeleteMember(firstNonEmpty(admin.IdentityUserID, admin.Email), firstNonEmpty(target.UserID, target.Email)); !decision.Allowed {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: decision.Reason})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: decision.Reason})
 			return
 		}
 		if err := s.affiliation.RemoveMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 	case "delete_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
 		if membershipID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteRequired})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorInviteRequired})
 			return
 		}
 		if err := s.affiliation.CancelInvitation(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
 			if errors.Is(err, affiliation.ErrNotFound) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteNotFound})
+				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorInviteNotFound})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteInviteFailed}, err, "failed to delete invite membership %s in organization %s", membershipID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Users: oaErrorUsersDeleteInviteFailed}, err, "failed to delete invite membership %s in organization %s", membershipID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
@@ -303,11 +303,11 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
 		if err := s.affiliation.ApproveJoin(r.Context(), requestID, access.ForAffiliation(admin)); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
 		http.Redirect(w, r, orgAdminPostRedirect(r, page.OrganizationPath("members")), http.StatusSeeOther)
@@ -315,17 +315,17 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		if err := s.affiliation.RejectJoin(r.Context(), requestID, access.ForAffiliation(admin), reason); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
 		http.Redirect(w, r, orgAdminPostRedirect(r, page.OrganizationPath("members")), http.StatusSeeOther)
 	default:
-		s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUnsupported})
+		s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUsersUnsupported})
 	}
 }
 

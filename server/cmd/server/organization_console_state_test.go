@@ -30,7 +30,7 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 				},
 			},
 		}
-		if _, _, _, _, err := server.organizationPages().loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, identity.ErrNotFound) {
+		if _, _, _, _, err := server.organizationPages().loadOrgAdminState(t.Context(), admin); !errors.Is(err, identity.ErrNotFound) {
 			t.Fatalf("loadOrgAdminState error = %v, want %v", err, identity.ErrNotFound)
 		}
 	})
@@ -47,7 +47,7 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 				},
 			},
 		}
-		if _, _, _, _, err := server.organizationPages().loadOrgAdminState(t.Context(), admin, "acme"); !errors.Is(err, boom) {
+		if _, _, _, _, err := server.organizationPages().loadOrgAdminState(t.Context(), admin); !errors.Is(err, boom) {
 			t.Fatalf("loadOrgAdminState error = %v, want %v", err, boom)
 		}
 	})
@@ -79,7 +79,7 @@ func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 		now: func() time.Time { return now },
 	}
 	admin := &access.User{IdentityUserID: "owner", Email: "owner@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
-	gotOrg, roles, users, invites, err := server.organizationPages().loadOrgAdminState(t.Context(), admin, "acme-org")
+	gotOrg, roles, users, invites, err := server.organizationPages().loadOrgAdminState(t.Context(), admin)
 	if err != nil {
 		t.Fatalf("loadOrgAdminState error: %v", err)
 	}

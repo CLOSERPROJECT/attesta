@@ -41,7 +41,4 @@ func TestOrgAdminViewInviteDialogAutoOpen(t *testing.T) {
 	if !(OrgAdminView{InviteError: "bad email"}).InviteDialogAutoOpen() {
 		t.Fatal("expected invite dialog for invite error")
 	}
-	if !(OrgAdminView{InviteLink: "/invite/x"}).InviteDialogAutoOpen() {
-		t.Fatal("expected invite dialog for invite link")
-	}
 }

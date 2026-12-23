@@ -40,7 +40,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
+		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{})
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -73,13 +73,13 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, "acme", "/invite/token", OrgAdminErrors{Users: " user error "})
+		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{Users: " user error "})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
 		body := rec.Body.String()
-		if !strings.Contains(body, "ORG_ADMIN acme") || !strings.Contains(body, "/invite/token") || !strings.Contains(body, "user error") {
+		if !strings.Contains(body, "ORG_ADMIN acme") || !strings.Contains(body, "user error") {
 			t.Fatalf("body = %q", body)
 		}
 	})
@@ -116,7 +116,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, "acme", "", OrgAdminErrors{})
+		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -147,7 +147,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, req, admin, "acme", "", OrgAdminErrors{})
+		server.organizationPages().renderOrgAdminWithErrors(rec, req, admin, OrgAdminErrors{})
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

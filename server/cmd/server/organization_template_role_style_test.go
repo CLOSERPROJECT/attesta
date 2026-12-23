@@ -219,7 +219,7 @@ func TestOrgAdminTemplateLastInviteCopyButton(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := OrgAdminView{
 		ActivePanel: "members",
-		InviteLink:  "/invite/token-pending",
+		InviteError: oaErrorEmailRequired,
 	}
 
 	var out bytes.Buffer
@@ -239,7 +239,7 @@ func TestOrgAdminTemplateLastInviteCopyButton(t *testing.T) {
 		t.Fatalf("did not expect invite copy button markup, got body: %s", body)
 	}
 	if !strings.Contains(compactBody, `id="add-user-dialog" class="dialog dialog-overflow" data-auto-open`) {
-		t.Fatalf("expected add-user dialog data-auto-open when invite link is present, got body: %s", body)
+		t.Fatalf("expected add-user dialog data-auto-open after a refused invitation, got body: %s", body)
 	}
 	if strings.Contains(body, "Last invite:") {
 		t.Fatalf("last invite text should be hidden, got body: %s", body)
