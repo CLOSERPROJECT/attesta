@@ -131,6 +131,20 @@ func TestOrgDPPPageShowsEmptyUsedInToMember(t *testing.T) {
 	}
 }
 
+func TestUsedInIsHiddenFromAMemberWhoHasNotConfirmedTheirEmail(t *testing.T) {
+	server, recs := chainTestServer(t)
+	server.identity = accesstest.PeopleAsGiven(server.now(), map[string]access.User{
+		"unconfirmed": {Email: "new@lab-a.test", OrgSlug: "lab-a", Status: "active"},
+	})
+	body := getChainPage(server, recs["E"].DigitalLink, "unconfirmed").Body.String()
+	if strings.Contains(body, `id="dpp-used-in"`) || strings.Contains(body, recs["R1"].DigitalLink) {
+		t.Fatalf("consumers shown:\n%s", body)
+	}
+	if rr := getChainPage(server, recs["E"].DigitalLink+"/chain?direction=down", "unconfirmed"); rr.Code != http.StatusForbidden {
+		t.Fatalf("down status = %d", rr.Code)
+	}
+}
+
 func decodeChain(t *testing.T, rr *httptest.ResponseRecorder) chainResponse {
 	t.Helper()
 	if rr.Code != http.StatusOK {

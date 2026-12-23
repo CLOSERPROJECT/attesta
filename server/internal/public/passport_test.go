@@ -253,3 +253,19 @@ func TestPrefersJSONResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestPassportOfAProductWithoutANameIsTitledAsAPassport(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	rec.SubjectID, rec.Serial, rec.ProductName = "W-10", "W-10", ""
+	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
+	if err := store.Create(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil))
+	heading, _, found := strings.Cut(rr.Body.String(), "<br />")
+	_, title, hasHeading := strings.Cut(heading, "<h1>")
+	if !found || !hasHeading || strings.TrimSpace(title) != "Digital Product Passport" {
+		t.Fatalf("status = %d, heading = %q", rr.Code, title)
+	}
+}
