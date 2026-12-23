@@ -459,3 +459,44 @@ func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
 		t.Fatalf("error banner must resolve catalog key via t, found raw key in:\n%s", body)
 	}
 }
+
+func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	sessionID := "session-home-unaffiliated"
+	user := access.User{
+		IdentityUserID: "user-home",
+		Email:          "home@example.com",
+		Status:         "active",
+	}
+	server := &testArea{
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       stageSite(t),
+		authorizer: accesstest.Cerbos{},
+		now:        func() time.Time { return now },
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/my", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
+	}
+	if loc := rec.Header().Get("Location"); loc != "/my/onboarding" {
+		t.Fatalf("location = %q, want /my/onboarding", loc)
+	}
+
+	noticed := httptest.NewRequest(http.MethodGet, "/my?notice=home_notice_email_verified", nil)
+	noticed.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	noticedRec := httptest.NewRecorder()
+	server.ServeHTTP(noticedRec, noticed)
+	if noticedRec.Code != http.StatusSeeOther {
+		t.Fatalf("noticed status = %d, want %d", noticedRec.Code, http.StatusSeeOther)
+	}
+	wantNoticed := page.WithNotice(page.OnboardingPath, "home_notice_email_verified")
+	if loc := noticedRec.Header().Get("Location"); loc != wantNoticed {
+		t.Fatalf("noticed location = %q, want %s", loc, wantNoticed)
+	}
+}

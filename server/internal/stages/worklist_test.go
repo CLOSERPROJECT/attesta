@@ -372,3 +372,47 @@ func TestYourTurnReportsAStoreError(t *testing.T) {
 		t.Fatal("HasWork must report that the stages cannot be listed")
 	}
 }
+
+func TestOperatorHomeOmitsEmptyStreamBands(t *testing.T) {
+	server := newMemberArea(t)
+	body := getMemberPage(t, server, memberAdminSession, "/my")
+	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, `attention-dot`} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("a plant with no instances must not render %q, got:\n%s", gone, body)
+		}
+	}
+}
+
+func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	server := newMemberArea(t)
+	truck := arriveTruck(t, server, memberAdminSession)
+	body := getMemberPage(t, server, accesstest.PlatformAdminSession(), "/my")
+	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, "Camion " + truck} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("platform-admin /my must not render %q, got:\n%s", gone, body)
+		}
+	}
+}
+
+func TestHasWorkOnlyForTheRoleWhoseTurnItIs(t *testing.T) {
+	server := &testArea{store: taxonomy.NewMemoryStore(), site: stageSite(t)}
+	stage := org.Scope{Org: "acme", Stream: "weighing"}
+	putStageFixture(t, server, stage, stageFixture{Title: "Weighing"})
+	putStageItems(t, server, stage, "I-1")
+
+	for name, tc := range map[string]struct {
+		visitor identity.User
+		want    bool
+	}{
+		"operator":           {identity.User{ID: "operator", OrgSlug: "acme", RoleSlugs: []string{"operator"}}, true},
+		"reviewer":           {identity.User{ID: "reviewer", OrgSlug: "acme", RoleSlugs: []string{"reviewer"}}, false},
+		"the Platform Admin": {identity.User{IsPlatformAdmin: true}, false},
+	} {
+		if has, err := server.pages().HasWork(t.Context(), tc.visitor); err != nil || has != tc.want {
+			t.Errorf("%s: HasWork = %v, %v", name, has, err)
+		}
+	}
+}

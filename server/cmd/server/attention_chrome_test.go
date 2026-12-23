@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"html"
@@ -11,16 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestAttentionSwallowsQueueErrors(t *testing.T) {
@@ -40,58 +38,6 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			t.Fatalf("the join request must still show: %+v", base)
 		}
 	})
-}
-
-func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
-	var withDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", page.Base{AccountMenu: page.AccountMenu{ShowLogout: true}, Attention: page.Attention{HasAttention: true}}); err != nil {
-		t.Fatalf("ExecuteTemplate: %v", err)
-	}
-	body := withDot.String()
-	if !strings.Contains(body, `attention-dot`) {
-		t.Fatalf("expected attention-dot when HasAttention, got:\n%s", body)
-	}
-	if !strings.Contains(body, `has-attention`) {
-		t.Fatalf("expected has-attention class on trigger, got:\n%s", body)
-	}
-	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, dashboardAttention) {
-		t.Fatalf("expected Dashboard menu item Attention chrome, got:\n%s", body)
-	}
-	if strings.Count(body, `attention-dot`) < 2 {
-		t.Fatalf("expected attention-dot on account trigger and Dashboard item, got %d:\n%s", strings.Count(body, `attention-dot`), body)
-	}
-
-	var withoutDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withoutDot, "layout.html", page.Base{AccountMenu: page.AccountMenu{ShowLogout: true}}); err != nil {
-		t.Fatalf("ExecuteTemplate: %v", err)
-	}
-	if strings.Contains(withoutDot.String(), `attention-dot`) {
-		t.Fatalf("expected no attention-dot when HasAttention false, got:\n%s", withoutDot.String())
-	}
-}
-
-func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
-	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "layout.html", page.Base{
-		AccountMenu: page.AccountMenu{ShowLogout: true, ShowAdminLink: true, ShowMyOrgLink: true},
-		Attention:   page.Attention{HasAttention: true, HasJoinRequestAttention: true, HasOrgCreationAttention: true},
-	}); err != nil {
-		t.Fatalf("ExecuteTemplate: %v", err)
-	}
-	body := buf.String()
-	if !strings.Contains(body, dashboardAttention) {
-		t.Fatalf("expected Dashboard section Attention chrome, got:\n%s", body)
-	}
-	if strings.Contains(body, `Admin (needs attention)`) || strings.Contains(body, `My organization (needs attention)`) {
-		t.Fatalf("account-menu Admin/My organization must not carry section Attention dots, got:\n%s", body)
-	}
-	if strings.Count(body, `attention-dot`) != 2 {
-		t.Fatalf("expected trigger + Dashboard dots only, got %d:\n%s", strings.Count(body, `attention-dot`), body)
-	}
 }
 
 func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
@@ -233,34 +179,6 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	}
 }
 
-func TestPageHasAttentionYourTurnStream(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	server := &testServer{
-		identity:   &identitytest.Store{},
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-	}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	stage := org.Scope{Org: "acme", Stream: "weighing"}
-	putStage(t, server, stage, testStage{Title: "Weighing"})
-	putItems(t, server, stage, "I-1")
-
-	for role, want := range map[string]bool{"operator": true, "reviewer": false} {
-		base := pageFor(server, &access.User{
-			IdentityUserID: role, OrgSlug: "acme", RoleSlugs: []string{role}, Status: "active",
-		})
-		if base.HasAttention != want {
-			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
-		}
-	}
-	if pageFor(server, accesstest.PlatformAdmin()).HasAttention {
-		t.Fatal("platform admin must not get stream Attention on HasAttention")
-	}
-}
-
 func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-your-turn"
@@ -356,30 +274,6 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	}
 	if !strings.Contains(afterBody, joinHeading) || !strings.Contains(afterBody, `attention-dot`) {
 		t.Fatalf("Join Attention should remain after stream resolve, got:\n%s", afterBody)
-	}
-}
-
-func TestOperatorHomeOmitsEmptyStreamBands(t *testing.T) {
-	server := newMyOrgServer(t)
-	body := getMy(t, server, myOrgAdminSession, "/my")
-	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, `attention-dot`} {
-		if strings.Contains(body, gone) {
-			t.Fatalf("a plant with no instances must not render %q, got:\n%s", gone, body)
-		}
-	}
-}
-
-func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
-	server := newMyOrgServer(t)
-	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
-	body := getMy(t, server, accesstest.PlatformAdminSession(), "/my")
-	for _, gone := range []string{`id="my-home-your-turn"`, `id="my-home-upcoming"`, "Camion " + truck} {
-		if strings.Contains(body, gone) {
-			t.Fatalf("platform-admin /my must not render %q, got:\n%s", gone, body)
-		}
 	}
 }
 

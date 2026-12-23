@@ -197,3 +197,27 @@ func TestPublicStreamPath(t *testing.T) {
 		t.Fatalf("empty key = %q, want /streams/", got)
 	}
 }
+
+func TestPublicPageWaitsForTheAdminAboutAReplacedProduct(t *testing.T) {
+	inEachLanguage(t, func(t *testing.T, locale string) {
+		b := newPublicBench(t, "a", "b<a")
+		b.locale = locale
+		b.putConfig(org.OrgConfig{
+			Org:    "b",
+			Stream: &org.StreamConfig{Key: "other", Title: "Other"},
+			DPP:    &org.DPPConfig{Subject: org.DPPSubjectConfig{Entity: "item"}},
+			Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: map[string]org.PassportInputSpec{
+				"a": {From: org.PassportSources{{Org: "a", Stream: "s"}}},
+			}}}},
+		})
+		b.publish("b--s", streams.SubCategory{Category: "supply-chain", Slug: "procurement"}, localized.Text{"en": "Glass"})
+		b.issue("a", 1)
+		b.remove("b")
+
+		public := b.visit("/streams/glass")
+		if strings.Contains(public.raw, `class="public-stream-product-name"`) || strings.Contains(public.text, "Other") {
+			t.Errorf("before confirming: %s", public.text)
+		}
+		b.saysNot(public, "public_stream_passports")
+	})
+}

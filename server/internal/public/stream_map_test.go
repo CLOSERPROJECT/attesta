@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
@@ -103,5 +104,13 @@ func TestStreamMapMarksHaveWords(t *testing.T) {
 				t.Errorf("%s has no message for mark %q", locale, mark)
 			}
 		}
+	}
+}
+
+func TestPublicStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
+	b := newPublicBench(t, "a")
+	b.publish("a--s", streams.SubCategory{Category: "supply-chain", Slug: "procurement"}, localized.Text{"en": "Glass"})
+	if body := b.visit("/streams/glass").raw; !strings.Contains(body, `<h3 class="stream-map-stage-title">`) {
+		t.Errorf("/streams/glass has no h3 title: %s", body)
 	}
 }
