@@ -8,20 +8,20 @@ There is one stream runtime, `server/internal/org`: it evaluates an Organization
 
 | Surface | Who | UI | HTTP |
 | --- | --- | --- | --- |
-| **`/my`** | Affiliated users | Go templates + HTMX + `web/` | `server/cmd/server` calls the `org` package |
+| **`/my`** | Affiliated users | Go templates + HTMX + `web/` | `server/internal/stages` calls the `org` package |
 | **`/app`** | Affiliated users, one **Org stream instance** at a time | SvelteKit `app/` | `app/` → `/api/org/*` → `server/internal/org` |
 | **`/admin`** | Platform Admin | Go templates | `server/cmd/server` |
 | **`/`**, **`/streams/{slug}`**, **`/01/…`** | Everyone | Go templates | `server/cmd/server` |
 
 `/my` is the landing: it lists the Organization's Stages, and `/my/streams/{stream}/` shows the instances of one. Opening an instance leads to its Worklist in `/app` ([ADR-0014](adr/0014-org-config-as-stream.md)). Shared membership (Organization, Affiliation, roles) gates both; see root [`GLOSSARY.md`](../GLOSSARY.md).
 
-The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/streams/org/<org>/<stream>/…`, read-only (Cerbos `platform_admin`). See [ADR-0017](adr/0017-platform-admin-org-stream-seam.md). `/admin/streams` is where the Platform Admin names and publishes the calculated Streams of [ADR-0026](adr/0026-calculated-streams.md); `server/internal/streams` decides, `server/cmd/server` only renders and posts.
+The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/streams/org/<org>/<stream>/…`, read-only (Cerbos `platform_admin`). `server/internal/stages` draws these; the console around the catalog is in `server/cmd/server`. See [ADR-0017](adr/0017-platform-admin-org-stream-seam.md). `/admin/streams` is where the Platform Admin names and publishes the calculated Streams of [ADR-0026](adr/0026-calculated-streams.md); `server/internal/streams` decides, `server/cmd/server` only renders and posts.
 
 ## Shell → Org executor → SPA
 
 ```text
 browser
-  ├─ /my/…          → cmd/server (Stages and their Org stream pages, via the org package;
+  ├─ /my/…          → internal/stages (Stages and their Org stream pages, via the org package;
   │                      an instance address redirects to /app)
   ├─ /app/{stream}/… → cmd/server appSPA → app/ build (or APP_DEV_SERVER)
   │                      └─ fetch /api/org/… → org.API (Gate = verified session
@@ -32,11 +32,12 @@ browser
   └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
 ```
 
-- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), `/my`, `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), `/admin` and public handlers, mounts `org.API`, serves `/app`.
 - **`server/internal/page`** draws every server page in the visitor's language: messages and templates, the frame around each page, breadcrumbs, page numbers, flash messages, error answers, and the role options and request rows that several areas show. Each area hands over the template functions only it needs. `page/pagetest` draws the real pages in tests.
 - **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
 - **`server/internal/access`** knows who a visitor is and who may come in: the session cookies of members and of the Platform Admin, the questions to Cerbos about the two consoles, the guards that make the rows of the route table, and where somebody lands after signing in. `access/accesstest` lets the tests of an area sign in through the real guards.
 - **`server/internal/account`** is how somebody gets in: the pages for signing in and up, confirming the email, accepting an invitation and resetting a password, and the Turnstile check on the forms. It also gives every page the account menu and the marks for requests that wait. Its rows stay in `routes.go`.
+- **`server/internal/stages`** is the stage pages: `/my` with its home bands, one Stage with its Act now, History and Past instances, and the same Stage read-only for the Platform Admin, whose catalog it also builds. It tells the site whether work waits for the visitor. Its rows stay in `routes.go`.
 - **`server/internal/demo`** is behind the `prepare` and `seed` commands: it readies Appwrite and writes the demo organizations, people, taxonomy, Org Configs, demo work and public stream names. Its interface is `demo.Prepare` and `demo.Seed`; the server never calls it.
 - **`server/internal/affiliation`** decides who belongs to which Organization: join and creation requests with their store, invitations, leaving, and which of these wait for somebody.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.

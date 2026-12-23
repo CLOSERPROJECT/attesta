@@ -1,3 +1,6 @@
+// Package stages is the stage pages: the home at /my and the page of one Stage, where an
+// Organization sees its own part of a Stream and the work that waits in it. The Platform
+// Admin reads the same page of any Organization.
 package stages
 
 import (
