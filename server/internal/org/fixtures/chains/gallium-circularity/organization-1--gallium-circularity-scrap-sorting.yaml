@@ -172,7 +172,9 @@ steps:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
                   suspectedContaminants:
-                      ui:options: {layoutSpan: true}
+                      ui:options:
+                          layoutSpan: true
+                          enumNames: [Arsenic, Indium, Germanium, Aluminium, Silicon, Organics, Halides, Unknown]
                   intakeNotes:
                       ui:components: {textWidget: textareaWidget}
                       ui:options: {layoutSpan: true}

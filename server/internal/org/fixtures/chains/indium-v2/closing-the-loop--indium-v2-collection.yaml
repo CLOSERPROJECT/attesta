@@ -79,7 +79,7 @@ steps:
                       quantity: {type: integer, minimum: 1, title: Quantity (devices)}
                       weightKg: {type: number, exclusiveMinimum: 0, title: Weight (kg)}
                       collectedOn: {type: string, format: date, title: Date of collection}
-                      wasteCode: {type: string, pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$', title: Waste code (EWC, e.g. 16 02 13*)}
+                      wasteCode: {type: string, pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$', title: 'Waste code (EWC, e.g. 16 02 13*)'}
                       wasteRecord: {type: string, format: file, title: Waste information record, accept: [application/pdf, image/*]}
                       wasteRecordNotes: {type: string, title: Notes}
               uiSchema:

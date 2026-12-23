@@ -131,6 +131,7 @@ dpp:
               $eer := function($code, $other){ $code = "OTHER" ? $other : $code };
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               $accepted := $sum($append([], $incoming.acceptedWeightKg));
               {
                 "title": "Passaporto carico RAEE",
@@ -159,7 +160,7 @@ dpp:
                     $row("Data di ingresso", $l.arrivalDate),
                     $row("Centro di raccolta", $l.collectionCentreName),
                     $row("Peso dichiarato (kg)", $kg($l.totalDeclaredWeightKg)),
-                    $row("Esito accettazione", $l.acceptanceOutcome),
+                    $row("Esito accettazione", $word({"ACCEPTED": "Accettato", "PARTIALLY_ACCEPTED": "Parzialmente accettato", "REJECTED": "Respinto"}, $l.acceptanceOutcome)),
                     $row("Peso accettato (kg)", $kg($accepted))
                   ],
                   $map($sorted, function($b){ $row(

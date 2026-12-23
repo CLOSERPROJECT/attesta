@@ -166,6 +166,8 @@ dpp:
               $outputs := $mine("campaignOutput");
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $legal := function($code){ $filter($catalogs.legalStatuses, function($r){ $r.key = $code })[0].label };
+              $word := function($words, $code){ $type($code) = "string" ? $lookup($words, $code) : null };
               {
                 "title": "Passaporto campagna di trattamento RAEE",
                 "campaign": $subjectId,
@@ -222,9 +224,9 @@ dpp:
                     $append(
                       $map($outputs, function($o){ $row(
                         "Output " & $o.id,
-                        $o.materialOrFraction & " · " & $o.legalStatus & " · " & $kg($o.weightKg) & " kg"
+                        $o.materialOrFraction & " · " & $legal($o.legalStatus) & " · " & $kg($o.weightKg) & " kg"
                       ) }),
-                      [$row("Esito bilancio di massa", $c.balanceResult)]
+                      [$row("Esito bilancio di massa", $word({"PASS": "Conforme", "REVIEW_REQUIRED": "Da rivedere", "FAIL": "Non conforme"}, $c.balanceResult))]
                     )
                   )
                 )

@@ -122,6 +122,7 @@ dpp:
               $ships := $sort($append([], $each($sift($domain.shipment, function($v){ $v.batchId = $subjectId }), function($v, $k){ $merge([$v, {"id": $k}]) })), function($x, $y){ $x.id > $y.id });
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $legal := function($code){ $filter($catalogs.legalStatuses, function($r){ $r.key = $code })[0].label };
               {
                 "title": "Passaporto lotto di output RAEE",
                 "outputBatch": $subjectId,
@@ -151,7 +152,7 @@ dpp:
                     $row("Lotto di output", $subjectId),
                     $row("Materiale", $b.materialOrFraction),
                     $row("Peso (kg)", $kg($b.weightKg)),
-                    $row("Stato giuridico", $b.confirmedLegalStatus),
+                    $row("Stato giuridico", $legal($b.confirmedLegalStatus)),
                     $row("Codice EER", $proposed.eerCode),
                     $row("Campagna", $camp.lot)
                   ],

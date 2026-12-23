@@ -63,6 +63,8 @@ dpp:
             (
               $n := $lookup($domain.notarization, $subjectId);
               $in := $inputs[field = "refinedBatch"][0];
+              $label := function($list, $key){ $filter($list, function($c){ $c.key = $key })[0].label };
+              $row := function($l, $v){ {"label": $l, "value": $v} };
               {
                 "notarization": $subjectId,
                 "batchId": $in.lot,
@@ -77,7 +79,20 @@ dpp:
                   "confidence": $n.qaConfidence,
                   "evidence": $n.qaEvidenceFile
                 },
-                "finalHash": $n.finalHash
+                "finalHash": $n.finalHash,
+                "rows": [
+                  $row("Notarization", $subjectId),
+                  $row("Batch ID", $in.lot),
+                  $row("Incoming gallium (kg)", $in.snapshot.sourceBatchKg),
+                  $row("Refined gallium output (kg)", $in.snapshot.refinedKg),
+                  $row("Purity (%)", $in.snapshot.purityPct),
+                  $row("Test method", $label($catalogs.testMethods, $n.qaMethod)),
+                  $row("QA result", $label($catalogs.qaResults, $n.qaResult)),
+                  $row("Risk band", $label($catalogs.riskBands, $n.qaRiskBand)),
+                  $row("Purity score (0-100)", $n.qaPurityScore),
+                  $row("Confidence level (1-5)", $n.qaConfidence),
+                  $row("Final hash", $n.finalHash)
+                ]
               }
             )
 steps:

@@ -190,15 +190,16 @@ dpp:
               $kg := function($v){ $type($v) = "number" ? $string($v) : null };
               $str := function($v){ $type($v) = "string" and $length($trim($v)) > 0 ? $trim($v) : null };
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $catalogLabel := function($catalog, $key){ $filter($catalog, function($c){$c.key = $key})[0].label };
               $palletRows := $count($pallets) = 0 ? [] : $map($pallets, function($p){(
                 $row(
                   "Bancale " & $str($p.id),
-                  $kg($p.weight) & ($exists($p.progress) ? " (" & $string($p.progress) & ")" : "")
+                  $kg($p.weight) & ($exists($p.progress) ? " (" & $catalogLabel($catalogs.progress, $p.progress) & ")" : "")
                 )
               )});
               $containerRows := $count($containers) = 0 ? [] : $map($containers, function($c){(
                 $row(
-                  $str($c.material) ? $str($c.material) : "Contenitore",
+                  $str($c.material) ? $catalogLabel($catalogs.materials, $c.material) & " (contenitore " & $c.id & ")" : "Contenitore " & $c.id,
                   $kg($c.weight) & ($c.incomplete = true ? " (incompleto)" : "")
                 )
               )});

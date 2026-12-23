@@ -212,6 +212,7 @@ steps:
                           title: Sample photo set
                           items: {type: string, format: file, accept: [image/*]}
               uiSchema:
+                  majorCoElements: {ui:options: {enumNames: [Arsenic, Indium, Germanium, Copper, Silver, Aluminium, Silicon, Iron]}}
                   matrixType:
                       ui:components: {selectWidget: radioWidget}
                   analysisReport:
