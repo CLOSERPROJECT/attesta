@@ -230,6 +230,8 @@ dpp:
     files: [certificateOfAnalysis, qa.evidence]
 ```
 
+The files at these keys open for anyone who has the Passport, at `{digital link}/file/{sha256}`.
+
 Each entry is a key of the snapshot. Dots go down into objects, and lists are passed through: `panels.photo` names the photos of every row. An entry must lead to the file itself; the key of an object that holds files names nothing. An empty or missing key is fine.
 
 **A file named here becomes public with the Passport and cannot be taken back.** The Task that issues the Passport lists these files before the operator confirms. A file sent in that very Task cannot be listed there yet, so ask for it in an earlier Task.

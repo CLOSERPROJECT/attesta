@@ -25,6 +25,7 @@ type testArea struct {
 	store      taxonomy.Store
 	orgConfigs org.ConfigStore
 	orgDPPs    org.DPPStore
+	orgFiles   org.FileStore
 	streams    *streams.Catalog
 }
 
@@ -34,6 +35,9 @@ func (a *testArea) ensureOrgStores() {
 	}
 	if a.orgDPPs == nil {
 		a.orgDPPs = org.NewMemoryDPPStore()
+	}
+	if a.orgFiles == nil {
+		a.orgFiles = org.NewMemoryFileStore()
 	}
 	if a.streams == nil {
 		a.streams = streams.NewCatalog(a.orgConfigs, streams.NewMemoryRecords())
@@ -54,7 +58,7 @@ func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	is := access.New(a.identity, members, a.authorizer, a.nowUTC)
 	// No pages of this area change the taxonomy, so nobody asks which categories are in use.
 	categories := taxonomy.New(a.store, page.Languages, nil)
-	on := New(a.site, a.streams, a.orgDPPs, categories, a.identity, is)
+	on := New(a.site, a.streams, a.orgDPPs, a.orgFiles, categories, a.identity, is)
 	a.site.Greet(plainMembers{}, plainMembers{})
 	nothingThere := func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 	router.New(
@@ -65,6 +69,7 @@ func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		is.Anyone("GET /streams/", nothingThere),
 		is.ChecksItself("anyone; what the product went into: only members of the Organization that issued the Passport, and the Platform Admin",
 			"/01/", on.Passport),
+		is.Anyone("GET,HEAD /01/{gtin}/10/{lot}/21/{serial}/file/{sha256}", on.PassportFile),
 	).ServeHTTP(w, r)
 }
 

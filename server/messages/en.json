@@ -279,6 +279,8 @@
 	"dpp_chrome_untp_dpp_link": "UNTP Digital Product Passport",
 	"dpp_chrome_org_lead": "This page shows what was recorded about this product when its Passport was issued.",
 	"dpp_chrome_facts_heading": "What this Passport says",
+	"dpp_chrome_files_heading": "Files",
+	"dpp_chrome_file_kept": "Kept by the Organization. It cannot be opened here.",
 	"dpp_chrome_yes": "Yes",
 	"dpp_chrome_no": "No",
 	"dpp_chrome_inputs_heading": "Inputs",

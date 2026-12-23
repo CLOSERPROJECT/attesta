@@ -279,6 +279,11 @@ var factMarkup = regexp.MustCompile(`(<dl)\b|<dt>([^<]*)</dt>\s*<dd>\s*<span cla
 // as it is for a visitor.
 func TestPassportOpensWhateverItsLotAndSerialHold(t *testing.T) {
 	area, store, base := orgDPPTestServer(t)
+	area.ensureOrgStores()
+	upload, err := area.orgFiles.Save(t.Context(), org.Upload{Org: base.Org, Stream: base.Stream, UploadedAt: time.Now()}, strings.NewReader("content"), 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(area)
 	defer server.Close()
 	client := server.Client()
@@ -301,6 +306,7 @@ func TestPassportOpensWhateverItsLotAndSerialHold(t *testing.T) {
 			rec := base
 			rec.Lot, rec.Serial, rec.SubjectID = lot, lot, "subject "+lot
 			rec.DigitalLink = untp.URL(rec.GTIN, lot, lot)
+			rec.Files = []org.PassportFile{{SHA256: upload.SHA256, Public: true, FileID: upload.ID}}
 			if err := store.Create(t.Context(), rec); err != nil {
 				t.Fatal(err)
 			}
@@ -312,6 +318,9 @@ func TestPassportOpensWhateverItsLotAndSerialHold(t *testing.T) {
 				if suffix != "" && !strings.Contains(body, rec.DigitalLink) {
 					t.Errorf("GET %s%s answers about another address: %s", rec.DigitalLink, suffix, body)
 				}
+			}
+			if status, body := get(rec.Files[0].Address(rec.DigitalLink)); status != http.StatusOK || body != "content" {
+				t.Errorf("its file = %d %q", status, body)
 			}
 		})
 	}

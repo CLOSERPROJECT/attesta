@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -78,6 +79,13 @@ any  | /organization/logo              | everybody: 301 /organization/logo/     
 any  | {passport}[/]                   | everybody: in                                                                        | passport page "Acme widget"
 any  | {passport}/chain[/]             | everybody: in                                                                        | passport chain "Acme widget"
 any  | {passport}/chain?direction=down | 403        | 403          | 403    | in     | in        | 403       | in             | passport chain "Acme widget"
+GET HEAD | {passport}/file/{open}      | everybody: in                                                                        | image/png "photo of item-1"
+rest | {passport}/file/{open}          | everybody: 405                                                                       |
+any  | {passport}/file/{open}/         | everybody: 404                                                                       |
+GET HEAD | {passport}/file/{kept}      | everybody: 404                                                                       |
+rest | {passport}/file/{kept}          | everybody: 405                                                                       |
+GET HEAD | {passport}/file/{file}      | everybody: 404                                                                       |
+rest | {passport}/file/{file}          | everybody: 405                                                                       |
 any  | {passport}/x                    | everybody: 404                                                                       |
 any  | {passport}2                     | everybody: 404                                                                       |
 any  | /01/x                           | everybody: 404                                                                       |
@@ -382,6 +390,8 @@ any    | /admin/streams/org/acme%2Facme-stage       | login      | verify       
 
 var shorthand = map[string]string{
 	"{passport}":   "/01/09506000134352/10/LOT/21/1",
+	"{open}":       sha256Of("photo of item-1"),
+	"{kept}":       sha256Of("kept photo of item-1"),
 	"{link}":       "userId=new@example.test&secret=right",
 	"{bad link}":   "userId=new@example.test&secret=wrong",
 	"{invitation}": "teamId=acme&membershipId=1",
@@ -394,6 +404,8 @@ var shorthand = map[string]string{
 	"{input}":      "org=acme&stream=acme-stage&kind=item&field=source",
 	"{artifact}":   strings.Repeat("a", 32),
 }
+
+func sha256Of(content string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(content))) }
 
 const apiBody = `{"stream": "acme-stage", "kind": "item", "field": "source", "raw": "item-1"}`
 
@@ -715,13 +727,17 @@ func appUnderTest(t *testing.T) routesApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	upload, err := server.records.files.Save(t.Context(), org.Upload{
-		Org: acme.Org, Stream: acme.Stream, JobID: "work", JobInstanceID: "item-1", TaskID: "photo", Field: "photo",
-		UserID: "member@acme.test", Name: "photo.png", Type: "image/png", UploadedAt: now,
-	}, strings.NewReader("photo of item-1"), 100, nil)
-	if err != nil {
-		t.Fatal(err)
+	save := func(content string) org.Upload {
+		upload, err := server.records.files.Save(t.Context(), org.Upload{
+			Org: acme.Org, Stream: acme.Stream, JobID: "work", JobInstanceID: "item-1", TaskID: "photo", Field: "photo",
+			UserID: "member@acme.test", Name: "photo.png", Type: "image/png", UploadedAt: now,
+		}, strings.NewReader(content), 100, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return upload
 	}
+	upload, kept := save("photo of item-1"), save("kept photo of item-1")
 	if err := errors.Join(
 		server.records.configs.Put(t.Context(), acme, "1", cfg),
 		server.records.configs.SetActiveVersion(t.Context(), acme, "1"),
@@ -741,6 +757,10 @@ func appUnderTest(t *testing.T) routesApp {
 	if err := server.records.passports.Create(t.Context(), org.DPPRecord{
 		Org: acme.Org, Stream: acme.Stream, SubjectID: "item-1", GTIN: "09506000134352", Lot: "LOT", Serial: "1",
 		ProductName: "Acme widget", ConfigVersion: "1", IssuedAt: now.Format(time.RFC3339), DigitalLink: untp.URL("09506000134352", "LOT", "1"),
+		Files: []org.PassportFile{
+			{Label: "Photo", Type: upload.Type, Size: upload.Size, SHA256: upload.SHA256, FileID: upload.ID, Public: true},
+			{Label: "Kept photo", Type: kept.Type, Size: kept.Size, SHA256: kept.SHA256, FileID: kept.ID},
+		},
 	}); err != nil {
 		t.Fatal(err)
 	}

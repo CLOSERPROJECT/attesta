@@ -34,7 +34,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 - **DIA** (Digital Identity Anchor): issuers are identified by deployment origin URL and Organization slug, not by a DID linked to a register.
 - **DCC** (Conformity Credential): no `dcc` linkset relation is emitted.
 - **DFR** (Digital Facility Record): there is no facility registry.
-- **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file is never one of its facts: the page and the credential carry no file and no file id, and the file stays private to the Organization ([ADR-0027](adr/0027-org-task-form-files.md)).
+- **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file is never one of its facts. The files that the Config makes public open for anyone at `{digital link}/file/{sha256}`, and the credential links them as `relatedDocument`. The page lists the others with their SHA-256 and does not open them; the credential leaves them out ([ADR-0027](adr/0027-org-task-form-files.md)).
 - **DPP claims, material provenance, dimensions, classification**: not emitted; all are optional in the UNTP schema.
 
 ## Absolute URLs
@@ -46,5 +46,6 @@ Credentials and linksets must carry absolute URIs. They are derived per request 
 - `server/internal/untp/`: Digital Link paths, credential and linkset formats.
 - `server/internal/org/dpp_credential.go`: maps a Passport record to the credential.
 - `server/internal/public/passport.go`: `Passport` finds the Passport and picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML).
+- `server/internal/org/passport_file_http.go`: which file of a Passport opens for anyone.
 - `server/internal/public/passport_chain.go`: `/chain`, and who may see what a Passport is used in.
 - `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.

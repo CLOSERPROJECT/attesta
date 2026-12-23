@@ -279,6 +279,8 @@
 	"dpp_chrome_untp_dpp_link": "Passaporto digitale UNTP",
 	"dpp_chrome_org_lead": "Questa pagina mostra ciò che era registrato su questo prodotto quando il passaporto è stato emesso.",
 	"dpp_chrome_facts_heading": "Cosa dice questo passaporto",
+	"dpp_chrome_files_heading": "File",
+	"dpp_chrome_file_kept": "Conservato dall'organizzazione. Non si può aprire da qui.",
 	"dpp_chrome_yes": "Sì",
 	"dpp_chrome_no": "No",
 	"dpp_chrome_inputs_heading": "Ingressi",

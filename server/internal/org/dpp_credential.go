@@ -51,8 +51,23 @@ func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
 		Link:             link,
 		Product:          DPPProductIdentity(rec),
 		Characteristics:  characteristics,
-		RelatedDocuments: dppInputRelatedDocuments(baseURL, rec.Inputs),
+		RelatedDocuments: append(dppInputRelatedDocuments(baseURL, rec.Inputs), publicFileLinks(baseURL, link, rec.Files)...),
 	})
+}
+
+// publicFileLinks says nothing of the other files: a link must open.
+func publicFileLinks(baseURL, digitalLink string, files []PassportFile) []untp.Link {
+	var links []untp.Link
+	for _, file := range files {
+		if file.Public {
+			links = append(links, untp.Link{
+				LinkURL:   untp.AbsoluteURL(baseURL, file.Address(digitalLink)),
+				LinkName:  file.Label,
+				MediaType: file.Type,
+			})
+		}
+	}
+	return links
 }
 
 // A Passport has no events endpoint, so no DTE link is emitted.

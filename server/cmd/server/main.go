@@ -131,7 +131,7 @@ func assemble(p parts) []router.Route {
 
 	return routeTable(guards, pages{
 		site:         p.site,
-		public:       public.New(p.site, p.catalog, p.records.passports, p.categories, p.people, guards),
+		public:       public.New(p.site, p.catalog, p.records.passports, p.records.files, p.categories, p.people, guards),
 		account:      accountPages,
 		stages:       stagePages,
 		organization: organization.New(p.site, p.people, p.members, guards, p.now),

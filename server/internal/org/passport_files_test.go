@@ -2,6 +2,9 @@ package org
 
 import (
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"slices"
@@ -270,6 +273,35 @@ func testPassportNamesItsFiles(t *testing.T, h *passportFilesHarness) {
 	wantFiles(t, used, "+Test report", "Contract")
 	if used.Files[0] != want {
 		t.Errorf("file of an input %+v, want %+v", used.Files[0], want)
+	}
+
+	open := PassportFiles{Files: h.committer.Files, Passports: h.committer.DPPs}
+	for _, rec := range []DPPRecord{made, used} {
+		answer := httptest.NewRecorder()
+		if err := open.Serve(answer, httptest.NewRequest(http.MethodGet, "/", nil), rec, want.SHA256); err != nil || answer.Body.String() != "content of Mario Rossi.pdf" {
+			t.Errorf("%s: the public file = %q, %v", rec.Org, answer.Body, err)
+		}
+		kept := rec.Files[slices.IndexFunc(rec.Files, func(f PassportFile) bool { return f.Label == "Contract" })]
+		if err := open.Serve(answer, httptest.NewRequest(http.MethodGet, "/", nil), rec, kept.SHA256); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: the file that is kept = %v, want ErrNotFound", rec.Org, err)
+		}
+	}
+}
+
+func TestDownloadNameOfAPublicFile(t *testing.T) {
+	for want, file := range map[string]PassportFile{
+		"Analysis 1-2.xlsx": {Label: "Analysis 1/2", Type: zipTypeByExtension[".xlsx"]},
+		"Data.csv":          {Label: "Data", Type: "text/csv"},
+		"Raw":               {Label: "Raw", Type: mimeBinary},
+	} {
+		if got := file.downloadName(); got != want {
+			t.Errorf("name %q, want %q", got, want)
+		}
+	}
+	for mimeType := range extensionByType {
+		if !reportedTypes[mimeType] {
+			t.Errorf("no upload has the type %q", mimeType)
+		}
 	}
 }
 

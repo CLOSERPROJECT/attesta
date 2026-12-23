@@ -96,6 +96,26 @@
         </div>
         <hr class="u-divider-10" />
       {{ end }}
+      {{ if .Files }}
+        <div class="panel-heading">
+          <h2>{{ t "dpp_chrome_files_heading" }}</h2>
+        </div>
+        <ul class="dpp-files">
+          {{ range .Files }}
+            <li class="dpp-file">
+              {{ if .Address }}
+                <a class="dpp-file-label" href="{{ .Address }}">{{ .Label }}</a>
+              {{ else }}
+                <span class="dpp-file-label">{{ .Label }}</span>
+                <span class="dpp-file-note">{{ t "dpp_chrome_file_kept" }}</span>
+              {{ end }}
+              <span class="dpp-file-meta">{{ .Type }} · {{ .Size }}</span>
+              <span class="dpp-file-meta">SHA-256 {{ .SHA256 }}</span>
+            </li>
+          {{ end }}
+        </ul>
+        <hr class="u-divider-10" />
+      {{ end }}
       <div class="dpp-untp">
         <div class="panel-heading">
           <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
