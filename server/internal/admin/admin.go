@@ -1,3 +1,5 @@
+// Package admin is the console at /admin, where the Platform Admin looks after the
+// Organizations, publishes the calculated Streams and keeps the categories.
 package admin
 
 import (
