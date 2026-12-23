@@ -142,6 +142,23 @@ describe('the preview of a Passport', () => {
 		expect(document.body.textContent).not.toContain(m.data_report_empty());
 	});
 
+	test('names the files that become public', async () => {
+		await open({
+			rows: [{ label: 'Weight', value: 3 }],
+			publicFiles: ['Photo 1', 'Photo 2']
+		});
+		await expect.element(page.getByText(m.data_report_public_files())).toBeInTheDocument();
+		const names = page.getByRole('listitem').filter({ hasText: 'Photo' });
+		await expect.element(names.nth(0)).toHaveTextContent('Photo 1');
+		await expect.element(names.nth(1)).toHaveTextContent('Photo 2');
+	});
+
+	test('does not speak of public files when there are none', async () => {
+		await open({ rows: [{ label: 'Weight', value: 3 }] });
+		await expect.element(page.getByText('Weight')).toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(m.data_report_public_files());
+	});
+
 	test('says so even when nothing that was left out can be named', async () => {
 		await open({ rows: [], emailLeftOut: [''] });
 		await expect.element(page.getByText(m.data_report_left_out_unnamed())).toBeInTheDocument();

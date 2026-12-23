@@ -161,7 +161,8 @@ export function displayFromChromeDisplayBag(
 		title,
 		...(rows !== undefined ? { rows } : {}),
 		sections,
-		...(Array.isArray(rec.emailLeftOut) ? { emailLeftOut: rec.emailLeftOut.map(String) } : {})
+		...(Array.isArray(rec.emailLeftOut) ? { emailLeftOut: rec.emailLeftOut.map(String) } : {}),
+		...(Array.isArray(rec.publicFiles) ? { publicFiles: rec.publicFiles.map(String) } : {})
 	};
 }
 

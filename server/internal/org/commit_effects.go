@@ -30,6 +30,7 @@ func (t taskCommit) effectFailed(code EffectCode, reason any) FailedEffect {
 // Domain or refuses the Commit, the HTTP calls run once it is stored and refuse nothing.
 type commitEffects struct {
 	passports    DPPStore
+	files        FileStore
 	http         HttpPort
 	httpBindings ExprBindings
 	links        LinkStore
@@ -38,6 +39,7 @@ type commitEffects struct {
 func (c *TaskCommitter) effects(scope Scope) commitEffects {
 	return commitEffects{
 		passports:    c.DPPs,
+		files:        c.Files,
 		http:         c.HttpPort,
 		httpBindings: mergeBindings(c.SubmitBindings, SubmitBindingsForStream(c.PublicOrigin, scope.Stream)),
 		links:        c.LinkStore,
@@ -69,6 +71,14 @@ func (e commitEffects) freezePassport(ctx context.Context, t taskCommit, applied
 	if err != nil {
 		return nil, err
 	}
+	// Read on the Domain about to be written, so a file of this very Commit counts.
+	source := passportFileSource{files: e.files, cfg: t.cfg, ev: ev, job: jobKey{t.act.Ref.JobID, applied.JobInstanceID}, inputs: views}
+	files, leftOut, err := source.named(ctx, record.Snapshot)
+	if err != nil {
+		return nil, err
+	}
+	record.logLeftOut(leftOut)
+	record.Files = files
 	return &record, nil
 }
 

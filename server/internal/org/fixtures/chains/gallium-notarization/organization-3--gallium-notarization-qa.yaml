@@ -58,6 +58,7 @@ dpp:
         serial: '$subjectId'
         productName: '"Recycled Gallium Batch"'
         description: '"Gallium intake and refinement process with notarized checkpoints."'
+    files: [qa.evidence]
     snapshot:
         expr: |-
             (

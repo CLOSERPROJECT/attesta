@@ -19,6 +19,9 @@ type DPPConfig struct {
 	// subject. Empty means the subject entity's own input fields.
 	Inputs   string            `json:"inputs,omitempty" yaml:"inputs"`
 	Snapshot DPPSnapshotConfig `json:"snapshot" yaml:"snapshot"`
+	// Files are the snapshot keys whose files anyone may open; dots go down, lists are passed
+	// through. Files at other keys are only listed.
+	Files []string `json:"files,omitempty" yaml:"files"`
 }
 
 // DPPSubjectConfig binds the Lock Job instance id to a Domain entity kind.
@@ -55,6 +58,7 @@ type DPPRecord struct {
 	// Title is the author's heading for Facts, or empty.
 	Title         string         `json:"title,omitempty"`
 	Facts         []PassportFact `json:"facts,omitempty"`
+	Files         []PassportFile `json:"files,omitempty"`
 	ConfigVersion string         `json:"configVersion,omitempty"`
 	IssuedAt      string         `json:"issuedAt"`
 	DigitalLink   string         `json:"digitalLink"`
@@ -118,7 +122,7 @@ func validateDPPBlock(p *DPPConfig) error {
 	if strings.TrimSpace(p.Snapshot.Expr) == "" {
 		return fmt.Errorf("org: passport.snapshot.expr required")
 	}
-	return nil
+	return validatePassportFiles(p.Files)
 }
 
 func orgConfigHasDPPOptIn(cfg OrgConfig) bool {
@@ -205,10 +209,7 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 		stream = cfg.Stream.Key
 	}
 	readable := passportFacts(cfg, snapshot)
-	for _, reason := range readable.LeftOut {
-		log.Printf("org: passport %s/%s %q: left out %q", cfg.Org, stream, subjectID, reason)
-	}
-	return DPPRecord{
+	record := DPPRecord{
 		Org:           strings.TrimSpace(cfg.Org),
 		Stream:        strings.TrimSpace(stream),
 		SubjectID:     subjectID,
@@ -225,7 +226,15 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 		DigitalLink:   untp.URL(identity.gtin, identity.lot, identity.serial),
 		Kind:          entity,
 		Inputs:        frozenInputs(inputs),
-	}, nil
+	}
+	record.logLeftOut(readable.LeftOut)
+	return record, nil
+}
+
+func (r DPPRecord) logLeftOut(reasons []string) {
+	for _, reason := range reasons {
+		log.Printf("org: passport %s/%s %q: left out %q", r.Org, r.Stream, r.SubjectID, reason)
+	}
 }
 
 func (r DPPRecord) link() HttpLinkItem {
@@ -334,6 +343,7 @@ func clonePassportRecord(in DPPRecord) DPPRecord {
 	out := in
 	out.Snapshot = cloneAnyMap(in.Snapshot)
 	out.Facts = slices.Clone(in.Facts)
+	out.Files = slices.Clone(in.Files)
 	out.Inputs = slices.Clone(in.Inputs)
 	return out
 }

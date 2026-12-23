@@ -52,6 +52,7 @@ dpp:
         serial: '$subjectId'
         productName: '"Incoming gallium batch"'
         description: '"Incoming recycled gallium batch with QA record and certification."'
+    files: [certification]
     snapshot:
         expr: |-
             (

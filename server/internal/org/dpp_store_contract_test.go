@@ -39,6 +39,7 @@ func runDPPStoreContract(t *testing.T, newStore func(t *testing.T) DPPStore) {
 		{"list refuses a missing source or a bad cursor", contractDPPListInvalid},
 		{"consumers name the upstream and round trip inputs", contractDPPConsumers},
 		{"facts round trip in order, numbers as numbers", contractDPPFacts},
+		{"files round trip with the id of the upload", contractDPPFiles},
 		{"identity is unique across streams", contractDPPUniqueIdentity},
 		{"delete by scope leaves other streams", contractDPPDeleteByScope},
 	}
@@ -245,6 +246,24 @@ func contractDPPFacts(t *testing.T, s DPPStore, org string) {
 			t.Fatalf("title %q facts %#v err=%v, want %#v", got.Title, got.Facts, err, want)
 		}
 		got.Facts[0].Value = 5.0
+	}
+}
+
+func contractDPPFiles(t *testing.T, s DPPStore, org string) {
+	rec := contractPassport(org, "a", "lot", 1, "2026-01-01T00:00:01Z")
+	rec.Files = []PassportFile{
+		{Label: "Report", Type: mimePDF, Size: 5 << 30, SHA256: "ab", Public: true, FileID: "f1"},
+		{Label: "Contract", Type: mimePDF, Size: 1, SHA256: "cd", FileID: "f2"},
+	}
+	want := slices.Clone(rec.Files)
+	contractDPPCreate(t, s, rec)
+	rec.Files[1].Public = true
+	for range 2 {
+		got, err := s.Get(t.Context(), Scope{Org: org, Stream: "a"}, "S-1")
+		if err != nil || !slices.Equal(got.Files, want) {
+			t.Fatalf("files %+v err=%v, want %+v", got.Files, err, want)
+		}
+		got.Files[1].Public = true
 	}
 }
 

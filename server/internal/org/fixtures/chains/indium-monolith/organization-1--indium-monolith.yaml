@@ -53,6 +53,7 @@ dpp:
         serial: '$subjectId'
         productName: '"Indium batch (single-organisation flow)"'
         description: '"Indium waste collected, recovered and repurposed within one organisation"'
+    files: [certificateOfAnalysis, precursorDataSheet]
     snapshot:
         expr: |-
             (

@@ -57,6 +57,7 @@
 	"data_report_empty": "Nothing to show yet",
 	"data_report_left_out": "Left out of the Passport because it holds an e-mail address: {names}.",
 	"data_report_left_out_unnamed": "Something is left out of the Passport because it holds an e-mail address.",
+	"data_report_public_files": "Once the Passport is issued, anyone can open these files. This cannot be undone.",
 	"also_secondary": "also: {ids}",
 	"checkbox_dual_sources_default": "Dual sources",
 	"derived_override": "override",

@@ -93,6 +93,7 @@ func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, 
 			Configs:      records.configs,
 			LinkStore:    records.links,
 			DPPs:         records.passports,
+			Files:        records.files,
 			MaxFileBytes: env.maxFileBytes,
 		},
 		TaskCommitter: &org.TaskCommitter{

@@ -223,6 +223,22 @@ At issue the platform turns `dpp.snapshot.expr` into the Passport's **facts**: l
 - **Left out.** Empty values, files, and any value or label that holds an e-mail address. For the last one the server log names the key.
 - **Refused.** The Passport is not issued when the subject id, `lot`, `serial`, `productName` or `description` holds an e-mail address, or when `lot` or `serial` is only `.` or `..`, which no browser can open.
 
+### Which files of a Passport become public (`dpp.files`)
+
+```yaml
+dpp:
+    files: [certificateOfAnalysis, qa.evidence]
+```
+
+Each entry is a key of the snapshot. Dots go down into objects, and lists are passed through: `panels.photo` names the photos of every row. An entry must lead to the file itself; the key of an object that holds files names nothing. An empty or missing key is fine.
+
+**A file named here becomes public with the Passport and cannot be taken back.** The Task that issues the Passport lists these files before the operator confirms. A file sent in that very Task cannot be listed there yet, so ask for it in an earlier Task.
+
+- **Files you do not name** stay private. The Passport still lists them, with label, type, size and SHA-256, also when the snapshot has `rows`. Leave a file out of the snapshot if nobody should know of it.
+- **Label.** The `title` of the File field, never the name of the uploaded file. Files with the same title are numbered.
+- **What counts as a file.** Only an upload that a Task of the same Org stream instance took, or a file that a Passport input names. Anything else that looks like a file is left out, and the server log names the key. To pass on a file of other work, take its Passport as an input.
+- **Files of an input** become public only if the Passport they come from made them public. Otherwise they are listed as private, whatever `files` says.
+
 ### Chain fixture set (`server/internal/org/fixtures/chains/`)
 
 `mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.

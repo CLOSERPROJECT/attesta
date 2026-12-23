@@ -45,6 +45,7 @@
 	const flatMode = $derived(rows.length > 0 && sections.length === 0);
 	const empty = $derived(!flatMode && sections.length === 0);
 	const leftOut = $derived(display.emailLeftOut ?? []);
+	const publicFiles = $derived(display.publicFiles ?? []);
 	const leftOutNames = $derived(leftOut.filter(Boolean).join(', '));
 
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
@@ -140,6 +141,16 @@
 				</article>
 			{/each}
 		{/if}
+		{#if publicFiles.length > 0}
+			<div class="data-report__public-files">
+				<p>{m.data_report_public_files()}</p>
+				<ul>
+					{#each publicFiles as name (name)}
+						<li>{name}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 		{#if leftOut.length > 0}
 			<p class="data-report__left-out">
 				{leftOutNames
@@ -177,6 +188,23 @@
 		margin: 0;
 		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
+	}
+
+	.data-report__public-files {
+		margin: 0.75rem 0 0;
+		color: var(--foreground);
+		overflow-wrap: anywhere;
+	}
+
+	.data-report__public-files p {
+		margin: 0;
+	}
+
+	.data-report__public-files ul {
+		margin: 0.25rem 0 0;
+		padding-left: 1.25rem;
+		list-style: disc;
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.data-report__left-out {

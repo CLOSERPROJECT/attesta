@@ -458,7 +458,7 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
 	result := t.result(applied, wl)
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, Files: c.Files, MaxFileBytes: c.MaxFileBytes, ReaderRoles: t.op.Roles})
 	result.Navigation, result.ContinueNavigation, result.NextTaskFormBundle = nav, continueNav, nextBundle
 	if err != nil {
 		result.FailedEffects = append(result.FailedEffects, t.effectFailed(EffectNextFormFailed, err))
