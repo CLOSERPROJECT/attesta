@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -32,15 +31,7 @@ type OrgDPPPageView struct {
 	ShowUsedIn bool
 }
 
-func (s *Server) loadOrgDPPByIdentity(ctx context.Context, gtin, lot, serial string) (org.DPPRecord, error) {
-	s.ensureOrgStores()
-	if s.orgDPPs == nil {
-		return org.DPPRecord{}, org.ErrNotFound
-	}
-	return s.orgDPPs.GetByIdentity(ctx, gtin, lot, serial)
-}
-
-func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+func (s publicPages) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	link := strings.TrimSpace(rec.DigitalLink)
 	if link == "" {
 		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
@@ -112,8 +103,8 @@ func serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string
 // per Passport: signed-in members of its issuing Org and Platform Admin only. It
 // is a predicate rather than a check on the root so a trace cannot expand into
 // other Organizations' consumers. The upstream tree is public and needs no check.
-func (s *Server) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
-	visitor, err := s.guards().Visitor(r)
+func (s publicPages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
+	visitor, err := s.guards.Visitor(r)
 	if err != nil {
 		return func(org.DPPRecord) bool { return false }
 	}
@@ -129,15 +120,15 @@ func (s *Server) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
 
 // orgDPPChainView degrades to an empty chain when the store errors: the page is
 // still the Passport, only the optional sections drop out.
-func (s *Server) orgDPPChainView(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
+func (s publicPages) orgDPPChainView(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
 	if len(rec.Inputs) > 0 {
-		if tree, err := org.TracePassports(r.Context(), s.orgDPPs, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
+		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
 			inputs = tree.Children
 		}
 	}
 	usedInVisible := s.usedInVisibility(r)
 	if usedInVisible(rec) {
-		if tree, err := org.TracePassports(r.Context(), s.orgDPPs, rec, org.TraceDown, org.TraceLimits{Depth: 1}, usedInVisible); err == nil {
+		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceDown, org.TraceLimits{Depth: 1}, usedInVisible); err == nil {
 			usedIn, showUsedIn = tree.Children, true
 		}
 	}
@@ -150,7 +141,7 @@ type orgDPPChainResponse struct {
 }
 
 // serveOrgDPPChain is GET {digital link}/chain?direction=up|down&depth=n.
-func (s *Server) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+func (s publicPages) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	dir := org.TraceUp
 	switch strings.TrimSpace(r.URL.Query().Get("direction")) {
 	case "", "up":
@@ -175,7 +166,7 @@ func (s *Server) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec or
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	root, err := org.TracePassports(r.Context(), s.orgDPPs, rec, dir, org.TraceLimits{Depth: depth}, usedInVisible)
+	root, err := org.TracePassports(r.Context(), s.passports, rec, dir, org.TraceLimits{Depth: depth}, usedInVisible)
 	if err != nil {
 		http.Error(w, "failed to trace passport chain", http.StatusInternalServerError)
 		return

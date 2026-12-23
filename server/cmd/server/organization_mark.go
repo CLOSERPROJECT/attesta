@@ -1,42 +1,44 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"log"
 	"net/url"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-type organizationDirectory map[string]page.OrganizationMark
+// Organizations knows the name and the logo of every Organization.
+type Organizations struct {
+	marks map[string]page.OrganizationMark
+}
 
-// organizationDirectory asks the identity store once, so a page should call it once.
+// loadOrganizations asks the identity store once, so a page should call it once.
 // Without an answer the page still works, with slugs for names.
-func (s *Server) organizationDirectory(ctx context.Context) organizationDirectory {
-	directory := organizationDirectory{}
-	if s.identity == nil {
-		return directory
-	}
-	orgs, err := s.identity.ListOrganizations(ctx)
+func loadOrganizations(ctx context.Context, people identity.Store) Organizations {
+	orgs, err := people.ListOrganizations(ctx)
 	if err != nil {
 		log.Printf("organization names: %v", err)
-		return directory
+		return Organizations{}
 	}
+	marks := map[string]page.OrganizationMark{}
 	for _, o := range orgs {
 		slug := strings.TrimSpace(o.Slug)
-		name := firstNonEmpty(strings.TrimSpace(o.Name), slug)
-		mark := page.OrganizationMark{Name: name}
+		mark := page.OrganizationMark{Name: cmp.Or(strings.TrimSpace(o.Name), slug)}
 		if strings.TrimSpace(o.LogoFileID) != "" {
 			mark.LogoURL = "/organization/logo/" + url.PathEscape(slug)
 		}
-		directory[slug] = mark
+		marks[slug] = mark
 	}
-	return directory
+	return Organizations{marks: marks}
 }
 
-func (d organizationDirectory) mark(slug string) page.OrganizationMark {
-	if mark, ok := d[slug]; ok {
+func (o Organizations) Mark(slug string) page.OrganizationMark {
+	if mark, ok := o.marks[slug]; ok {
 		return mark
 	}
 	return page.OrganizationMark{Name: slug}

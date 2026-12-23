@@ -46,7 +46,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	}
 	return adminStreamPages{
 		overview:      overview,
-		organizations: s.organizationDirectory(r.Context()),
+		organizations: loadOrganizations(r.Context(), s.identity),
 		taxonomy:      tree,
 		locale:        page.Language(r),
 	}, nil

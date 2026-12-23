@@ -1940,7 +1940,7 @@ func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rec, err := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
+	rec, err := s.passports.GetByIdentity(r.Context(), gtin, lot, serial)
 	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
 		return

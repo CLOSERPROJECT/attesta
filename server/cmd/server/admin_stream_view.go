@@ -139,7 +139,7 @@ type AdminStreamVanishedText struct {
 // adminStreamPages builds views from one look at the Catalog, in one site language.
 type adminStreamPages struct {
 	overview      streams.Overview
-	organizations organizationDirectory
+	organizations Organizations
 	taxonomy      []taxonomy.CategoryNode
 	locale        string
 }
@@ -181,8 +181,8 @@ func (p adminStreamPages) list() AdminStreamsView {
 	for _, s := range p.overview.Unplaced {
 		view.Unplaced = append(view.Unplaced, AdminStageRowView{
 			Href:         stages.ReadOnlyPath(s.Scope),
-			Title:        stageTitle(s),
-			Organization: p.organizations.mark(s.Scope.Org).Name,
+			Title:        s.Name(),
+			Organization: p.organizations.Mark(s.Scope.Org).Name,
 		})
 	}
 	return view
@@ -229,7 +229,7 @@ func finalTitle(s streams.Stream) string {
 	var titles []string
 	for _, stage := range s.Stages {
 		if slices.Contains(s.Finals, stage.Scope) {
-			titles = append(titles, stageTitle(stage))
+			titles = append(titles, stage.Name())
 		}
 	}
 	return strings.Join(titles, ", ")
@@ -239,23 +239,13 @@ const listedOrganizations = 3
 
 func (p adminStreamPages) organizationNames(stages []streams.Stage) page.Message {
 	var names []string
-	for _, slug := range organizationsOf(stages) {
-		names = append(names, p.organizations.mark(slug).Name)
+	for _, slug := range streams.OrganizationsOf(stages) {
+		names = append(names, p.organizations.Mark(slug).Name)
 	}
 	if hidden := len(names) - listedOrganizations; hidden > 1 {
 		return page.Say("admin_stream_organizations_more", "names", strings.Join(names[:listedOrganizations], ", "), "count", hidden)
 	}
 	return page.Literal(strings.Join(names, ", "))
-}
-
-func organizationsOf(stages []streams.Stage) []string {
-	var slugs []string
-	for _, s := range stages {
-		if !slices.Contains(slugs, s.Scope.Org) {
-			slugs = append(slugs, s.Scope.Org)
-		}
-	}
-	return slugs
 }
 
 // changes says what happened to a record that needs a review, the gravest first.
@@ -281,10 +271,10 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 			out = append(out, page.Say("admin_stream_change_replaced", "stage", finalTitle(r.Streams[0])),
 				page.Say("admin_stream_change_replaced_public"))
 		}
-		if hidden := organizationsOf(r.Hidden); len(hidden) > 0 {
+		if hidden := streams.OrganizationsOf(r.Hidden); len(hidden) > 0 {
 			var names []string
 			for _, slug := range hidden {
-				names = append(names, p.organizations.mark(slug).Name)
+				names = append(names, p.organizations.Mark(slug).Name)
 			}
 			out = append(out, page.Count("admin_stream_change_hidden", len(hidden), "organizations", strings.Join(names, ", ")))
 			if issuesFinalPassports(r.Streams[0]) {
@@ -324,7 +314,7 @@ func catalogMany(key string, count int) page.Message {
 func (p adminStreamPages) stageNames(stages []streams.Stage) string {
 	var out []string
 	for _, s := range stages {
-		out = append(out, p.organizations.stageName(s))
+		out = append(out, p.organizations.StageName(s))
 	}
 	return strings.Join(out, ", ")
 }
@@ -491,7 +481,7 @@ func (p adminStreamPages) mergeChoice(kept streams.Review) AdminStreamChoiceView
 func (p adminStreamPages) consentAction(r streams.Review, s streams.Stream, intent string) AdminStreamActionView {
 	action := AdminStreamActionView{Href: adminStreamPath(r.Ref()), Intent: intent, Seen: r.Seen()}
 	for _, slug := range organizationsToAsk(r, s, intent) {
-		action.Organizations = append(action.Organizations, p.organizations.mark(slug))
+		action.Organizations = append(action.Organizations, p.organizations.Mark(slug))
 	}
 	if intent != "publish" && r.Record.Status != streams.Published {
 		return action
@@ -514,12 +504,12 @@ func issuesFinalPassports(s streams.Stream) bool {
 // shows nobody, and publishing it asks about everybody.
 func organizationsToAsk(r streams.Review, s streams.Stream, intent string) []string {
 	if intent == "publish" {
-		return organizationsOf(s.Stages)
+		return streams.OrganizationsOf(s.Stages)
 	}
 	if r.Record.Status != streams.Published {
 		return nil
 	}
-	return slices.DeleteFunc(organizationsOf(s.Stages), func(slug string) bool {
+	return slices.DeleteFunc(streams.OrganizationsOf(s.Stages), func(slug string) bool {
 		return slices.ContainsFunc(r.Record.Confirmed.Stages, func(scope org.Scope) bool { return scope.Org == slug })
 	})
 }
@@ -538,14 +528,14 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				}
 			}
 		}
-		view := AdminStreamMapView{Map: buildStreamMap(shown, links, p.organizations)}
+		view := AdminStreamMapView{Map: p.organizations.Map(shown, links)}
 		view.Map.UnderSubheading = true
 		if len(r.Streams) > 1 {
 			view.Heading = page.Say("admin_stream_map_of", "stage", p.streamSummary(s).Name)
 		}
-		for i := range view.Map.Rows {
-			for j := range view.Map.Rows[i].Stages {
-				stage := &view.Map.Rows[i].Stages[j]
+		for _, row := range view.Map.Rows {
+			for i := range row.Stages {
+				stage := &row.Stages[i]
 				stage.Mark = markOf(r, stage.Scope)
 				if stage.Mark != StreamMapGone {
 					stage.Href = stages.ReadOnlyPath(stage.Scope)

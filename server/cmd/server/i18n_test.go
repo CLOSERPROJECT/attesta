@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
@@ -16,8 +17,9 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := &Server{
-		site:  testSite(t),
-		store: store,
+		site:     testSite(t),
+		identity: &identitytest.Store{},
+		store:    store,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)

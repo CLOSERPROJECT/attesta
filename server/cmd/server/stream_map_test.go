@@ -20,17 +20,17 @@ func mapScope(name string) org.Scope { return org.Scope{Org: name, Stream: "s"} 
 // testStreamMap reads links as "from>to". Stage a is titled A and belongs to Org a.
 func testStreamMap(names string, links ...string) StreamMapView {
 	var stages []streams.Stage
-	directory := organizationDirectory{}
+	marks := map[string]page.OrganizationMark{}
 	for _, name := range strings.Fields(names) {
 		stages = append(stages, streams.Stage{Scope: mapScope(name), Title: strings.ToUpper(name)})
-		directory[name] = page.OrganizationMark{Name: "Org " + name}
+		marks[name] = page.OrganizationMark{Name: "Org " + name}
 	}
 	var passports []org.PassportLink
 	for _, l := range links {
 		from, to, _ := strings.Cut(l, ">")
 		passports = append(passports, org.PassportLink{From: mapScope(from), To: mapScope(to)})
 	}
-	return buildStreamMap(stages, passports, directory)
+	return Organizations{marks: marks}.Map(stages, passports)
 }
 
 // drawStreamMap writes rows as "A | B C[A (Org a)]", with sources only where the map tells them.
@@ -117,7 +117,7 @@ func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 func TestStreamMapMarksHaveWords(t *testing.T) {
 	for locale, messages := range pagetest.Messages(t) {
 		for _, mark := range []StreamMapMark{StreamMapHidden, StreamMapAdded, StreamMapUnconfirmed, StreamMapGone} {
-			if messages[mark.LabelKey()] == "" {
+			if messages[StreamMapStageView{Mark: mark}.MarkLabelKey()] == "" {
 				t.Errorf("%s has no message for mark %q", locale, mark)
 			}
 		}
@@ -130,15 +130,14 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 		calls++
 		return []identity.Org{{Slug: "acme", Name: "Acme Glass", LogoFileID: "f1"}, {Slug: "bare"}}, nil
 	}}
-	server := &Server{identity: idp}
-	directory := server.organizationDirectory(t.Context())
+	directory := loadOrganizations(t.Context(), idp)
 	for slug, want := range map[string]page.OrganizationMark{
 		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme"},
 		"bare":    {Name: "bare"},
 		"unknown": {Name: "unknown"},
 	} {
-		if got := directory.mark(slug); got != want {
-			t.Errorf("mark(%q) = %+v, want %+v", slug, got, want)
+		if got := directory.Mark(slug); got != want {
+			t.Errorf("Mark(%q) = %+v, want %+v", slug, got, want)
 		}
 	}
 	if calls != 1 {
@@ -146,10 +145,7 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 	}
 
 	idp.ListOrganizationsFunc = func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }
-	if got := server.organizationDirectory(t.Context()).mark("acme").Name; got != "acme" {
+	if got := loadOrganizations(t.Context(), idp).Mark("acme").Name; got != "acme" {
 		t.Errorf("name = %q while the store is down, want the slug", got)
-	}
-	if got := (&Server{}).organizationDirectory(t.Context()).mark("acme").Name; got != "acme" {
-		t.Errorf("name = %q without a store, want the slug", got)
 	}
 }

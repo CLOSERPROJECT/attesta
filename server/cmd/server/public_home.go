@@ -81,22 +81,21 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) publicPageBase(r *http.Request, body string) page.Base {
-	visitor, err := s.guards().Visitor(r)
+func (s publicPages) publicPageBase(r *http.Request, body string) page.Base {
+	visitor, err := s.guards.Visitor(r)
 	if err != nil {
 		return s.site.Base(r, body)
 	}
 	return s.site.BaseFor(r, visitor.User.Person(), body)
 }
 
-func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {
-	s.ensureOrgStores()
+func (s publicPages) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {
 	published, err := s.streams.Published(r.Context())
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
 	locale := page.Language(r)
-	tree, err := s.categories().Tree(r.Context(), locale)
+	tree, err := s.categories.Tree(r.Context(), locale)
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
@@ -109,7 +108,7 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 		selected = streams.SubCategory{}
 	}
 	sortForReader(published, tree, locale)
-	return buildPublicHomeStreams(published, tree, s.organizationDirectory(r.Context()), locale, selected), nil
+	return buildPublicHomeStreams(published, tree, loadOrganizations(r.Context(), s.people), locale, selected), nil
 }
 
 // sortForReader follows the sidebar, then the alphabet of locale. Streams whose
@@ -137,7 +136,7 @@ func sortForReader(published []streams.PublicStream, tree []taxonomy.CategoryNod
 	})
 }
 
-func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.CategoryNode, organizations organizationDirectory, locale string, selected streams.SubCategory) PublicHomeStreamsView {
+func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.CategoryNode, organizations Organizations, locale string, selected streams.SubCategory) PublicHomeStreamsView {
 	all := streams.SubCategory{}
 	view := PublicHomeStreamsView{
 		Sidebar:          publicHomeSidebar(published, tree, selected),
@@ -218,7 +217,7 @@ func streamCount(n int) *CategorySidebarCountView {
 // cardLogos fits one line of the narrowest card.
 const cardLogos = 6
 
-func publishedStreamCard(p streams.PublicStream, organizations organizationDirectory, locale string) PublishedStreamCardView {
+func publishedStreamCard(p streams.PublicStream, organizations Organizations, locale string) PublishedStreamCardView {
 	marks := organizationMarks(p, organizations)
 	var names []string
 	for _, mark := range marks {
@@ -239,10 +238,10 @@ func publishedStreamCard(p streams.PublicStream, organizations organizationDirec
 	return card
 }
 
-func organizationMarks(p streams.PublicStream, organizations organizationDirectory) []page.OrganizationMark {
+func organizationMarks(p streams.PublicStream, organizations Organizations) []page.OrganizationMark {
 	var marks []page.OrganizationMark
-	for _, slug := range organizationsOf(p.Stages) {
-		marks = append(marks, organizations.mark(slug))
+	for _, slug := range streams.OrganizationsOf(p.Stages) {
+		marks = append(marks, organizations.Mark(slug))
 	}
 	return marks
 }
@@ -250,7 +249,7 @@ func organizationMarks(p streams.PublicStream, organizations organizationDirecto
 func publishedStreamFacts(p streams.PublicStream) PublishedStreamFactsView {
 	return PublishedStreamFactsView{
 		Stages:          page.Count("stream_stages", len(p.Stages)),
-		Organizations:   page.Count("stream_organizations", len(organizationsOf(p.Stages))),
+		Organizations:   page.Count("stream_organizations", len(streams.OrganizationsOf(p.Stages))),
 		IssuesPassports: len(productSources(p)) > 0,
 	}
 }

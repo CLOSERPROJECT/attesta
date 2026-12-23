@@ -16,8 +16,9 @@ import (
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	server := &Server{
-		store: taxonomy.NewMemoryStore(),
-		site:  testSite(t),
+		store:    taxonomy.NewMemoryStore(),
+		identity: &identitytest.Store{},
+		site:     testSite(t),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()

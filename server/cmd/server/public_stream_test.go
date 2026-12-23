@@ -199,6 +199,7 @@ func TestPublicStreamPageStaysUpWithoutPassports(t *testing.T) {
 		b.locale = locale
 		b.publish("a--s", procurement, english("Glass"))
 		b.server.orgDPPs = brokenDPPStore{b.server.orgDPPs}
+		b.mux = testMux(b.server)
 		p := b.visit("/streams/glass")
 		b.says(p, "public_stream_products_unavailable")
 		b.saysNot(p, "public_stream_products_none")

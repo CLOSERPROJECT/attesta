@@ -251,12 +251,12 @@ func TestPublishedStreamCardFitsManyLogos(t *testing.T) {
 	for _, name := range names {
 		stream.Stages = append(stream.Stages, streams.Stage{Scope: org.Scope{Org: name, Stream: "s"}})
 	}
-	card := publishedStreamCard(stream, organizationDirectory{}, "en")
+	card := publishedStreamCard(stream, Organizations{}, "en")
 	if len(card.Organizations) != 5 || card.MoreOrganizations != 3 || card.OrganizationNames != strings.Join(names, ", ") {
 		t.Errorf("logos = %d, more = %d, names = %q", len(card.Organizations), card.MoreOrganizations, card.OrganizationNames)
 	}
 	stream.Stages = stream.Stages[:6]
-	if card = publishedStreamCard(stream, organizationDirectory{}, "en"); len(card.Organizations) != 6 || card.MoreOrganizations != 0 {
+	if card = publishedStreamCard(stream, Organizations{}, "en"); len(card.Organizations) != 6 || card.MoreOrganizations != 0 {
 		t.Errorf("logos = %d, more = %d, want all six", len(card.Organizations), card.MoreOrganizations)
 	}
 }
@@ -303,6 +303,7 @@ func TestPublicPagesWhenAStoreIsDown(t *testing.T) {
 	taxonomy.publish("a--s", procurement, english("Glass"))
 	taxonomy.server.store = &failingListCategoriesStore{Store: taxonomy.store, err: errors.New("mongo://secret down")}
 	for _, b := range []*adminStreamsBench{configs, taxonomy} {
+		b.mux = testMux(b.server)
 		for _, target := range []string{"/", "/streams/public", "/streams/glass"} {
 			rec := b.do(http.MethodGet, target, "", nil)
 			if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "secret") {
@@ -323,8 +324,9 @@ func TestPublicStreamsPartialMethodAndMarkup(t *testing.T) {
 	}
 }
 
-func TestPublicHomeWithoutAStoreForLogos(t *testing.T) {
-	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t)}
+func TestPublicHomeWhileTheIdentityStoreIsDown(t *testing.T) {
+	idp := &identitytest.Store{ListOrganizationsFunc: func(context.Context) ([]identity.Org, error) { return nil, errors.New("down") }}
+	server := &Server{store: taxonomy.NewMemoryStore(), identity: idp, site: testSite(t)}
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {

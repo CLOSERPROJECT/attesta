@@ -20,6 +20,22 @@ type Stage struct {
 	IssuesPassports bool
 }
 
+// Name is the key of a Stage without a title.
+func (s Stage) Name() string {
+	return cmp.Or(strings.TrimSpace(s.Title), s.Scope.Stream)
+}
+
+// OrganizationsOf names each Organization once, in the order of stages.
+func OrganizationsOf(stages []Stage) []string {
+	var slugs []string
+	for _, s := range stages {
+		if !slices.Contains(slugs, s.Scope.Org) {
+			slugs = append(slugs, s.Scope.Org)
+		}
+	}
+	return slugs
+}
+
 func (s Stage) fits(material string) bool {
 	return material == "" || len(s.Materials) == 0 || slices.Contains(s.Materials, material)
 }

@@ -45,11 +45,11 @@ const (
 	StreamMapGone        StreamMapMark = "gone"
 )
 
-func (m StreamMapMark) LabelKey() string { return "stream_map_mark_" + string(m) }
+func (v StreamMapStageView) MarkLabelKey() string { return "stream_map_mark_" + string(v.Mark) }
 
-// buildStreamMap puts a stage one row below the lowest of its sources. Stages that
+// Map puts a stage one row below the lowest of its sources. Stages that
 // take from each other share a row.
-func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizations organizationDirectory) StreamMapView {
+func (o Organizations) Map(stages []streams.Stage, links []org.PassportLink) StreamMapView {
 	byScope := map[org.Scope]streams.Stage{}
 	for _, s := range stages {
 		byScope[s.Scope] = s
@@ -77,8 +77,8 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 		for _, s := range row {
 			stageView := StreamMapStageView{
 				Scope:        s.Scope,
-				Organization: organizations.mark(s.Scope.Org),
-				Title:        stageTitle(s),
+				Organization: o.Mark(s.Scope.Org),
+				Title:        s.Name(),
 				Description:  strings.TrimSpace(s.Description),
 			}
 			from := sources[s.Scope]
@@ -86,7 +86,7 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 			if len(from) > 0 && !toldByOrder {
 				var names []string
 				for _, source := range from {
-					names = append(names, organizations.stageName(byScope[source]))
+					names = append(names, o.StageName(byScope[source]))
 				}
 				stageView.TakesFrom = page.Say("stream_map_takes_from", "sources", strings.Join(names, ", "))
 			}
@@ -125,11 +125,7 @@ func stageDepths(stages []streams.Stage, links []org.PassportLink) map[org.Scope
 	return depths
 }
 
-func stageTitle(s streams.Stage) string {
-	return firstNonEmpty(strings.TrimSpace(s.Title), s.Scope.Stream)
-}
-
-// stageName tells apart stages that have the same title.
-func (d organizationDirectory) stageName(s streams.Stage) string {
-	return stageTitle(s) + " (" + d.mark(s.Scope.Org).Name + ")"
+// StageName tells apart stages that have the same title.
+func (o Organizations) StageName(s streams.Stage) string {
+	return s.Name() + " (" + o.Mark(s.Scope.Org).Name + ")"
 }
