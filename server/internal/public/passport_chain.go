@@ -1,6 +1,7 @@
 package public
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,21 +30,41 @@ func (s Pages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
 	return func(rec org.DPPRecord) bool { return slug != "" && slug == rec.Org }
 }
 
-// chain is empty when the store fails: the page is still the Passport, only the
-// optional sections drop out.
-func (s Pages) chain(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
+// passportChain is what a Passport page says about the Passports around this one.
+type passportChain struct {
+	// Inputs is the public upstream DAG below this Passport; UsedIn is set only
+	// for viewers allowed to see consumers (ShowUsedIn).
+	Inputs     []*org.PassportNode
+	UsedIn     []*org.PassportNode
+	ShowUsedIn bool
+	// Unavailable means that the store failed, not that there is nothing.
+	InputsUnavailable bool
+	UsedInUnavailable bool
+}
+
+// chain keeps the page up when the store fails: it is still the Passport.
+func (s Pages) chain(r *http.Request, rec org.DPPRecord) (chain passportChain) {
 	if len(rec.Inputs) > 0 {
-		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
-			inputs = tree.Children
+		tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceUp, org.TraceLimits{}, nil)
+		if err != nil {
+			log.Printf("inputs of passport %s: %v", rec.DigitalLink, err)
+			chain.InputsUnavailable = true
+		} else {
+			chain.Inputs = tree.Children
 		}
 	}
 	usedInVisible := s.usedInVisibility(r)
 	if usedInVisible(rec) {
-		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceDown, org.TraceLimits{Depth: 1}, usedInVisible); err == nil {
-			usedIn, showUsedIn = tree.Children, true
+		chain.ShowUsedIn = true
+		tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceDown, org.TraceLimits{Depth: 1}, usedInVisible)
+		if err != nil {
+			log.Printf("consumers of passport %s: %v", rec.DigitalLink, err)
+			chain.UsedInUnavailable = true
+		} else {
+			chain.UsedIn = tree.Children
 		}
 	}
-	return inputs, usedIn, showUsedIn
+	return chain
 }
 
 type chainResponse struct {
@@ -79,7 +100,7 @@ func (s Pages) servePassportChain(w http.ResponseWriter, r *http.Request, rec or
 	}
 	root, err := org.TracePassports(r.Context(), s.passports, rec, dir, org.TraceLimits{Depth: depth}, usedInVisible)
 	if err != nil {
-		http.Error(w, "failed to trace passport chain", http.StatusInternalServerError)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to trace passport chain", err, "failed to trace the chain of passport %s", rec.DigitalLink)
 		return
 	}
 	base := page.RequestOrigin(r)

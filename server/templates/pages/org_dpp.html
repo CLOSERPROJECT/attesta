@@ -33,34 +33,42 @@
       </div>
     </section>
     <hr class="u-divider-10" />
-    {{ if .Inputs }}
-      <section class="panel dpp-chain" id="dpp-inputs">
-        <div class="panel-heading">
-          <h2>{{ t "dpp_chrome_inputs_heading" }}</h2>
-        </div>
-        <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
-        <ul class="dpp-chain-list">
-          {{ range .Inputs }}
-            {{ template "org_dpp_chain_node" . }}
+    {{ with .Chain }}
+      {{ if or .Inputs .InputsUnavailable }}
+        <section class="panel dpp-chain" id="dpp-inputs">
+          <div class="panel-heading">
+            <h2>{{ t "dpp_chrome_inputs_heading" }}</h2>
+          </div>
+          {{ if .InputsUnavailable }}
+            <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_unavailable" }}</p>
+          {{ else }}
+            <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
+            <ul class="dpp-chain-list">
+              {{ range .Inputs }}
+                {{ template "org_dpp_chain_node" . }}
+              {{ end }}
+            </ul>
           {{ end }}
-        </ul>
-      </section>
-    {{ end }}
-    {{ if .ShowUsedIn }}
-      <section class="panel dpp-chain" id="dpp-used-in">
-        <div class="panel-heading">
-          <h2>{{ t "dpp_chrome_used_in_heading" }}</h2>
-        </div>
-        {{ if .UsedIn }}
-          <ul class="dpp-chain-list">
-            {{ range .UsedIn }}
-              {{ template "org_dpp_chain_node" . }}
-            {{ end }}
-          </ul>
-        {{ else }}
-          <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_empty" }}</p>
-        {{ end }}
-      </section>
+        </section>
+      {{ end }}
+      {{ if .ShowUsedIn }}
+        <section class="panel dpp-chain" id="dpp-used-in">
+          <div class="panel-heading">
+            <h2>{{ t "dpp_chrome_used_in_heading" }}</h2>
+          </div>
+          {{ if .UsedInUnavailable }}
+            <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_unavailable" }}</p>
+          {{ else if .UsedIn }}
+            <ul class="dpp-chain-list">
+              {{ range .UsedIn }}
+                {{ template "org_dpp_chain_node" . }}
+              {{ end }}
+            </ul>
+          {{ else }}
+            <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_empty" }}</p>
+          {{ end }}
+        </section>
+      {{ end }}
     {{ end }}
     <section class="panel">
       <div class="panel-heading">

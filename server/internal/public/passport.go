@@ -51,11 +51,7 @@ type passportView struct {
 	Description  string
 	Org          string
 	SnapshotJSON string
-	// Inputs is the public upstream DAG below this Passport; UsedIn is set only
-	// for viewers allowed to see consumers (ShowUsedIn).
-	Inputs     []*org.PassportNode
-	UsedIn     []*org.PassportNode
-	ShowUsedIn bool
+	Chain        passportChain
 }
 
 func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
@@ -103,7 +99,7 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 		Org:          rec.Org,
 		SnapshotJSON: snapshotJSON,
 	}
-	view.Inputs, view.UsedIn, view.ShowUsedIn = s.chain(r, rec)
+	view.Chain = s.chain(r, rec)
 	w.Header().Add("Vary", "Cookie")
 	if err := s.site.Render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
