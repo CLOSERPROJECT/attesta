@@ -1,3 +1,5 @@
+// Package onboarding is for who belongs to no Organization yet: they answer an invitation,
+// ask to join an Organization or ask for a new one. Leaving an Organization leads back here.
 package onboarding
 
 import (
