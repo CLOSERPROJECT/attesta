@@ -136,6 +136,10 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
 
 `server/internal/public` looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
 
+### Signed Passports
+
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes.
+
 ### Passport trace
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
@@ -148,15 +152,15 @@ Indexes in `org_dpps`: unique partial `(gtin, lot, serial)` for the Digital Link
 
 ## Public origin vs request origin
 
-Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).
+Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR, the addresses in Passport credentials and linksets) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).
 
-**Request origin** (`page.RequestOrigin`: Host + forwarded proto) is for inbound-faithful links such as Digital Link / UNTP builders. Do not substitute it for `$qrEndpoint` or auth mail links when `PUBLIC_BASE_URL` is set.
+**Request origin** (`page.RequestOrigin`: Host + forwarded proto) counts only when no public origin is set, because whoever asks can choose the Host. `Site.Origin` makes that choice. Nothing signed may take an address from a request ([ADR-0030](adr/0030-signed-passports.md)).
 
 ## Adjacent seams (not the executor)
 
 - **HttpPort** — Config-declared side effects after Commit; env sidecar (`ORG_HTTP_*`); artifact bytes via `/api/org/artifacts/` (ADR-0010). Not the passport issue path.
 - **Org admin console** at `/my/organization/…` — `server/internal/organization`, behind Cerbos `org_admin_console`; not `/app`.
-- **Public origin** — configured absolute origin for QR + auth/mail; see above.
+- **Public origin** — configured absolute origin for QR, auth/mail and Passport addresses; see above.
 
 ## Where to go next
 

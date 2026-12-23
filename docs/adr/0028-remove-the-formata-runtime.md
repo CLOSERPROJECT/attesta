@@ -18,12 +18,12 @@ Attesta ran two stream runtimes. **Formata**, the older one, ran one shared blue
 **What Org does instead:**
 
 - File fields in Task forms are in place ([ADR-0027](0027-org-task-form-files.md)).
-- Closing rejected work with a reason, recording the role someone acted in, saying why a Commit was refused, and readable, signed Passports are planned as Org features of their own ([plan](../plans/formata-phase-out.md)). They are not ports of the Formata code.
+- Closing work early with a reason ([ADR-0020](0020-org-open-domain.md)), recording the role someone acted in ([ADR-0029](0029-what-a-submission-records.md)), saying why a Commit was refused, and signed Passports ([ADR-0030](0030-signed-passports.md)) are Org features of their own. They are not ports of the Formata code.
 
 **Consequences:**
 
 - Org Configs change only from outside the app; today only `attesta seed` writes them, from the set built into the binary. Editing them in the app needs a new decision.
-- Until Passports are signed, Attesta offers no proof that a record was not changed. The removed exports were the only attempt at it.
+- The removed exports were the only attempt to prove that a record was not changed. A signed Passport takes their place, for what the Passport says and not for the rest of the record.
 - A flow across Organizations has no single owner or blueprint. Each Organization describes its own Stage, and the whole is calculated ([ADR-0026](0026-calculated-streams.md)).
 
 **Considered options:** (1) Keep Formata, isolated in its own package — rejected: the shared pages and routes would still need both cases, and someone would have to maintain a runtime nobody should start new work on. (2) Migrate Formata instances into Org Domains — rejected: the data is fake, and the two models do not match, since a Formata instance is one record that several Organizations share. (3) Redirect old links — rejected: there would be no page to send them to, and no real product carries one.
@@ -31,3 +31,5 @@ Attesta ran two stream runtimes. **Formata**, the older one, ran one shared blue
 **Supersedes** [ADR-0001](0001-stream-presentation-edit-without-purge.md).
 
 **Amends** [ADR-0002](0002-affiliation-gate.md), [ADR-0006](0006-org-operator-worklist-home.md), [ADR-0014](0014-org-config-as-stream.md), [ADR-0017](0017-platform-admin-org-stream-seam.md) and [ADR-0018](0018-org-task-status-vocabulary.md), which no longer describe a second runtime.
+
+**Amended by** [ADR-0030](0030-signed-passports.md): what stands in for the removed exports.

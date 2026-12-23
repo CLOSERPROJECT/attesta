@@ -150,14 +150,20 @@ _Avoid_: Naming the Worklist or timeline paint “Chrome”
 
 ### Passport / DPP
 
-**Passport**: The issued Digital Product Passport for one Domain subject. Public credential and human page are projections of a **Passport snapshot**, not a live Domain walk. See [ADR-0007](../adr/0007-org-dpp-production.md).\
+**Passport**: The issued Digital Product Passport for one Domain subject. Its public page and its credential say the same, frozen when it was issued, and never read the live Domain. See [ADR-0007](../adr/0007-org-dpp-production.md).\
 _Avoid_: SPA-assembled passport payloads; treating one plant’s YAML as the feature itself
 
 **Passport lock**: The operator Task that approves a subject’s gathered facts and issues its **Passport**. Distinct from form seal and from any historical Worklist Unlock status word. See [ADR-0007](../adr/0007-org-dpp-production.md).\
 _Avoid_: Auto-issue on Domain predicate alone; conflating Passport Domain `locked` with removed Worklist Unlock status
 
-**Passport snapshot**: Immutable projection of related Domain facts frozen into the Passport record on Commit. Later Domain edits do not rewrite what the Passport claims. See [ADR-0007](../adr/0007-org-dpp-production.md).\
-_Avoid_: Live Domain as the passport body; mutable “current view” credentials; “passport” as just another Domain entity row
+**Passport snapshot**: Immutable projection of related Domain facts frozen into the Passport record on Commit, for downstream Configs to read. Later Domain edits do not rewrite what the Passport claims. See [ADR-0007](../adr/0007-org-dpp-production.md).\
+_Avoid_: What the public reads (that is **Passport facts**); live Domain as the passport body; mutable “current view” credentials; “passport” as just another Domain entity row
+
+**Passport facts**: The labelled values that a **Passport** says to people, made from its **Passport snapshot** when it is issued. Anyone can read them. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md#what-people-read-the-facts-of-a-passport).\
+_Avoid_: Raw snapshot; Domain facts; claims (UNTP uses that word for something else)
+
+**Signed Passport** (it: Passport firmato): A **Passport** with Attesta's signature over what it says in public. The signature proves that the text was not changed since Attesta issued it, not that the facts are true. See [ADR-0030](../adr/0030-signed-passports.md).\
+_Avoid_: Signed by the Organization; certified or notarized Passport; **Passport lock** (the Task that issues it); a signature made with a test key as proof
 
 **Passport input**: An issued upstream **Passport** that a downstream subject takes, and the declared source on its entity kind that says which streams may supply it. Only issued Passports can be taken, and the downstream Passport freezes which ones it took. See [ADR-0025](../adr/0025-org-passport-chains.md).\
 _Avoid_: Unissued upstream work as an input; a copy of the upstream **Passport snapshot**; a same-stream reference between entities
