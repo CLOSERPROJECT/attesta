@@ -72,6 +72,10 @@ bun -e '
     "Coolify must still declare SERVICE_FQDN_ATTESTA_3000 for proxy routing");
   assert(!String(standalone.services.attesta.environment.PUBLIC_BASE_URL).includes("SERVICE_FQDN_ATTESTA_3000"),
     "Coolify PUBLIC_BASE_URL must not interpolate SERVICE_FQDN_ATTESTA_3000");
+  for (const name of ["PASSPORT_SIGNING_KEY", "PASSPORT_SIGNING_KEY_USE", "PASSPORT_FORMER_KEYS"]) {
+    assert(standalone.services.attesta.environment[name] === `\${${name}}`, `Coolify does not pass on ${name}`);
+    assert(name in localA.services.attesta.environment, `the local container does not get ${name}`);
+  }
   assert(standalone.services["appwrite-api"].volumes.some(volume =>
     volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
   assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>

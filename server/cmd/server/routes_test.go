@@ -24,6 +24,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing/signingtest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
@@ -91,6 +92,10 @@ any  | {passport}2                     | everybody: 404                         
 any  | /01/x                           | everybody: 404                                                                       |
 any  | /01/                            | everybody: 404                                                                       |
 any  | /01                             | everybody: 301 /01/                                                                  |
+GET HEAD | /.well-known/did.json       | everybody: in                                                                        | application/json "did:web:attesta.example"
+rest | /.well-known/did.json           | everybody: 405                                                                       |
+any  | /.well-known/did.json/          | everybody: 404                                                                       |
+any  | /.well-known/                   | everybody: 404                                                                       |
 GET  | /locale                         | everybody: /                                                                         |
 rest | /locale                         | everybody: 405                                                                       |
 GET  | /locale?lang=it&next=/login     | everybody: /login                                                                    |
@@ -707,6 +712,7 @@ func appUnderTest(t *testing.T) routesApp {
 	server := newTestServer(t, now, idp)
 	server.mayDoTask = uploadsByRole{}
 	server.settings.orgHTTP = org.NewSidecarHttpPort(artifacts.URL, "", nil)
+	server.settings.signing = signingtest.Keys(t, "https://attesta.example")
 	server.settings.appFolder = filepath.Join("..", "app", "build")
 	seedCategories(t, server.taxonomy)
 	_, joinErr := server.requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{

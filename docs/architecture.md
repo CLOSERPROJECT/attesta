@@ -24,7 +24,7 @@ Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` li
 | Package | Answers | Hides | Imports |
 | --- | --- | --- | --- |
 | `stages` | `/my`, one Stage's page, and the same read-only for the Platform Admin, with its catalog | Act now, History and Past instances views | `access`, `affiliation`, `identity`, `org`, `page`, `palette`, `taxonomy`, `untp` |
-| `public` | the home, one Stream's page, Passports at their Digital Links | what anybody may see, the map of a Stream | `access`, `identity`, `org`, `page`, `streams`, `taxonomy`, `untp` |
+| `public` | the home, one Stream's page, Passports at their Digital Links, the DID document | what anybody may see, the map of a Stream | `access`, `identity`, `org`, `page`, `signing`, `streams`, `taxonomy`, `untp` |
 | `admin` | the Platform Admin console at `/admin` | Organizations, naming and publishing Streams, categories | `access`, `affiliation`, `identity`, `localized`, `org`, `organization`, `page`, `public`, `slug`, `stages`, `streams`, `taxonomy` |
 | `organization` | the Org admin console at `/my/organization`, and Organization logos | roles, members, join requests, logo forms | `access`, `affiliation`, `identity`, `page`, `slug` |
 | `onboarding` | `/my/onboarding`, and leaving an Organization | what an unaffiliated person can ask for and take back | `access`, `affiliation`, `identity`, `page`, `untp` |
@@ -42,13 +42,14 @@ Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` li
 | `mongoenv` | opening the database | where the environment says it is | none |
 | `mongoport` | the few Mongo calls a store needs | the driver | none |
 | `publicorigin` | the configured absolute origin | how it is read and checked | none |
+| `signing` | signing a text with Attesta's key, checking one, the DID document | the keys, the DID, the JWS format | none |
 | `localized` | text people edit in several languages | the fallback between them | none |
 | `palette` | the hue names a role may use | the list | none |
 | `slug` | a typed name as part of an address | the rules | none |
 | `sse` | Server-Sent Events | the response format | none |
 | `untp` | Digital Link paths, credential and linkset formats | the wire formats | none |
 
-`access/accesstest`, `identity/identitytest` and `page/pagetest` are for tests: sign-in through the real guards, a fake Appwrite, and real pages.
+`access/accesstest`, `identity/identitytest`, `page/pagetest` and `signing/signingtest` are for tests: sign-in through the real guards, a fake Appwrite, real pages, and new keys.
 
 ## Server → Org executor → SPA
 
@@ -138,7 +139,7 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
 
 ### Signed Passports
 
-[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes.
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, and `/.well-known/did.json` publishes the public ones.
 
 ### Passport trace
 

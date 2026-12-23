@@ -130,7 +130,29 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | required for platform-admin login | Coolify UI alone is not enough — compose must reference bare `${ADMIN_EMAIL}` / `${ADMIN_PASSWORD}` so they reach the attesta container. Prefer Preview-specific values (do not reuse Production’s). Arms env-based platform-admin login and bootstraps/mirrors that account into Appwrite |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | required | Set in Coolify (Preview + Production as appropriate) |
 | `PUBLIC_BASE_URL` | `https://${SERVICE_FQDN_ATTESTA}` | Compose default (hostname-only FQDN; not `SERVICE_FQDN_ATTESTA_3000`, which includes the listen port). Invite/reset/verify and `$qrEndpoint` derive from this origin |
+| `PASSPORT_SIGNING_KEY`, `PASSPORT_SIGNING_KEY_USE`, `PASSPORT_FORMER_KEYS` | optional | See [Passport signing keys](#passport-signing-keys). Do not reuse Production's key on Preview |
 
 Attesta service env vars that must differ per Preview use bare `${VAR}` in compose (no `:-` / `:?`). Coolify inlines self-referential `${VAR:-default}` from Production into deployable compose, so Preview UI values never win. After compose/env changes: **Reload Compose**, confirm deployable still shows `${VAR}` (not literals), then redeploy.
 
 When `ATTESTA_SEED` is truthy, the Coolify entrypoint runs `./attesta prepare` (default `--policy=coolify`: hard-fail wait for Appwrite `/v1/health` guest 401 or 200 → bootstrap → empty-only seed by value) then `exec`s the server. Prepare writes `$ATTESTA_ROOT_DIR/.env.appwrite`; the server loads it at startup so bootstrap credentials win over stale injected `APPWRITE_API_KEY`. When `ATTESTA_SEED` is unset/false, prepare is a no-op. Manual re-seed is `attesta seed` / `mise run seed` (optionally `mise run seed -- --replace`). Local prepare/seed sequencing for worktrees is in [QUICKSTART.md](QUICKSTART.md).
+
+## Passport signing keys
+
+Attesta signs each Passport when it is issued ([ADR-0030](docs/adr/0030-signed-passports.md)). The keys are settings of the deployment and are never in the database.
+
+| Setting | Meaning |
+| --- | --- |
+| `PASSPORT_SIGNING_KEY` | The private key: P-256, PKCS#8 DER, in base64 on one line. Empty: Passports are issued unsigned, and stay unsigned |
+| `PASSPORT_SIGNING_KEY_USE` | `test` or `live`. Empty means `test`. A Passport signed with a test key proves nothing, and that cannot be changed later |
+| `PASSPORT_FORMER_KEYS` | JSON list of old public keys, copied entry by entry from `verificationMethod` in `/.well-known/did.json`. In an `.env` file, put it in single quotes |
+
+Make a key and store it as a secret. This prints it, so do not do it on a shared screen or in a recorded session:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve \
+  | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A
+```
+
+The server does not start when a setting cannot be used. It names the setting and never shows what it holds. With any key set, `PUBLIC_BASE_URL` must be `https://` and a host name with nothing after it, or `http://localhost` with a port.
+
+`/.well-known/did.json` shows the public keys of the current address. Without keys it is 404.

@@ -9,6 +9,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -20,14 +21,15 @@ type Pages struct {
 	files      org.PassportFiles
 	categories *taxonomy.Taxonomy
 	people     identity.Store
+	keys       *signing.Keys
 	guards     access.Guards
 }
 
-func New(site *page.Site, streams *streams.Catalog, passports org.DPPStore, files org.FileStore, categories *taxonomy.Taxonomy, people identity.Store, guards access.Guards) Pages {
+func New(site *page.Site, streams *streams.Catalog, passports org.DPPStore, files org.FileStore, categories *taxonomy.Taxonomy, people identity.Store, keys *signing.Keys, guards access.Guards) Pages {
 	return Pages{
 		site: site, streams: streams, passports: passports,
 		files:      org.PassportFiles{Files: files, Passports: passports},
-		categories: categories, people: people, guards: guards,
+		categories: categories, people: people, keys: keys, guards: guards,
 	}
 }
 
