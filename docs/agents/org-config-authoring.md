@@ -252,10 +252,10 @@ dpp:
         country: IT
 ```
 
-The category, the place and the country of production, which UNTP requires and no Task records. The block and each of its parts are optional: the credential says "Not stated" for what is missing. **State only what is true for every Passport of the stream.** The values are plain text, not expressions, and they become public with the Passport. A facility at a person's home address does not belong here.
+The category, the place and the country of production, which UNTP requires and no Task records. The block and each of its parts are optional: the credential says "Not stated" for what is missing. **State only what is true for every Passport of the stream.** The values are plain text, not expressions, and they become public with the Passport. A facility at a person's home address does not belong here, and a Config with an e-mail address in this block does not load.
 
 - **`category`** needs `code`, `name` and `scheme`. Quote the code, or YAML may read it as a number.
-- **`facility`** and `scheme` need a `name` and an `id`, which is a full web address or another URI.
+- **`facility`** and `scheme` need a `name` and an `id`, which is a full web address or another URI. Write a space or an accented letter in it as `%20`, `%C3%A8` and so on.
 - **`country`** is the ISO 3166 code of two capitals (`GB`, not `UK`).
 
 ### Chain fixture set (`server/internal/org/fixtures/chains/`)

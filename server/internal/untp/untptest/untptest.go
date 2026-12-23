@@ -9,6 +9,8 @@ import (
 
 	"github.com/dlclark/regexp2"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 //go:embed testdata/*.json
@@ -30,6 +32,13 @@ func check(name string, raw []byte) error {
 	compiler := jsonschema.NewCompiler()
 	// Draft 2020-12 takes a format for a note unless it is asked to check it.
 	compiler.AssertFormat()
+	// The library's own check is url.Parse, which lets spaces through.
+	compiler.RegisterFormat(&jsonschema.Format{Name: "uri", Validate: func(v any) error {
+		if text, isText := v.(string); isText && !untp.IsURI(text) {
+			return fmt.Errorf("%q is not a URI", text)
+		}
+		return nil
+	}})
 	// The default loader opens files that a $ref names.
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	compiler.UseRegexpEngine(ecmaRegexp)

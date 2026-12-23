@@ -2,7 +2,6 @@ package org
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -40,6 +39,9 @@ func (c *DPPUNTPConfig) validate() error {
 		if strings.TrimSpace(c.Category.Code) == "" || strings.TrimSpace(c.Category.Name) == "" {
 			return fmt.Errorf("org: passport.untp.category needs a code and a name")
 		}
+		if holdsEmail(c.Category.Code) || holdsEmail(c.Category.Name) {
+			return fmt.Errorf("org: passport.untp.category holds an e-mail address")
+		}
 		if err := c.Category.Scheme.validate("category.scheme"); err != nil {
 			return err
 		}
@@ -59,7 +61,10 @@ func (c DPPNamedURIConfig) validate(at string) error {
 	if strings.TrimSpace(c.Name) == "" {
 		return fmt.Errorf("org: passport.untp.%s needs a name", at)
 	}
-	if id, err := url.Parse(c.ID); err != nil || !id.IsAbs() {
+	if holdsEmail(c.Name) || holdsEmail(c.ID) {
+		return fmt.Errorf("org: passport.untp.%s holds an e-mail address", at)
+	}
+	if !untp.IsURI(c.ID) {
 		return fmt.Errorf("org: passport.untp.%s.id: %q is not a full web address or other URI", at, c.ID)
 	}
 	return nil
