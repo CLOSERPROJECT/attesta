@@ -36,18 +36,18 @@ USAGE
 
 load_env() {
   local checkout_exports
+  local -a public_base_url=()
   cd "${ROOT_DIR}"
-  if [[ -f "${ROOT_DIR}/.env" ]]; then
-    set -a
-    # shellcheck disable=SC1091
-    source "${ROOT_DIR}/.env"
-    set +a
-  fi
+  # As in host-env.sh, so that prepare seeds with the origin and the key of the
+  # server: the shell wins over .env.
+  load_env_file "${ROOT_DIR}/.env"
+  [[ -z "${PUBLIC_BASE_URL+x}" ]] || public_base_url=("${PUBLIC_BASE_URL}")
   if ! checkout_exports="$(bash "${ROOT_DIR}/scripts/checkout.sh" export)"; then
     echo "error: could not resolve this checkout's environment" >&2
     return 1
   fi
   eval "${checkout_exports}"
+  restore_public_base_url "${ROOT_DIR}" ${public_base_url[@]+"${public_base_url[@]}"}
   ATTESTA_ROOT_DIR="${ROOT_DIR}"
   # Compose contract: these names feed ownership labels on existing volumes.
   ATTESTA_WORKTREE_ROOT="$(cd "${ROOT_DIR}" && pwd -P)"
@@ -119,15 +119,18 @@ start_attesta_container() {
     --project-name "${COMPOSE_PROJECT_NAME}"
     -f "${COMPOSE_FILE}"
   )
-  # Optional host credentials: mount only when the file already exists (no stubs).
-  if [[ -f "${ROOT_DIR}/.env.appwrite" ]]; then
-    override="$(mktemp "${TMPDIR:-/tmp}/attesta-envappwrite.XXXXXX")"
-    cat >"${override}" <<EOF
-services:
-  attesta:
-    volumes:
-      - ${ROOT_DIR}/.env.appwrite:/app/.env.appwrite:ro
-EOF
+  # What prepare wrote on the host: mount only the files that exist (no stubs).
+  local file
+  local -a mounts=()
+  for file in .env.appwrite .env.signing; do
+    [[ ! -f "${ROOT_DIR}/${file}" ]] || mounts+=("      - ${ROOT_DIR}/${file}:/app/${file}:ro")
+  done
+  if [[ ${#mounts[@]} -gt 0 ]]; then
+    override="$(mktemp "${TMPDIR:-/tmp}/attesta-env.XXXXXX")"
+    {
+      printf 'services:\n  attesta:\n    volumes:\n'
+      printf '%s\n' "${mounts[@]}"
+    } >"${override}"
     attesta_compose+=(-f "${override}")
   fi
   if [[ "${build}" -eq 1 ]]; then

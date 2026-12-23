@@ -82,6 +82,15 @@ Manual console fallback (stack already up):
 
 Invite / reset / verify links use `PUBLIC_BASE_URL` (from `checkout:info` / compose) plus fixed paths; if unset, they use the request host. Inspect mail on `MAILPIT_UI_URL` from the same command.
 
+## Test key for Passports
+
+Prepare also makes `.env.signing` with a test key, so that the Passports of a checkout are signed ([ADR-0030](docs/adr/0030-signed-passports.md)). It never writes over the file, and makes none when `PASSPORT_SIGNING_KEY` is set. This key is always a test key, whatever `PASSPORT_SIGNING_KEY_USE` says. Git and Docker images leave the file out.
+
+- The server and the seed print the name of the key at start. It begins with the address, for example `did:web:localhost%3A3000#test-…`. If the two names differ, the server cannot check the seeded Passports: run `mise run seed -- --replace`.
+- `mise run docker` listens on another port than `mise run dev`, so it is another address. Seed again after switching. `mise run seed` always signs for the address of `mise run dev`; for `mise run docker`, wipe the services and start it again.
+- The key works for `http://localhost:<port>` and for `https://` with a host name. With another `PUBLIC_BASE_URL`, such as an IP address, it is not used and Passports are issued unsigned. The log says so.
+- To work without signatures, empty `.env.signing` but keep the file. To get a new key, delete it, run `mise run services:up` and seed again.
+
 ## Run the app
 
 ```bash
@@ -116,6 +125,7 @@ After login, `/my` lists the stages of your organization. Each one is at `/my/st
 Demo data comes only from the Go seed (`attesta seed` / `ATTESTA_SEED`). Product boot does not auto-load Feragame or wipe Domain.
 
 - Empty-only (default): `mise run seed` / prepare seed skips the identity and taxonomy rewrite while the marker org exists, but still applies org SeedDemo (prunes retired stream keys of the seeded orgs; refreshes every Org Config set Active Config; stages a short Feragame plan (3 plant days ending today, Europe/Rome) only when Domain is missing/empty; a populated Domain stays untouched).
+- Signatures: Passports from before the test key stay unsigned until you seed with `--replace`. A live key never signs demo Passports.
 - Rewrite: `mise run seed -- --replace` (wipes and rebuilds org Domain + passports, and starts the stream names over). After Org Config-as-Stream, re-seed — there is no migration of old `org_*` rows.
 - Domain storage: the Domain lives in `org_domain_*` record collections (ADR-0019) and needs the replica-set Mongo. Stacks seeded before that change hold their Domain in `org_domains`, which is no longer read and can be dropped: re-seed with `mise run seed -- --replace` (or `mise run services:wipe`).
 - Entity numbering (ADR-0021): numbered kinds keep their counters beside the Domain in `org_domain_counters`. A Domain staged before numbering has numbered entities but no counters, so new mints would restart at 1 and can collide with old ids. Reseed the Config and the Domain together (`mise run seed -- --feragame-domain`, or `--replace`).

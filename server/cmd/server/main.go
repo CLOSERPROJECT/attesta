@@ -59,7 +59,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !env.signing.CanSign() {
+	if env.signing.CanSign() {
+		log.Printf("Passports are signed with %s", env.signing.Name())
+	} else {
 		log.Print("no PASSPORT_SIGNING_KEY: Passports are issued without a signature")
 	}
 	db, err := openDatabase(ctx)

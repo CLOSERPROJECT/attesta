@@ -143,7 +143,8 @@ Common environment variables (see `.env.example` for local defaults):
   checkout-scoped `.env.appwrite`
 - `PUBLIC_BASE_URL` - public origin for invite/reset/verify links and signed Passports (no trailing slash)
 - `PASSPORT_SIGNING_KEY`, `PASSPORT_SIGNING_KEY_USE`, `PASSPORT_FORMER_KEYS` -
-  the keys for signed Passports; without a key they are issued unsigned. See
+  the keys for signed Passports; without a key a checkout uses the test key in
+  its `.env.signing`, and a deployment issues them unsigned. See
   [DOCKER.md](DOCKER.md#passport-signing-keys)
 - `APPWRITE_ORG_ASSETS_BUCKET` - default `org-assets`
 - `ATTACHMENT_MAX_BYTES` - largest file in a Task form; default 25 MiB

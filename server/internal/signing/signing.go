@@ -22,6 +22,7 @@ const testMark = "test-"
 // Keys that are zero have no key: they sign nothing and every check fails.
 type Keys struct {
 	issuer   string
+	name     string // of the key that signs
 	signer   jose.Signer
 	public   map[string]jose.JSONWebKey // by full name: DID, "#" and the name of the key
 	document []byte
@@ -34,6 +35,17 @@ func (k *Keys) CanSign() bool { return k.signer != nil }
 
 // Issuer is a DID, or empty when there is no key at all.
 func (k *Keys) Issuer() string { return k.issuer }
+
+// Name is the full name of the key that signs, as it stands in each signature. It is no secret.
+func (k *Keys) Name() string { return k.name }
+
+// IsTest says that what the key signs proves nothing.
+func (k *Keys) IsTest() bool { return isTest(k.name) }
+
+func isTest(name string) bool {
+	_, fragment, _ := strings.Cut(name, "#")
+	return strings.HasPrefix(fragment, testMark)
+}
 
 // Sign puts the payload into a compact JWS, byte for byte. Each call gives another signature.
 func (k *Keys) Sign(payload []byte) (string, error) {
@@ -72,8 +84,8 @@ func (k *Keys) Check(jws string) (Checked, error) {
 	if err != nil {
 		return Checked{}, fmt.Errorf("signing: key %q: %w", name, err)
 	}
-	did, fragment, _ := strings.Cut(name, "#")
-	return Checked{Payload: payload, Test: strings.HasPrefix(fragment, testMark), Issuer: did}, nil
+	did, _, _ := strings.Cut(name, "#")
+	return Checked{Payload: payload, Test: isTest(name), Issuer: did}, nil
 }
 
 // exact refuses line breaks and spare bits, which Go skips when it decodes base64. The

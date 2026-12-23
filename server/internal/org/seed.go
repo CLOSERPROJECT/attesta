@@ -39,6 +39,10 @@ type SeedOptions struct {
 	DPPs DPPStore
 	// Files takes the uploads of the chain demos; with DPPs set, the replay needs it.
 	Files FileStore
+	// Signer and PublicOrigin must be those of the server that will show the Passports: it
+	// cannot check what another key or address signed. A nil Signer leaves them unsigned.
+	Signer       Signer
+	PublicOrigin string
 	// KeepDomain is valid only with Feragame Config/Identity: put Active Config
 	// and leave Domain (+ passports) untouched. Rejected for Domain/Full.
 	KeepDomain bool
@@ -79,7 +83,11 @@ func SeedDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore,
 		return OrgConfig{}, err
 	}
 	// After the Feragame stage: a demo may take inputs from the Passports staging issues.
-	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, opts.Files, *set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, opts.Files, *set, ReplayOptions{
+		SkipMissingUpstream: true,
+		Signer:              opts.Signer,
+		PublicOrigin:        opts.PublicOrigin,
+	}); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil
@@ -96,12 +104,8 @@ func seedFeragameTarget(ctx context.Context, domains OpenDomainStore, configs Co
 		if opts.KeepDomain {
 			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity targets")
 		}
-		return seedDemoBoth(ctx, domains, configs, SeedOptions{
-			WipeDomain: true,
-			DPPs:       opts.DPPs,
-			Files:      opts.Files,
-			Staging:    opts.Staging,
-		})
+		opts.WipeDomain = true
+		return seedDemoBoth(ctx, domains, configs, opts)
 	default:
 		if opts.KeepDomain {
 			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity targets")
@@ -218,7 +222,7 @@ func seedDemoBoth(ctx context.Context, domains OpenDomainStore, configs ConfigSt
 	if domains == nil {
 		return OrgConfig{}, fmt.Errorf("org: domain store required to seed Domain")
 	}
-	if err := opts.Staging.stage(ctx, domains, configs, opts.DPPs, opts.Files, scope); err != nil {
+	if err := opts.Staging.stage(ctx, domains, configs, opts, scope); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil

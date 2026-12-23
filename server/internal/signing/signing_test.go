@@ -29,6 +29,7 @@ type settings struct{ key, use, former string }
 
 func from(t *testing.T, origin string, set settings) (*signing.Keys, error) {
 	t.Helper()
+	t.Setenv("ATTESTA_ROOT_DIR", "")
 	t.Setenv("PASSPORT_SIGNING_KEY", set.key)
 	t.Setenv("PASSPORT_SIGNING_KEY_USE", set.use)
 	t.Setenv("PASSPORT_FORMER_KEYS", set.former)

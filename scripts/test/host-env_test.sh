@@ -17,6 +17,10 @@ cp "${ROOT}/scripts/lib/host-env.sh" "${primary}/scripts/lib/host-env.sh"
 cp "${ROOT}/scripts/lib/common.sh" "${primary}/scripts/lib/common.sh"
 cp "${ROOT}/scripts/checkout.sh" "${primary}/scripts/checkout.sh"
 cp "${ROOT}/scripts/classic-ports.env" "${primary}/scripts/classic-ports.env"
+cp "${ROOT}/scripts/services.sh" "${primary}/scripts/services.sh"
+cp "${ROOT}/scripts/lib/compose.sh" "${ROOT}/scripts/lib/prune.sh" "${primary}/scripts/lib/"
+mkdir "${primary}/server"
+touch "${primary}/server/keep"
 
 cat >"${primary}/.env" <<'EOF'
 MONGODB_URI=mongodb://primary.example:27099/attesta
@@ -26,6 +30,8 @@ SMTP_HOST=smtp.primary.example
 SMTP_PORT=2525
 COMPOSE_PROJECT_NAME=must-not-win
 PUBLIC_BASE_URL=https://funny-cat.tailbda341.ts.net
+PASSPORT_SIGNING_KEY=
+PASSPORT_FORMER_KEYS='[{"id":"old"}]'
 EOF
 
 git -C "${primary}" init -q
@@ -154,6 +160,32 @@ grep -qx 'VITE_DEV_SERVER=http://localhost:13001' <<<"${linked_output}" \
 if grep -Eq 'COMPOSE_PROJECT_NAME=(unsafe|must-not-win)' <<<"${linked_output}"; then
   fail "linked worktree retained an inherited Compose identity"
 fi
+
+# prepare seeds signed Passports, and the server can check them only if both have
+# the same origin and keys.
+mkdir "${tmpdir}/bin"
+cat >"${tmpdir}/bin/go" <<'EOF'
+#!/bin/bash
+printf 'seen %s|%s|%s\n' "${PUBLIC_BASE_URL}" "${PASSPORT_SIGNING_KEY}" "${PASSPORT_FORMER_KEYS}"
+EOF
+cat >"${tmpdir}/bin/docker" <<'EOF'
+#!/bin/bash
+[[ "$*" != "compose version --short" ]] || echo 2.40.3
+[[ "$*" != *" config --services" ]] || echo mongodb
+EOF
+chmod +x "${tmpdir}/bin/go" "${tmpdir}/bin/docker"
+same_for_seed_and_server() {
+  local checkout="$1" want="$2" seed server
+  seed="$(cd "${checkout}" && PATH="${tmpdir}/bin:${PATH}" bash scripts/services.sh up | grep '^seen ')"
+  server="$(cd "${checkout}" && bash -c 'set -euo pipefail; source scripts/lib/host-env.sh; "$1"' _ "${tmpdir}/bin/go")"
+  [[ "${server}" == "seen ${want}" ]] || fail "server of ${checkout}: ${server}, want ${want}"
+  [[ "${seed}" == "${server}" ]] || fail "seed of ${checkout}: ${seed}, but its server: ${server}"
+}
+same_for_seed_and_server "${primary}" 'https://funny-cat.tailbda341.ts.net||[{"id":"old"}]'
+PASSPORT_SIGNING_KEY=from-shell PUBLIC_BASE_URL=http://localhost:3000 \
+  same_for_seed_and_server "${primary}" 'http://localhost:3000|from-shell|[{"id":"old"}]'
+cp "${primary}/.env" "${linked}/.env"
+same_for_seed_and_server "${linked}" 'http://localhost:13000||[{"id":"old"}]'
 
 # Invalid persisted ports fail before a host process can start with fallback
 # endpoints from .env or the shell.

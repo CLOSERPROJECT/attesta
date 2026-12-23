@@ -71,6 +71,10 @@ A seed that stages Domain (empty-only, --replace, --feragame-domain,
 --days 0 (only with --feragame-domain, --feragame-full or --replace) stages
 the two-truck matrix.
 
+Passports are signed with the test key that the server uses: PASSPORT_SIGNING_KEY, or
+else the .env.signing of this checkout. The seed prints the name of the key, which
+begins with the address of the server. A live key never signs demo Passports.
+
 Examples:
   ./attesta seed
   ./attesta seed --replace

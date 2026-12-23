@@ -153,6 +153,10 @@ openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param
   | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A
 ```
 
+A local checkout gets a test key by itself, in `.env.signing` ([QUICKSTART.md](QUICKSTART.md#test-key-for-passports)). A deployment never does: a key made inside a container is lost at the next deployment, and then nobody can check its Passports any more.
+
+With `ATTESTA_SEED`, `attesta prepare` signs the demo Passports with the key of these settings, if it is a test key. With a live key they are issued unsigned, because a signature cannot be taken back and nothing in them is true.
+
 The server does not start when a setting cannot be used. It names the setting and never shows what it holds. With any key set, `PUBLIC_BASE_URL` must be `https://` and a host name with nothing after it, or `http://localhost` with a port.
 
 `/.well-known/did.json` shows the public keys of the current address. Without keys it is 404.

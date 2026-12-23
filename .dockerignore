@@ -1,0 +1,3 @@
+# Keys and local settings. The Dockerfiles copy whole folders.
+**/.env*
+!**/.env*.example

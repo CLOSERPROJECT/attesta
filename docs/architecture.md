@@ -36,7 +36,7 @@ Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` li
 | `streams` | the calculated Streams and which are public | how Stages are linked and matched to stored names | `localized`, `org`, `slug` |
 | `taxonomy` | Categories and Sub-categories | their order and store, the refusal to delete one in use | `localized`, `mongoport`, `slug`, `streams` |
 | `identity` | people, sessions, Organizations, memberships, roles, logos | Appwrite | `palette`, `slug` |
-| `demo` | the `prepare` and `seed` commands (`demo.Prepare`, `demo.Seed`) | every demo fixture | `identity`, `localized`, `mongoenv`, `org`, `page`, `slug`, `streams`, `taxonomy` |
+| `demo` | the `prepare` and `seed` commands (`demo.Prepare`, `demo.Seed`) | every demo fixture | `identity`, `localized`, `mongoenv`, `org`, `page`, `publicorigin`, `signing`, `slug`, `streams`, `taxonomy` |
 | `router` | a table of rows: address, methods, audience, checks | how checks and wrong methods are ordered | none |
 | `mail` | sending a message | the mail server | `publicorigin` |
 | `mongoenv` | opening the database | where the environment says it is | none |
@@ -139,7 +139,7 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
 
 ### Signed Passports
 
-[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, or in a checkout from the test key that prepare makes, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
 
 ### Passport trace
 

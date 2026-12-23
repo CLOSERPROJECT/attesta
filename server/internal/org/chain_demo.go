@@ -172,6 +172,9 @@ type ReplayOptions struct {
 	// failing. A seed that stages no pv-recovery lots, such as a Feragame-only
 	// scope, leaves nothing for the chains that take Feragame lots as inputs.
 	SkipMissingUpstream bool
+	// Signer and PublicOrigin are as in SeedOptions.
+	Signer       Signer
+	PublicOrigin string
 }
 
 // ReplayChainDemos runs each demo script through TaskCommitter.Commit, the entry
@@ -220,7 +223,7 @@ func ReplayChainDemosWith(ctx context.Context, domains OpenDomainStore, configs 
 				continue
 			}
 		}
-		if err := replayChainDemo(ctx, domains, configs, passports, files, demo, now); err != nil {
+		if err := replayChainDemo(ctx, domains, configs, passports, files, demo, opts, now); err != nil {
 			return fmt.Errorf("org seed: %w", err)
 		}
 	}
@@ -384,14 +387,16 @@ func demoStreamsEmpty(ctx context.Context, domains OpenDomainStore, passports DP
 	return true, nil
 }
 
-func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, demo ChainDemo, now func() time.Time) error {
+func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, demo ChainDemo, opts ReplayOptions, now func() time.Time) error {
 	committer := &TaskCommitter{
-		Domains:    domains,
-		Configs:    configs,
-		Authorizer: gatesAuthorizer{},
-		DPPs:       passports,
-		Now:        now,
-		Files:      files,
+		Domains:      domains,
+		Configs:      configs,
+		Authorizer:   gatesAuthorizer{},
+		DPPs:         passports,
+		Signer:       opts.Signer,
+		PublicOrigin: opts.PublicOrigin,
+		Now:          now,
+		Files:        files,
 	}
 	done := map[string]replayedStep{}
 	for i, s := range demo.Steps {
