@@ -18,7 +18,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		identity:   &identitytest.Store{},
 		site:       pagetest.SiteOf(testTemplates()),
@@ -41,7 +41,7 @@ func TestPlatformAdminReadsALogoAtTheAddressOfTheConsole(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			GetOrganizationLogoFunc: func(_ context.Context, fileID string) (identity.File, error) {

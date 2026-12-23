@@ -368,4 +368,7 @@ func TestYourTurnReportsAStoreError(t *testing.T) {
 	if _, err := server.pages().listYourTurn(t.Context(), user); err == nil {
 		t.Fatal("listYourTurn must report that the stages cannot be listed")
 	}
+	if _, err := server.pages().HasWork(t.Context(), user.Person()); err == nil {
+		t.Fatal("HasWork must report that the stages cannot be listed")
+	}
 }

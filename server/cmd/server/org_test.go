@@ -20,7 +20,7 @@ import (
 // seedOrgDemo puts Feragame Active Config for handler tests. Product boot
 // (ensureOrgStores) no longer seeds — only mise run seed / tests call SeedDemo.
 // SkipEmptyDomainStaging keeps EmptyDomain (Active Config without staged Domain).
-func seedOrgDemo(t *testing.T, server *Server) {
+func seedOrgDemo(t *testing.T, server *testServer) {
 	t.Helper()
 	server.ensureOrgStores()
 	if err := server.orgDomains.Put(t.Context(), org.FeragameScope(), org.EmptyDomain()); err != nil {
@@ -33,7 +33,7 @@ func seedOrgDemo(t *testing.T, server *Server) {
 	}
 }
 
-func livingCommit(t *testing.T, server *Server, sessionID, query, body string) org.CommitResult {
+func livingCommit(t *testing.T, server *testServer, sessionID, query, body string) org.CommitResult {
 	t.Helper()
 	path := "/api/org/commit"
 	if query != "" {
@@ -42,7 +42,7 @@ func livingCommit(t *testing.T, server *Server, sessionID, query, body string) o
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("commit status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -53,7 +53,7 @@ func livingCommit(t *testing.T, server *Server, sessionID, query, body string) o
 	return result
 }
 
-func arriveIntakeTruck(t *testing.T, server *Server, sessionID string) string {
+func arriveIntakeTruck(t *testing.T, server *testServer, sessionID string) string {
 	t.Helper()
 	arrived := livingCommit(t, server, sessionID, "stream=pv-recovery",
 		`{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`)
@@ -64,7 +64,7 @@ func arriveIntakeTruck(t *testing.T, server *Server, sessionID string) string {
 }
 
 func TestEnsureLivingStoresUsesMemoryWithoutMongo(t *testing.T) {
-	server := &Server{store: taxonomy.NewMemoryStore()}
+	server := &testServer{store: taxonomy.NewMemoryStore()}
 	server.ensureOrgStores()
 	if _, ok := server.orgDomains.(*org.MemoryDomainStore); !ok {
 		t.Fatalf("domains = %T, want *org.MemoryDomainStore", server.orgDomains)
@@ -87,7 +87,7 @@ func TestEnsureLivingStoresDoesNotSeed(t *testing.T) {
 	if err := domains.Put(t.Context(), org.FeragameScope(), seeded); err != nil {
 		t.Fatal(err)
 	}
-	server := &Server{orgDomains: domains}
+	server := &testServer{orgDomains: domains}
 	server.ensureOrgStores()
 	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -105,7 +105,7 @@ func TestEnsureLivingStoresDoesNotSeed(t *testing.T) {
 func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-load-ok"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -126,7 +126,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truckID, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgDomainHandler().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -179,14 +179,14 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 }
 
 func TestLivingDomainLoadUnauthenticated(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:    taxonomy.NewMemoryStore(),
 		now:      time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
 	rec := httptest.NewRecorder()
-	server.orgDomainHandler().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
@@ -195,7 +195,7 @@ func TestLivingDomainLoadUnauthenticated(t *testing.T) {
 func TestLivingDomainLoadUnverified(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-load-unverified"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.PeopleAsGiven(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-2",
@@ -211,7 +211,7 @@ func TestLivingDomainLoadUnverified(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgDomainHandler().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusForbidden, rec.Body.String())
 	}
@@ -220,7 +220,7 @@ func TestLivingDomainLoadUnverified(t *testing.T) {
 func TestLivingDomainMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-mux"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -252,7 +252,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "https://plant.example")
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-ok"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -276,7 +276,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/org/commit?stream=pv-recovery&instance="+truckID, strings.NewReader(body))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("commit status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -335,7 +335,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	loadReq := httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truckID, nil)
 	loadReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	loadRec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(loadRec, loadReq)
+	testMux(server).ServeHTTP(loadRec, loadReq)
 	if loadRec.Code != http.StatusOK {
 		t.Fatalf("load status = %d body=%s", loadRec.Code, loadRec.Body.String())
 	}
@@ -372,7 +372,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 }
 
 func TestLivingCommitUnauthenticated(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		identity:      accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:         taxonomy.NewMemoryStore(),
 		now:           time.Now,
@@ -380,21 +380,21 @@ func TestLivingCommitUnauthenticated(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/org/commit", strings.NewReader(`{}`))
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
 	}
 }
 
 func TestLivingProductAuthorizerDefaultsToCerbos(t *testing.T) {
-	server := &Server{now: time.Now}
-	auth := server.orgProductAuthorizer()
+	server := &testServer{now: time.Now}
+	auth := server.parts().tasks
 	if _, ok := auth.(*org.CerbosAuthorizer); !ok {
 		t.Fatalf("product Authorizer type = %T, want *org.CerbosAuthorizer", auth)
 	}
 	stub := org.DenyAllAuthorizer{}
 	server.orgAuthorizer = stub
-	if got := server.orgProductAuthorizer(); got != stub {
+	if got := server.parts().tasks; got != stub {
 		t.Fatalf("override Authorizer = %#v", got)
 	}
 }
@@ -403,36 +403,32 @@ func TestLivingProductHttpPortFromEnvOrSoftFail(t *testing.T) {
 	t.Setenv("ORG_HTTP_URL", "")
 	t.Setenv("ORG_HTTP_TOKEN", "")
 	t.Setenv("PUBLIC_BASE_URL", "https://plant.example")
-	server := &Server{}
-	port := server.orgProductHttpPort()
+	server := &testServer{}
+	port := server.parts().effects
 	if _, ok := port.(org.UnconfiguredHttpPort); !ok {
 		t.Fatalf("product HttpPort type = %T, want org.UnconfiguredHttpPort", port)
 	}
-	if arts := server.orgProductArtifacts(); arts != nil {
+	if arts := server.orgAPI().Artifacts; arts != nil {
 		t.Fatalf("artifacts without URL = %#v", arts)
 	}
 
 	t.Setenv("ORG_HTTP_URL", "http://org-http:8090")
 	t.Setenv("ORG_HTTP_TOKEN", "tok")
-	port = server.orgProductHttpPort()
+	port = server.parts().effects
 	sidecar, ok := port.(*org.SidecarHttpPort)
 	if !ok || sidecar.BaseURL != "http://org-http:8090" || sidecar.Token != "tok" {
 		t.Fatalf("env HttpPort = %#v", port)
 	}
-	if arts := server.orgProductArtifacts(); arts == nil || arts.BaseURL != "http://org-http:8090" {
+	if arts := server.orgAPI().Artifacts; arts == nil || arts.BaseURL != "http://org-http:8090" {
 		t.Fatalf("artifacts = %#v", arts)
 	}
 
 	stub := &org.FakeHttpPort{}
 	server.orgHttpPort = stub
-	if got := server.orgProductHttpPort(); got != stub {
+	if got := server.parts().effects; got != stub {
 		t.Fatalf("override HttpPort = %#v", got)
 	}
-	h := server.orgAPI()
-	handler, ok := h.(*org.API)
-	if !ok || handler.TaskCommitter == nil || handler.TaskCommitter.HttpPort == nil {
-		t.Fatalf("orgAPI TaskCommitter.HttpPort = %#v", h)
-	}
+	handler := server.orgAPI()
 	if handler.TaskCommitter.HttpPort != stub {
 		t.Fatalf("handler HttpPort = %T, want override", handler.TaskCommitter.HttpPort)
 	}
@@ -450,7 +446,7 @@ func TestLivingProductHttpPortFromEnvOrSoftFail(t *testing.T) {
 func TestLivingCommitAuthorizerDeny(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-deny"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -470,7 +466,7 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/org/commit?stream=pv-recovery", strings.NewReader(body))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -487,7 +483,7 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 func TestLivingCommitMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-commit-mux"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -518,7 +514,7 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 func TestLivingQRResolveMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-qr-resolve-mux"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -550,7 +546,7 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
 	sessionID := "living-task-form-numbering-mux"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -582,7 +578,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 
 // Cheap leaf under the prefix: unauthenticated must hit org.API (401), not default mux 404.
 func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(time.Now().UTC(), map[string]access.User{}),
 		store:    taxonomy.NewMemoryStore(),
 		now:      time.Now,

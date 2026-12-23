@@ -16,7 +16,7 @@ import (
 
 func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testServer{
 		authorizer:    accesstest.Cerbos{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
@@ -50,7 +50,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 
 func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testServer{
 		authorizer:    accesstest.Cerbos{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),

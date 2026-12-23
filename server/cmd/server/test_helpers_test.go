@@ -4,10 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
@@ -44,27 +41,8 @@ func testTemplates() string {
 `
 }
 
-// testMux gives the server an empty affiliation when the test did not bring its own.
-func testMux(server *Server) http.Handler {
-	if server.affiliation == nil {
-		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	}
-	if server.site != nil {
-		server.site.Greet(server.greeting())
-	}
-	return server.newMux()
-}
-
-// pageFor is what every page says to user. The server gets a site when the test did not
-// bring its own.
-func pageFor(server *Server, user *access.User) page.Base {
-	if server.site == nil {
-		server.site = pagetest.SiteOf("")
-	}
+// pageFor is what every page says to user.
+func pageFor(server *testServer, user *access.User) page.Base {
 	testMux(server)
 	return server.site.BaseFor(httptest.NewRequest(http.MethodGet, "/", nil), user.Person(), "any_body")
-}
-
-func testAffiliation(server *Server, store affiliation.Store) *affiliation.Affiliation {
-	return affiliation.New(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
 }

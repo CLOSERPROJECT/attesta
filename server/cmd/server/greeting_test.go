@@ -61,7 +61,7 @@ func TestMenuAsksCerbosAsTheVisitor(t *testing.T) {
 				_, _ = w.Write([]byte(`{}`))
 			}))
 			defer cerbos.Close()
-			pageFor(&Server{identity: &identitytest.Store{}, authorizer: access.NewCerbos(cerbos.URL, nil, time.Now)}, tc.user)
+			pageFor(&testServer{identity: &identitytest.Store{}, authorizer: access.NewCerbos(cerbos.URL, nil, time.Now)}, tc.user)
 			if want := []string{"platform_admin_console", "org_admin_console"}; !reflect.DeepEqual(asked, want) {
 				t.Fatalf("asked about %v, want %v", asked, want)
 			}

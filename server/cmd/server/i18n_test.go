@@ -32,7 +32,7 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 }
 
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		site: testSite(t),
 	}
 

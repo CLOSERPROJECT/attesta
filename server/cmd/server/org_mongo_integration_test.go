@@ -15,8 +15,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
@@ -38,25 +36,32 @@ func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
 	}
 	db := client.Database("living_wiring_test")
 	t.Cleanup(func() { _ = db.Drop(context.Background()) })
-	server := &Server{db: db, store: taxonomy.NewMongoStore(db)}
-	server.ensureOrgStores()
-	if _, ok := server.orgDomains.(*org.MongoDomainStore); !ok {
-		t.Fatalf("domains = %T, want *org.MongoDomainStore", server.orgDomains)
+	records := orgRecordsIn(db)
+	if _, ok := records.domains.(*org.MongoDomainStore); !ok {
+		t.Fatalf("domains = %T, want *org.MongoDomainStore", records.domains)
 	}
-	if _, ok := server.orgConfigs.(*org.MongoConfigStore); !ok {
-		t.Fatalf("configs = %T, want *org.MongoConfigStore", server.orgConfigs)
+	if _, ok := records.configs.(*org.MongoConfigStore); !ok {
+		t.Fatalf("configs = %T, want *org.MongoConfigStore", records.configs)
 	}
-	if _, ok := server.orgLinks.(*org.MongoLinkStore); !ok {
-		t.Fatalf("links = %T, want *org.MongoLinkStore", server.orgLinks)
+	if _, ok := records.links.(*org.MongoLinkStore); !ok {
+		t.Fatalf("links = %T, want *org.MongoLinkStore", records.links)
 	}
-	if _, ok := server.orgDPPs.(*org.MongoDPPStore); !ok {
-		t.Fatalf("passports = %T, want *org.MongoDPPStore", server.orgDPPs)
+	if _, ok := records.passports.(*org.MongoDPPStore); !ok {
+		t.Fatalf("passports = %T, want *org.MongoDPPStore", records.passports)
 	}
-	if _, ok := server.orgFiles.(*org.MongoFileStore); !ok {
-		t.Fatalf("files = %T, want *org.MongoFileStore", server.orgFiles)
+	if _, ok := records.files.(*org.MongoFileStore); !ok {
+		t.Fatalf("files = %T, want *org.MongoFileStore", records.files)
 	}
-	_, err = server.orgConfigs.ActiveVersion(t.Context(), org.FeragameScope())
+	_, err = records.configs.ActiveVersion(t.Context(), org.FeragameScope())
 	if !errors.Is(err, org.ErrNotFound) {
-		t.Fatalf("expected no Active Config from ensureOrgStores, got %v", err)
+		t.Fatalf("a database that nobody seeded has an active Config: %v", err)
+	}
+
+	makeIndexes(t.Context(), db)
+	for _, name := range []string{"org_dpps", "org_uploads", "stream_records"} {
+		// One index is Mongo's own.
+		if indexes, err := db.Collection(name).Indexes().ListSpecifications(t.Context()); err != nil || len(indexes) < 2 {
+			t.Errorf("%s has %d indexes: %v", name, len(indexes), err)
+		}
 	}
 }

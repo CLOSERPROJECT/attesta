@@ -2,59 +2,29 @@ package main
 
 import (
 	"context"
-
 	"log"
 	"net"
 	"net/http"
 	"os"
-
 	"strings"
-
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
-	"go.mongodb.org/mongo-driver/mongo"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/account"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/admin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/demo"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/onboarding"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/public"
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
-
-type Server struct {
-	db            *mongo.Database // nil keeps the Org records in memory
-	store         taxonomy.Store
-	identity      identity.Store
-	affiliation   *affiliation.Affiliation
-	site          *page.Site
-	authorizer    access.Authorizer
-	now           func() time.Time
-	appDevServer  string
-	turnstile     account.Turnstile
-	orgDomains    org.DomainStore
-	orgConfigs    org.ConfigStore
-	orgLinks      org.LinkStore
-	orgDPPs       org.DPPStore
-	orgFiles      org.FileStore
-	orgChanges    *org.DomainChangeHub
-	orgAuthorizer org.Authorizer
-	orgHttpPort   org.HttpPort
-	streams       *streams.Catalog
-}
 
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil {
@@ -82,68 +52,92 @@ func command(args []string) string {
 }
 
 func serve(ctx context.Context) error {
-	db, _, err := mongoenv.Open(ctx)
-	if err != nil {
-		return err
-	}
-
-	// Prepare writes APPWRITE_* under ATTESTA_ROOT_DIR; file wins over stale injected keys.
+	// The keys that prepare wrote down win over stale ones in the environment.
 	if err := identity.LoadKeys(); err != nil {
 		return err
 	}
-
-	turnstile := account.TurnstileFromEnv()
-	site, err := page.Load(page.Settings{
-		Files:            os.DirFS("."),
-		Assets:           "../web/dist",
-		BuildVersion:     applicationVersion(),
-		ViteDevServer:    strings.TrimRight(strings.TrimSpace(os.Getenv("VITE_DEV_SERVER")), "/"),
-		TurnstileSiteKey: turnstile.SiteKey(),
-		PublicOrigin:     publicorigin.FromEnv(),
-	}, areaTemplateFuncs()...)
+	set := settingsFromEnv()
+	db, err := openDatabase(ctx)
+	if err != nil {
+		return err
+	}
+	site, err := page.Load(set.site, areaTemplateFuncs()...)
 	if err != nil {
 		return err
 	}
 
-	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
-	server := &Server{
-		db:           db,
-		store:        taxonomy.NewMongoStore(db),
-		identity:     people,
-		affiliation:  affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
-		site:         site,
-		authorizer:   access.NewCerbos(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
-		now:          time.Now,
-		appDevServer: strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
-		turnstile:    turnstile,
-	}
-	if err := server.categories().Bootstrap(ctx, workflowConfigDir()); err != nil {
+	people := identity.New(set.appwrite, http.DefaultClient)
+	members := affiliation.New(people, affiliation.NewMongoStore(db), set.mailer, now, set.platformAdmins)
+	records := orgRecordsIn(db)
+	calculated := streams.NewCatalog(records.configs, streams.NewMongoRecords(db))
+	categories := taxonomy.New(taxonomy.NewMongoStore(db), page.Languages, calculated.UsedSubCategories)
+
+	if err := categories.Bootstrap(ctx, "config"); err != nil {
 		return err
 	}
-	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
+	if err := identity.EnsurePlatformAdmin(ctx, people); err != nil {
 		return err
 	}
+	makeIndexes(ctx, db)
 
-	site.Greet(server.greeting())
-	mux := server.newMux()
+	handler := router.New(assemble(parts{
+		settings:   set,
+		site:       site,
+		people:     people,
+		members:    members,
+		categories: categories,
+		records:    records,
+		streams:    calculated,
+		consoles:   access.NewCerbos(set.cerbos, http.DefaultClient, now),
+		tasks:      org.NewCerbosAuthorizer(set.cerbos, http.DefaultClient, now),
+		effects:    taskEffects(set.orgHTTP),
+		now:        now,
+	})...)
 
-	addr := listenAddrFromEnv()
-	listener, err := net.Listen("tcp", addr)
+	listener, err := net.Listen("tcp", set.address)
 	if err != nil {
 		return err
 	}
-	go server.cleanUpOrgFiles(ctx)
-	log.Printf("server listening on %s", addr)
-	return http.Serve(listener, logRequests(mux))
+	go removeUnusedFiles(ctx, records)
+	log.Printf("server listening on %s", set.address)
+	return http.Serve(listener, logRequests(handler))
 }
 
-func workflowConfigDir() string {
-	return "config"
+// parts is what the server is made of.
+type parts struct {
+	settings   settings
+	site       *page.Site               // draws every page
+	people     identity.Store           // accounts, Organizations and roles, in Appwrite
+	members    *affiliation.Affiliation // who joins, invites, founds and leaves an Organization
+	categories *taxonomy.Taxonomy
+	records    orgRecords        // the Stages of every Organization and the work done in them
+	streams    *streams.Catalog  // what the public sees, calculated from the Stages
+	consoles   access.Authorizer // may this visitor open the console?
+	tasks      org.Authorizer    // may this member do the Task?
+	effects    org.HttpPort      // calls that a Task makes, for example to print labels
+	now        func() time.Time  // in UTC
 }
 
-func (s *Server) nowUTC() time.Time {
-	if s.now == nil {
-		return time.Now().UTC()
-	}
-	return s.now().UTC()
+// assemble builds the pages of every area and puts them behind their addresses. serve and
+// the tests both go through it, so that the tests try the server that runs.
+func assemble(p parts) []router.Route {
+	guards := access.New(p.people, p.members, p.consoles, p.now)
+	stageRecords := stages.Records{Configs: p.records.configs, Domains: p.records.domains, Passports: p.records.passports}
+	accountPages := account.New(p.site, p.people, p.members, guards, p.settings.turnstile, p.now)
+	stagePages := stages.New(p.site, stageRecords, p.categories, p.people, p.members, guards, p.now)
+
+	// Every page has the account menu, and marks what waits for the visitor.
+	p.site.Greet(accountPages, stagePages)
+
+	return routeTable(guards, pages{
+		site:         p.site,
+		public:       public.New(p.site, p.streams, p.records.passports, p.categories, p.people, guards),
+		account:      accountPages,
+		stages:       stagePages,
+		organization: organization.New(p.site, p.people, p.members, guards, p.now),
+		onboarding:   onboarding.New(p.site, p.people, p.members),
+		admin:        admin.New(p.site, p.people, p.members, p.categories, p.streams, stagePages),
+		app:          appSPA(p.settings.appDevServer, p.settings.appFolder),
+		orgAPI:       orgAPI(p.records, guards, p.tasks, p.effects, p.settings),
+	})
 }

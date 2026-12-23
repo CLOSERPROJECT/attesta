@@ -1,198 +1,141 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"html/template"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
+	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/admin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-func (s *Server) ensureOrgStores() {
-	if s.orgDomains == nil {
-		s.orgDomains = s.newOrgDomainStore()
-	}
-	if s.orgConfigs == nil {
-		s.orgConfigs = s.newOrgConfigStore()
-	}
-	if s.orgLinks == nil {
-		s.orgLinks = s.newOrgLinkStore()
-	}
-	if s.orgDPPs == nil {
-		s.orgDPPs = s.newOrgDPPStore()
-	}
-	if s.orgFiles == nil {
-		s.orgFiles = s.newOrgFileStore()
-	}
-	if s.orgChanges == nil {
-		s.orgChanges = org.NewDomainChangeHub()
-	}
-	if s.streams == nil {
-		s.streams = streams.NewCatalog(s.orgConfigs, s.newStreamRecords())
+func now() time.Time { return time.Now().UTC() }
+
+// openDatabase stays connected for as long as the server runs.
+func openDatabase(ctx context.Context) (*mongo.Database, error) {
+	db, _, err := mongoenv.Open(ctx)
+	return db, err
+}
+
+func areaTemplateFuncs() []template.FuncMap {
+	return []template.FuncMap{stages.TemplateFuncs(), organization.TemplateFuncs(), admin.TemplateFuncs()}
+}
+
+// orgRecords is all that the Organizations keep.
+type orgRecords struct {
+	configs   org.ConfigStore // the Config of each Stage
+	domains   org.DomainStore // the work done in each Stage
+	links     org.LinkStore   // what the calls of a Task gave back
+	passports org.DPPStore
+	files     org.FileStore
+	changes   *org.DomainChangeHub // tells open pages that work was done
+}
+
+func orgRecordsIn(db *mongo.Database) orgRecords {
+	return orgRecords{
+		configs:   org.NewMongoConfigStore(db),
+		domains:   org.NewMongoDomainStore(db),
+		links:     org.NewMongoLinkStore(db),
+		passports: org.NewMongoDPPStore(db),
+		files:     org.NewMongoFileStore(db),
+		changes:   org.NewDomainChangeHub(),
 	}
 }
 
-func (s *Server) newOrgDomainStore() org.DomainStore {
-	if db := s.db; db != nil {
-		return org.NewMongoDomainStore(db)
-	}
-	return org.NewMemoryDomainStore()
-}
-
-func (s *Server) newOrgConfigStore() org.ConfigStore {
-	if db := s.db; db != nil {
-		return org.NewMongoConfigStore(db)
-	}
-	return org.NewMemoryConfigStore()
-}
-
-func (s *Server) newOrgLinkStore() org.LinkStore {
-	if db := s.db; db != nil {
-		return org.NewMongoLinkStore(db)
-	}
-	return org.NewMemoryLinkStore()
-}
-
-func (s *Server) newOrgDPPStore() org.DPPStore {
-	if db := s.db; db != nil {
-		store := org.NewMongoDPPStore(db)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := store.EnsureIndexes(ctx); err != nil {
-			log.Printf("org: %v", err)
+// makeIndexes only logs what fails, so that the server starts all the same.
+func makeIndexes(ctx context.Context, db *mongo.Database) {
+	for _, store := range []struct {
+		area    string
+		records interface{ EnsureIndexes(context.Context) error }
+	}{
+		{"org", org.NewMongoDPPStore(db)},
+		{"org", org.NewMongoFileStore(db)},
+		{"streams", streams.NewMongoRecords(db)},
+	} {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		if err := store.records.EnsureIndexes(ctx); err != nil {
+			log.Printf("%s: %v", store.area, err)
 		}
-		return store
+		cancel()
 	}
-	return org.NewMemoryDPPStore()
 }
 
-func (s *Server) newOrgFileStore() org.FileStore {
-	if db := s.db; db != nil {
-		store := org.NewMongoFileStore(db)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := store.EnsureIndexes(ctx); err != nil {
-			log.Printf("org: %v", err)
-		}
-		return store
-	}
-	return org.NewMemoryFileStore()
+// removeUnusedFiles runs until ctx ends.
+func removeUnusedFiles(ctx context.Context, records orgRecords) {
+	org.FileCleanup{Files: records.files, Submissions: records.domains}.Run(ctx, 6*time.Hour)
 }
 
-func (s *Server) newStreamRecords() streams.Records {
-	if db := s.db; db != nil {
-		records := streams.NewMongoRecords(db)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := records.EnsureIndexes(ctx); err != nil {
-			log.Printf("streams: %v", err)
-		}
-		return records
+// taskEffects without the service fails each call softly: the Task is done all the same.
+func taskEffects(service *org.SidecarHttpPort) org.HttpPort {
+	if service == nil {
+		return org.UnconfiguredHttpPort{}
 	}
-	return streams.NewMemoryRecords()
+	return service
 }
 
-const orgFileCleanupEvery = 6 * time.Hour
-
-// cleanUpOrgFiles runs until ctx ends.
-func (s *Server) cleanUpOrgFiles(ctx context.Context) {
-	s.ensureOrgStores()
-	cleanup := org.FileCleanup{Files: s.orgFiles, Submissions: s.orgDomains, Now: s.now}
-	cleanup.Run(ctx, orgFileCleanupEvery)
-}
-
-func (s *Server) orgProductAuthorizer() org.Authorizer {
-	if s.orgAuthorizer != nil {
-		return s.orgAuthorizer
-	}
-	now := s.now
-	if now == nil {
-		now = time.Now
-	}
-	url := strings.TrimSpace(os.Getenv("CERBOS_URL"))
-	if url == "" {
-		url = "http://localhost:3592"
-	}
-	return org.NewCerbosAuthorizer(url, http.DefaultClient, now)
-}
-
-func (s *Server) orgProductHttpPort() org.HttpPort {
-	if s.orgHttpPort != nil {
-		return s.orgHttpPort
-	}
-	return org.HttpPortFromEnv()
-}
-
-// orgProductArtifacts is the sidecar client used by the browser artifact proxy.
-// Independent of HttpPort overrides so tests can plant FakeHttpPort without losing proxy config.
-func (s *Server) orgProductArtifacts() *org.SidecarHttpPort {
-	base := strings.TrimSpace(os.Getenv("ORG_HTTP_URL"))
-	if base == "" {
-		return nil
-	}
-	return org.NewSidecarHttpPort(base, strings.TrimSpace(os.Getenv("ORG_HTTP_TOKEN")), nil)
-}
-
-func (s *Server) orgAPI() http.Handler {
-	s.ensureOrgStores()
+func orgAPI(records orgRecords, guards access.Guards, tasks org.Authorizer, effects org.HttpPort, set settings) *org.API {
 	return &org.API{
 		Locale: page.Language,
 		DomainLoader: &org.DomainLoader{
-			Domains:      s.orgDomains,
-			Configs:      s.orgConfigs,
-			LinkStore:    s.orgLinks,
-			DPPs:         s.orgDPPs,
-			MaxFileBytes: attachmentMaxBytes(),
+			Domains:      records.domains,
+			Configs:      records.configs,
+			LinkStore:    records.links,
+			DPPs:         records.passports,
+			MaxFileBytes: set.maxFileBytes,
 		},
 		TaskCommitter: &org.TaskCommitter{
-			Domains:      s.orgDomains,
-			Configs:      s.orgConfigs,
-			Authorizer:   s.orgProductAuthorizer(),
-			HttpPort:     s.orgProductHttpPort(),
-			LinkStore:    s.orgLinks,
-			DPPs:         s.orgDPPs,
-			Changes:      s.orgChanges,
-			PublicOrigin: publicorigin.FromEnv(),
-			Files:        s.orgFiles,
-			MaxFileBytes: attachmentMaxBytes(),
+			Domains:      records.domains,
+			Configs:      records.configs,
+			Authorizer:   tasks,
+			HttpPort:     effects,
+			LinkStore:    records.links,
+			DPPs:         records.passports,
+			Changes:      records.changes,
+			PublicOrigin: set.publicOrigin,
+			Files:        records.files,
+			MaxFileBytes: set.maxFileBytes,
 		},
 		Files: &org.FileAccess{
-			Files:      s.orgFiles,
-			Domains:    s.orgDomains,
-			Configs:    s.orgConfigs,
-			Authorizer: s.orgProductAuthorizer(),
-			MaxBytes:   attachmentMaxBytes(),
+			Files:      records.files,
+			Domains:    records.domains,
+			Configs:    records.configs,
+			Authorizer: tasks,
+			MaxBytes:   set.maxFileBytes,
 		},
-		DPPs:      s.orgDPPs,
-		Gate:      s.orgVerifiedGate,
-		Artifacts: s.orgProductArtifacts(),
-		Changes:   s.orgChanges,
+		DPPs:      records.passports,
+		Gate:      orgGate(guards),
+		Artifacts: set.orgHTTP,
+		Changes:   records.changes,
 	}
 }
 
-func (s *Server) orgDomainHandler() http.Handler {
-	return s.orgAPI()
-}
-
-func (s *Server) orgVerifiedGate(w http.ResponseWriter, r *http.Request) (org.OperatorIdentity, bool) {
-	caller, ok := s.guards().APICaller(w, r)
-	if !ok {
-		return org.OperatorIdentity{}, false
+func orgGate(guards access.Guards) func(http.ResponseWriter, *http.Request) (org.OperatorIdentity, bool) {
+	return func(w http.ResponseWriter, r *http.Request) (org.OperatorIdentity, bool) {
+		caller, ok := guards.APICaller(w, r)
+		if !ok {
+			return org.OperatorIdentity{}, false
+		}
+		user := caller.User
+		userID, email := strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)
+		return org.OperatorIdentity{
+			UserID:      cmp.Or(userID, email),
+			DisplayName: cmp.Or(email, userID),
+			Org:         operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org")),
+			Roles:       append([]string(nil), user.RoleSlugs...),
+		}, true
 	}
-	user := caller.User
-	userID, displayName := strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)
-	return org.OperatorIdentity{
-		UserID:      firstNonEmpty(userID, displayName),
-		DisplayName: firstNonEmpty(displayName, userID),
-		Org:         operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org")),
-		Roles:       append([]string(nil), user.RoleSlugs...),
-	}, true
 }
 
 // operatorOrgSlug picks the org for Org API / list SSE: PA uses explicit query org;
@@ -202,16 +145,6 @@ func operatorOrgSlug(isPlatformAdmin bool, sessionOrg, queryOrg string) string {
 		return strings.TrimSpace(queryOrg)
 	}
 	return strings.TrimSpace(sessionOrg)
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		trimmed := strings.TrimSpace(value)
-		if trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }
 
 func logRequests(next http.Handler) http.Handler {

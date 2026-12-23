@@ -19,7 +19,7 @@ import (
 func TestEveryAddressOfTheOrgAPIHasARow(t *testing.T) {
 	handler := addressesInOrgAPI(t)
 	table := map[string]bool{}
-	for _, row := range (&Server{site: testSite(t)}).routes() {
+	for _, row := range (&testServer{site: testSite(t)}).routes() {
 		path := strings.TrimSuffix(row.Path, "/{$}")
 		if below, found := strings.CutPrefix(path, "/api/org/"); found && below != "" {
 			beforeName, _, _ := strings.Cut(path, "{")

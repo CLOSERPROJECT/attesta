@@ -40,7 +40,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	requests := affiliation.NewMemoryStore()
 	idp := newLifecycleIdentityStore(founder)
 
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,
@@ -172,7 +172,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		return nil
 	}
 
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,

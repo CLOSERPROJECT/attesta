@@ -647,7 +647,7 @@ func appUnderTest(t *testing.T) routesApp {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{}, orgAuthorizer: uploadsByRole{},
 		store: store, site: testSite(t),
 		now: func() time.Time { return now },

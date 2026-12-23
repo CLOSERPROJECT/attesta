@@ -4,12 +4,29 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/router"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/account"
+	"github.com/CLOSERPROJECT/attesta/server/internal/admin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/onboarding"
+	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/public"
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
+
+// pages is what the route table calls, by area.
+type pages struct {
+	site         *page.Site
+	public       public.Pages
+	account      account.Pages
+	stages       stages.Pages
+	organization organization.Pages
+	onboarding   onboarding.Pages
+	admin        admin.Pages
+	app          func(http.ResponseWriter, *http.Request, access.Verified)
+	orgAPI       http.Handler
+}
 
 // routeTable is every address the server answers, and who gets in.
 //

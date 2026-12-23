@@ -17,26 +17,19 @@ import (
 
 const appMountPath = "/app"
 
-func appBuildDir() string {
-	if dir := strings.TrimSpace(os.Getenv("ATTESTA_APP_DIR")); dir != "" {
-		return dir
+// appSPA serves the built files in folder, or asks devServer for them when there is one.
+func appSPA(devServer, folder string) func(http.ResponseWriter, *http.Request, access.Verified) {
+	return func(w http.ResponseWriter, r *http.Request, _ access.Verified) {
+		if devServer != "" {
+			proxyAppDev(w, r, devServer)
+			return
+		}
+		serveAppStatic(w, r, folder)
 	}
-	if root := strings.TrimSpace(os.Getenv("ATTESTA_ROOT_DIR")); root != "" {
-		return filepath.Join(root, "app", "build")
-	}
-	return filepath.Join("..", "app", "build")
 }
 
-func (s *Server) appSPA(w http.ResponseWriter, r *http.Request, _ access.Verified) {
-	if s.appDevServer != "" {
-		s.proxyAppDev(w, r)
-		return
-	}
-	s.serveAppStatic(w, r)
-}
-
-func (s *Server) proxyAppDev(w http.ResponseWriter, r *http.Request) {
-	target, err := url.Parse(s.appDevServer)
+func proxyAppDev(w http.ResponseWriter, r *http.Request, devServer string) {
+	target, err := url.Parse(devServer)
 	if err != nil {
 		http.Error(w, "invalid APP_DEV_SERVER", http.StatusBadGateway)
 		return
@@ -55,7 +48,7 @@ func (s *Server) proxyAppDev(w http.ResponseWriter, r *http.Request) {
 	proxy.ServeHTTP(w, r)
 }
 
-func (s *Server) serveAppStatic(w http.ResponseWriter, r *http.Request) {
+func serveAppStatic(w http.ResponseWriter, r *http.Request, folder string) {
 	relativePath := strings.TrimPrefix(strings.TrimSpace(r.URL.Path), appMountPath)
 	relativePath = strings.TrimPrefix(relativePath, "/")
 	if relativePath == "" {
@@ -66,9 +59,9 @@ func (s *Server) serveAppStatic(w http.ResponseWriter, r *http.Request) {
 		cleaned = "index.html"
 	}
 
-	data, contentType, err := readAppBuildAsset(cleaned)
+	data, contentType, err := readAppBuildAsset(folder, cleaned)
 	if err != nil && path.Ext(cleaned) == "" {
-		data, contentType, err = readAppBuildAsset("index.html")
+		data, contentType, err = readAppBuildAsset(folder, "index.html")
 	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -88,8 +81,7 @@ func (s *Server) serveAppStatic(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-func readAppBuildAsset(relativePath string) ([]byte, string, error) {
-	root := appBuildDir()
+func readAppBuildAsset(root, relativePath string) ([]byte, string, error) {
 	full := filepath.Join(root, filepath.FromSlash(relativePath))
 	cleanRoot, err := filepath.Abs(root)
 	if err != nil {

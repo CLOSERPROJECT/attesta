@@ -49,7 +49,7 @@ func seedBilingualTaxonomy(t *testing.T, store taxonomy.Store) {
 // Organization a is called "Org a", and member-session is its admin.
 type publication struct {
 	*testing.T
-	server *Server
+	server *testServer
 	mux    http.Handler
 }
 
@@ -58,7 +58,7 @@ func newPublication(t *testing.T) publication {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Now().UTC()
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{

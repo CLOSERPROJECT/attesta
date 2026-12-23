@@ -19,7 +19,7 @@ func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		now:   func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
@@ -29,7 +29,7 @@ func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/org/timeline?stream=pv-recovery", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d body=%s, want 403", rec.Code, rec.Body.String())
@@ -44,7 +44,7 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		now:   func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
@@ -54,7 +54,7 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/org/timeline?org=feragame&stream=pv-recovery", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -69,7 +69,7 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	sessionID := "affiliate-org-scope"
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.People(now, map[string]access.User{
 			sessionID: {
 				IdentityUserID: "user-aff",
@@ -89,7 +89,7 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/org/timeline?stream=pv-recovery", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("session org status = %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -98,7 +98,7 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/api/org/timeline?org=other-org&stream=pv-recovery", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec = httptest.NewRecorder()
-	server.orgAPI().ServeHTTP(rec, req)
+	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("mismatch status = %d body=%s (want session org, not cross-org 404)", rec.Code, rec.Body.String())
 	}

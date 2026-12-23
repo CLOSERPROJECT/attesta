@@ -10,7 +10,7 @@ import (
 )
 
 func TestOrgEventsRouteRequiresAuthentication(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		site:  pagetest.SiteOf(testTemplates()),
 	}

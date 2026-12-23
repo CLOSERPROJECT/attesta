@@ -7,7 +7,7 @@ import (
 )
 
 func TestHandleLocaleMethodNotAllowed(t *testing.T) {
-	server := &Server{}
+	server := &testServer{}
 	req := httptest.NewRequest(http.MethodPost, "/locale?lang=en", nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)

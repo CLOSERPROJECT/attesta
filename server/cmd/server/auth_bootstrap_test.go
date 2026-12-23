@@ -12,7 +12,7 @@ import (
 func TestServerMuxMountsPlatformAdminRoutes(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		site:  pagetest.SiteOf(testTemplates()),
 	}

@@ -19,10 +19,10 @@ const (
 	myOrgLineSession  = "my-org-line"
 )
 
-func newMyOrgServer(t *testing.T) *Server {
+func newMyOrgServer(t *testing.T) *testServer {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &testServer{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
@@ -44,7 +44,7 @@ func newMyOrgServer(t *testing.T) *Server {
 	return server
 }
 
-func getMy(t *testing.T, server *Server, session, target string) string {
+func getMy(t *testing.T, server *testServer, session, target string) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.Header.Set("HX-Request", "true")

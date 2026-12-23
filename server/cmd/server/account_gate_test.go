@@ -17,7 +17,7 @@ import (
 // Signing in and the rows behind it: more than one area.
 
 func TestHandleHomeRedirectsToLoginWhenUnauthenticated(t *testing.T) {
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		site:  pagetest.SiteOf(testTemplates()),
 	}
@@ -39,7 +39,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
-	server := &Server{
+	server := &testServer{
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
 		authorizer: accesstest.Cerbos{},
@@ -74,7 +74,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 			EmailVerified:  false,
 		},
 	})
-	server := &Server{
+	server := &testServer{
 		identity:   identity,
 		store:      taxonomy.NewMemoryStore(),
 		site:       pagetest.SiteOf(testTemplates()),
@@ -104,7 +104,7 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 		Status:         "active",
 		EmailVerified:  false,
 	}
-	server := &Server{
+	server := &testServer{
 		identity: accesstest.PeopleAsGiven(now, map[string]access.User{sessionID: unverified}),
 		store:    taxonomy.NewMemoryStore(),
 		site:     pagetest.SiteOf(testTemplates()),

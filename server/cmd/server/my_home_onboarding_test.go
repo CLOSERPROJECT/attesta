@@ -23,7 +23,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 		Email:          "home@example.com",
 		Status:         "active",
 	}
-	server := &Server{
+	server := &testServer{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
 		store:      taxonomy.NewMemoryStore(),
 		site:       testSite(t),
@@ -62,7 +62,7 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 	// How the identity client reads an unconfirmed membership is tested there.
 	pendingIdentity := identity.User{ID: "user-pending", Email: "pending@example.com", Status: "active"}
 
-	server := &Server{
+	server := &testServer{
 		store: taxonomy.NewMemoryStore(),
 		site:  testSite(t),
 		identity: &identitytest.Store{

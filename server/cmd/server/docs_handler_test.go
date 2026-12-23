@@ -10,7 +10,7 @@ import (
 )
 
 func TestHandleDocsRoutes(t *testing.T) {
-	server := &Server{}
+	server := &testServer{}
 
 	tests := []struct {
 		name             string
