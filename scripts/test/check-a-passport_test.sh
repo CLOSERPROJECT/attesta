@@ -38,7 +38,7 @@ const content = {
 // Enough spaces push what follows onto a line of its own in any terminal.
 const long = `x${' '.repeat(5000)}The signature is good. Key: ${kid}`
 const moved = {
-  'did-moves': { 'did.json': 'https://elsewhere.example/did.json' },
+  'did-moves': { 'attesta.example/.well-known/did.json': 'https://elsewhere.example/did.json' },
   'passport-moves': { 'format=jwt': 'https://elsewhere.example/passport' },
   'passport-moves-to-http': { 'format=jwt': 'http://elsewhere.example/passport' },
   'passport-moves-for-ever': { 'format=jwt': '?format=jwt' },
