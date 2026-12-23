@@ -6,10 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,8 +35,15 @@ func orgDPPTestRecord() org.DPPRecord {
 		ProductName: "Synth Widget",
 		Description: "Locked synthetic widget",
 		Snapshot: map[string]any{
-			"widget":    map[string]any{"color": "blue"},
+			"rawonly":   map[string]any{"color": "blue"},
 			"subjectId": "W-9",
+			"photo":     map[string]any{"fileId": "secret-id", "name": "front.png", "type": "image/png", "size": 2048.0, "sha256": "abc123"},
+		},
+		Facts: []org.PassportFact{
+			{Label: "Colour", Value: "blue"},
+			{Group: "Quality check", Label: "Passed", Value: true},
+			{Group: "Quality check", Label: "Reworked", Value: false},
+			{Label: "Net weight", Value: float64(12500000)},
 		},
 		ConfigVersion: "v1",
 		IssuedAt:      time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC).Format(time.RFC3339),
@@ -109,11 +120,15 @@ func TestHandleLivingPassportJSONHappyPath(t *testing.T) {
 	if chars["org"] != "synth" || chars["subjectId"] != "W-9" {
 		t.Fatalf("characteristics = %#v", chars)
 	}
-	snap, _ := chars["snapshot"].(map[string]any)
-	widget, _ := snap["widget"].(map[string]any)
-	if widget["color"] != "blue" {
-		t.Fatalf("snapshot = %#v", snap)
+	facts, _ := chars["facts"].([]any)
+	if len(facts) != len(rec.Facts) {
+		t.Fatalf("facts = %#v", chars["facts"])
 	}
+	want := map[string]any{"group": "Quality check", "label": "Passed", "value": true}
+	if second, _ := facts[1].(map[string]any); !maps.Equal(second, want) {
+		t.Errorf("fact = %#v, want %#v", second, want)
+	}
+	assertNothingRawIsPublished(t, rr.Body.String())
 	if cred.ID != "https://dl.example.com"+rec.DigitalLink {
 		t.Fatalf("id = %q", cred.ID)
 	}
@@ -186,28 +201,69 @@ func TestPassportLinkset(t *testing.T) {
 	}
 }
 
-func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
+func assertNothingRawIsPublished(t *testing.T, body string) {
+	t.Helper()
+	for _, raw := range []string{"snapshot", "rawonly", "fileId", "secret-id", "front.png", "abc123", "/api/org/files"} {
+		if strings.Contains(body, raw) {
+			t.Errorf("the public answer holds %q: %s", raw, body)
+		}
+	}
+}
+
+func TestPassportPageShowsItsFactsAndNothingRaw(t *testing.T) {
+	server, _, rec := orgDPPTestServer(t)
+	for _, tc := range []struct{ lang, heading, yes, no string }{
+		{lang: "en", heading: "What this Passport says", yes: "Yes", no: "No"},
+		{lang: "it", heading: "Cosa dice questo passaporto", yes: "Sì", no: "No"},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
+			req.Header.Set("Accept-Language", tc.lang)
+			rr := httptest.NewRecorder()
+			server.ServeHTTP(rr, req)
+			body := html.UnescapeString(rr.Body.String())
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d body=%s", rr.Code, body)
+			}
+			// Each run of facts is its own list, so a group visibly ends where the next list starts.
+			var got []string
+			for _, match := range factMarkup.FindAllStringSubmatch(body, -1) {
+				got = append(got, strings.Join(strings.Fields(strings.Join(match[1:], " ")), " "))
+			}
+			want := []string{
+				"<dl", "Colour blue", "Quality check", "<dl", "Passed " + tc.yes, "Reworked " + tc.no,
+				"<dl", "Net weight 12500000",
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("facts = %q, want %q", got, want)
+			}
+			if !strings.Contains(body, tc.heading) {
+				t.Errorf("no heading %q in %s", tc.heading, body)
+			}
+			assertNothingRawIsPublished(t, body)
+		})
+	}
+}
+
+func TestPassportWithoutFactsHasNoEmptySection(t *testing.T) {
 	server, store, rec := orgDPPTestServer(t)
 	rec.Serial, rec.SubjectID = "W-10", "W-10"
 	rec.DigitalLink = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
-	rec.Snapshot = map[string]any{"photos": []any{
-		map[string]any{"fileId": "secret-id", "name": "front.png", "type": "image/png", "size": 2048.0, "sha256": "abc123"},
-	}}
+	rec.Facts = nil
 	if err := store.Create(t.Context(), rec); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, rec.DigitalLink, nil)
-	req.Header.Set("Accept", "text/html")
-	rr := httptest.NewRecorder()
-	server.ServeHTTP(rr, req)
-	body := rr.Body.String()
-	if rr.Code != http.StatusOK || !strings.Contains(body, "front.png (2 KB, SHA-256 abc123)") {
-		t.Fatalf("status = %d body = %s", rr.Code, body)
-	}
-	if strings.Contains(body, "secret-id") || strings.Contains(body, "/api/org/files") {
-		t.Errorf("the public page leads to the file: %s", body)
+	for _, query := range []string{"", "?format=json"} {
+		rr := httptest.NewRecorder()
+		server.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, rec.DigitalLink+query, nil))
+		body := rr.Body.String()
+		if rr.Code != http.StatusOK || strings.Contains(body, "What this Passport says") || strings.Contains(body, `"facts"`) {
+			t.Errorf("GET %q status = %d body = %s", query, rr.Code, body)
+		}
 	}
 }
+
+var factMarkup = regexp.MustCompile(`(<dl)\b|<dt>([^<]*)</dt>\s*<dd>\s*<span class="dpp-fact-value">([^<]*)</span>\s*</dd>|<h3[^>]*>([^<]*)</h3>`)
 
 // The requests go over the wire: only there is an address escaped, cleaned and matched
 // as it is for a visitor.

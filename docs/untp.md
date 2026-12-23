@@ -22,7 +22,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 
 | UNTP component | Attesta implementation |
 | --- | --- |
-| **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)). `characteristics` carries the Organization, the subject id, the Config version, the frozen snapshot and the GS1 element string `(01)…(10)…(21)…`. |
+| **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)). `characteristics` carries the Organization, the subject id, the Config version, the Passport's facts (the labelled values frozen at issue, never the raw snapshot) and the GS1 element string `(01)…(10)…(21)…`. |
 | **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (credential JSON) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
 | **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP vocabulary, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is the address of the deployment with the Organization slug as name, and `validFrom` is the time of issue. **Issued unsigned**, see below. |
 | **Rendering** ("any maturity") | The HTML Passport page is the human rendering; a "UNTP & machine links" section lists the linkset and credential URLs. |
@@ -34,7 +34,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
 - **DIA** (Digital Identity Anchor): issuers are identified by deployment origin URL and Organization slug, not by a DID linked to a register.
 - **DCC** (Conformity Credential): no `dcc` linkset relation is emitted.
 - **DFR** (Digital Facility Record): there is no facility registry.
-- **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file in its snapshot is only a reference; the file itself stays private to the Organization ([ADR-0027](adr/0027-org-task-form-files.md)).
+- **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file is never one of its facts: the page and the credential carry no file and no file id, and the file stays private to the Organization ([ADR-0027](adr/0027-org-task-form-files.md)).
 - **DPP claims, material provenance, dimensions, classification**: not emitted; all are optional in the UNTP schema.
 
 ## Absolute URLs

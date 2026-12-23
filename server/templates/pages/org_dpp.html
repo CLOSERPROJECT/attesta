@@ -71,11 +71,31 @@
       {{ end }}
     {{ end }}
     <section class="panel">
-      <div class="panel-heading">
-        <h2>{{ t "dpp_chrome_snapshot_heading" }}</h2>
-      </div>
-      <pre class="dpp-integrity-hash-full">{{ .SnapshotJSON }}</pre>
-      <hr class="u-divider-10" />
+      {{ if .Facts }}
+        <div class="panel-heading">
+          <h2>{{ t "dpp_chrome_facts_heading" }}</h2>
+        </div>
+        <div class="dpp-facts">
+          {{ range .Facts }}
+            <div {{ if .Heading }}class="dpp-facts-group"{{ end }}>
+              {{ if .Heading }}
+                <h3 class="dpp-facts-heading">{{ .Heading }}</h3>
+              {{ end }}
+              <dl class="dpp-facts-list">
+                {{ range .Facts }}
+                  <div class="dpp-fact">
+                    <dt>{{ .Label }}</dt>
+                    <dd>
+                      <span class="dpp-fact-value">{{ .Value }}</span>
+                    </dd>
+                  </div>
+                {{ end }}
+              </dl>
+            </div>
+          {{ end }}
+        </div>
+        <hr class="u-divider-10" />
+      {{ end }}
       <div class="dpp-untp">
         <div class="panel-heading">
           <h2>{{ t "dpp_chrome_untp_heading" }}</h2>

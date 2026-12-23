@@ -3,7 +3,9 @@ package public
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -40,18 +42,51 @@ func (s Pages) Passport(w http.ResponseWriter, r *http.Request) {
 	serve(w, r, rec)
 }
 
+// factBlock is a run of facts under one heading, or under none.
+type factBlock struct {
+	Heading string
+	Facts   []factLine
+}
+
+type factLine struct{ Label, Value string }
+
+func (s Pages) factBlocks(r *http.Request, facts []org.PassportFact) []factBlock {
+	var blocks []factBlock
+	for _, fact := range facts {
+		if len(blocks) == 0 || blocks[len(blocks)-1].Heading != fact.Group {
+			blocks = append(blocks, factBlock{Heading: fact.Group})
+		}
+		var value string
+		switch v := fact.Value.(type) {
+		case bool:
+			value = s.site.Text(r, "dpp_chrome_no")
+			if v {
+				value = s.site.Text(r, "dpp_chrome_yes")
+			}
+		case float64:
+			// %v would print a large weight as 1.25e+07.
+			value = strconv.FormatFloat(v, 'f', -1, 64)
+		default:
+			value = fmt.Sprint(v)
+		}
+		last := &blocks[len(blocks)-1]
+		last.Facts = append(last.Facts, factLine{Label: fact.Label, Value: value})
+	}
+	return blocks
+}
+
 type passportView struct {
 	page.Base
-	DigitalLink  string
-	GTIN         string
-	Lot          string
-	Serial       string
-	IssuedAt     string
-	ProductName  string
-	Description  string
-	Org          string
-	SnapshotJSON string
-	Chain        passportChain
+	DigitalLink string
+	GTIN        string
+	Lot         string
+	Serial      string
+	IssuedAt    string
+	ProductName string
+	Description string
+	Org         string
+	Facts       []factBlock
+	Chain       passportChain
 }
 
 func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
@@ -81,23 +116,17 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 	if productName == "" {
 		productName = s.site.Text(r, "dpp_chrome_subtitle")
 	}
-	snapshotJSON := "{}"
-	if rec.Snapshot != nil {
-		if raw, err := json.MarshalIndent(org.PrintFiles(rec.Snapshot), "", "  "); err == nil {
-			snapshotJSON = string(raw)
-		}
-	}
 	view := passportView{
-		Base:         s.site.Base(r, "org_dpp_body"),
-		DigitalLink:  link,
-		GTIN:         rec.GTIN,
-		Lot:          rec.Lot,
-		Serial:       rec.Serial,
-		IssuedAt:     rec.IssuedAt,
-		ProductName:  productName,
-		Description:  strings.TrimSpace(rec.Description),
-		Org:          rec.Org,
-		SnapshotJSON: snapshotJSON,
+		Base:        s.site.Base(r, "org_dpp_body"),
+		DigitalLink: link,
+		GTIN:        rec.GTIN,
+		Lot:         rec.Lot,
+		Serial:      rec.Serial,
+		IssuedAt:    rec.IssuedAt,
+		ProductName: productName,
+		Description: strings.TrimSpace(rec.Description),
+		Org:         rec.Org,
+		Facts:       s.factBlocks(r, rec.Facts),
 	}
 	view.Chain = s.chain(r, rec)
 	w.Header().Add("Vary", "Cookie")

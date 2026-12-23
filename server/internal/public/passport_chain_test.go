@@ -253,7 +253,7 @@ func TestPassportPageSaysWhenItsChainCannotBeLoaded(t *testing.T) {
 
 	for _, tc := range []struct{ language, inputs, usedIn string }{
 		{"en", "Inputs could not be loaded. Try again later.", "The Passports that use this one could not be loaded. Try again later."},
-		{"it", "Non è stato possibile caricare gli input. Riprova più tardi.", "Non è stato possibile caricare i passaporti che usano questo. Riprova più tardi."},
+		{"it", "Non è stato possibile caricare gli ingressi. Riprova più tardi.", "Non è stato possibile caricare i passaporti che usano questo. Riprova più tardi."},
 	} {
 		logs := capturePublicLog(t)
 		view := func(rec org.DPPRecord, session string) string {

@@ -1,6 +1,7 @@
 package org
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,10 +18,8 @@ func TestBuildDPPCredentialFromRecord(t *testing.T) {
 		Serial:      "W-1",
 		ProductName: "Synth Widget",
 		Description: "A synthetic widget",
-		Snapshot: map[string]any{
-			"color": "blue",
-			"n":     float64(2),
-		},
+		Snapshot: map[string]any{"color": "raw-only", "photo": map[string]any{"fileId": "secret-id"}},
+		Facts:    []PassportFact{{Label: "Color", Value: "blue"}, {Group: "QA", Label: "Count", Value: float64(2)}},
 		ConfigVersion: "v1",
 		IssuedAt:      time.Date(2026, 11, 4, 10, 0, 0, 0, time.UTC).Format(time.RFC3339),
 		DigitalLink:   untp.URL("09506000134352", "LOT-1", "W-1"),
@@ -36,9 +35,11 @@ func TestBuildDPPCredentialFromRecord(t *testing.T) {
 	if subject.Characteristics["org"] != "synth" || subject.Characteristics["subjectId"] != "W-1" {
 		t.Fatalf("characteristics = %#v", subject.Characteristics)
 	}
-	snap, _ := subject.Characteristics["snapshot"].(map[string]any)
-	if snap["color"] != "blue" {
-		t.Fatalf("snapshot = %#v", snap)
+	if facts, _ := subject.Characteristics["facts"].([]PassportFact); !slices.Equal(facts, rec.Facts) {
+		t.Fatalf("facts = %#v", subject.Characteristics["facts"])
+	}
+	if raw, has := subject.Characteristics["snapshot"]; has {
+		t.Fatalf("the credential publishes the raw snapshot: %#v", raw)
 	}
 	if cred.ValidFrom != "2026-11-04T10:00:00Z" {
 		t.Fatalf("validFrom = %q", cred.ValidFrom)

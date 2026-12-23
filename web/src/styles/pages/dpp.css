@@ -55,10 +55,58 @@
   border-radius: 4px;
 }
 
-/* A `pre` keeps its line breaks but does not make new ones: a long file line widened the page. */
-.dpp-integrity-hash-full {
-  white-space: pre-wrap;
+/* The page has no gap of its own: without this a panel sticks to the last Passport above it. */
+.dpp-chain + .panel {
+  margin-top: var(--space-8);
+}
+
+/* What the Passport says: div.dpp-facts > div(.dpp-facts-group) > h3.dpp-facts-heading?
+   + dl.dpp-facts-list > div.dpp-fact > dt + dd > span.dpp-fact-value.
+   A group is indented so that its end shows. */
+.dpp-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.dpp-facts-group {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--border);
+}
+
+.dpp-facts-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+.dpp-facts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.dpp-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0 var(--space-4);
+}
+
+.dpp-fact > dt {
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* Authors type values with line breaks, and codes without a space to break at. */
+.dpp-fact > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Not on the dd: the template's own line breaks around the value would show. */
+.dpp-fact-value {
+  white-space: pre-line;
 }
 
 /* UNTP machine endpoints: resolver linkset, DPP credential, traceability
@@ -139,7 +187,7 @@
     padding-top: var(--space-8);
   }
 
-  .dpp-integrity-hash-full {
-    display: none;
+  .dpp-fact {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

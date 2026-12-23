@@ -1,6 +1,7 @@
 package org
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -37,7 +38,10 @@ func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
 	characteristics := map[string]interface{}{
 		"org":       strings.TrimSpace(rec.Org),
 		"subjectId": strings.TrimSpace(rec.SubjectID),
-		"snapshot":  cloneAnyMap(rec.Snapshot),
+	}
+	// Never the snapshot: it holds file ids and whatever the Config meant for downstream only.
+	if len(rec.Facts) > 0 {
+		characteristics["facts"] = slices.Clone(rec.Facts)
 	}
 	if v := strings.TrimSpace(rec.ConfigVersion); v != "" {
 		characteristics["configVersion"] = v
