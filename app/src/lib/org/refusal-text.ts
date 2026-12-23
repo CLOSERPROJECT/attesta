@@ -102,6 +102,8 @@ const REFUSALS: Record<string, Entry> = {
 		commit: ({ id }) => (id ? m.refusal_already_exists_id({ id }) : m.refusal_already_exists())
 	},
 	'passport-exists': { commit: () => m.refusal_passport_exists() },
+	'passport-email': { commit: () => m.refusal_passport_email() },
+	'passport-dots': { commit: () => m.refusal_passport_dots() },
 	'config-rule': { commit: ({ detail }) => detail || m.refusal_general() },
 
 	schema: {

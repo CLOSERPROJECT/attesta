@@ -223,10 +223,12 @@ dpp:
               {
                 "title": "DPP campagna di trattamento",
                 "subjectId": $subjectId,
-                "campaign": $c,
+                "campaign": {"treatmentLine": $c.treatmentLine, "balanceResult": $c.balanceResult},
                 "fedKg": $fed,
                 "lots": $lots,
-                "allocations": $allocs,
+                "allocations": $count($allocs) = 0 ? [] : $append([], $map($allocs, function($a){ {
+                  "id": $a.id, "lot": $a.lot, "palletIds": $a.palletIds, "netKg": $a.netKg
+                } })),
                 "rows": $append(
                   [
                     $row("Campagna", $subjectId),

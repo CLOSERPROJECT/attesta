@@ -52,9 +52,7 @@ dpp:
                 "shipment": $subjectId,
                 "shipmentKg": $s.shipmentKg,
                 "inspectionReport": $s.inspectionReport,
-                "inspector": $s.inspector,
                 "outcome": $s.outcome,
-                "comments": $s.comments,
                 "approval": $s.approval
               }
             )

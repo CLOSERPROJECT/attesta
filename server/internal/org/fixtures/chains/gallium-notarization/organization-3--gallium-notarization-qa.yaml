@@ -70,13 +70,11 @@ dpp:
                 "refinedKg": $in.snapshot.refinedKg,
                 "purityPct": $in.snapshot.purityPct,
                 "qa": {
-                  "inspector": $n.qaInspector,
                   "method": $n.qaMethod,
                   "result": $n.qaResult,
                   "riskBand": $n.qaRiskBand,
                   "purityScore": $n.qaPurityScore,
                   "confidence": $n.qaConfidence,
-                  "notes": $n.qaNotes,
                   "evidence": $n.qaEvidenceFile
                 },
                 "finalHash": $n.finalHash

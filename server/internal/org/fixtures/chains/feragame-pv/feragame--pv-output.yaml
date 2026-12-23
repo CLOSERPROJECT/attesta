@@ -215,7 +215,6 @@ dpp:
               {
                 "title": "DPP lotto di output",
                 "subjectId": $subjectId,
-                "outputBatch": $b,
                 "material": $label($catalogs.materials, $b.material),
                 "legalStatus": $label($catalogs.legalStatuses, $b.legalStatus),
                 "contributions": $contributions,

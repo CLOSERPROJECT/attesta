@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -36,6 +38,7 @@ func runDPPStoreContract(t *testing.T, newStore func(t *testing.T) DPPStore) {
 		{"list searches by identity prefix", contractDPPListSearch},
 		{"list refuses a missing source or a bad cursor", contractDPPListInvalid},
 		{"consumers name the upstream and round trip inputs", contractDPPConsumers},
+		{"facts round trip in order, numbers as numbers", contractDPPFacts},
 		{"identity is unique across streams", contractDPPUniqueIdentity},
 		{"delete by scope leaves other streams", contractDPPDeleteByScope},
 	}
@@ -223,6 +226,25 @@ func contractDPPConsumers(t *testing.T, s DPPStore, org string) {
 	stored, err := s.Get(t.Context(), Scope{Org: org, Stream: "down"}, "S-1")
 	if err != nil || stored.Kind != "batch" || len(stored.Inputs) != 1 {
 		t.Fatalf("Get = %#v err=%v", stored, err)
+	}
+}
+
+func contractDPPFacts(t *testing.T, s DPPStore, org string) {
+	rec := contractPassport(org, "a", "lot", 1, "2026-01-01T00:00:01Z")
+	rec.Title = "Lot passport"
+	rec.Facts = []PassportFact{
+		{Label: "Weight", Value: 3.0}, {Label: "Approved", Value: false},
+		{Group: "Test 2", Label: "Result", Value: "ok"}, {Group: "Test 1", Label: "Result", Value: "3"},
+	}
+	want := slices.Clone(rec.Facts)
+	contractDPPCreate(t, s, rec)
+	rec.Facts[0].Value = 4.0
+	for range 2 {
+		got, err := s.Get(t.Context(), Scope{Org: org, Stream: "a"}, "S-1")
+		if err != nil || got.Title != "Lot passport" || !reflect.DeepEqual(got.Facts, want) {
+			t.Fatalf("title %q facts %#v err=%v, want %#v", got.Title, got.Facts, err, want)
+		}
+		got.Facts[0].Value = 5.0
 	}
 }
 

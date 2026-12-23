@@ -210,6 +210,19 @@ dpp:
 
 A gathered path is tagged with the input field that holds it on the subject or a linked entity (`lot` here). A path that no such field holds is frozen with an empty `field`, and must still come from a source declared somewhere in this Config.
 
+### What people read: the facts of a Passport
+
+At issue the platform turns `dpp.snapshot.expr` into the Passport's **facts**: lines with a label and a value, frozen with the record. The raw snapshot is kept as well, because downstream Configs read it as `$inputs.snapshot`.
+
+**A Passport is public and cannot be taken back. Never put a person's name in the snapshot**, nor a contact, nor free text such as notes and comments, where people write names. No program can recognise a name, so this is the author's duty. Name the values one by one; do not copy a whole entity (`"lot": $lot`), because it brings along every field, also those added later. The facts stay in the Domain either way.
+
+- **With `rows`.** When the snapshot has `rows` (a list of `{label, value}`), those are the facts, in your order and with your words, and `title` is their heading. Every other key of the snapshot is left out of the facts. A row without a label is left out.
+- **Without `rows`.** Each key is a fact. Its label is the `title` of the Task form field with the same name, otherwise the key in words (`sourceBatchKg` becomes "Source batch kg"). The fields come first, in the order of the forms, then the other keys by name. So name a key like its form field, or write `rows`, to get good words.
+- **Objects and lists.** An object becomes a group of facts. A list of plain values is joined with commas. A list of objects becomes groups numbered from 1.
+- **Codes.** A value from a list of choices is shown with that list's label (`enumNames`, `oneOf` titles or `enumCatalogs`) when the key has the field's name. In `rows` you write the label yourself.
+- **Left out.** Empty values, files, and any value or label that holds an e-mail address. For the last one the server log names the key.
+- **Refused.** The Passport is not issued when the subject id, `lot`, `serial`, `productName` or `description` holds an e-mail address, or when `lot` or `serial` is only `.` or `..`, which no browser can open.
+
 ### Chain fixture set (`server/internal/org/fixtures/chains/`)
 
 `mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.

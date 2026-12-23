@@ -44,7 +44,7 @@ dpp:
               $s := $lookup($domain.sample, $subjectId);
               $in := $inputs[field = "sourceBatch"][0];
               {"sample": $subjectId, "galliumContentPct": $s.galliumContentPct,
-               "analysisReport": $s.analysisReport, "notes": $s.analysisNotes,
+               "analysisReport": $s.analysisReport,
                "sourceBatch": $in.lot, "sourceWeightTons": $in.snapshot.weightTons}
             )
 steps:

@@ -149,7 +149,7 @@ dpp:
                 "sortedBatches": $map($sorted, function($b){ {
                   "id": $b.id, "parentIncomingBatchIds": $b.parentIncomingBatchIds, "raeeGroup": $b.raeeGroup,
                   "eerCode": $eer($b.confirmedEerCode, $b.otherConfirmedEerCode), "hazardous": $b.hazardous,
-                  "hpCodes": $b.hpCodes, "weightKg": $b.weightKg, "storageUnitId": $b.storageUnitId
+                  "hpCodes": $b.hpCodes, "weightKg": $b.weightKg
                 } }),
                 "classificationApproved": $l.classificationApproved,
                 "reviewDate": $l.reviewDate,

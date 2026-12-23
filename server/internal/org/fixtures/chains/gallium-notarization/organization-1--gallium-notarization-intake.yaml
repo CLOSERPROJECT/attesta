@@ -60,13 +60,11 @@ dpp:
                 "batchId": $subjectId,
                 "incomingKg": $b.incomingKg,
                 "qa": {
-                  "inspector": $b.qaInspector,
                   "method": $b.qaMethod,
                   "result": $b.qaResult,
                   "riskBand": $b.qaRiskBand,
                   "purityScore": $b.qaPurityScore,
                   "confidence": $b.qaConfidence,
-                  "notes": $b.qaNotes,
                   "evidence": $b.qaEvidenceFile
                 },
                 "certification": $b.certification

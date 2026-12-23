@@ -200,6 +200,8 @@
 	"refusal_already_exists": "This already exists. Check the values and submit again.",
 	"refusal_already_exists_id": "{id} already exists. Check the values and submit again.",
 	"refusal_passport_exists": "A Passport has already been issued for this. Reload the page to see it.",
+	"refusal_passport_email": "The id, lot, serial, name or description of this Passport holds an e-mail address. Everyone can read a Passport, so it was not issued. Correct the data, then submit again.",
+	"refusal_passport_dots": "The lot or serial of this Passport is only a dot or two. Its page could not be opened, so it was not issued. Correct the data, then submit again.",
 	"refusal_outdated": "This page is out of date. Reload it and try again.",
 	"refusal_schema": "Some of the data does not fit this form. Check the fields, then submit again.",
 	"refusal_schema_changed": "This form changed: something was added or removed. Load newest data, then check the form and submit again.",

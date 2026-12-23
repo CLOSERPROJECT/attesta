@@ -39,6 +39,10 @@ const (
 	CodeAlreadyExists  RefusalCode = "already-exists"
 	CodeRecordMissing  RefusalCode = "record-missing"
 	CodePassportExists RefusalCode = "passport-exists"
+	// CodePassportEmail: the identity of the Passport, which is public, holds an e-mail address.
+	CodePassportEmail RefusalCode = "passport-email"
+	// CodePassportDots: the lot or serial is "." or "..", an address no browser can open.
+	CodePassportDots RefusalCode = "passport-dots"
 
 	CodeConfigRule  RefusalCode = "config-rule"
 	CodeConfigError RefusalCode = "config-error"

@@ -205,7 +205,7 @@ dpp:
               {
                 "title": "DPP carico",
                 "subjectId": $subjectId,
-                "lot": $lot,
+                "lot": {"client": $lot.client, "netWeight": $lot.netWeight},
                 "truck": $truck,
                 "pallets": $pallets,
                 "containers": $containers,

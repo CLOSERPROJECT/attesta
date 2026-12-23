@@ -37,6 +37,8 @@ type mongoDPPDoc struct {
 	ProductName   string          `bson:"productName,omitempty"`
 	Description   string          `bson:"description,omitempty"`
 	Snapshot      map[string]any  `bson:"snapshot"`
+	Title         string          `bson:"title,omitempty"`
+	Facts         []PassportFact  `bson:"facts,omitempty"`
 	ConfigVersion string          `bson:"configVersion,omitempty"`
 	IssuedAt      string          `bson:"issuedAt"`
 	DigitalLink   string          `bson:"digitalLink"`
@@ -112,6 +114,8 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 		ProductName:   record.ProductName,
 		Description:   record.Description,
 		Snapshot:      cloneAnyMap(record.Snapshot),
+		Title:         record.Title,
+		Facts:         slices.Clone(record.Facts),
 		ConfigVersion: record.ConfigVersion,
 		IssuedAt:      record.IssuedAt,
 		DigitalLink:   record.DigitalLink,
@@ -259,6 +263,8 @@ func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
 		ProductName:   doc.ProductName,
 		Description:   doc.Description,
 		Snapshot:      cloneAnyMap(doc.Snapshot),
+		Title:         doc.Title,
+		Facts:         slices.Clone(doc.Facts),
 		ConfigVersion: doc.ConfigVersion,
 		IssuedAt:      doc.IssuedAt,
 		DigitalLink:   doc.DigitalLink,

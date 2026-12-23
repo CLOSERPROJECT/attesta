@@ -3,6 +3,7 @@ package org
 import (
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 
@@ -41,15 +42,19 @@ type DPPSnapshotConfig struct {
 
 // DPPRecord is one issued Passport (org + stream + subject), with frozen snapshot.
 type DPPRecord struct {
-	Org           string         `json:"org"`
-	Stream        string         `json:"stream"`
-	SubjectID     string         `json:"subjectId"`
-	GTIN          string         `json:"gtin"`
-	Lot           string         `json:"lot"`
-	Serial        string         `json:"serial"`
-	ProductName   string         `json:"productName,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	Snapshot      map[string]any `json:"snapshot"`
+	Org         string `json:"org"`
+	Stream      string `json:"stream"`
+	SubjectID   string `json:"subjectId"`
+	GTIN        string `json:"gtin"`
+	Lot         string `json:"lot"`
+	Serial      string `json:"serial"`
+	ProductName string `json:"productName,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Snapshot is what the Config projected. Downstream Configs read it; people read Facts.
+	Snapshot map[string]any `json:"snapshot"`
+	// Title is the author's heading for Facts, or empty.
+	Title         string         `json:"title,omitempty"`
+	Facts         []PassportFact `json:"facts,omitempty"`
 	ConfigVersion string         `json:"configVersion,omitempty"`
 	IssuedAt      string         `json:"issuedAt"`
 	DigitalLink   string         `json:"digitalLink"`
@@ -187,6 +192,9 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 	if err != nil {
 		return DPPRecord{}, refuseExpr(err)
 	}
+	if err := refusePassportIdentity(subjectID, identity); err != nil {
+		return DPPRecord{}, err
+	}
 	snapshot, err := evalDPPSnapshot(cfg.DPP.Snapshot.Expr, evalBindings)
 	if err != nil {
 		return DPPRecord{}, refuseExpr(err)
@@ -195,6 +203,10 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 	stream := ""
 	if cfg.Stream != nil {
 		stream = cfg.Stream.Key
+	}
+	readable := passportFacts(cfg, snapshot)
+	for _, reason := range readable.LeftOut {
+		log.Printf("org: passport %s/%s %q: left out %q", cfg.Org, stream, subjectID, reason)
 	}
 	return DPPRecord{
 		Org:           strings.TrimSpace(cfg.Org),
@@ -206,6 +218,8 @@ func freezeDPP(cfg OrgConfig, ev *exprDomain, subjectID string, bindings ExprBin
 		ProductName:   identity.productName,
 		Description:   identity.description,
 		Snapshot:      snapshot,
+		Title:         readable.Title,
+		Facts:         readable.Facts,
 		ConfigVersion: strings.TrimSpace(cfg.Version),
 		IssuedAt:      issuedAt,
 		DigitalLink:   untp.URL(identity.gtin, identity.lot, identity.serial),
@@ -319,6 +333,7 @@ func cloneAnyMap(in map[string]any) map[string]any {
 func clonePassportRecord(in DPPRecord) DPPRecord {
 	out := in
 	out.Snapshot = cloneAnyMap(in.Snapshot)
+	out.Facts = slices.Clone(in.Facts)
 	out.Inputs = slices.Clone(in.Inputs)
 	return out
 }
