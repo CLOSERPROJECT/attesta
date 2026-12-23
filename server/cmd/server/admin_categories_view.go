@@ -8,45 +8,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
-
-type categoryForm struct {
-	Open       bool
-	Level      string // "group" | "leaf"
-	Mode       string // "create" | "edit"
-	ParentSlug string
-	Slug       string // edit only
-	Icon       string
-	Error      string
-	Text       textView
-	// locale and typed are what the admin posted.
-	locale string
-	typed  translations
-}
-
-// savedTranslations is what the edited record holds; nothing when the form
-// creates one, or when the record is gone.
-func (s adminPages) savedTranslations(ctx context.Context, form categoryForm) (saved translations, icon string, err error) {
-	switch {
-	case form.Mode != "edit":
-	case form.Level == "group":
-		var category taxonomy.Category
-		if category, err = s.categories.Category(ctx, form.Slug); err == nil {
-			saved.names, icon = category.Names, category.Icon
-		}
-	case form.Level == "leaf":
-		var sub taxonomy.SubCategory
-		if sub, err = s.categories.SubCategory(ctx, form.ParentSlug, form.Slug); err == nil {
-			saved, icon = translations{sub.Names, sub.Descriptions}, sub.Icon
-		}
-	}
-	if errors.Is(err, taxonomy.ErrNotFound) {
-		err = nil
-	}
-	return saved, icon, err
-}
 
 type categoriesView struct {
 	Categories   []categoryRow
@@ -78,6 +41,71 @@ type subCategoryRow struct {
 	CanMoveUp    bool
 	CanMoveDown  bool
 	DeleteReason string
+}
+
+type categoryForm struct {
+	Open       bool
+	Level      string // "group" | "leaf"
+	Mode       string // "create" | "edit"
+	ParentSlug string
+	Slug       string // edit only
+	Icon       string
+	Error      string
+	Text       textView
+	// locale and typed are what the admin posted.
+	locale string
+	typed  translations
+}
+
+func (s adminPages) categoriesView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *categoryForm) (categoriesView, error) {
+	nodes, err := s.categories.Tree(ctx, locale)
+	if err != nil {
+		return categoriesView{}, err
+	}
+
+	uses, useErr := s.categories.InUse(ctx)
+	if useErr != nil {
+		log.Printf("taxonomy: %v", useErr)
+	}
+	categories := categoryRows(nodes, func(categorySlug, subCategorySlug string) string {
+		if useErr != nil {
+			return subCategoryUseUnknownKey
+		}
+		return subCategoryInUseKey(uses[streams.SubCategory{Category: categorySlug, Slug: subCategorySlug}])
+	})
+	var form categoryForm
+	if formState != nil {
+		form = *formState
+	} else {
+		form = categoryFormFromQuery(q)
+	}
+	if form.Open {
+		saved, icon, err := s.savedTranslations(ctx, form)
+		if err != nil {
+			return categoriesView{}, err
+		}
+		if formState == nil {
+			form.Icon = icon
+		}
+		form.Text = newTextView("categories-editor", form.locale, locale, saved, form.typed)
+		form.Text.HasDescription = form.Level == "leaf"
+	}
+	form.Error = strings.TrimSpace(formErr)
+
+	groupCount := len(categories)
+	leafCount := 0
+	for _, category := range categories {
+		leafCount += len(category.SubCategories)
+	}
+
+	return categoriesView{
+		Categories:   categories,
+		GroupCount:   groupCount,
+		LeafCount:    leafCount,
+		Form:         form,
+		IconKeys:     taxonomy.IconKeys(),
+		Confirmation: strings.TrimSpace(confirmation),
+	}, nil
 }
 
 func categoryRows(nodes []taxonomy.CategoryNode, blocked func(categorySlug, subSlug string) string) []categoryRow {
@@ -145,53 +173,24 @@ func categoryFormFromQuery(q url.Values) categoryForm {
 	return form
 }
 
-func (s adminPages) categoriesView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *categoryForm) (categoriesView, error) {
-	nodes, err := s.categories.Tree(ctx, locale)
-	if err != nil {
-		return categoriesView{}, err
-	}
-
-	uses, useErr := s.categories.InUse(ctx)
-	if useErr != nil {
-		log.Printf("taxonomy: %v", useErr)
-	}
-	categories := categoryRows(nodes, func(categorySlug, subCategorySlug string) string {
-		if useErr != nil {
-			return subCategoryUseUnknownKey
+// savedTranslations is what the edited record holds; nothing when the form
+// creates one, or when the record is gone.
+func (s adminPages) savedTranslations(ctx context.Context, form categoryForm) (saved translations, icon string, err error) {
+	switch {
+	case form.Mode != "edit":
+	case form.Level == "group":
+		var category taxonomy.Category
+		if category, err = s.categories.Category(ctx, form.Slug); err == nil {
+			saved.names, icon = category.Names, category.Icon
 		}
-		return subCategoryInUseKey(uses[streams.SubCategory{Category: categorySlug, Slug: subCategorySlug}])
-	})
-	var form categoryForm
-	if formState != nil {
-		form = *formState
-	} else {
-		form = categoryFormFromQuery(q)
-	}
-	if form.Open {
-		saved, icon, err := s.savedTranslations(ctx, form)
-		if err != nil {
-			return categoriesView{}, err
+	case form.Level == "leaf":
+		var sub taxonomy.SubCategory
+		if sub, err = s.categories.SubCategory(ctx, form.ParentSlug, form.Slug); err == nil {
+			saved, icon = translations{sub.Names, sub.Descriptions}, sub.Icon
 		}
-		if formState == nil {
-			form.Icon = icon
-		}
-		form.Text = newTextView("categories-editor", form.locale, locale, saved, form.typed)
-		form.Text.HasDescription = form.Level == "leaf"
 	}
-	form.Error = strings.TrimSpace(formErr)
-
-	groupCount := len(categories)
-	leafCount := 0
-	for _, category := range categories {
-		leafCount += len(category.SubCategories)
+	if errors.Is(err, taxonomy.ErrNotFound) {
+		err = nil
 	}
-
-	return categoriesView{
-		Categories:   categories,
-		GroupCount:   groupCount,
-		LeafCount:    leafCount,
-		Form:         form,
-		IconKeys:     taxonomy.IconKeys(),
-		Confirmation: strings.TrimSpace(confirmation),
-	}, nil
+	return saved, icon, err
 }

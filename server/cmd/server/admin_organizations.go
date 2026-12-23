@@ -1,11 +1,12 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
@@ -29,74 +30,6 @@ const (
 	logoUploadFailedKey         = "pa_error_logo_upload_failed"
 	organizationUpdateFailedKey = "pa_error_org_update_failed"
 )
-
-func (s adminPages) organizationsView(r *http.Request, user *access.User, confirmation string, state organizationsState) consoleView {
-	state.OrganizationError = strings.TrimSpace(state.OrganizationError)
-	state.InviteError = strings.TrimSpace(state.InviteError)
-	state.DialogAction = strings.TrimSpace(state.DialogAction)
-	state.OrgSlug = strings.TrimSpace(state.OrgSlug)
-	state.OrgName = strings.TrimSpace(state.OrgName)
-	state.InviteEmail = strings.TrimSpace(state.InviteEmail)
-	state.SearchQuery = strings.TrimSpace(state.SearchQuery)
-
-	list := func(number int) identity.OrgPage {
-		found, err := s.people.ListOrganizationsPage(context.Background(), identity.OrgListOptions{
-			Search: state.SearchQuery,
-			Limit:  organizationsPerPage,
-			Offset: (number - 1) * organizationsPerPage,
-		})
-		if err != nil {
-			log.Printf("failed to list platform organizations page: %v", err)
-			return identity.OrgPage{}
-		}
-		return found
-	}
-	requestedPage := max(state.Page, 1)
-	orgPage := list(requestedPage)
-	currentPage := min(requestedPage, organizationPageCount(orgPage.Total))
-	if currentPage != requestedPage {
-		orgPage = list(currentPage)
-	}
-	totalPages := organizationPageCount(orgPage.Total)
-	rows := organizationRows(context.Background(), orgPage.Organizations, s.people)
-	requests, err := s.affiliation.OrganizationCreationRequests(context.Background())
-	if err != nil {
-		log.Printf("failed to list pending organization creation requests: %v", err)
-		requests = nil // a cursor that breaks gives the ones before it
-	}
-	return consoleView{
-		Base:        s.site.BaseFor(r, user.Person(), "platform_admin_body"),
-		ActivePanel: "organizations",
-		Breadcrumbs: consoleBreadcrumbs("organizations"),
-		SearchQuery: state.SearchQuery,
-		CurrentPage: currentPage,
-		TotalPages:  totalPages,
-		Pagination: page.Pagination{
-			AriaLabelKey: "platform_admin_pagination_aria", HxTarget: "#platform-admin-results", PushURL: true,
-		}.Numbered(currentPage, totalPages, func(number int) string { return organizationsPath(state.SearchQuery, number) }),
-		Organizations:              rows,
-		PendingOrgCreationRequests: page.OrganizationRequestRows(requests),
-		Confirmation:               s.confirmation(r, confirmation),
-		OrganizationError:          state.OrganizationError,
-		OrganizationDialogAction:   state.DialogAction,
-		OrganizationDialogSlug:     state.OrgSlug,
-		OrganizationDialogName:     state.OrgName,
-		InviteError:                state.InviteError,
-		InviteDialogEmail:          state.InviteEmail,
-		Error:                      cmp.Or(state.OrganizationError, state.InviteError),
-	}
-}
-
-func (s adminPages) renderOrganizations(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, state organizationsState) {
-	s.renderConsole(w, r, http.StatusOK, s.organizationsView(r, user, confirmation, state))
-}
-
-func (s adminPages) renderOrganizationResults(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, state organizationsState) {
-	view := s.organizationsView(r, user, confirmation, state)
-	if err := s.site.Render(w, r, "platform_admin_results", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
 
 func (s adminPages) Organizations(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	admin := visitor.User
@@ -363,6 +296,23 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+func organizationRequestErrorKey(err error) string {
+	switch {
+	case errors.Is(err, affiliation.ErrAlreadyAffiliated):
+		return "onboarding_error_already_affiliated"
+	case errors.Is(err, affiliation.ErrNotFound):
+		return "onboarding_error_org_creation_not_found"
+	case errors.Is(err, affiliation.ErrNotPending):
+		return "onboarding_error_org_creation_not_pending"
+	case errors.Is(err, affiliation.ErrOrganizationSlugExists):
+		return "onboarding_error_slug_exists"
+	default:
+		return "onboarding_error_org_creation_default"
+	}
+}
+
+var errEmailInOtherOrg = errors.New("platform admin invite email belongs to another organization")
+
 func (s adminPages) inviteOrgAdmin(ctx context.Context, sessionSecret string, org identity.Org, email, redirectURL string) (string, error) {
 	memberships, err := s.people.ListOrganizationMemberships(ctx, org.Slug)
 	if err != nil {
@@ -390,4 +340,35 @@ func (s adminPages) inviteOrgAdmin(ctx context.Context, sessionSecret string, or
 	return "pa_confirmation_invite_sent", nil
 }
 
-var errEmailInOtherOrg = errors.New("platform admin invite email belongs to another organization")
+func redirectToOrganizations(w http.ResponseWriter, r *http.Request, query string, page int, catalogCode string, msgArgs ...any) {
+	target := organizationsPath(query, page)
+	trimmed := strings.TrimSpace(catalogCode)
+	if trimmed == "" {
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	values := url.Values{}
+	if parsed, err := url.Parse(target); err == nil {
+		values = parsed.Query()
+		target = parsed.Path
+	}
+	values.Set("confirmation", trimmed)
+	for i := 0; i+1 < len(msgArgs); i += 2 {
+		key := strings.TrimSpace(fmt.Sprint(msgArgs[i]))
+		if key == "" {
+			continue
+		}
+		values.Set("flash_"+key, strings.TrimSpace(fmt.Sprint(msgArgs[i+1])))
+	}
+	http.Redirect(w, r, target+"?"+values.Encode(), http.StatusSeeOther)
+}
+
+// confirmation puts in the detail that redirectToOrganizations added.
+func (s adminPages) confirmation(r *http.Request, key string) string {
+	key = strings.TrimSpace(key)
+	detail := s.site.FlashCode(r, "flash_detail")
+	if key == "" || detail == "" {
+		return key
+	}
+	return s.site.Text(r, key, "detail", s.site.Text(r, detail))
+}

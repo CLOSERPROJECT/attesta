@@ -8,13 +8,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
@@ -34,23 +31,6 @@ func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor acce
 func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	locale, _ := page.KnownLanguage(r.URL.Query().Get("lang"))
 	s.renderStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, streamForm{locale: locale}, page.Message{})
-}
-
-func (s adminPages) snapshot(r *http.Request) (streamsSnapshot, error) {
-	overview, err := s.streams.Overview(r.Context())
-	if err != nil {
-		return streamsSnapshot{}, err
-	}
-	tree, err := s.categories.Tree(r.Context(), page.Language(r))
-	if err != nil {
-		return streamsSnapshot{}, err
-	}
-	return streamsSnapshot{
-		overview:      overview,
-		organizations: public.LoadOrganizations(r.Context(), s.people),
-		taxonomy:      tree,
-		locale:        page.Language(r),
-	}, nil
 }
 
 // renderStream shows the Stream as it is now, with what the admin typed.
@@ -76,14 +56,9 @@ func (s adminPages) renderStream(w http.ResponseWriter, r *http.Request, admin *
 	})
 }
 
-func (s adminPages) renderConsole(w http.ResponseWriter, r *http.Request, status int, view consoleView) {
-	name, data := "platform_admin.html", any(view)
-	if page.SwapsConsole(r) {
-		name, data = "admin_console", consoleFrame(view)
-	}
-	if err := s.site.RenderStatus(w, r, status, name, data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+// streamPath takes a streams.Review Ref.
+func streamPath(ref string) string {
+	return page.AdminPath("streams/calculated/" + url.PathEscape(ref))
 }
 
 // streamForm is what the admin typed and did not save yet.
@@ -200,6 +175,17 @@ func (s adminPages) saveStreamText(w http.ResponseWriter, r *http.Request, admin
 		target := streamPath(record.ID) + "?" + url.Values{"notice": {done}, "lang": {form.locale}}.Encode()
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	}
+}
+
+// vanishedStreamView gives back text that could not be saved.
+type vanishedStreamView struct {
+	Texts []vanishedStreamText
+}
+
+type vanishedStreamText struct {
+	Locale      string
+	Name        string
+	Description string
 }
 
 // renderVanishedStream gives the typed text back when its Stream is no longer
