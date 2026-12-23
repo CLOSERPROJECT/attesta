@@ -7,7 +7,7 @@ import (
 )
 
 func TestBuildOrgAdminBreadcrumbs(t *testing.T) {
-	got := buildOrgAdminBreadcrumbs("members")
+	got := consoleBreadcrumbs("members")
 	if len(got) != 3 {
 		t.Fatalf("len(Items) = %d, want 3", len(got))
 	}
@@ -34,11 +34,11 @@ func TestBuildOrgAdminBreadcrumbsSections(t *testing.T) {
 		"other":   {labelKey: "admin_console_nav_profile", href: "/my/organization/profile"},
 	}
 	for panel, want := range cases {
-		got := buildOrgAdminBreadcrumbs(panel)
+		got := consoleBreadcrumbs(panel)
 		if got[2].Label.Key != want.labelKey || got[2].Href != want.href {
 			t.Fatalf("panel %q: got %+v, want labelKey=%q href=%q", panel, got[2], want.labelKey, want.href)
 		}
-		if href := orgAdminSectionHref(panel); href != want.href {
+		if href := sectionPath(panel); href != want.href {
 			t.Fatalf("orgAdminSectionHref(%q) = %q, want %q", panel, href, want.href)
 		}
 	}

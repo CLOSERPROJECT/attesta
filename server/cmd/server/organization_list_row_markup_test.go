@@ -12,13 +12,13 @@ import (
 func TestOrgAdminListRowMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel:  "roles",
 		Organization: identity.Org{Name: "Acme Org", Slug: "acme-org"},
-		RoleRows: []OrgAdminRoleRow{
+		RoleRows: []roleRow{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald", InUse: false, CanDelete: true},
 		},
-		Users: []OrgAdminUserRow{
+		Users: []memberRow{
 			{
 				UserID:    "user-1",
 				Email:     "member@example.com",

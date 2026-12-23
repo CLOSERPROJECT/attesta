@@ -8,31 +8,31 @@ type policyDecision struct {
 
 func canDeleteMember(actorKey, targetKey string) policyDecision {
 	if actorKey == targetKey {
-		return policyDecision{Reason: adminPolicySelfDelete}
+		return policyDecision{Reason: policySelfDelete}
 	}
 	return policyDecision{Allowed: true}
 }
 
 func canDeleteCatalogRole(catalogLen int, inUse bool) policyDecision {
 	if inUse {
-		return policyDecision{Reason: adminPolicyRoleInUse}
+		return policyDecision{Reason: policyRoleInUse}
 	}
 	if catalogLen <= 1 {
-		return policyDecision{Reason: adminPolicyLastCatalogRole}
+		return policyDecision{Reason: policyLastCatalogRole}
 	}
 	return policyDecision{Allowed: true}
 }
 
 func canEditCatalogRole(inUse bool) policyDecision {
 	if inUse {
-		return policyDecision{Reason: adminPolicyRoleInUse}
+		return policyDecision{Reason: policyRoleInUse}
 	}
 	return policyDecision{Allowed: true}
 }
 
 const (
-	adminPolicySelfDelete         = "admin_policy_self_delete"
-	adminPolicyLastCatalogRole    = "admin_policy_last_catalog_role"
-	adminPolicyRoleInUse          = "admin_policy_role_in_use"
-	adminPolicySoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
+	policySelfDelete         = "admin_policy_self_delete"
+	policyLastCatalogRole    = "admin_policy_last_catalog_role"
+	policyRoleInUse          = "admin_policy_role_in_use"
+	policySoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
 )

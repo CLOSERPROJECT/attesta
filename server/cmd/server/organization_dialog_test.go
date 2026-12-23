@@ -5,7 +5,7 @@ import (
 )
 
 func TestOrgAdminViewRoleDialogAutoOpen(t *testing.T) {
-	view := OrgAdminView{
+	view := consoleView{
 		RoleError:        "name taken",
 		RoleDialogAction: "edit",
 		RoleDialogSlug:   "ops",
@@ -35,10 +35,10 @@ func TestOrgAdminViewRoleDialogAutoOpen(t *testing.T) {
 }
 
 func TestOrgAdminViewInviteDialogAutoOpen(t *testing.T) {
-	if (OrgAdminView{}).InviteDialogAutoOpen() {
+	if (consoleView{}).InviteDialogAutoOpen() {
 		t.Fatal("did not expect invite dialog by default")
 	}
-	if !(OrgAdminView{InviteError: "bad email"}).InviteDialogAutoOpen() {
+	if !(consoleView{InviteError: "bad email"}).InviteDialogAutoOpen() {
 		t.Fatal("expected invite dialog for invite error")
 	}
 }

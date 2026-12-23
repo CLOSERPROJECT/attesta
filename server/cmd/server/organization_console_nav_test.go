@@ -8,8 +8,8 @@ import (
 
 func TestOrgAdminConsoleNav(t *testing.T) {
 	t.Parallel()
-	view := OrgAdminView{ActivePanel: "roles", Breadcrumbs: buildOrgAdminBreadcrumbs("roles")}
-	c := orgAdminConsole(view)
+	view := consoleView{ActivePanel: "roles", Breadcrumbs: consoleBreadcrumbs("roles")}
+	c := consoleFrame(view)
 	if c.MainTemplate != "org_admin_main" {
 		t.Fatalf("MainTemplate = %q", c.MainTemplate)
 	}
@@ -23,16 +23,16 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 		t.Fatal("Members soft-nav must not light Attention without HasJoinRequestAttention")
 	}
 
-	defaultPanel := orgAdminConsole(OrgAdminView{})
+	defaultPanel := consoleFrame(consoleView{})
 	if !defaultPanel.NavItems[0].Active || defaultPanel.NavItems[0].TitleKey != "admin_console_nav_profile" {
 		t.Fatalf("empty ActivePanel must default to profile: %+v", defaultPanel.NavItems)
 	}
 
-	withJoin := OrgAdminView{
+	withJoin := consoleView{
 		Base:        page.Base{Attention: page.Attention{HasJoinRequestAttention: true}},
 		ActivePanel: "members",
 	}
-	members := orgAdminConsole(withJoin)
+	members := consoleFrame(withJoin)
 	if !members.NavItems[2].HasAttention || members.NavItems[2].TitleKey != "admin_console_nav_members" {
 		t.Fatalf("Members soft-nav should carry Join-request Attention: %+v", members.NavItems[2])
 	}

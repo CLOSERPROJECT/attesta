@@ -32,17 +32,17 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 	}
 	orgUsers, listUsersErr := s.people.ListOrganizationUsers(r.Context(), user.OrgSlug)
 	if listUsersErr != nil {
-		s.logAndRenderOrgAdminError(w, r, user, OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, listUsersErr, "failed to list organization users for role action in %s", user.OrgSlug)
+		s.renderFailure(w, r, user, consoleErrors{Role: oaErrorRoleLoadUsersFailed}, listUsersErr, "failed to list organization users for role action in %s", user.OrgSlug)
 		return
 	}
 	memberships, membershipsErr := s.people.ListOrganizationMemberships(r.Context(), user.OrgSlug)
 	if membershipsErr != nil {
-		s.logAndRenderOrgAdminError(w, r, user, OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
+		s.renderFailure(w, r, user, consoleErrors{Role: oaErrorRoleLoadUsersFailed}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
 		return
 	}
-	roleRows := buildOrgAdminRoleRows(org.Roles, buildOrgAdminUserRowsFromIdentity(page.RoleOptions(org.Roles), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, org.Roles, s.now()))
+	roleRows := roleRowsOf(org.Roles, memberRowsOf(page.RoleOptions(org.Roles), orgUsers), inviteRowsOf(memberships, org.Roles, s.now()))
 
-	findRoleRow := func(roleSlug string) *OrgAdminRoleRow {
+	findRoleRow := func(roleSlug string) *roleRow {
 		for idx := range roleRows {
 			if roleRows[idx].Slug == roleSlug {
 				return &roleRows[idx]
@@ -56,20 +56,20 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		name := strings.TrimSpace(r.FormValue("name"))
 		palette := strings.TrimSpace(r.FormValue("palette"))
 		if name == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNameRequired, RoleAction: "create", RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNameRequired, RoleAction: "create", RolePalette: palette})
 			return
 		}
-		roleSlug := canonifyIdentityRoleSlug(name)
+		roleSlug := roleSlugFrom(name)
 		if roleSlug == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNameInvalid, RoleAction: "create", RoleName: name, RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNameInvalid, RoleAction: "create", RoleName: name, RolePalette: palette})
 			return
 		}
 		if palette == "" {
 			palette = identity.DefaultPalette(name)
 		}
 		for _, existingRole := range ensureOrgAdminRoleOption(org.Roles) {
-			if strings.EqualFold(canonifyIdentityRoleSlug(existingRole.Slug), roleSlug) {
-				s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
+			if strings.EqualFold(roleSlugFrom(existingRole.Slug), roleSlug) {
+				s.render(w, r, user, consoleErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 				return
 			}
 		}
@@ -80,10 +80,10 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		})
 		if _, err := s.people.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
 			if identity.IsDuplicateSlug(err) {
-				s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
+				s.render(w, r, user, consoleErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, user, OrgAdminErrors{Role: oaErrorRoleCreateFailed, RoleAction: "create", RoleName: name, RolePalette: palette}, err, "failed to update organization %s with new role %s", user.OrgSlug, roleSlug)
+			s.renderFailure(w, r, user, consoleErrors{Role: oaErrorRoleCreateFailed, RoleAction: "create", RoleName: name, RolePalette: palette}, err, "failed to update organization %s with new role %s", user.OrgSlug, roleSlug)
 			return
 		}
 	case "set_role":
@@ -91,26 +91,26 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		name := strings.TrimSpace(r.FormValue("name"))
 		palette := strings.TrimSpace(r.FormValue("palette"))
 		if currentSlug == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit"})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "edit"})
 			return
 		}
 		if name == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNameRequired, RoleAction: "edit", RoleSlug: currentSlug, RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNameRequired, RoleAction: "edit", RoleSlug: currentSlug, RolePalette: palette})
 			return
 		}
 		targetRow := findRoleRow(currentSlug)
 		if targetRow == nil {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 			return
 		}
 		if targetRow.InUse {
 			decision := canEditCatalogRole(true)
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: decision.Reason, RoleAction: "edit", RoleSlug: currentSlug, RoleName: targetRow.Name, RolePalette: targetRow.Palette})
+			s.render(w, r, user, consoleErrors{Role: decision.Reason, RoleAction: "edit", RoleSlug: currentSlug, RoleName: targetRow.Name, RolePalette: targetRow.Palette})
 			return
 		}
-		roleSlug := canonifyIdentityRoleSlug(name)
+		roleSlug := roleSlugFrom(name)
 		if roleSlug == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNameInvalid, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNameInvalid, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 			return
 		}
 		if palette == "" {
@@ -120,8 +120,8 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		found := false
 		for idx := range updatedRoles {
 			if strings.TrimSpace(updatedRoles[idx].Slug) != currentSlug {
-				if strings.EqualFold(canonifyIdentityRoleSlug(updatedRoles[idx].Slug), roleSlug) {
-					s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+				if strings.EqualFold(roleSlugFrom(updatedRoles[idx].Slug), roleSlug) {
+					s.render(w, r, user, consoleErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 					return
 				}
 				continue
@@ -134,30 +134,30 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			updatedRoles[idx].Border = ""
 		}
 		if !found {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 			return
 		}
 		if _, err := s.people.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
 			if identity.IsDuplicateSlug(err) {
-				s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+				s.render(w, r, user, consoleErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, user, OrgAdminErrors{Role: oaErrorRoleUpdateFailed, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette}, err, "failed to update role %s in organization %s", currentSlug, user.OrgSlug)
+			s.renderFailure(w, r, user, consoleErrors{Role: oaErrorRoleUpdateFailed, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette}, err, "failed to update role %s in organization %s", currentSlug, user.OrgSlug)
 			return
 		}
 	case "delete_role":
 		currentSlug := strings.TrimSpace(r.FormValue("role_slug"))
 		if currentSlug == "" {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete"})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "delete"})
 			return
 		}
 		targetRow := findRoleRow(currentSlug)
 		if targetRow == nil {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
 			return
 		}
 		if decision := canDeleteCatalogRole(len(org.Roles), targetRow.InUse); !decision.Allowed {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: decision.Reason, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name})
+			s.render(w, r, user, consoleErrors{Role: decision.Reason, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name})
 			return
 		}
 		updatedRoles := make([]identity.Role, 0, len(org.Roles))
@@ -170,15 +170,15 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			updatedRoles = append(updatedRoles, role)
 		}
 		if !found {
-			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
+			s.render(w, r, user, consoleErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
 			return
 		}
 		if _, err := s.people.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
-			s.logAndRenderOrgAdminError(w, r, user, OrgAdminErrors{Role: oaErrorRoleDeleteFailed, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name}, err, "failed to delete role %s from organization %s", currentSlug, user.OrgSlug)
+			s.renderFailure(w, r, user, consoleErrors{Role: oaErrorRoleDeleteFailed, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name}, err, "failed to delete role %s from organization %s", currentSlug, user.OrgSlug)
 			return
 		}
 	default:
-		s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleUnsupported})
+		s.render(w, r, user, consoleErrors{Role: oaErrorRoleUnsupported})
 		return
 	}
 	http.Redirect(w, r, page.OrganizationPath("roles"), http.StatusSeeOther)
@@ -190,7 +190,7 @@ const maxIdentityRoleNameLen = 35
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 
-func canonifyIdentityRoleSlug(input string) string {
+func roleSlugFrom(input string) string {
 	normalized := strings.ToLower(strings.TrimSpace(input))
 	normalized = nonIdentityRoleSlugPattern.ReplaceAllString(normalized, "")
 	if len(normalized) > maxIdentityRoleNameLen {
@@ -209,7 +209,7 @@ func ensureOrgAdminRoleOption(roles []identity.Role) []identity.Role {
 	return append([]identity.Role{{Slug: "org-admin", Name: "Org Admin"}}, roles...)
 }
 
-func organizationRoleInUse(roleSlug string, users []OrgAdminUserRow, invites []OrgAdminInviteRow) bool {
+func roleInUse(roleSlug string, users []memberRow, invites []inviteRow) bool {
 	trimmedRoleSlug := strings.TrimSpace(roleSlug)
 	if trimmedRoleSlug == "" {
 		return false
@@ -229,13 +229,13 @@ func organizationRoleInUse(roleSlug string, users []OrgAdminUserRow, invites []O
 	return false
 }
 
-func buildOrgAdminRoleRows(roles []identity.Role, users []OrgAdminUserRow, invites []OrgAdminInviteRow) []OrgAdminRoleRow {
+func roleRowsOf(roles []identity.Role, users []memberRow, invites []inviteRow) []roleRow {
 	catalog := identity.PickableRoles(roles)
-	rows := make([]OrgAdminRoleRow, 0, len(catalog))
+	rows := make([]roleRow, 0, len(catalog))
 	for _, role := range catalog {
-		inUse := organizationRoleInUse(role.Slug, users, invites)
+		inUse := roleInUse(role.Slug, users, invites)
 		decision := canDeleteCatalogRole(len(catalog), inUse)
-		rows = append(rows, OrgAdminRoleRow{
+		rows = append(rows, roleRow{
 			Slug:         strings.TrimSpace(role.Slug),
 			Name:         strings.TrimSpace(role.Name),
 			Palette:      role.PaletteKey(),

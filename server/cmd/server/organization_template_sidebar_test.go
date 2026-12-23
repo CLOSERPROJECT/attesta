@@ -11,7 +11,7 @@ import (
 func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "profile",
 		Organization: identity.Org{
 			Name: "Acme Org",
@@ -21,14 +21,14 @@ func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
 		Roles: []identity.Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer"},
 		},
-		RoleRows: []OrgAdminRoleRow{
+		RoleRows: []roleRow{
 			{
 				Slug:    "qa-reviewer",
 				Name:    "QA Reviewer",
 				Palette: "emerald",
 			},
 		},
-		Users: []OrgAdminUserRow{
+		Users: []memberRow{
 			{
 				UserID:    "user-1",
 				Email:     "member@example.com",
@@ -78,13 +78,13 @@ func TestOrgAdminTemplateRendersSidebarPanels(t *testing.T) {
 
 func TestOrgAdminTemplateRendersRolesPanelOnly(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "roles",
 		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},
-		RoleRows: []OrgAdminRoleRow{
+		RoleRows: []roleRow{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
 	}

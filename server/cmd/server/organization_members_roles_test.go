@@ -164,7 +164,7 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), adminPolicySoleOrgAdminDemote) {
+	if !strings.Contains(rec.Body.String(), policySoleOrgAdminDemote) {
 		t.Fatalf("expected sole Org admin message, got %q", rec.Body.String())
 	}
 	if !users[0].IsOrgAdmin {

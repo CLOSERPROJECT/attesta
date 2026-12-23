@@ -15,14 +15,14 @@ import (
 
 // Console shows the panel that the address names.
 func (s organizationPages) Console(w http.ResponseWriter, r *http.Request, admin access.OrgAdmin) {
-	s.renderOrgAdminWithErrors(w, r, admin.User, OrgAdminErrors{})
+	s.render(w, r, admin.User, consoleErrors{})
 }
 
 func (s organizationPages) ToProfile(w http.ResponseWriter, r *http.Request, _ access.OrgAdmin) {
 	http.Redirect(w, r, page.OrganizationPath("profile"), http.StatusSeeOther)
 }
 
-func resolveOrgAdminActivePanel(r *http.Request, errs OrgAdminErrors) string {
+func panelToShow(r *http.Request, errs consoleErrors) string {
 	if strings.TrimSpace(errs.Role) != "" {
 		return "roles"
 	}
@@ -43,7 +43,7 @@ func resolveOrgAdminActivePanel(r *http.Request, errs OrgAdminErrors) string {
 	return "profile"
 }
 
-func (s organizationPages) loadOrgAdminState(ctx context.Context, user *access.User) (*identity.Org, []identity.Role, []OrgAdminUserRow, []OrgAdminInviteRow, error) {
+func (s organizationPages) loadConsole(ctx context.Context, user *access.User) (*identity.Org, []identity.Role, []memberRow, []inviteRow, error) {
 	org, err := s.people.GetOrganizationBySlug(ctx, user.OrgSlug)
 	if err != nil || org == nil {
 		return nil, nil, nil, nil, identity.ErrNotFound
@@ -54,23 +54,23 @@ func (s organizationPages) loadOrgAdminState(ctx context.Context, user *access.U
 	if identityUsersErr != nil {
 		return nil, nil, nil, nil, identityUsersErr
 	}
-	orgUsers := buildOrgAdminUserRowsFromIdentity(page.RoleOptions(roles), identityUsers)
-	annotateOrgAdminUserRows(orgUsers, user)
+	orgUsers := memberRowsOf(page.RoleOptions(roles), identityUsers)
+	markOwnRow(orgUsers, user)
 
 	if memberships, membershipsErr := s.people.ListOrganizationMemberships(ctx, org.Slug); membershipsErr == nil {
-		return org, roles, orgUsers, buildOrgAdminInviteRowsFromMemberships(memberships, roles, s.now()), nil
+		return org, roles, orgUsers, inviteRowsOf(memberships, roles, s.now()), nil
 	}
 	return org, roles, orgUsers, nil, nil
 }
 
-func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request, user *access.User, errs OrgAdminErrors) {
+func (s organizationPages) render(w http.ResponseWriter, r *http.Request, user *access.User, errs consoleErrors) {
 	errs.Organization = strings.TrimSpace(errs.Organization)
 	errs.Role = strings.TrimSpace(errs.Role)
 	errs.Invite = strings.TrimSpace(errs.Invite)
 	errs.Users = strings.TrimSpace(errs.Users)
-	activePanel := resolveOrgAdminActivePanel(r, errs)
+	activePanel := panelToShow(r, errs)
 
-	org, roles, orgUsers, orgInvites, err := s.loadOrgAdminState(context.Background(), user)
+	org, roles, orgUsers, orgInvites, err := s.loadConsole(context.Background(), user)
 	if err != nil {
 		if !errors.Is(err, identity.ErrNotFound) {
 			log.Printf("failed to load org-admin state for org %s: %v", user.OrgSlug, err)
@@ -78,8 +78,8 @@ func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *ht
 		http.Error(w, "organization not found", http.StatusNotFound)
 		return
 	}
-	roleRows := buildOrgAdminRoleRows(roles, orgUsers, orgInvites)
-	pendingInvites := pendingOrgAdminInviteRows(orgInvites)
+	roleRows := roleRowsOf(roles, orgUsers, orgInvites)
+	pendingInvites := onlyPending(orgInvites)
 
 	member := access.ForAffiliation(user)
 	member.OrgSlug = org.Slug
@@ -90,9 +90,9 @@ func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *ht
 		return
 	}
 
-	view := OrgAdminView{
+	view := consoleView{
 		Base:                s.site.BaseFor(r, user.Person(), "org_admin_body"),
-		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
+		Breadcrumbs:         consoleBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        *org,
 		OrganizationLogoURL: page.OrganizationPath("logo/" + strings.TrimSpace(org.LogoFileID)),
@@ -115,7 +115,7 @@ func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *ht
 		view.OrganizationLogoURL = ""
 	}
 	if page.SwapsConsole(r) {
-		if err := s.site.Render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
+		if err := s.site.Render(w, r, "admin_console", consoleFrame(view)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -125,9 +125,9 @@ func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *ht
 	}
 }
 
-func (s organizationPages) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Request, user *access.User, errs OrgAdminErrors, err error, message string, args ...interface{}) {
+func (s organizationPages) renderFailure(w http.ResponseWriter, r *http.Request, user *access.User, errs consoleErrors, err error, message string, args ...interface{}) {
 	page.LogError(r, err, message, args...)
-	s.renderOrgAdminWithErrors(w, r, user, errs)
+	s.render(w, r, user, errs)
 }
 
 func logCapabilityCheckError(err error, message string, args ...interface{}) {

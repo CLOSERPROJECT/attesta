@@ -51,7 +51,7 @@ func TestReadOrganizationLogoUpload(t *testing.T) {
 		if upload != nil {
 			t.Fatalf("upload = %#v, want nil", upload)
 		}
-		if errMsg != adminErrorLogoType {
+		if errMsg != logoErrorType {
 			t.Fatalf("errMsg = %q", errMsg)
 		}
 	})

@@ -11,12 +11,12 @@ import (
 
 func organizationTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"orgAdminConsole":         orgAdminConsole,
+		"orgAdminConsole":         consoleFrame,
 		"orgPendingRowFromInvite": orgPendingRowFromInvite,
 	}
 }
 
-func orgAdminConsole(view OrgAdminView) page.Console {
+func consoleFrame(view consoleView) page.Console {
 	active := strings.TrimSpace(view.ActivePanel)
 	if active == "" {
 		active = "profile"
@@ -51,7 +51,7 @@ func orgAdminConsole(view OrgAdminView) page.Console {
 	}
 }
 
-type OrgAdminView struct {
+type consoleView struct {
 	page.Base
 	Breadcrumbs         []page.Breadcrumb
 	ActivePanel         string
@@ -66,14 +66,14 @@ type OrgAdminView struct {
 	InviteError         string
 	UsersError          string
 	Roles               []identity.Role
-	RoleRows            []OrgAdminRoleRow
-	Users               []OrgAdminUserRow
-	Invites             []OrgAdminInviteRow
+	RoleRows            []roleRow
+	Users               []memberRow
+	Invites             []inviteRow
 	PendingJoinRequests []page.JoinRequestRow
 	Error               string
 }
 
-type OrgAdminErrors struct {
+type consoleErrors struct {
 	Organization string
 	Role         string
 	RoleAction   string
@@ -84,7 +84,7 @@ type OrgAdminErrors struct {
 	Users        string
 }
 
-type OrgAdminRoleRow struct {
+type roleRow struct {
 	Slug         string
 	Name         string
 	Palette      string
@@ -93,7 +93,7 @@ type OrgAdminRoleRow struct {
 	DeleteReason string
 }
 
-type OrgAdminUserRow struct {
+type memberRow struct {
 	UserID                 string
 	Email                  string
 	Status                 string
@@ -106,7 +106,7 @@ type OrgAdminUserRow struct {
 	RoleOptions            []page.RoleOption
 }
 
-type OrgAdminInviteRow struct {
+type inviteRow struct {
 	MembershipID   string
 	Email          string
 	RoleSlugs      []string
@@ -116,12 +116,11 @@ type OrgAdminInviteRow struct {
 	Status         string
 }
 
-func (v OrgAdminView) InviteRoleOptions() []page.RoleOption {
+func (v consoleView) InviteRoleOptions() []page.RoleOption {
 	return page.RoleOptions(v.Roles)
 }
 
-// RoleDialogAutoOpen reports whether a role dialog should reopen after a failed POST.
-func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
+func (v consoleView) RoleDialogAutoOpen(action, slug string) bool {
 	if strings.TrimSpace(v.RoleError) == "" {
 		return false
 	}
@@ -134,12 +133,11 @@ func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
 	return slug != "" && strings.TrimSpace(v.RoleDialogSlug) == slug
 }
 
-// InviteDialogAutoOpen reports whether the add-user dialog should reopen.
-func (v OrgAdminView) InviteDialogAutoOpen() bool {
+func (v consoleView) InviteDialogAutoOpen() bool {
 	return strings.TrimSpace(v.InviteError) != ""
 }
 
-func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {
+func orgPendingRowFromInvite(row inviteRow) page.PendingRow {
 	return page.PendingRow{
 		Email:        strings.TrimSpace(row.Email),
 		Roles:        row.Roles,
@@ -148,16 +146,16 @@ func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {
 	}
 }
 
-func buildOrgAdminBreadcrumbs(activePanel string) []page.Breadcrumb {
+func consoleBreadcrumbs(activePanel string) []page.Breadcrumb {
 	section := strings.TrimSpace(activePanel)
 	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_org_admin"), Href: page.OrganizationPath("profile")},
-		{Label: page.Say(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
+		{Label: page.Say(sectionLabelKey(section)), Href: sectionPath(section), Current: true},
 	}
 }
 
-func orgAdminSectionLabelKey(activePanel string) string {
+func sectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "roles":
 		return "admin_console_nav_roles"
@@ -168,17 +166,11 @@ func orgAdminSectionLabelKey(activePanel string) string {
 	}
 }
 
-func orgAdminSectionRest(activePanel string) string {
-	switch strings.TrimSpace(activePanel) {
-	case "roles":
-		return "roles"
-	case "members":
-		return "members"
+func sectionPath(activePanel string) string {
+	switch panel := strings.TrimSpace(activePanel); panel {
+	case "roles", "members":
+		return page.OrganizationPath(panel)
 	default:
-		return "profile"
+		return page.OrganizationPath("profile")
 	}
-}
-
-func orgAdminSectionHref(activePanel string) string {
-	return page.OrganizationPath(orgAdminSectionRest(activePanel))
 }

@@ -40,7 +40,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{})
+		server.organizationPages().render(rec, nil, admin, consoleErrors{})
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -73,7 +73,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{Users: " user error "})
+		server.organizationPages().render(rec, nil, admin, consoleErrors{Users: " user error "})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -116,7 +116,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, nil, admin, OrgAdminErrors{})
+		server.organizationPages().render(rec, nil, admin, consoleErrors{})
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -147,7 +147,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
 
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		server.organizationPages().renderOrgAdminWithErrors(rec, req, admin, OrgAdminErrors{})
+		server.organizationPages().render(rec, req, admin, consoleErrors{})
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

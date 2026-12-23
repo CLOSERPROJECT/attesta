@@ -79,11 +79,11 @@ func (s organizationPages) writeLogo(w http.ResponseWriter, r *http.Request, fil
 		contentType = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", sanitizeAttachmentFilename(logo.Filename)))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", logoFilename(logo.Filename)))
 	_, _ = w.Write(logo.Data)
 }
 
-func sanitizeAttachmentFilename(filename string) string {
+func logoFilename(filename string) string {
 	filename = strings.TrimSpace(filename)
 	if filename == "" {
 		return "attachment"
@@ -139,10 +139,10 @@ func ReadLogoForm(w http.ResponseWriter, r *http.Request) (LogoForm, error) {
 }
 
 const (
-	adminErrorLogoUploadSingle = "admin_error_logo_upload_single"
-	adminErrorLogoEmpty        = "admin_error_logo_empty"
-	adminErrorLogoInvalid      = "admin_error_logo_invalid"
-	adminErrorLogoType         = "admin_error_logo_type"
+	logoErrorNotSingle = "admin_error_logo_upload_single"
+	logoErrorEmpty     = "admin_error_logo_empty"
+	logoErrorInvalid   = "admin_error_logo_invalid"
+	logoErrorType      = "admin_error_logo_type"
 )
 
 // readLogo gives a message key for a logo that cannot be taken.
@@ -155,15 +155,15 @@ func readLogo(r *http.Request) (*identity.File, string) {
 		return nil, ""
 	}
 	if len(files) != 1 {
-		return nil, adminErrorLogoUploadSingle
+		return nil, logoErrorNotSingle
 	}
 	part := files[0]
 	if part.Size <= 0 {
-		return nil, adminErrorLogoEmpty
+		return nil, logoErrorEmpty
 	}
 	file, err := part.Open()
 	if err != nil {
-		return nil, adminErrorLogoInvalid
+		return nil, logoErrorInvalid
 	}
 	defer file.Close()
 
@@ -174,7 +174,7 @@ func readLogo(r *http.Request) (*identity.File, string) {
 	case readErr == nil:
 	case errors.Is(readErr, io.EOF), errors.Is(readErr, io.ErrUnexpectedEOF):
 	default:
-		return nil, adminErrorLogoInvalid
+		return nil, logoErrorInvalid
 	}
 	sniffed := bytes.TrimSpace(header[:count])
 	if len(sniffed) > 0 {
@@ -184,14 +184,14 @@ func readLogo(r *http.Request) (*identity.File, string) {
 		}
 	}
 	if contentType == "" || contentType == "application/octet-stream" {
-		contentType = detectAttachmentContentType(part.Filename)
+		contentType = contentTypeByName(part.Filename)
 	}
-	if !isAllowedOrganizationLogo(contentType, part.Filename) {
-		return nil, adminErrorLogoType
+	if !isLogo(contentType, part.Filename) {
+		return nil, logoErrorType
 	}
 	data, err := io.ReadAll(io.MultiReader(bytes.NewReader(header[:count]), file))
 	if err != nil {
-		return nil, adminErrorLogoInvalid
+		return nil, logoErrorInvalid
 	}
 	return &identity.File{
 		Filename:    strings.TrimSpace(part.Filename),
@@ -200,7 +200,7 @@ func readLogo(r *http.Request) (*identity.File, string) {
 	}, ""
 }
 
-func isAllowedOrganizationLogo(contentType, filename string) bool {
+func isLogo(contentType, filename string) bool {
 	normalizedContentType := strings.ToLower(strings.TrimSpace(contentType))
 	if idx := strings.Index(normalizedContentType, ";"); idx >= 0 {
 		normalizedContentType = strings.TrimSpace(normalizedContentType[:idx])
@@ -216,7 +216,7 @@ func isAllowedOrganizationLogo(contentType, filename string) bool {
 	return false
 }
 
-func detectAttachmentContentType(filename string) string {
+func contentTypeByName(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext == "" {
 		return "application/octet-stream"

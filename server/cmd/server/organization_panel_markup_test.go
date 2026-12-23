@@ -14,13 +14,13 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 	rolesHeading := "<h2>" + testCatalogT(t, "org_admin_roles_heading") + "</h2>"
 	addRole := testCatalogT(t, "org_admin_add_role_button")
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "roles",
 		Organization: identity.Org{
 			Name: "Acme Org",
 			Slug: "acme-org",
 		},
-		RoleRows: []OrgAdminRoleRow{
+		RoleRows: []roleRow{
 			{
 				Slug:    "qa-reviewer",
 				Name:    "QA Reviewer",
@@ -86,7 +86,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	addUser := cat.T("org_admin_add_user_button")
 	deleteInviteAria := cat.T("org_admin_delete_invite_aria")
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "members",
 		Organization: identity.Org{
 			Name: "Acme Org",
@@ -98,7 +98,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		PendingJoinRequests: []page.JoinRequestRow{
 			{ID: "join-1", RequesterEmail: "join@example.com"},
 		},
-		Invites: []OrgAdminInviteRow{
+		Invites: []inviteRow{
 			{
 				MembershipID: "membership-pending",
 				Email:        "pending@example.com",
@@ -152,7 +152,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		t.Fatalf("expected pending join, then pending invites, then members heading")
 	}
 
-	emptyView := OrgAdminView{
+	emptyView := consoleView{
 		ActivePanel:  "members",
 		Organization: identity.Org{Name: "Acme Org", Slug: "acme-org"},
 	}

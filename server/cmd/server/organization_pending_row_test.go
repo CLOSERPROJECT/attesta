@@ -7,7 +7,7 @@ import (
 )
 
 func TestOrgPendingRowFromInvite(t *testing.T) {
-	got := orgPendingRowFromInvite(OrgAdminInviteRow{
+	got := orgPendingRowFromInvite(inviteRow{
 		Email:          " pending@example.com ",
 		CreatedAtLabel: " 2026-03-21 11:00 UTC ",
 		Roles: []page.RoleOption{

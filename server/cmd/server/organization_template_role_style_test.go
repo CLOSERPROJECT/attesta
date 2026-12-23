@@ -16,12 +16,12 @@ import (
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "members",
 		Roles: []identity.Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer"},
 		},
-		Users: []OrgAdminUserRow{
+		Users: []memberRow{
 			{
 				UserID:     "user-1",
 				Email:      "user@example.com",
@@ -110,9 +110,9 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 
 func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "members",
-		Users: []OrgAdminUserRow{
+		Users: []memberRow{
 			{
 				UserID:                 "user-1",
 				Email:                  "owner@example.com",
@@ -150,25 +150,25 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 			t.Fatalf("expected %q in locked manage-user dialog, got:\n%s", want, manageDialog)
 		}
 	}
-	soleAdminHint := html.EscapeString(testCatalogT(t, adminPolicySoleOrgAdminDemote))
+	soleAdminHint := html.EscapeString(testCatalogT(t, policySoleOrgAdminDemote))
 	if !strings.Contains(body, soleAdminHint) {
 		t.Fatalf("expected sole-org-admin hint in page, got:\n%s", body)
 	}
 }
 
 func TestBuildOrgAdminRoleRowsLastRoleCannotDelete(t *testing.T) {
-	rows := buildOrgAdminRoleRows([]identity.Role{{Slug: "operator", Name: "Operator"}}, nil, nil)
+	rows := roleRowsOf([]identity.Role{{Slug: "operator", Name: "Operator"}}, nil, nil)
 	if len(rows) != 1 {
 		t.Fatalf("rows = %d, want 1", len(rows))
 	}
 	if rows[0].CanDelete {
 		t.Fatal("sole catalog role must not be deletable")
 	}
-	if rows[0].DeleteReason != adminPolicyLastCatalogRole {
+	if rows[0].DeleteReason != policyLastCatalogRole {
 		t.Fatalf("DeleteReason = %q", rows[0].DeleteReason)
 	}
 
-	two := buildOrgAdminRoleRows([]identity.Role{
+	two := roleRowsOf([]identity.Role{
 		{Slug: "operator", Name: "Operator"},
 		{Slug: "approver", Name: "Approver"},
 	}, nil, nil)
@@ -178,15 +178,15 @@ func TestBuildOrgAdminRoleRowsLastRoleCannotDelete(t *testing.T) {
 }
 
 func TestAnnotateOrgAdminUserRowsDisablesSelfDelete(t *testing.T) {
-	rows := []OrgAdminUserRow{
+	rows := []memberRow{
 		{UserID: "admin-1", Email: "owner@example.com", CanDelete: true},
 		{UserID: "member-1", Email: "member@example.com", CanDelete: true},
 	}
-	annotateOrgAdminUserRows(rows, &access.User{IdentityUserID: "admin-1", Email: "owner@example.com"})
+	markOwnRow(rows, &access.User{IdentityUserID: "admin-1", Email: "owner@example.com"})
 	if !rows[0].IsSelf || rows[0].CanDelete {
 		t.Fatalf("self row = %#v", rows[0])
 	}
-	if rows[0].DeleteReason != adminPolicySelfDelete {
+	if rows[0].DeleteReason != policySelfDelete {
 		t.Fatalf("DeleteReason = %q", rows[0].DeleteReason)
 	}
 	if rows[1].IsSelf || !rows[1].CanDelete {
@@ -195,7 +195,7 @@ func TestAnnotateOrgAdminUserRowsDisablesSelfDelete(t *testing.T) {
 }
 
 func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
-	sole := buildOrgAdminUserRowsFromIdentity(nil, []identity.User{
+	sole := memberRowsOf(nil, []identity.User{
 		{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"},
 		{ID: "member-1", Email: "member@example.com", IsOrgAdmin: false, Status: "active"},
 	})
@@ -206,7 +206,7 @@ func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
 		t.Fatalf("standing lock = admin:%v member:%v", sole[0].OrgAdminStandingLocked, sole[1].OrgAdminStandingLocked)
 	}
 
-	shared := buildOrgAdminUserRowsFromIdentity(nil, []identity.User{
+	shared := memberRowsOf(nil, []identity.User{
 		{ID: "admin-1", Email: "owner@example.com", IsOrgAdmin: true, Status: "active"},
 		{ID: "admin-2", Email: "co@example.com", IsOrgAdmin: true, Status: "active"},
 	})
@@ -217,7 +217,7 @@ func TestBuildOrgAdminUserRowsLocksSoleOrgAdmin(t *testing.T) {
 
 func TestOrgAdminTemplateLastInviteCopyButton(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "members",
 		InviteError: oaErrorEmailRequired,
 	}

@@ -320,7 +320,7 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 		t.Fatalf("with admin = %#v", withAdmin)
 	}
 
-	rows := buildOrgAdminInviteRowsFromMemberships([]identity.Membership{
+	rows := inviteRowsOf([]identity.Membership{
 		{Email: "pending@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now().Add(-8 * 24 * time.Hour)},
 		{Email: "accepted@example.com", RoleSlugs: []string{"approver"}, Confirmed: true},
 		{Email: "waiting@example.com", RoleSlugs: []string{"approver"}, Confirmed: false, InvitedAt: time.Now()},
@@ -328,7 +328,7 @@ func TestIdentityOrgAdminHelpers(t *testing.T) {
 	if len(rows) != 3 || rows[0].Status != "expired" || rows[1].Status != "accepted" || rows[2].Status != "pending" {
 		t.Fatalf("invite rows = %#v", rows)
 	}
-	pendingOnly := pendingOrgAdminInviteRows(rows)
+	pendingOnly := onlyPending(rows)
 	if len(pendingOnly) != 1 || pendingOnly[0].Email != "waiting@example.com" {
 		t.Fatalf("pending invite rows = %#v", pendingOnly)
 	}

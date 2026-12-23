@@ -381,7 +381,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminErrorLogoUploadSingle) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), logoErrorNotSingle) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -429,7 +429,7 @@ func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 		}
 
 		upload, errMsg := readLogo(req)
-		if upload != nil || errMsg != adminErrorLogoUploadSingle {
+		if upload != nil || errMsg != logoErrorNotSingle {
 			t.Fatalf("upload=%#v errMsg=%q", upload, errMsg)
 		}
 	})

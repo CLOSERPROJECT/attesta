@@ -16,9 +16,9 @@ func TestCanDeleteMember(t *testing.T) {
 			actorKey:    "admin-1",
 			targetKey:   "admin-1",
 			wantAllowed: false,
-			wantReason:  adminPolicySelfDelete,
+			wantReason:  policySelfDelete,
 		},
-		{name: "empty keys treated as match denied", actorKey: "", targetKey: "", wantAllowed: false, wantReason: adminPolicySelfDelete},
+		{name: "empty keys treated as match denied", actorKey: "", targetKey: "", wantAllowed: false, wantReason: policySelfDelete},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,9 +41,9 @@ func TestCanDeleteCatalogRole(t *testing.T) {
 		wantReason  string
 	}{
 		{name: "unused with peers", catalogLen: 2, inUse: false, wantAllowed: true},
-		{name: "in use", catalogLen: 3, inUse: true, wantAllowed: false, wantReason: adminPolicyRoleInUse},
-		{name: "last role", catalogLen: 1, inUse: false, wantAllowed: false, wantReason: adminPolicyLastCatalogRole},
-		{name: "in use wins over last", catalogLen: 1, inUse: true, wantAllowed: false, wantReason: adminPolicyRoleInUse},
+		{name: "in use", catalogLen: 3, inUse: true, wantAllowed: false, wantReason: policyRoleInUse},
+		{name: "last role", catalogLen: 1, inUse: false, wantAllowed: false, wantReason: policyLastCatalogRole},
+		{name: "in use wins over last", catalogLen: 1, inUse: true, wantAllowed: false, wantReason: policyRoleInUse},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -65,7 +65,7 @@ func TestCanEditCatalogRole(t *testing.T) {
 		wantReason  string
 	}{
 		{name: "unused", inUse: false, wantAllowed: true},
-		{name: "in use", inUse: true, wantAllowed: false, wantReason: adminPolicyRoleInUse},
+		{name: "in use", inUse: true, wantAllowed: false, wantReason: policyRoleInUse},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

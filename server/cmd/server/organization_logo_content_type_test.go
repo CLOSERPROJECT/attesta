@@ -20,7 +20,7 @@ func TestDetectAttachmentContentType(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := detectAttachmentContentType(tc.input)
+			got := contentTypeByName(tc.input)
 			if tc.prefix != "" {
 				if !strings.HasPrefix(got, tc.prefix) {
 					t.Fatalf("detectAttachmentContentType(%q) = %q, want prefix %q", tc.input, got, tc.prefix)

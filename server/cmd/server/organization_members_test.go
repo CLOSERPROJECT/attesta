@@ -208,7 +208,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminPolicySelfDelete) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), policySelfDelete) {
 			t.Fatalf("delete self response = %d %q", rec.Code, rec.Body.String())
 		}
 	})

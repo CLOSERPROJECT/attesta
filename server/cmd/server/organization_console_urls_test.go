@@ -134,7 +134,7 @@ func TestResolveOrgAdminActivePanelFromPath(t *testing.T) {
 	}
 	for _, tc := range tests {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
-		if got := resolveOrgAdminActivePanel(req, OrgAdminErrors{}); got != tc.want {
+		if got := panelToShow(req, consoleErrors{}); got != tc.want {
 			t.Fatalf("resolveOrgAdminActivePanel(%q) = %q, want %q", tc.path, got, tc.want)
 		}
 	}
@@ -192,7 +192,7 @@ func assertOrgAdminActivePanel(t *testing.T, body, panel string) {
 
 func TestOrgAdminActivePanelTemplateRendering(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	base := OrgAdminView{
+	base := consoleView{
 		Organization: identity.Org{Name: "Acme Org", Slug: "acme"},
 	}
 

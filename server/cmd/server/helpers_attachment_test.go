@@ -22,7 +22,7 @@ func TestSanitizeAttachmentFilename(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := sanitizeAttachmentFilename(tc.input); got != tc.want {
+			if got := logoFilename(tc.input); got != tc.want {
 				t.Fatalf("sanitizeAttachmentFilename(%q) = %q, want %q", tc.input, got, tc.want)
 			}
 		})

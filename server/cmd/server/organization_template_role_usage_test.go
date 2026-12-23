@@ -9,16 +9,16 @@ import (
 func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := OrgAdminView{
+	view := consoleView{
 		ActivePanel: "roles",
-		RoleRows: []OrgAdminRoleRow{
+		RoleRows: []roleRow{
 			{
 				Slug:         "approver",
 				Name:         "Approver",
 				Palette:      "blue",
 				InUse:        true,
 				CanDelete:    false,
-				DeleteReason: adminPolicyRoleInUse,
+				DeleteReason: policyRoleInUse,
 			},
 			{
 				Slug:      "qa-reviewer",
@@ -42,7 +42,7 @@ func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 	}
 	editRoleAria := testCatalogT(t, "org_admin_edit_role_aria")
 	deleteRoleAria := testCatalogT(t, "org_admin_delete_role_aria")
-	roleInUseTitle := testCatalogT(t, adminPolicyRoleInUse)
+	roleInUseTitle := testCatalogT(t, policyRoleInUse)
 	if !strings.Contains(compactBody, `aria-label="`+editRoleAria+`"`) || !strings.Contains(compactBody, `title="`+roleInUseTitle+`"`) || !strings.Contains(compactBody, `disabled`) {
 		t.Fatalf("expected in-use edit button to be disabled, got: %s", body)
 	}
