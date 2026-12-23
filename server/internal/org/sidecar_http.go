@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 )
@@ -33,15 +32,6 @@ type UnconfiguredHttpPort struct{}
 
 func (UnconfiguredHttpPort) Request(context.Context, HttpRequest) (HttpPortResponse, error) {
 	return HttpPortResponse{}, fmt.Errorf("org-http not configured")
-}
-
-// HttpPortFromEnv builds the product port: real sidecar client, or soft-fail when URL unset.
-func HttpPortFromEnv() HttpPort {
-	base := strings.TrimSpace(os.Getenv("ORG_HTTP_URL"))
-	if base == "" {
-		return UnconfiguredHttpPort{}
-	}
-	return NewSidecarHttpPort(base, strings.TrimSpace(os.Getenv("ORG_HTTP_TOKEN")), nil)
 }
 
 func NewSidecarHttpPort(baseURL, token string, client *http.Client) *SidecarHttpPort {
