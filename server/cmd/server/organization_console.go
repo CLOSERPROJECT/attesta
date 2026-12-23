@@ -42,27 +42,27 @@ func resolveOrgAdminActivePanel(r *http.Request, errs OrgAdminErrors, inviteLink
 	return "profile"
 }
 
-func (s *Server) loadOrgAdminState(ctx context.Context, user *access.User, orgSlug string) (*identity.Org, []identity.Role, []OrgAdminUserRow, []OrgAdminInviteRow, error) {
-	org, err := s.identity.GetOrganizationBySlug(ctx, orgSlug)
+func (s organizationPages) loadOrgAdminState(ctx context.Context, user *access.User, orgSlug string) (*identity.Org, []identity.Role, []OrgAdminUserRow, []OrgAdminInviteRow, error) {
+	org, err := s.people.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil || org == nil {
 		return nil, nil, nil, nil, identity.ErrNotFound
 	}
 	roles := identity.PickableRoles(org.Roles)
 
-	identityUsers, identityUsersErr := s.identity.ListOrganizationUsers(ctx, org.Slug)
+	identityUsers, identityUsersErr := s.people.ListOrganizationUsers(ctx, org.Slug)
 	if identityUsersErr != nil {
 		return nil, nil, nil, nil, identityUsersErr
 	}
 	orgUsers := buildOrgAdminUserRowsFromIdentity(page.RoleOptions(roles), identityUsers)
 	annotateOrgAdminUserRows(orgUsers, user)
 
-	if memberships, membershipsErr := s.identity.ListOrganizationMemberships(ctx, org.Slug); membershipsErr == nil {
-		return org, roles, orgUsers, buildOrgAdminInviteRowsFromMemberships(memberships, roles, s.nowUTC()), nil
+	if memberships, membershipsErr := s.people.ListOrganizationMemberships(ctx, org.Slug); membershipsErr == nil {
+		return org, roles, orgUsers, buildOrgAdminInviteRowsFromMemberships(memberships, roles, s.now()), nil
 	}
 	return org, roles, orgUsers, nil, nil
 }
 
-func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request, user *access.User, orgSlug, inviteLink string, errs OrgAdminErrors) {
+func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request, user *access.User, orgSlug, inviteLink string, errs OrgAdminErrors) {
 	errs.Organization = strings.TrimSpace(errs.Organization)
 	errs.Role = strings.TrimSpace(errs.Role)
 	errs.Invite = strings.TrimSpace(errs.Invite)
@@ -125,7 +125,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 }
 
-func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Request, user *access.User, orgSlug, inviteLink string, errs OrgAdminErrors, err error, message string, args ...interface{}) {
+func (s organizationPages) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Request, user *access.User, orgSlug, inviteLink string, errs OrgAdminErrors, err error, message string, args ...interface{}) {
 	page.LogError(r, err, message, args...)
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }

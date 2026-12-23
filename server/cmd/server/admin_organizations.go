@@ -253,7 +253,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
-		logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
+		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
 		if logoErrMsg != "" {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
 			return
@@ -331,7 +331,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 				return
 			}
 		}
-		logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
+		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
 		if logoErrMsg != "" {
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
 			return

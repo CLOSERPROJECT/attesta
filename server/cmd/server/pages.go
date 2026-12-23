@@ -32,9 +32,8 @@ type pages struct {
 }
 
 type (
-	organizationPages struct{ *Server }
-	onboardingPages   struct{ *Server }
-	adminPages        struct{ *Server }
+	onboardingPages struct{ *Server }
+	adminPages      struct{ *Server }
 )
 
 func (s *Server) newMux() http.Handler {
@@ -44,12 +43,16 @@ func (s *Server) newMux() http.Handler {
 func (s *Server) routes() []router.Route {
 	return routeTable(s.guards(), pages{
 		site: s.site, public: s.publicPages(), account: s.accountPages(), stages: s.stagePages(),
-		organization: organizationPages{s}, onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
+		organization: s.organizationPages(), onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
 	})
 }
 
 func (s *Server) accountPages() account.Pages {
 	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
+}
+
+func (s *Server) organizationPages() organizationPages {
+	return newOrganizationPages(s.site, s.identity, s.affiliation, s.guards(), s.nowUTC)
 }
 
 func (s *Server) publicPages() public.Pages {

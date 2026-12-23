@@ -28,7 +28,7 @@ const (
 	adminErrorLogoType         = "admin_error_logo_type"
 )
 
-func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoUpload, string) {
+func readOrganizationLogoUpload(r *http.Request) (*organizationLogoUpload, string) {
 	if r.MultipartForm == nil {
 		return nil, ""
 	}
@@ -116,11 +116,7 @@ func (s organizationPages) Logo(w http.ResponseWriter, r *http.Request, admin ac
 		http.NotFound(w, r)
 		return
 	}
-	if s.identity == nil {
-		http.NotFound(w, r)
-		return
-	}
-	org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.User.OrgSlug)
+	org, err := s.people.GetOrganizationBySlug(r.Context(), admin.User.OrgSlug)
 	if err != nil || org == nil {
 		if err != nil {
 			page.LogError(r, err, "failed to load organization %s logo metadata", admin.User.OrgSlug)
@@ -132,7 +128,7 @@ func (s organizationPages) Logo(w http.ResponseWriter, r *http.Request, admin ac
 		http.NotFound(w, r)
 		return
 	}
-	logo, err := s.identity.GetOrganizationLogo(r.Context(), logoID)
+	logo, err := s.people.GetOrganizationLogo(r.Context(), logoID)
 	if err != nil {
 		if !errors.Is(err, identity.ErrNotFound) {
 			page.LogError(r, err, "failed to load organization logo %s", logoID)
@@ -152,11 +148,11 @@ func (s organizationPages) Logo(w http.ResponseWriter, r *http.Request, admin ac
 
 func (s organizationPages) PublicLogo(w http.ResponseWriter, r *http.Request) {
 	orgSlug := strings.Trim(r.PathValue("slug"), "/")
-	if orgSlug == "" || s.identity == nil {
+	if orgSlug == "" {
 		http.NotFound(w, r)
 		return
 	}
-	org, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug)
+	org, err := s.people.GetOrganizationBySlug(r.Context(), orgSlug)
 	if err != nil || org == nil || strings.TrimSpace(org.LogoFileID) == "" {
 		if err != nil && !errors.Is(err, identity.ErrNotFound) {
 			page.LogError(r, err, "failed to load organization %s logo metadata", orgSlug)
@@ -164,7 +160,7 @@ func (s organizationPages) PublicLogo(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	logo, err := s.identity.GetOrganizationLogo(r.Context(), strings.TrimSpace(org.LogoFileID))
+	logo, err := s.people.GetOrganizationLogo(r.Context(), strings.TrimSpace(org.LogoFileID))
 	if err != nil {
 		if !errors.Is(err, identity.ErrNotFound) {
 			page.LogError(r, err, "failed to load organization %s logo", orgSlug)

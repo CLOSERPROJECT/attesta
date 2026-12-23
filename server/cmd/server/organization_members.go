@@ -19,10 +19,6 @@ import (
 
 func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request, visitor access.OrgAdmin) {
 	admin, sessionSecret := visitor.User, visitor.Session.Secret
-	if s.identity == nil {
-		http.Error(w, "identity unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	contentType := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
@@ -53,7 +49,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailRequired})
 			return
 		}
-		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
+		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
 		if err != nil || org == nil {
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for invite", admin.OrgSlug)
@@ -79,7 +75,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 		}
 		businessRoles := append([]string(nil), selectedRoles...)
-		memberships, err := s.identity.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
+		memberships, err := s.people.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUsersFailed}, err, "failed to list memberships for organization %s during invite", admin.OrgSlug)
 			return
@@ -89,7 +85,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				continue
 			}
 			if membership.Confirmed {
-				if _, err := s.identity.SetUserRoles(r.Context(), identity.User{ID: membership.UserID}, businessRoles, isOrgAdmin); err != nil {
+				if _, err := s.people.SetUserRoles(r.Context(), identity.User{ID: membership.UserID}, businessRoles, isOrgAdmin); err != nil {
 					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
 					return
 				}
@@ -100,18 +96,18 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 				return
 			}
-			if _, err := s.identity.UpdateOrganizationMembership(r.Context(), sessionSecret, admin.OrgSlug, membership.ID, businessRoles, isOrgAdmin); err != nil {
+			if _, err := s.people.UpdateOrganizationMembership(r.Context(), sessionSecret, admin.OrgSlug, membership.ID, businessRoles, isOrgAdmin); err != nil {
 				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
 				return
 			}
 			http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 			return
 		}
-		existingUser, err := s.identity.GetUserByEmail(r.Context(), email)
+		existingUser, err := s.people.GetUserByEmail(r.Context(), email)
 		switch {
 		case err == nil:
 			if strings.EqualFold(strings.TrimSpace(existingUser.OrgSlug), strings.TrimSpace(admin.OrgSlug)) {
-				if _, err := s.identity.SetUserRoles(r.Context(), identity.User{ID: existingUser.ID}, businessRoles, isOrgAdmin); err != nil {
+				if _, err := s.people.SetUserRoles(r.Context(), identity.User{ID: existingUser.ID}, businessRoles, isOrgAdmin); err != nil {
 					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
 					return
 				}
@@ -142,7 +138,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgNameRequired})
 			return
 		}
-		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
+		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
 		if err != nil || org == nil {
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for update", admin.OrgSlug)
@@ -152,12 +148,12 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		targetOrgSlug := canonifySlug(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
-			if existing, err := s.identity.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
+			if existing, err := s.people.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
 		}
-		logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
+		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
 		if logoErrMsg != "" {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: logoErrMsg})
 			return
@@ -165,7 +161,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 		logoFileID := previousLogoFileID
 		if logoUpload != nil {
-			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), targetOrgSlug, identity.File{
+			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), targetOrgSlug, identity.File{
 				Filename:    logoUpload.Filename,
 				ContentType: logoUpload.ContentType,
 				Data:        logoUpload.Data,
@@ -176,7 +172,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 			logoFileID = logoFile.ID
 		}
-		updatedOrg, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
+		updatedOrg, err := s.people.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
 			if isDuplicateSlugError(err) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
@@ -186,7 +182,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
-			if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, identity.ErrNotFound) {
+			if err := s.people.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 				log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
 			}
 		}
@@ -197,7 +193,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
-		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
+		org, err := s.people.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
 		if err != nil || org == nil {
 			if err != nil {
 				page.LogError(r, err, "failed to load organization %s for role update", admin.OrgSlug)
@@ -205,7 +201,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			http.NotFound(w, r)
 			return
 		}
-		targetUsers, err := s.identity.ListOrganizationUsers(r.Context(), admin.OrgSlug)
+		targetUsers, err := s.people.ListOrganizationUsers(r.Context(), admin.OrgSlug)
 		if err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list organization users for %s", admin.OrgSlug)
 			return
@@ -247,7 +243,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: adminPolicySoleOrgAdminDemote})
 			return
 		}
-		if _, err := s.identity.SetUserRoles(r.Context(), *target, selectedRoles, isOrgAdmin); err != nil {
+		if _, err := s.people.SetUserRoles(r.Context(), *target, selectedRoles, isOrgAdmin); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
@@ -258,7 +254,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
-		memberships, err := s.identity.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
+		memberships, err := s.people.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list memberships for organization %s during delete", admin.OrgSlug)
 			return
