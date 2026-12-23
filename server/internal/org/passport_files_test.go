@@ -250,6 +250,9 @@ func testPassportNamesItsFiles(t *testing.T, h *passportFilesHarness) {
 	if got := preview["publicFiles"]; !reflect.DeepEqual(got, []string{"Photo 1", "Photo 2", "Test report"}) {
 		t.Errorf("preview names %#v", got)
 	}
+	if got := preview["keptFiles"]; !reflect.DeepEqual(got, []string{"Contract", "Photo 3"}) {
+		t.Errorf("preview keeps %#v", got)
+	}
 
 	upload, err := h.committer.Files.Get(t.Context(), report[fileIDKey].(string))
 	if err != nil {

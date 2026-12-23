@@ -51,7 +51,7 @@ func TestLockLoadRecapExposesLivePassportSnapshot(t *testing.T) {
 		t.Fatalf("chromeDisplay.%s missing: %#v", DPPSnapshotChromeID, display)
 	}
 
-	want := `{"rows":[` +
+	want := `{"passport":{"productName":"Synth Widget","lot":"LOT-7","serial":"W-7"},"rows":[` +
 		`{"error":null,"label":"Subject","tone":null,"value":"W-7"},` +
 		`{"error":null,"label":"Color","tone":null,"value":"green"},` +
 		`{"error":null,"label":"Lot","tone":null,"value":"LOT-7"}],"title":"Passport"}`
@@ -167,7 +167,7 @@ func TestPassportPreviewWithoutRowsShowsTheFrozenFacts(t *testing.T) {
 	assertPreviewIsFrozen(t, preview, record)
 
 	got, _ := json.Marshal(preview)
-	want := `{"emailLeftOut":["Note","Qa · By"],"rows":[` +
+	want := `{"emailLeftOut":["Note","Qa · By"],"passport":{"productName":"Synth Widget","lot":"LOT-7","serial":"W-7"},"rows":[` +
 		`{"error":null,"label":"Checked","tone":null,"value":false},` +
 		`{"error":null,"label":"Lot","tone":null,"value":"LOT-7"},` +
 		`{"error":null,"label":"Qa · Result","tone":null,"value":"ok"},` +

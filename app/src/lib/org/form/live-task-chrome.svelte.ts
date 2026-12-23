@@ -9,6 +9,7 @@ import type {
 } from './chrome-context.js';
 import { formatFactValue, recapBoolAriaLabel as formatBool } from '../worklist-overview.js';
 import { isChromeTone } from './chrome-tone.js';
+import type { PassportStatement } from './passport-statement.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
 import type { SubmitValidationError } from './submit-validation.js';
@@ -163,7 +164,9 @@ export function displayFromChromeDisplayBag(
 		sections,
 		...(Array.isArray(rec.emailLeftOut) ? { emailLeftOut: rec.emailLeftOut.map(String) } : {}),
 		...(rec.errorsLeftOut === true ? { errorsLeftOut: true } : {}),
-		...(Array.isArray(rec.publicFiles) ? { publicFiles: rec.publicFiles.map(String) } : {})
+		...(Array.isArray(rec.publicFiles) ? { publicFiles: rec.publicFiles.map(String) } : {}),
+		...(Array.isArray(rec.keptFiles) ? { keptFiles: rec.keptFiles.map(String) } : {}),
+		...(rec.passport ? { passport: rec.passport as PassportStatement } : {})
 	};
 }
 

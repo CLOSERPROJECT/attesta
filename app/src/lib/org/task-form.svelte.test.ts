@@ -164,6 +164,35 @@ describe('the preview of a Passport', () => {
 		await expect.element(names.nth(1)).toHaveTextContent('Photo 2');
 	});
 
+	test('says what everyone will read beside the facts', async () => {
+		await open({
+			rows: [],
+			keptFiles: ['Contract'],
+			passport: {
+				productName: 'Gallium',
+				lot: 'LOT-7',
+				untp: {
+					category: { code: '41601', name: 'Metals', scheme: { name: 'UN CPC' } },
+					facility: { name: 'Refinery' },
+					country: 'IT'
+				}
+			}
+		});
+		const preview = page.getByTestId('data-report-field');
+		await expect.element(preview.getByText(m.passport_preview_lead())).toBeInTheDocument();
+		const lines = preview.getByRole('listitem').elements();
+		expect(lines.map((line) => line.textContent.trim().replace(/\s+/g, ' '))).toEqual([
+			`${m.passport_preview_name()} Gallium`,
+			`${m.passport_preview_lot()} LOT-7`,
+			`${m.passport_preview_category()} Metals (UN CPC, 41601)`,
+			`${m.passport_preview_facility()} Refinery`,
+			`${m.passport_preview_country()} Italy (IT)`,
+			'Contract'
+		]);
+		await expect.element(preview.getByText(m.passport_preview_kept_files())).toBeInTheDocument();
+		expect(preview.element().textContent).not.toContain(m.data_report_empty());
+	});
+
 	test('does not speak of public files when there are none', async () => {
 		await open({ rows: [{ label: 'Weight', value: 3 }] });
 		await expect.element(page.getByText('Weight')).toBeInTheDocument();

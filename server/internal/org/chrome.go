@@ -238,15 +238,21 @@ func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any,
 	if err != nil {
 		return nil, false, fmt.Errorf("org: passport files preview: %w", err)
 	}
-	var public []string
+	var public, kept []string
 	for _, file := range files {
 		if file.Public {
 			public = append(public, file.Label)
+		} else {
+			kept = append(kept, file.Label)
 		}
 	}
 	if len(public) > 0 {
 		preview["publicFiles"] = public
 	}
+	if len(kept) > 0 {
+		preview["keptFiles"] = kept
+	}
+	preview["passport"] = c.statement(s.ev, s.jobInstanceID, inputs)
 	return preview, true, nil
 }
 

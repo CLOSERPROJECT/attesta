@@ -214,6 +214,8 @@ A gathered path is tagged with the input field that holds it on the subject or a
 
 At issue the platform turns `dpp.snapshot.expr` into the Passport's **facts**: lines with a label and a value, frozen with the record. The raw snapshot is kept as well, because downstream Configs read it as `$inputs.snapshot`.
 
+The Task that issues the Passport shows it first: the facts, the product name, description, lot and serial, what `dpp.untp` states, and the files. A part of `dpp.identity` that reads a name bound by the transform of that very Task (`as`) is not known yet and is not shown.
+
 **A Passport is public and cannot be taken back. Never put a person's name in the snapshot**, nor a contact, nor free text such as notes and comments, where people write names. No program can recognise a name, so this is the author's duty. Name the values one by one; do not copy a whole entity (`"lot": $lot`), because it brings along every field, also those added later. The facts stay in the Domain either way.
 
 - **With `rows`.** When `dpp.snapshot.expr` writes the key `"rows"` (a list of `{label, value}`), those are the facts, in your order and with your words, and `title` is their heading. Every other key of the snapshot is left out of the facts, also when `rows` comes to nothing: then the Passport has no facts, and the server log says so. The platform looks for the quoted key in the expression, so write it out also when the rows come from elsewhere (`"rows": $report.rows`), and do not use that key for something else. A row without a label is left out.

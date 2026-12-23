@@ -1,5 +1,6 @@
 import { getContext, hasContext, setContext } from 'svelte';
 import type { ChromeTone } from './chrome-tone.js';
+import type { PassportStatement } from './passport-statement.js';
 
 export type ChromeRecapRowDisplay = {
 	label: string;
@@ -37,6 +38,10 @@ export type ChromeDisplay = {
 	errorsLeftOut?: boolean;
 	/** The files that anyone can open once the Passport is issued. */
 	publicFiles?: readonly string[];
+	/** The files that the Passport only says to exist. */
+	keptFiles?: readonly string[];
+	/** Present on the preview of a Passport. */
+	passport?: PassportStatement;
 };
 
 export type ChromeContext = {

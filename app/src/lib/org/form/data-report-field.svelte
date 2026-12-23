@@ -28,6 +28,7 @@
 
 	import { getChromeContext, type ChromeRecapRowDisplay } from './chrome-context.js';
 	import type { ChromeTone } from './chrome-tone.js';
+	import { identityLines, originLines } from './passport-statement.js';
 
 	let { config, value = $bindable(), uiOption }: ComponentProps['dataReportField'] = $props();
 	// Parent binding only — display comes from chrome context.
@@ -46,6 +47,8 @@
 	const empty = $derived(!flatMode && sections.length === 0);
 	const leftOut = $derived(display.emailLeftOut ?? []);
 	const publicFiles = $derived(display.publicFiles ?? []);
+	const keptFiles = $derived(display.keptFiles ?? []);
+	const passport = $derived(display.passport);
 	const leftOutNames = $derived(leftOut.filter(Boolean).join(', '));
 
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
@@ -75,6 +78,22 @@
 			/>
 		</svg>
 	{/if}
+{/snippet}
+
+{#snippet statedLines(lines: readonly { label: string; value: string }[])}
+	{#if lines.length > 0}
+		<div class="data-report__stated">
+			{@render reportRows(lines.map((line) => ({ ...line, error: null, tone: null })))}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet fileNames(names: readonly string[])}
+	<ul>
+		{#each names as name (name)}
+			<li>{name}</li>
+		{/each}
+	</ul>
 {/snippet}
 
 {#snippet reportRows(rowList: readonly ChromeRecapRowDisplay[])}
@@ -117,6 +136,10 @@
 	{errors}
 >
 	<section class="data-report" data-testid="data-report-field" data-chrome-id={id}>
+		{#if passport}
+			<p class="data-report__lead">{m.passport_preview_lead()}</p>
+			{@render statedLines(identityLines(passport))}
+		{/if}
 		{#if title}
 			<h3 class="data-report__title">{title}</h3>
 		{/if}
@@ -124,7 +147,7 @@
 			<p class="data-report__error" data-testid="data-report-error">{chromeError}</p>
 		{:else if flatMode}
 			{@render reportRows(rows)}
-		{:else if empty}
+		{:else if empty && !passport}
 			<p class="data-report__empty">{m.data_report_empty()}</p>
 		{:else}
 			{#each sections as section (section.id)}
@@ -141,17 +164,22 @@
 				</article>
 			{/each}
 		{/if}
+		{#if passport}
+			{@render statedLines(originLines(passport))}
+		{/if}
 		{#if publicFiles.length > 0}
-			<div class="data-report__public-files">
+			<div class="data-report__files">
 				<p class="data-report__warning" data-tone="warning">
 					{@render statusIcon('warning')}
 					<span>{m.data_report_public_files()}</span>
 				</p>
-				<ul>
-					{#each publicFiles as name (name)}
-						<li>{name}</li>
-					{/each}
-				</ul>
+				{@render fileNames(publicFiles)}
+			</div>
+		{/if}
+		{#if keptFiles.length > 0}
+			<div class="data-report__files">
+				<p>{m.passport_preview_kept_files()}</p>
+				{@render fileNames(keptFiles)}
 			</div>
 		{/if}
 		{#if display.errorsLeftOut}
@@ -203,7 +231,21 @@
 		font-weight: var(--font-weight-medium);
 	}
 
-	.data-report__public-files {
+	.data-report__lead {
+		margin: 0 0 0.75rem;
+		font-weight: var(--font-weight-semibold);
+		color: var(--foreground);
+	}
+
+	.data-report__stated {
+		margin: 0.75rem 0;
+	}
+
+	.data-report__files p {
+		margin: 0;
+	}
+
+	.data-report__files {
 		margin: 0.75rem 0 0;
 		color: var(--foreground);
 		overflow-wrap: anywhere;
@@ -212,7 +254,6 @@
 	.data-report__warning {
 		display: flex;
 		gap: 0.35rem;
-		margin: 0;
 		color: var(--report-warning);
 		font-weight: var(--font-weight-medium);
 	}
@@ -221,7 +262,7 @@
 		margin-top: 0.2em;
 	}
 
-	.data-report__public-files ul {
+	.data-report__files ul {
 		margin: 0.25rem 0 0;
 		padding-left: 1.25rem;
 		list-style: disc;
@@ -264,9 +305,10 @@
 		gap: 0.4rem;
 	}
 
+	/* A long value must not squeeze the label to a column of letters. */
 	.data-report__row {
-		display: flex;
-		justify-content: space-between;
+		display: grid;
+		grid-template-columns: fit-content(60%) minmax(0, 1fr);
 		align-items: baseline;
 		gap: 1rem;
 		min-width: 0;
@@ -282,6 +324,7 @@
 	.data-report__value,
 	.data-report__row > .data-report__error {
 		display: inline-flex;
+		justify-self: end;
 		align-items: center;
 		gap: 0.35rem;
 		min-width: 0;
