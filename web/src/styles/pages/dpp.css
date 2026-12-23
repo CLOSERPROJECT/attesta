@@ -1,4 +1,7 @@
 .dpp-page {
+  /* --muted-foreground is too faint to read, and all of this page is there to be read. */
+  --dpp-soft: color-mix(in srgb, var(--foreground) 70%, transparent);
+
   max-width: 80ch;
   gap: 0;
 }
@@ -131,7 +134,7 @@
 }
 
 .dpp-fact > dt {
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
   overflow-wrap: anywhere;
 }
 
@@ -167,13 +170,13 @@
 .dpp-file-note {
   font-size: var(--text-xs);
   font-style: italic;
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 .dpp-file-meta {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 /* UNTP machine endpoints: resolver linkset, DPP credential, traceability
@@ -196,7 +199,7 @@
 .dpp-untp-item-meta {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 /* Passport chain: upstream inputs and downstream consumers as nested lists.
@@ -204,7 +207,7 @@
    span.dpp-chain-meta, span.dpp-chain-note, ul.dpp-chain-list. */
 .dpp-chain-lead {
   margin: 0 0 var(--space-4);
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 /* Not muted: without it the reader takes the list below for signed. */
@@ -236,13 +239,13 @@
 .dpp-chain-meta {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 .dpp-chain-note {
   font-size: var(--text-xs);
   font-style: italic;
-  color: var(--muted-foreground);
+  color: var(--dpp-soft);
 }
 
 @media (--sm-down) {

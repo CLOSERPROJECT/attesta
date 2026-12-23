@@ -166,6 +166,13 @@
 
 <style>
 	.data-report {
+		/* The open Task is mid-grey in dark, where only nearly white text reaches 4.5:1. */
+		--report-warning: light-dark(oklch(0.5 0.12 75), oklch(0.94 0.09 90));
+		--report-label: light-dark(
+			color-mix(in srgb, var(--foreground) 72%, transparent),
+			color-mix(in srgb, var(--foreground) 92%, transparent)
+		);
+
 		margin: 0 0 1rem;
 		padding: 0;
 		border: none;
@@ -212,7 +219,7 @@
 
 	.data-report__left-out {
 		margin: 0.75rem 0 0;
-		color: light-dark(oklch(0.58 0.15 75), oklch(0.78 0.12 75));
+		color: var(--report-warning);
 		overflow-wrap: anywhere;
 	}
 
@@ -257,7 +264,7 @@
 
 	.data-report__label {
 		min-width: 0;
-		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
+		color: var(--report-label);
 		overflow-wrap: anywhere;
 	}
 
@@ -291,7 +298,7 @@
 	}
 
 	.data-report__row--warning .data-report__value {
-		color: light-dark(oklch(0.58 0.15 75), oklch(0.78 0.12 75));
+		color: var(--report-warning);
 	}
 
 	.data-report__row--danger .data-report__value {
