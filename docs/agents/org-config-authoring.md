@@ -247,7 +247,7 @@ Each entry is a key of the snapshot. Dots go down into objects, and lists are pa
 ```yaml
 dpp:
     untp:
-        category: {code: "41601", name: "Gallium and other minor metals, unwrought", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
+        category: {code: "41601", name: "Tungsten, molybdenum, tantalum, magnesium, cobalt, cadmium, titanium, zirconium, beryllium, gallium, hafnium, indium, niobium, rhenium and thallium, germanium and vanadium, unwrought, and powders thereof, except powders of magnesium; waste and scrap of gallium, hafnium, indium, niobium, rhenium, germanium and vanadium; cobalt mattes and other intermediate products of cobalt metallurgy", scheme: {id: "https://unstats.un.org/unsd/classifications/Econ/cpc", name: "UN CPC Ver. 2.1"}}
         facility: {id: "https://example.org/facilities/demo-refinery", name: Demo refinery}
         country: IT
 ```
