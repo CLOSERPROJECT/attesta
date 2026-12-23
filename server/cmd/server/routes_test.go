@@ -693,7 +693,7 @@ func appUnderTest(t *testing.T) routesApp {
 	}
 
 	server := newTestServer(t, now, idp)
-	server.tasks = uploadsByRole{}
+	server.mayDoTask = uploadsByRole{}
 	server.settings.orgHTTP = org.NewSidecarHttpPort(artifacts.URL, "", nil)
 	server.settings.appFolder = filepath.Join("..", "app", "build")
 	seedCategories(t, server.taxonomy)

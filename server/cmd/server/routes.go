@@ -28,12 +28,19 @@ type pages struct {
 	orgAPI       http.Handler
 }
 
-// routeTable is every address the server answers, and who gets in.
+// routeTable is every address the server answers, and who gets in. A row reads: who, at
+// which address, gets which page.
 //
 // Addresses are written as for http.ServeMux: one that ends in "/" also takes everything
-// below it, {$} takes that away again, and the most precise address wins. A row without a
-// method takes any. A wrong method is refused after the visitor is; with MethodFirst before
-// the last question about the visitor, and with MethodLast by the page itself.
+// below it, {$} takes that away again, and the most precise address wins. The rows inside
+// WithSlash answer with and without "/" at the end.
+//
+// Where the page itself turns some visitors away, Only and ChecksItself say in words who
+// is left.
+//
+// A row without a method takes any. A wrong method is refused once the visitor may come in:
+// with MethodFirst already before the last check of the visitor, and with MethodLast by the
+// page.
 func routeTable(is access.Guards, on pages) []router.Route {
 	return slices.Concat(
 		openToAll(is, on),
@@ -50,7 +57,6 @@ func openToAll(is access.Guards, on pages) []router.Route {
 		is.Anyone("GET /streams/public", on.public.StreamList),
 		is.Anyone("GET /streams/{key}", on.public.Stream),
 		is.Anyone("GET /streams/{key}/{$}", on.public.Stream),
-		is.Anyone("GET /streams/", nothingHere),
 		is.Anyone("GET /organization/logo/{slug...}", on.organization.PublicLogo),
 
 		// The address on a product: /01/{gtin}/10/{lot}/21/{serial}. With /chain at the end,
@@ -62,6 +68,8 @@ func openToAll(is access.Guards, on pages) []router.Route {
 		is.Anyone("/docs", apiDocs),
 		is.Anyone("/docs/", apiDocs),
 		is.Anyone("/static/", on.site.Assets),
+
+		is.Anyone("GET /streams/", nothingHere),
 		is.Anyone("/", nothingHere),
 	}
 }
@@ -83,15 +91,14 @@ func signingIn(is access.Guards, on pages) []router.Route {
 		is.Anyone("POST /reset", on.account.AskReset),
 		router.MethodLast(is.ChecksItself("anyone with the link from the reset email; it is checked when the new password is sent",
 			"GET,POST /reset/confirm", on.account.SetPassword)),
-
-		is.Anyone("/invite/", nothingHere),
 	}
-	return append(rows, router.WithSlash(
+	rows = append(rows, router.WithSlash(
 		router.MethodLast(is.ChecksItself("anyone with a valid invitation link; it signs them in",
 			"GET /invite/accept", on.account.AcceptInvite)),
 		is.SignedIn("GET /invite/password", on.account.InvitePasswordForm),
 		is.SignedIn("POST /invite/password", on.account.SetInvitePassword),
 	)...)
+	return append(rows, is.Anyone("/invite/", nothingHere))
 }
 
 func myOrganization(is access.Guards, on pages) []router.Route {
@@ -115,7 +122,9 @@ func myOrganization(is access.Guards, on pages) []router.Route {
 		is.OrgAdmin("GET /my/organization/roles", on.organization.Console),
 		is.OrgAdmin("POST /my/organization/roles", on.organization.ChangeRoles),
 		is.OrgAdmin("GET /my/organization/users", on.organization.ToProfile),
-		is.OrgAdmin("POST /my/organization/users", on.organization.ChangeMembers),
+		// Every form of the profile and of the members posts here: the name and the logo, the
+		// members, the invitations and the answers to requests to join.
+		is.OrgAdmin("POST /my/organization/users", on.organization.ChangeOrganization),
 
 		is.Unaffiliated("GET /my/onboarding", on.onboarding.Start),
 		is.Unaffiliated("POST /my/onboarding", on.onboarding.Decide),
@@ -131,7 +140,7 @@ func myOrganization(is access.Guards, on pages) []router.Route {
 		is.Verified("/my/organization/logo", nothingForYou),
 		is.Verified("/my/organization/logo/{$}", nothingForYou),
 		ownStage("/my/streams/{stage}/", nothingInStage),
-		is.Verified("/my/", nothingForYou), // the sign-in comes before "no such page"
+		is.Verified("/my/", nothingForYou),
 	)
 }
 
@@ -139,6 +148,8 @@ func platformAdmin(is access.Guards, on pages) []router.Route {
 	rows := router.WithSlash(
 		is.PlatformAdmin("GET /admin", on.admin.Landing),
 		is.PlatformAdmin("GET /admin/organizations", on.admin.Organizations),
+		// Every form of that page: the Organizations, the invitations to their admins and the
+		// answers to requests for a new Organization.
 		is.PlatformAdmin("POST /admin/organizations", on.admin.ChangeOrganizations),
 		is.PlatformAdmin("GET /admin/streams/calculated/{stream}", on.admin.Stream),
 		is.PlatformAdmin("POST /admin/streams/calculated/{stream}", on.admin.ChangeStream),
@@ -190,14 +201,16 @@ func orgApp(is access.Guards, on pages) []router.Route {
 		api(works, "POST /api/org/files"),
 	)
 	return append(rows,
-		api("nobody: no such page, unless it is an address from above with %2F for a slash", "/api/org/"),
-
 		// One empty shell for every verified visitor. What it shows comes from /api/org.
 		router.MethodFirst(is.Verified("GET,HEAD /app", on.app)),
 		router.MethodFirst(is.Verified("GET,HEAD /app/", on.app)),
+
+		api("nobody: no such page, unless it is an address from above with %2F for a slash", "/api/org/"),
 	)
 }
 
+// The rows for "no such page" have the checks of their area, so that nobody finds out from
+// outside which addresses exist.
 func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
 func nothingForYou(w http.ResponseWriter, r *http.Request, _ access.Verified) { http.NotFound(w, r) }

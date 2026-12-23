@@ -34,22 +34,22 @@ func newTestServer(t *testing.T, at time.Time, people identity.Store) *testServe
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	clock := func() time.Time { return at }
 	categories, requests, records := taxonomy.NewMemoryStore(), affiliation.NewMemoryStore(), memoryRecords()
-	calculated := streams.NewCatalog(records.configs, streams.NewMemoryRecords())
+	catalog := streams.NewCatalog(records.configs, streams.NewMemoryRecords())
 	return &testServer{
 		taxonomy: categories,
 		requests: requests,
 		parts: parts{
-			settings:   settings{maxFileBytes: 25 << 20},
-			site:       pagetest.Site(t, areaTemplateFuncs()...),
-			people:     people,
-			members:    affiliation.New(people, requests, &mail.Recorder{}, clock, nil),
-			categories: taxonomy.New(categories, page.Languages, calculated.UsedSubCategories),
-			records:    records,
-			streams:    calculated,
-			consoles:   accesstest.Cerbos{},
-			tasks:      org.AllowAllAuthorizer{},
-			effects:    taskEffects(nil),
-			now:        clock,
+			settings:       settings{maxFileBytes: 25 << 20},
+			site:           pagetest.Site(t, areaTemplateFuncs()...),
+			people:         people,
+			members:        affiliation.New(people, requests, &mail.Recorder{}, clock, nil),
+			categories:     taxonomy.New(categories, page.Languages, catalog.UsedSubCategories),
+			records:        records,
+			catalog:        catalog,
+			mayOpenConsole: accesstest.Cerbos{},
+			mayDoTask:      org.AllowAllAuthorizer{},
+			effects:        taskEffects(nil),
+			now:            clock,
 		},
 	}
 }
@@ -91,11 +91,11 @@ func seedCategories(t *testing.T, store taxonomy.Store) {
 func publish(t *testing.T, server *testServer, stage string, text streams.Text) {
 	t.Helper()
 	text.SubCategory = streams.SubCategory{Category: "supply-chain", Slug: "procurement"}
-	record, err := server.streams.SaveText(t.Context(), stage, 0, text)
+	record, err := server.catalog.SaveText(t.Context(), stage, 0, text)
 	if err != nil {
 		t.Fatal(err)
 	}
-	overview, err := server.streams.Overview(t.Context())
+	overview, err := server.catalog.Overview(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func publish(t *testing.T, server *testServer, stage string, text streams.Text) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.streams.Publish(t.Context(), record.ID, review.Seen()); err != nil {
+	if _, err := server.catalog.Publish(t.Context(), record.ID, review.Seen()); err != nil {
 		t.Fatal(err)
 	}
 }

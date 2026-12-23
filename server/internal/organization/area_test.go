@@ -63,7 +63,7 @@ func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		is.OrgAdmin("GET /my/organization/roles", on.Console),
 		is.OrgAdmin("POST /my/organization/roles", on.ChangeRoles),
 		is.OrgAdmin("GET /my/organization/users", on.ToProfile),
-		is.OrgAdmin("POST /my/organization/users", on.ChangeMembers),
+		is.OrgAdmin("POST /my/organization/users", on.ChangeOrganization),
 	)
 	rows = append(rows,
 		is.Anyone("GET /organization/logo/{slug...}", on.PublicLogo),

@@ -18,7 +18,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
-func (s Pages) ChangeMembers(w http.ResponseWriter, r *http.Request, visitor access.OrgAdmin) {
+func (s Pages) ChangeOrganization(w http.ResponseWriter, r *http.Request, visitor access.OrgAdmin) {
 	admin, sessionSecret := visitor.User, visitor.Session.Secret
 	form, err := ReadLogoForm(w, r)
 	switch {

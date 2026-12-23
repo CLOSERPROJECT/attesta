@@ -85,7 +85,7 @@ func taskEffects(service *org.SidecarHttpPort) org.HttpPort {
 	return service
 }
 
-func orgAPI(records orgRecords, guards access.Guards, tasks org.Authorizer, effects org.HttpPort, set settings) *org.API {
+func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, effects org.HttpPort, env settings) *org.API {
 	return &org.API{
 		Locale: page.Language,
 		DomainLoader: &org.DomainLoader{
@@ -93,30 +93,30 @@ func orgAPI(records orgRecords, guards access.Guards, tasks org.Authorizer, effe
 			Configs:      records.configs,
 			LinkStore:    records.links,
 			DPPs:         records.passports,
-			MaxFileBytes: set.maxFileBytes,
+			MaxFileBytes: env.maxFileBytes,
 		},
 		TaskCommitter: &org.TaskCommitter{
 			Domains:      records.domains,
 			Configs:      records.configs,
-			Authorizer:   tasks,
+			Authorizer:   mayDoTask,
 			HttpPort:     effects,
 			LinkStore:    records.links,
 			DPPs:         records.passports,
 			Changes:      records.changes,
-			PublicOrigin: set.publicOrigin,
+			PublicOrigin: env.publicOrigin,
 			Files:        records.files,
-			MaxFileBytes: set.maxFileBytes,
+			MaxFileBytes: env.maxFileBytes,
 		},
 		Files: &org.FileAccess{
 			Files:      records.files,
 			Domains:    records.domains,
 			Configs:    records.configs,
-			Authorizer: tasks,
-			MaxBytes:   set.maxFileBytes,
+			Authorizer: mayDoTask,
+			MaxBytes:   env.maxFileBytes,
 		},
 		DPPs:      records.passports,
 		Gate:      orgGate(guards),
-		Artifacts: set.orgHTTP,
+		Artifacts: env.orgHTTP,
 		Changes:   records.changes,
 	}
 }
