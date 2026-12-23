@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
+func TestTheServerKeepsItsRecordsInMongo(t *testing.T) {
 	// Only a missing Mongo that nobody named is a reason to skip.
 	unavailable := t.Skipf
 	if os.Getenv("MONGODB_URI") != "" {

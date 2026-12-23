@@ -201,3 +201,12 @@ func TestHandleCommitRejectsWhenTheAuthorizerDenies(t *testing.T) {
 		t.Fatalf("domain should be unchanged after deny: %#v", domain)
 	}
 }
+
+func TestHandleTaskFormNumberingNeedsAnInstance(t *testing.T) {
+	rec := httptest.NewRecorder()
+	feragameAPI(t, AllowAllAuthorizer{}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost,
+		"/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=register", strings.NewReader(`{"draft":{"client":"CO"}}`)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "instance required") {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}

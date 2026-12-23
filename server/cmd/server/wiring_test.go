@@ -2,29 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
-
-func TestEnvOr(t *testing.T) {
-	if got := envOr("ATTESTA_TEST_ENV_OR_UNSET", "fallback"); got != "fallback" {
-		t.Fatalf("envOr for unset value = %q, want fallback", got)
-	}
-
-	t.Setenv("ATTESTA_TEST_ENV_OR_SET", "configured")
-	if got := envOr("ATTESTA_TEST_ENV_OR_SET", "fallback"); got != "configured" {
-		t.Fatalf("envOr for set value = %q, want configured", got)
-	}
-
-	t.Setenv("ATTESTA_TEST_ENV_OR_EMPTY", "")
-	if got := envOr("ATTESTA_TEST_ENV_OR_EMPTY", "fallback"); got != "fallback" {
-		t.Fatalf("envOr for empty value = %q, want fallback", got)
-	}
-}
 
 func TestLogRequests(t *testing.T) {
 	var logs bytes.Buffer
@@ -76,4 +68,62 @@ func TestLogRequestsLetsAHandlerSetADeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = res.Body.Close()
+}
+
+func TestOrgAPIIsMadeOfTheRecordsAndTheSettings(t *testing.T) {
+	records, tasks, effects := memoryRecords(), org.DenyAllAuthorizer{}, &org.FakeHttpPort{}
+	service := org.NewSidecarHttpPort("http://org-http:8090", "token", nil)
+	set := settings{maxFileBytes: 1024, publicOrigin: "https://plant.example", orgHTTP: service}
+	api := orgAPI(records, access.Guards{}, tasks, effects, set)
+	if api.DomainLoader.MaxFileBytes != 1024 || api.TaskCommitter.MaxFileBytes != 1024 || api.Files.MaxBytes != 1024 {
+		t.Errorf("limits: %d, %d, %d", api.DomainLoader.MaxFileBytes, api.TaskCommitter.MaxFileBytes, api.Files.MaxBytes)
+	}
+	if api.TaskCommitter.Files != records.files || api.Files.Files != records.files {
+		t.Errorf("files: %T, %T", api.TaskCommitter.Files, api.Files.Files)
+	}
+	if api.TaskCommitter.Authorizer != tasks || api.Files.Authorizer != tasks {
+		t.Errorf("authorizers: %T, %T", api.TaskCommitter.Authorizer, api.Files.Authorizer)
+	}
+	if api.TaskCommitter.HttpPort != effects || api.TaskCommitter.PublicOrigin != "https://plant.example" || api.Artifacts != service {
+		t.Errorf("effects = %T, origin = %q, artifacts = %v", api.TaskCommitter.HttpPort, api.TaskCommitter.PublicOrigin, api.Artifacts)
+	}
+}
+
+func TestTaskEffectsGoToTheServiceWhenThereIsOne(t *testing.T) {
+	service := org.NewSidecarHttpPort("http://org-http:8090", "token", nil)
+	if got := taskEffects(service); got != service {
+		t.Errorf("with a service: %#v", got)
+	}
+	if got := taskEffects(nil); got != (org.UnconfiguredHttpPort{}) {
+		t.Errorf("without: %#v", got)
+	}
+}
+
+func TestServerCleansUpUploadsThatNobodyTook(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		records := memoryRecords()
+		if _, err := records.files.Save(t.Context(), org.Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().AddDate(0, 0, -5)}, strings.NewReader("x"), 10, nil); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		go removeUnusedFiles(ctx, records)
+		synctest.Wait()
+		if left, err := records.files.ListUploadedBefore(t.Context(), time.Now(), org.UploadCursor{}, 10); err != nil || len(left) != 0 {
+			t.Fatalf("left = %v, %v", left, err)
+		}
+		cancel()
+	})
+}
+
+// pagetest.Site stands in for functions that no area brings, so it cannot find this out.
+func TestAreasBringEveryTemplateFunction(t *testing.T) {
+	if _, err := page.Load(page.Settings{Files: os.DirFS(pagetest.Folder())}, areaTemplateFuncs()...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheClockOfTheServerIsInUTC(t *testing.T) {
+	if at := now(); at.Location() != time.UTC || time.Since(at).Abs() > time.Minute {
+		t.Errorf("now() = %v", at)
+	}
 }

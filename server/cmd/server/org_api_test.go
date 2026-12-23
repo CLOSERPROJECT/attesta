@@ -5,12 +5,19 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 // The row for /api/org/ takes every address below it, so one without a row of its own would
@@ -19,7 +26,7 @@ import (
 func TestEveryAddressOfTheOrgAPIHasARow(t *testing.T) {
 	handler := addressesInOrgAPI(t)
 	table := map[string]bool{}
-	for _, row := range (&testServer{site: testSite(t)}).routes() {
+	for _, row := range appUnderTest(t).rows {
 		path := strings.TrimSuffix(row.Path, "/{$}")
 		if below, found := strings.CutPrefix(path, "/api/org/"); found && below != "" {
 			beforeName, _, _ := strings.Cut(path, "{")
@@ -106,4 +113,45 @@ func addressesInOrgAPI(t *testing.T) map[string]bool {
 		}
 	}
 	return found
+}
+
+func TestOrgAPIWorksForTheOrganizationOfTheCaller(t *testing.T) {
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	server := newTestServer(t, now, accesstest.People(now, map[string]access.User{
+		"member": {IdentityUserID: "user-1", Email: "op@example.com", OrgSlug: "acme", RoleSlugs: []string{"operator"}},
+	}))
+	stage := org.Scope{Org: "acme", Stream: "weighing"}
+	putStage(t, server, stage, testStage{Title: "Weighing"})
+	putItems(t, server, stage, "I-1")
+
+	const asMember = `"userId":"user-1","displayName":"op@example.com"`
+	for _, tc := range []struct {
+		name, session, organization string
+		status                      int
+		shows                       []string
+	}{
+		{"the Platform Admin names none", accesstest.PlatformAdminSession(), "", http.StatusForbidden, []string{"organization required"}},
+		{"the Platform Admin names a blank", accesstest.PlatformAdminSession(), "&org=%20", http.StatusForbidden, []string{"organization required"}},
+		{"the Platform Admin names one", accesstest.PlatformAdminSession(), "&org=acme", http.StatusOK, []string{`"org":"acme"`}},
+		{"a member names none", "member", "", http.StatusOK, []string{`"org":"acme"`, asMember}},
+		{"a member names another", "member", "&org=other", http.StatusOK, []string{`"org":"acme"`, asMember}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=weighing&instance=I-1"+tc.organization, nil)
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: tc.session})
+			rec := httptest.NewRecorder()
+			server.ServeHTTP(rec, req)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.status, rec.Body)
+			}
+			for _, want := range tc.shows {
+				if !strings.Contains(rec.Body.String(), want) {
+					t.Errorf("the answer lacks %s: %s", want, rec.Body)
+				}
+			}
+			if cookies := rec.Header()["Set-Cookie"]; cookies != nil {
+				t.Errorf("the Organization must not be remembered in a cookie: %q", cookies)
+			}
+		})
+	}
 }

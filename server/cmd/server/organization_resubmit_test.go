@@ -9,25 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
 // Repro: approve org creation → platform admin deletes the org → founder requests again.
 // Platform admin must see the new pending request.
 func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-founder-resubmit"
 	founder := access.User{
@@ -36,25 +27,17 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 		Status:         "active",
 	}
 
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
 	idp := newLifecycleIdentityStore(founder)
 
-	server := &testServer{
-		authorizer: accesstest.Cerbos{},
-		store:      store,
-		identity:   idp,
-		site:       testSite(t),
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
+	server := newTestServer(t, now, idp)
+	requests := server.requests
 
 	// 1) Founder requests org.
 	postReq := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", strings.NewReader("name=New+Org"))
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(postRec, postReq)
+	server.ServeHTTP(postRec, postReq)
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("submit status=%d body=%q", postRec.Code, postRec.Body.String())
 	}
@@ -70,7 +53,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	approveRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(approveRec, approveHTTP)
+	server.ServeHTTP(approveRec, approveHTTP)
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status=%d body=%q", approveRec.Code, approveRec.Body.String())
 	}
@@ -86,7 +69,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	deleteHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	deleteRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(deleteRec, deleteHTTP)
+	server.ServeHTTP(deleteRec, deleteHTTP)
 	if deleteRec.Code != http.StatusOK && deleteRec.Code != http.StatusSeeOther {
 		t.Fatalf("delete status=%d body=%q", deleteRec.Code, deleteRec.Body.String())
 	}
@@ -105,7 +88,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	post2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	post2.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	post2Rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(post2Rec, post2)
+	server.ServeHTTP(post2Rec, post2)
 	if post2Rec.Code != http.StatusSeeOther {
 		t.Fatalf("resubmit status=%d body=%q (form error / blocked?)", post2Rec.Code, post2Rec.Body.String())
 	}
@@ -125,7 +108,7 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	adminGET := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(adminRec, adminGET)
+	server.ServeHTTP(adminRec, adminGET)
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin get status=%d body=%q", adminRec.Code, adminRec.Body.String())
 	}
@@ -147,9 +130,6 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 // Ghost membership after delete: team gone but ListMemberships still returns the old membership.
 // DeleteOrganization + unresolved-team clearing must still let the founder resubmit.
 func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-founder-resubmit"
 	founder := access.User{
@@ -157,8 +137,6 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		Email:          "founder@example.com",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
 	idp := newLifecycleIdentityStore(founder)
 	idp.DeleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {
 		idp.mu.Lock()
@@ -172,20 +150,14 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 		return nil
 	}
 
-	server := &testServer{
-		authorizer: accesstest.Cerbos{},
-		store:      store,
-		identity:   idp,
-		site:       testSite(t),
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
+	server := newTestServer(t, now, idp)
+	requests := server.requests
 
 	postReq := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", strings.NewReader("name=New+Org"))
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(postRec, postReq)
+	server.ServeHTTP(postRec, postReq)
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("submit status=%d", postRec.Code)
 	}
@@ -193,13 +165,13 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	approveHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=approve_org_creation&request_id="+pending[0].ID.Hex()))
 	approveHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approveHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	testMux(server).ServeHTTP(httptest.NewRecorder(), approveHTTP)
+	server.ServeHTTP(httptest.NewRecorder(), approveHTTP)
 
 	deleteHTTP := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("intent=delete_org&org_slug=new-org"))
 	deleteHTTP.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	deleteHTTP.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	deleteRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(deleteRec, deleteHTTP)
+	server.ServeHTTP(deleteRec, deleteHTTP)
 	if deleteRec.Code != http.StatusOK {
 		t.Fatalf("delete status=%d body=%q", deleteRec.Code, deleteRec.Body.String())
 	}
@@ -215,7 +187,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	post2.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	post2.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	post2Rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(post2Rec, post2)
+	server.ServeHTTP(post2Rec, post2)
 	if post2Rec.Code != http.StatusSeeOther || post2Rec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("resubmit status=%d loc=%q body=%q", post2Rec.Code, post2Rec.Header().Get("Location"), post2Rec.Body.String())
 	}
@@ -228,7 +200,7 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	adminGET := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 	adminGET.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(adminRec, adminGET)
+	server.ServeHTTP(adminRec, adminGET)
 	if !strings.Contains(adminRec.Body.String(), "New Org") {
 		t.Fatalf("platform admin does not see new pending request; body:\n%s", adminRec.Body.String())
 	}

@@ -104,10 +104,9 @@ func putStage(t *testing.T, server *testServer, at org.Scope, stage testStage) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server.ensureOrgStores()
 	if err := errors.Join(
-		server.orgConfigs.Put(t.Context(), at, "1", cfg),
-		server.orgConfigs.SetActiveVersion(t.Context(), at, "1"),
+		server.records.configs.Put(t.Context(), at, "1", cfg),
+		server.records.configs.SetActiveVersion(t.Context(), at, "1"),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +126,7 @@ func putItems(t *testing.T, server *testServer, at org.Scope, ids ...string) {
 			Timestamp: fmt.Sprintf("2026-03-01T10:%02d:00Z", i), UserID: "ops@example.com",
 		})
 	}
-	if err := server.orgDomains.Put(t.Context(), at, domain); err != nil {
+	if err := server.records.domains.Put(t.Context(), at, domain); err != nil {
 		t.Fatal(err)
 	}
 }

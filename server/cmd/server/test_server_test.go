@@ -2,11 +2,13 @@ package main
 
 import (
 	"net/http"
+	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
@@ -16,105 +18,92 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-// testServer names the parts a test cares about. The others are made up when the server is
-// assembled, and its settings are read from the environment then.
+// testServer is the parts of a server whose records are in memory, and the two stores
+// that those parts keep to themselves.
 type testServer struct {
-	store         taxonomy.Store
-	identity      identity.Store
-	affiliation   *affiliation.Affiliation
-	site          *page.Site
-	authorizer    access.Authorizer
-	now           func() time.Time
-	appDevServer  string
-	orgDomains    org.DomainStore
-	orgConfigs    org.ConfigStore
-	orgLinks      org.LinkStore
-	orgDPPs       org.DPPStore
-	orgFiles      org.FileStore
-	orgChanges    *org.DomainChangeHub
-	orgAuthorizer org.Authorizer
-	orgHttpPort   org.HttpPort
-	streams       *streams.Catalog
+	parts
+	taxonomy taxonomy.Store
+	requests affiliation.Store
 }
 
-func testMux(server *testServer) http.Handler {
-	return router.New(server.routes()...)
-}
-
-func (s *testServer) routes() []router.Route {
-	return assemble(s.parts())
-}
-
-// parts keeps what it makes up, so that a server assembled twice has the same records.
-func (s *testServer) parts() parts {
-	s.ensureOrgStores()
-	if s.site == nil {
-		s.site = pagetest.SiteOf("")
-	}
-	if s.affiliation == nil {
-		s.affiliation = testAffiliation(s, affiliation.NewMemoryStore())
-	}
-	set := settingsFromEnv()
-	set.appDevServer = s.appDevServer
-	made := parts{
-		settings:   set,
-		site:       s.site,
-		people:     s.identity,
-		members:    s.affiliation,
-		categories: taxonomy.New(s.store, page.Languages, s.streams.UsedSubCategories),
-		records: orgRecords{
-			configs: s.orgConfigs, domains: s.orgDomains, links: s.orgLinks,
-			passports: s.orgDPPs, files: s.orgFiles, changes: s.orgChanges,
+// newTestServer has nobody but people and, with accesstest.PlatformAdminSession, the
+// Platform Admin. Of the environment it takes nothing, so no shell can change a test.
+func newTestServer(t *testing.T, at time.Time, people identity.Store) *testServer {
+	t.Helper()
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	clock := func() time.Time { return at }
+	categories, requests, records := taxonomy.NewMemoryStore(), affiliation.NewMemoryStore(), memoryRecords()
+	calculated := streams.NewCatalog(records.configs, streams.NewMemoryRecords())
+	return &testServer{
+		taxonomy: categories,
+		requests: requests,
+		parts: parts{
+			settings:   settings{maxFileBytes: 25 << 20},
+			site:       pagetest.Site(t, areaTemplateFuncs()...),
+			people:     people,
+			members:    affiliation.New(people, requests, &mail.Recorder{}, clock, nil),
+			categories: taxonomy.New(categories, page.Languages, calculated.UsedSubCategories),
+			records:    records,
+			streams:    calculated,
+			consoles:   accesstest.Cerbos{},
+			tasks:      org.AllowAllAuthorizer{},
+			effects:    taskEffects(nil),
+			now:        clock,
 		},
-		streams:  s.streams,
-		consoles: s.authorizer,
-		tasks:    s.orgAuthorizer,
-		effects:  s.orgHttpPort,
-		now:      now,
-	}
-	if made.tasks == nil {
-		made.tasks = org.NewCerbosAuthorizer(set.cerbos, http.DefaultClient, now)
-	}
-	if made.effects == nil {
-		made.effects = taskEffects(set.orgHTTP)
-	}
-	if s.now != nil {
-		made.now = func() time.Time { return s.now().UTC() }
-	}
-	return made
-}
-
-func (s *testServer) ensureOrgStores() {
-	if s.orgDomains == nil {
-		s.orgDomains = org.NewMemoryDomainStore()
-	}
-	if s.orgConfigs == nil {
-		s.orgConfigs = org.NewMemoryConfigStore()
-	}
-	if s.orgLinks == nil {
-		s.orgLinks = org.NewMemoryLinkStore()
-	}
-	if s.orgDPPs == nil {
-		s.orgDPPs = org.NewMemoryDPPStore()
-	}
-	if s.orgFiles == nil {
-		s.orgFiles = org.NewMemoryFileStore()
-	}
-	if s.orgChanges == nil {
-		s.orgChanges = org.NewDomainChangeHub()
-	}
-	if s.streams == nil {
-		s.streams = streams.NewCatalog(s.orgConfigs, streams.NewMemoryRecords())
 	}
 }
 
-// testAffiliation leaves the clock out when the test has none, as nothing asks for it then.
-func testAffiliation(server *testServer, store affiliation.Store) *affiliation.Affiliation {
-	return affiliation.New(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
+func (s *testServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	router.New(assemble(s.parts)...).ServeHTTP(w, r)
 }
 
-// orgAPI lets nobody in: it is for looking at what the API was given.
-func (s *testServer) orgAPI() *org.API {
-	made := s.parts()
-	return orgAPI(made.records, access.Guards{}, made.tasks, made.effects, made.settings)
+// says is a message in English.
+func (s *testServer) says(key string, args ...any) string {
+	return pagetest.Visitor{Site: s.site, Language: "en"}.T(key, args...)
+}
+
+func memoryRecords() orgRecords {
+	return orgRecords{
+		configs:   org.NewMemoryConfigStore(),
+		domains:   org.NewMemoryDomainStore(),
+		links:     org.NewMemoryLinkStore(),
+		passports: org.NewMemoryDPPStore(),
+		files:     org.NewMemoryFileStore(),
+		changes:   org.NewDomainChangeHub(),
+	}
+}
+
+func seedCategories(t *testing.T, store taxonomy.Store) {
+	t.Helper()
+	err := store.Replace(t.Context(), []taxonomy.Category{
+		{Slug: "supply-chain", Names: localized.Text{"en": "Supply Chain"}, Icon: "batch-traceability", SortOrder: 1},
+	}, []taxonomy.SubCategory{
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: localized.Text{"en": "Procurement"}, Icon: "procurement-workflow", SortOrder: 1, Descriptions: localized.Text{"en": "PO management"}},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: localized.Text{"en": "Order Fulfillment"}, Icon: "order-fulfillment", SortOrder: 2, Descriptions: localized.Text{"en": "Ship orders"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// publish shows everybody the Stream that ends in stage, in supply-chain/procurement.
+func publish(t *testing.T, server *testServer, stage string, text streams.Text) {
+	t.Helper()
+	text.SubCategory = streams.SubCategory{Category: "supply-chain", Slug: "procurement"}
+	record, err := server.streams.SaveText(t.Context(), stage, 0, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overview, err := server.streams.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := overview.Find(record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.streams.Publish(t.Context(), record.ID, review.Seen()); err != nil {
+		t.Fatal(err)
+	}
 }

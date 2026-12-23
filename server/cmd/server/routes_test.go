@@ -15,22 +15,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -636,33 +630,9 @@ func appUnderTest(t *testing.T) routesApp {
 		_, _ = w.Write([]byte("artifact of acme"))
 	}))
 	t.Cleanup(artifacts.Close)
-	for name, value := range map[string]string{
-		"ADMIN_EMAIL": "admin@example.com", "ADMIN_PASSWORD": "change-me",
-		"ANYONE_CAN_CREATE_ACCOUNT": "true", "ATTESTA_APP_DIR": "", "ATTESTA_ROOT_DIR": "",
-		"ORG_HTTP_URL": artifacts.URL,
-	} {
-		t.Setenv(name, value)
-	}
+	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
 
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	server := &testServer{
-		authorizer: accesstest.Cerbos{}, orgAuthorizer: uploadsByRole{},
-		store: store, site: testSite(t),
-		now: func() time.Time { return now },
-	}
-	seedPlatformAdminTaxonomy(t, store)
-	_, joinErr := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
-		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", CreatedAt: now,
-	})
-	_, foundErr := requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{
-		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", CreatedAt: now,
-	})
-	if err := errors.Join(joinErr, foundErr); err != nil {
-		t.Fatal(err)
-	}
-
 	people, sessions := map[string]access.User{}, map[string]string{}
 	for visitor, user := range map[string]access.User{
 		"not verified": {Email: "unverified@acme.test", OrgSlug: "acme", RoleSlugs: []string{"org-admin", "operator"}},
@@ -721,19 +691,31 @@ func appUnderTest(t *testing.T) routesApp {
 		}
 		return identity.File{ID: id, ContentType: "image/png", Data: []byte(id)}, nil
 	}
-	server.identity = idp
-	server.affiliation = testAffiliation(server, requests)
+
+	server := newTestServer(t, now, idp)
+	server.tasks = uploadsByRole{}
+	server.settings.orgHTTP = org.NewSidecarHttpPort(artifacts.URL, "", nil)
+	server.settings.appFolder = filepath.Join("..", "app", "build")
+	seedCategories(t, server.taxonomy)
+	_, joinErr := server.requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
+		RequesterUserID: "newcomer", RequesterEmail: "newcomer@example.test", OrgSlug: "acme", CreatedAt: now,
+	})
+	_, foundErr := server.requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{
+		RequesterUserID: "founder", RequesterEmail: "founder@example.test", ProposedName: "New", ProposedSlug: "new", CreatedAt: now,
+	})
+	if err := errors.Join(joinErr, foundErr); err != nil {
+		t.Fatal(err)
+	}
 	sessions["Platform Admin"] = accesstest.PlatformAdminSession()
 
 	acme, other := org.Scope{Org: "acme", Stream: "acme-stage"}, org.Scope{Org: "other", Stream: "other-stage"}
-	server.ensureOrgStores()
 	putStage(t, server, other, testStage{Title: "Other stage"})
 	putItems(t, server, other, "item-2")
 	cfg, err := org.ParseOrgConfigYAML([]byte(routesStageYAML))
 	if err != nil {
 		t.Fatal(err)
 	}
-	upload, err := server.orgFiles.Save(t.Context(), org.Upload{
+	upload, err := server.records.files.Save(t.Context(), org.Upload{
 		Org: acme.Org, Stream: acme.Stream, JobID: "work", JobInstanceID: "item-1", TaskID: "photo", Field: "photo",
 		UserID: "member@acme.test", Name: "photo.png", Type: "image/png", UploadedAt: now,
 	}, strings.NewReader("photo of item-1"), 100, nil)
@@ -741,8 +723,8 @@ func appUnderTest(t *testing.T) routesApp {
 		t.Fatal(err)
 	}
 	if err := errors.Join(
-		server.orgConfigs.Put(t.Context(), acme, "1", cfg),
-		server.orgConfigs.SetActiveVersion(t.Context(), acme, "1"),
+		server.records.configs.Put(t.Context(), acme, "1", cfg),
+		server.records.configs.SetActiveVersion(t.Context(), acme, "1"),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -753,33 +735,16 @@ func appUnderTest(t *testing.T) routesApp {
 		JobID: "work", TaskID: "start", JobInstanceID: "item-1", Files: []string{upload.ID},
 		Timestamp: now.Format(time.RFC3339), UserID: "member@acme.test",
 	}}
-	if err := server.orgDomains.Put(t.Context(), acme, domain); err != nil {
+	if err := server.records.domains.Put(t.Context(), acme, domain); err != nil {
 		t.Fatal(err)
 	}
-	if err := server.orgDPPs.Create(t.Context(), org.DPPRecord{
+	if err := server.records.passports.Create(t.Context(), org.DPPRecord{
 		Org: acme.Org, Stream: acme.Stream, SubjectID: "item-1", GTIN: "09506000134352", Lot: "LOT", Serial: "1",
 		ProductName: "Acme widget", ConfigVersion: "1", IssuedAt: now.Format(time.RFC3339), DigitalLink: untp.URL("09506000134352", "LOT", "1"),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	record, err := server.streams.SaveText(t.Context(), "acme--acme-stage", 0, streams.Text{
-		Names: localized.Text{"en": "Glass"}, Descriptions: localized.Text{"en": "About glass"},
-		SubCategory: streams.SubCategory{Category: "supply-chain", Slug: "procurement"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	overview, err := server.streams.Overview(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	review, err := overview.Find(record.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := server.streams.Publish(t.Context(), record.ID, review.Seen()); err != nil {
-		t.Fatal(err)
-	}
+	publish(t, server, "acme--acme-stage", streams.Text{Names: localized.Text{"en": "Glass"}, Descriptions: localized.Text{"en": "About glass"}})
 
 	root := t.TempDir()
 	for name, content := range map[string]string{
@@ -795,7 +760,8 @@ func appUnderTest(t *testing.T) routesApp {
 		}
 	}
 	t.Chdir(filepath.Join(root, "server"))
-	return routesApp{Handler: testMux(server), rows: server.routes(), sessions: sessions, file: upload.ID}
+	rows := assemble(server.parts)
+	return routesApp{Handler: router.New(rows...), rows: rows, sessions: sessions, file: upload.ID}
 }
 
 const routesStageYAML = `

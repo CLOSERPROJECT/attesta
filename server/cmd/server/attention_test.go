@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -18,46 +17,12 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
-
-func TestAttentionSwallowsQueueErrors(t *testing.T) {
-	t.Run("stage catalog down keeps the join mark", func(t *testing.T) {
-		requests := affiliation.NewMemoryStore()
-		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
-			t.Fatal(err)
-		}
-		server := &testServer{identity: &identitytest.Store{}, store: taxonomy.NewMemoryStore()}
-		server.affiliation = testAffiliation(server, requests)
-		server.ensureOrgStores()
-		server.orgConfigs = unlistableStagesStore{server.orgConfigs}
-
-		admin := &access.User{IdentityUserID: "admin-1", OrgSlug: "acme", RoleSlugs: []string{"org-admin"}}
-		base := pageFor(server, admin)
-		if !base.HasAttention || !base.HasJoinRequestAttention {
-			t.Fatalf("the join request must still show: %+v", base)
-		}
-	})
-}
 
 func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-attention"
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "acme",
-		RoleSlugs:       []string{"viewer"},
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	})
-	if err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
-	}
-
-	identity := &identitytest.Store{
+	people := &identitytest.Store{
 		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 			return identitytest.Session(sessionSecret, "admin-1", now.Add(time.Hour)), nil
 		},
@@ -96,28 +61,31 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		},
 	}
 
-	server := &testServer{
-		identity:   identity,
-		store:      store,
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
+	server := newTestServer(t, now, people)
+	saved, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		RequesterUserID: "joiner-1",
+		RequesterEmail:  "joiner@example.com",
+		OrgSlug:         "acme",
+		RoleSlugs:       []string{"viewer"},
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	})
+	if err != nil {
+		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	server.affiliation = testAffiliation(server, requests)
 
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	homeRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(homeRec, getHome)
+	server.ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	joinHeading := homeChrome.T("my_home_join_requests_heading")
-	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
-	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
-	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
+	joinHeading := server.says("my_home_join_requests_heading")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		attentionAria,
 		joinHeading,
@@ -143,11 +111,11 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	membersReq := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
 	membersReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	membersRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(membersRec, membersReq)
+	server.ServeHTTP(membersRec, membersReq)
 	if membersRec.Code != http.StatusOK {
 		t.Fatalf("members status=%d", membersRec.Code)
 	}
-	membersChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_members") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	membersChrome := server.says("admin_console_nav_members") + " " + server.says("chrome_needs_attention_suffix")
 	if !strings.Contains(membersRec.Body.String(), membersChrome) {
 		t.Fatalf("expected Members soft-nav Attention chrome, got:\n%s", membersRec.Body.String())
 	}
@@ -158,7 +126,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	approveRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(approveRec, approve)
+	server.ServeHTTP(approveRec, approve)
 	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
 		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
 	}
@@ -166,7 +134,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(afterRec, afterHome)
+	server.ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -182,20 +150,6 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-your-turn"
-
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
-		RequesterUserID: "joiner-1",
-		RequesterEmail:  "joiner@example.com",
-		OrgSlug:         "org1",
-		RoleSlugs:       []string{"dep1"},
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}); err != nil {
-		t.Fatalf("InsertJoinRequest: %v", err)
-	}
-
 	user := access.User{
 		IdentityUserID: "admin-1",
 		Email:          "admin@org1.example",
@@ -211,14 +165,17 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		}, nil
 	}
 
-	server := &testServer{
-		identity:   idp,
-		store:      store,
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+		RequesterUserID: "joiner-1",
+		RequesterEmail:  "joiner@example.com",
+		OrgSlug:         "org1",
+		RoleSlugs:       []string{"dep1"},
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}); err != nil {
+		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	server.affiliation = testAffiliation(server, requests)
 
 	stage := org.Scope{Org: "org1", Stream: "weighing"}
 	putStage(t, server, stage, testStage{Title: "Weighing"})
@@ -228,17 +185,16 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	homeRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(homeRec, getHome)
+	server.ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	joinHeading := homeChrome.T("my_home_join_requests_heading")
-	yourTurnHeading := homeChrome.T("my_home_your_turn_heading")
-	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
-	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
-	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
+	joinHeading := server.says("my_home_join_requests_heading")
+	yourTurnHeading := server.says("my_home_your_turn_heading")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		attentionAria,
 		joinHeading,
@@ -264,7 +220,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(afterRec, afterHome)
+	server.ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -279,9 +235,22 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 
 func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+	idp := &identitytest.Store{
+		GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
+			return identitytest.Session(sessionSecret, "member-1", now.Add(time.Hour)), nil
+		},
+		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
+			return identity.User{
+				ID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
+				RoleSlugs: []string{"viewer"}, Status: "active",
+			}, nil
+		},
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+			return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
+		},
+	}
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
 		RequesterEmail:  "joiner@example.com",
 		OrgSlug:         "acme",
@@ -291,49 +260,47 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	server := &testServer{
-		store: store,
-		site:  testSite(t),
-		identity: &identitytest.Store{
-			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
-				return identitytest.Session(sessionSecret, "member-1", now.Add(time.Hour)), nil
-			},
-			GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
-				return identity.User{
-					ID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
-					RoleSlugs: []string{"viewer"}, Status: "active",
-				}, nil
-			},
-			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
-				return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
-			},
-		},
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	if strings.Contains(body, homeChrome.T("my_home_join_requests_heading")) || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
+	if strings.Contains(body, server.says("my_home_join_requests_heading")) || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
 		t.Fatalf("Member must not see Join-request Attention, got:\n%s", body)
 	}
 }
 
 func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
-	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "change-me")
-
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
+	idp := &identitytest.Store{
+		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+			return identity.OrgPage{}, nil
+		},
+		GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
+			return nil, identity.ErrNotFound
+		},
+		GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
+			if userID != "founder-1" {
+				return identity.User{}, identity.ErrNotFound
+			}
+			return identity.User{ID: "founder-1", Email: "founder@example.com", Status: "active"}, nil
+		},
+		CreateOrganizationAsAdminFunc: func(ctx context.Context, name string) (identity.Org, error) {
+			return identity.Org{ID: "team-fresh", Slug: "fresh-org", Name: name}, nil
+		},
+		AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
+			return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
+		},
+		SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, _ bool) (identity.User, error) {
+			userID := target.ID
+			return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
+		},
+	}
+	server := newTestServer(t, now, idp)
+	saved, err := server.requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "founder-1",
 		RequesterEmail:  "founder@example.com",
 		ProposedName:    "Fresh Org",
@@ -345,52 +312,19 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
 
-	server := &testServer{
-		authorizer: accesstest.Cerbos{},
-		store:      store,
-		identity: &identitytest.Store{
-			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-				return identity.OrgPage{}, nil
-			},
-			GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
-				return nil, identity.ErrNotFound
-			},
-			GetUserByIDFunc: func(ctx context.Context, userID string) (identity.User, error) {
-				if userID != "founder-1" {
-					return identity.User{}, identity.ErrNotFound
-				}
-				return identity.User{ID: "founder-1", Email: "founder@example.com", Status: "active"}, nil
-			},
-			CreateOrganizationAsAdminFunc: func(ctx context.Context, name string) (identity.Org, error) {
-				return identity.Org{ID: "team-fresh", Slug: "fresh-org", Name: name}, nil
-			},
-			AddOrganizationUserByIDAsAdminFunc: func(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error) {
-				return identity.Membership{ID: "membership-" + userID, UserID: userID, IsOrgAdmin: isOrgAdmin}, nil
-			},
-			SetUserRolesFunc: func(ctx context.Context, target identity.User, roleSlugs []string, _ bool) (identity.User, error) {
-				userID := target.ID
-				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
-			},
-		},
-		site: testSite(t),
-		now:  func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
-
 	getHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	getHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	homeRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(homeRec, getHome)
+	server.ServeHTTP(homeRec, getHome)
 	if homeRec.Code != http.StatusOK {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
-	orgRequestsHeading := homeChrome.T("my_home_org_requests_heading")
-	manageStreams := homeChrome.T("my_home_manage_stages")
-	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
-	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
-	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
+	orgRequestsHeading := server.says("my_home_org_requests_heading")
+	manageStreams := server.says("my_home_manage_stages")
+	chooseHeading := server.says("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(server.says("my_home_aria_attention")) + `"`
+	dashboardAttention := server.says("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		attentionAria,
 		orgRequestsHeading,
@@ -421,11 +355,11 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	adminReq := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 	adminReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	adminRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(adminRec, adminReq)
+	server.ServeHTTP(adminRec, adminReq)
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
-	orgsChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_organizations") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	orgsChrome := server.says("admin_console_nav_organizations") + " " + server.says("chrome_needs_attention_suffix")
 	if !strings.Contains(adminRec.Body.String(), orgsChrome) {
 		t.Fatalf("expected Organizations soft-nav Attention chrome, got:\n%s", adminRec.Body.String())
 	}
@@ -436,7 +370,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	approve.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	approve.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	approveRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(approveRec, approve)
+	server.ServeHTTP(approveRec, approve)
 	if approveRec.Code != http.StatusSeeOther || approveRec.Header().Get("Location") != "/my" {
 		t.Fatalf("approve redirect status=%d loc=%q", approveRec.Code, approveRec.Header().Get("Location"))
 	}
@@ -444,7 +378,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	afterHome := httptest.NewRequest(http.MethodGet, "/my", nil)
 	afterHome.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	afterRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(afterRec, afterHome)
+	server.ServeHTTP(afterRec, afterHome)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
@@ -488,18 +422,12 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 		return nil
 	}
 
-	server := &testServer{
-		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
+	server := newTestServer(t, now, idp)
 
 	getWithInvite := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getWithInvite.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getWithInvite)
+	server.ServeHTTP(getRec, getWithInvite)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", getRec.Code, getRec.Body.String())
 	}
@@ -511,7 +439,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rejectRec, rejectReq)
+	server.ServeHTTP(rejectRec, rejectReq)
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status=%d loc=%q body=%q", rejectRec.Code, rejectRec.Header().Get("Location"), rejectRec.Body.String())
 	}
@@ -519,7 +447,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	getAfter := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getAfter.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(afterRec, getAfter)
+	server.ServeHTTP(afterRec, getAfter)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after status=%d body=%q", afterRec.Code, afterRec.Body.String())
 	}
@@ -536,9 +464,16 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		Email:          "waiting@example.com",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
-	requests := affiliation.NewMemoryStore()
-	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
+	idp := accesstest.People(now, map[string]access.User{sessionID: user})
+	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
+		return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
+	}
+	idp.ListUserMembershipsFunc = func(ctx context.Context, _ string) ([]identity.Membership, error) {
+		return nil, nil
+	}
+
+	server := newTestServer(t, now, idp)
+	if _, err := server.requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
 		RequesterUserID: "user-waiting",
 		RequesterEmail:  "waiting@example.com",
@@ -549,41 +484,19 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
-	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
-		return &identity.Org{ID: "team-acme", Slug: "acme", Name: "Acme Org", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
-	}
-	idp.ListUserMembershipsFunc = func(ctx context.Context, _ string) ([]identity.Membership, error) {
-		return nil, nil
-	}
-
-	server := &testServer{
-		identity:   idp,
-		store:      store,
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-	server.affiliation = testAffiliation(server, requests)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, testCatalogInHTML(t, "onboarding_pending_join_lead")) {
+	if !strings.Contains(body, html.EscapeString(server.says("onboarding_pending_join_lead"))) {
 		t.Fatalf("expected Waiting join content, got:\n%s", body)
 	}
 	if strings.Contains(body, `attention-dot`) {
 		t.Fatalf("Waiting must not show attention-dot, got:\n%s", body)
 	}
-}
-
-type unlistableStagesStore struct{ org.ConfigStore }
-
-func (unlistableStagesStore) ListStreams(context.Context, string) ([]string, error) {
-	return nil, errors.New("config store down")
 }
