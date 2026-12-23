@@ -17,8 +17,8 @@ type Organizations struct {
 	marks map[string]page.OrganizationMark
 }
 
-// loadOrganizations asks the identity store once, so a page should call it once.
-// Without an answer the page still works, with slugs for names.
+// The identity store is asked here, once, so a page should call this once. Without
+// an answer the page still works, with slugs for names.
 func LoadOrganizations(ctx context.Context, people identity.Store) Organizations {
 	orgs, err := people.ListOrganizations(ctx)
 	if err != nil {

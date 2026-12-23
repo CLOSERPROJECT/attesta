@@ -1,3 +1,5 @@
+// Package public is what anybody may read without signing in: the home with the
+// published Streams, the page of one Stream, and the Passports at their Digital Links.
 package public
 
 import (

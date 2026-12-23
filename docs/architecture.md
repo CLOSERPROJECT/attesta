@@ -11,7 +11,7 @@ There is one stream runtime, `server/internal/org`: it evaluates an Organization
 | **`/my`** | Affiliated users | Go templates + HTMX + `web/` | `server/internal/stages` calls the `org` package |
 | **`/app`** | Affiliated users, one **Org stream instance** at a time | SvelteKit `app/` | `app/` → `/api/org/*` → `server/internal/org` |
 | **`/admin`** | Platform Admin | Go templates | `server/cmd/server` |
-| **`/`**, **`/streams/{slug}`**, **`/01/…`** | Everyone | Go templates | `server/cmd/server` |
+| **`/`**, **`/streams/{slug}`**, **`/01/…`** | Everyone | Go templates | `server/internal/public` |
 
 `/my` is the landing: it lists the Organization's Stages, and `/my/streams/{stream}/` shows the instances of one. Opening an instance leads to its Worklist in `/app` ([ADR-0014](adr/0014-org-config-as-stream.md)). Shared membership (Organization, Affiliation, roles) gates both; see root [`GLOSSARY.md`](../GLOSSARY.md).
 
@@ -29,15 +29,17 @@ browser
   │                           └─ Load / Commit / QR / artifacts
   ├─ /admin/…       → cmd/server (platform admin; Cerbos platform_admin;
   │                      one Stage at /admin/streams/org/<org>/<stream>/…)
-  └─ /01/…/10/…/21/… → cmd/server Digital Link (issued Passports)
+  └─ /, /streams/…, /01/… → internal/public (published Streams; issued
+                         Passports at their Digital Link)
 ```
 
-- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), `/admin` and public handlers, mounts `org.API`, serves `/app`.
+- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), `/admin` handlers, mounts `org.API`, serves `/app`.
 - **`server/internal/page`** draws every server page in the visitor's language: messages and templates, the frame around each page, breadcrumbs, page numbers, flash messages, error answers, and the role options and request rows that several areas show. Each area hands over the template functions only it needs. `page/pagetest` draws the real pages in tests.
 - **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
 - **`server/internal/access`** knows who a visitor is and who may come in: the session cookies of members and of the Platform Admin, the questions to Cerbos about the two consoles, the guards that make the rows of the route table, and where somebody lands after signing in. `access/accesstest` lets the tests of an area sign in through the real guards.
 - **`server/internal/account`** is how somebody gets in: the pages for signing in and up, confirming the email, accepting an invitation and resetting a password, and the Turnstile check on the forms. It also gives every page the account menu and the marks for requests that wait. Its rows stay in `routes.go`.
 - **`server/internal/stages`** is the stage pages: `/my` with its home bands, one Stage with its Act now, History and Past instances, and the same Stage read-only for the Platform Admin, whose catalog it also builds. It tells the site whether work waits for the visitor. Its rows stay in `routes.go`.
+- **`server/internal/public`** is what anybody may read: the home with the published Streams, the page of one Stream with its finished products, and the Passports at their Digital Links. It also draws the map of a Stream, which `/admin/streams` shows too. Its rows stay in `routes.go`.
 - **`server/internal/demo`** is behind the `prepare` and `seed` commands: it readies Appwrite and writes the demo organizations, people, taxonomy, Org Configs, demo work and public stream names. Its interface is `demo.Prepare` and `demo.Seed`; the server never calls it.
 - **`server/internal/affiliation`** decides who belongs to which Organization: join and creation requests with their store, invitations, leaving, and which of these wait for somebody.
 - **`server/internal/org`** is the Org **dumb executor**: evaluates Active Config against Domain (Worklist projection, Commit, passport mint, HttpPort, stream instance/timeline projection). Plant open/close law lives in Config, not in Go or `app/` branches.
@@ -113,7 +115,7 @@ The shell looks the Passport up by GTIN, lot and serial; `server/internal/untp` 
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
 
-- Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `cmd/server/org_dpp.go`, not in the trace).
+- Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `server/internal/public`, not in the trace).
 - `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON. `up` is public; `down` is `403` for everyone else.
 - `/api/org/passports` items carry `inputs` and `usedIn` for the `/app` Passports aside; that route is scoped to the caller's own Org.
 
