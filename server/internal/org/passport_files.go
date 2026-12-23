@@ -111,19 +111,18 @@ func (s passportFileSource) lookup(ctx context.Context, taken []string, id strin
 	}, nil
 }
 
-// label is the title of the File field that asked for the upload. The Config may have dropped the
-// field since.
+// label is the title of the File field that asked for the upload, or else its name in words. The
+// Config may have dropped the field since.
 func (s passportFileSource) label(upload Upload) string {
-	path := propertyPath(upload.Field)
-	label := path[len(path)-1]
 	if _, task, err := lookupLeafTask(s.cfg, TaskPathRef{JobID: upload.JobID, TaskID: upload.TaskID}); err == nil {
 		if shape, err := taskFileShape(task); err == nil {
-			if field, ok := shape.find(upload.Field); ok {
-				label = field.Title
+			if field, ok := shape.find(upload.Field); ok && !field.Untitled {
+				return field.Title
 			}
 		}
 	}
-	return inWords(label)
+	path := propertyPath(upload.Field)
+	return inWords(path[len(path)-1])
 }
 
 // tellApart numbers the files that share a label.

@@ -20,6 +20,8 @@ type fileField struct {
 	// Every row of a list shares it, and so do the files of a Many field.
 	Path  string
 	Title string
+	// Untitled fields have the name of the property as Title.
+	Untitled bool
 	// Accept holds MIME types and "type/*" patterns; empty accepts every type.
 	Accept []string
 	Many   bool
@@ -164,7 +166,9 @@ func fileObject(schema map[string]any, at, path string) (*fileShape, error) {
 
 func fileProperty(node map[string]any, at, name, path string) (*fileShape, error) {
 	title, _ := node["title"].(string)
-	if title = strings.TrimSpace(title); title == "" {
+	title = strings.TrimSpace(title)
+	untitled := title == ""
+	if untitled {
 		title = name
 	}
 	if node["format"] == fileFormat {
@@ -172,7 +176,7 @@ func fileProperty(node map[string]any, at, name, path string) (*fileShape, error
 		if err != nil {
 			return nil, err
 		}
-		return &fileShape{field: &fileField{Path: path, Title: title, Accept: accept, Min: 1, Max: 1}}, nil
+		return &fileShape{field: &fileField{Path: path, Title: title, Untitled: untitled, Accept: accept, Min: 1, Max: 1}}, nil
 	}
 	if _, isObject := node["properties"].(map[string]any); isObject {
 		return fileObject(node, at, path)
@@ -189,7 +193,7 @@ func fileProperty(node map[string]any, at, name, path string) (*fileShape, error
 		if err != nil {
 			return nil, err
 		}
-		field := &fileField{Path: path, Title: title, Accept: accept, Many: true}
+		field := &fileField{Path: path, Title: title, Untitled: untitled, Accept: accept, Many: true}
 		if field.Min, field.Max, err = fileCounts(node, at); err != nil {
 			return nil, err
 		}

@@ -397,6 +397,24 @@ func TestFilesLeftOutOfAPassportAreLogged(t *testing.T) {
 	}
 }
 
+func TestLabelOfAPassportFileIsTheTitleAsWritten(t *testing.T) {
+	for field, want := range map[string]string{
+		"testReport: {type: string, format: file, title: pH_report}":                      "pH_report",
+		"testReport: {type: string, format: file, title: testReport}":                     "testReport",
+		"testReport: {type: array, title: raw data, items: {type: string, format: file}}": "raw data",
+		"testReport: {type: string, format: file}":                                        "Test report",
+		"testReport: {type: string, format: file, title: ' '}":                            "Test report",
+	} {
+		cfg, err := ParseOrgConfigYAML([]byte(strings.Replace(makerConfig, "report: {type: string, format: file, title: Test report}", field, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := (passportFileSource{cfg: cfg}).label(Upload{JobID: "batch", TaskID: "fill", Field: "testReport"}); got != want {
+			t.Errorf("%s: label %q, want %q", field, got, want)
+		}
+	}
+}
+
 func TestTellApart(t *testing.T) {
 	files := []PassportFile{{Label: "Photo"}, {Label: "Photo 1"}, {Label: "Photo"}, {Label: "Report"}}
 	tellApart(files)
