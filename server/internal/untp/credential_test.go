@@ -54,6 +54,14 @@ func TestBuildDPPCredential(t *testing.T) {
 	if subject.ProductCategory[0].Code != "41601" || subject.ProducedAtFacility.Name != "Refinery" || subject.CountryOfProduction.CountryCode != "IT" {
 		t.Fatalf("what was stated is lost: %#v", subject)
 	}
+	stated := subject.Stated()
+	if stated.Name != "Recycled Gallium Batch" || stated.Category.Code != "41601" || stated.Facility.Name != "Refinery" || stated.Country.CountryCode != "IT" {
+		t.Errorf("stated = %+v", stated)
+	}
+	bare := BuildDPPCredential(DPPInput{Link: "/01/09506000134352/10/L/21/S"}).CredentialSubject.(Product)
+	if got := bare.Stated(); got != (Stated{}) {
+		t.Errorf("nobody stated %+v", got)
+	}
 	if got := subject.Characteristics["gs1Element"]; got != "(01)09506000134352(10)LOT-001(21)SERIAL-001" {
 		t.Fatalf("gs1Element = %v", got)
 	}

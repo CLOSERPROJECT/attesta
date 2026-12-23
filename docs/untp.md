@@ -26,7 +26,7 @@ An unknown `linkType` or an unknown GTIN/lot/serial returns 404. `?format=jwt` w
 | **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)): to the signed text with its SHA-256 as `digestMultibase` if that input is signed, else to its Digital Link without a digest. It also carries one per public file, with its SHA-256 as `digestMultibase`. `characteristics` carries the Organization, the Stage, the entity kind, the subject id, the Config version, the Passport's facts (the labelled values frozen at issue, never the raw snapshot), all its files (label, type, size, SHA-256, public or not) and the GS1 element string `(01)…(10)…(21)…`. |
 | **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (the signed credential, or the JSON of an unsigned one) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
 | **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP 0.8.0 context, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is Attesta, and `validFrom` is the time of issue. With a [signing key](../DOCKER.md#passport-signing-keys) the credential is signed when the Passport is issued, as VC-JOSE-COSE with ES256, and the issuer is a `did:web` whose keys are at `/.well-known/did.json` ([ADR-0030](adr/0030-signed-passports.md)). Without a key it stays unsigned, and the issuer is the address of the deployment, because nobody could resolve a DID. |
-| **Rendering** ("any maturity") | The HTML Passport page is the human rendering; a "UNTP & machine links" section lists the linkset and credential URLs. |
+| **Rendering** ("any maturity") | The HTML Passport page is the human rendering. It first says whether the signature holds, and it is drawn from the signed text. If the check fails it shows no content and answers 500. What the signature does not cover (the deeper chain, "Used in") says so. A "UNTP & machine links" section lists the linkset and credential URLs. |
 
 ## What Attesta does not know
 
@@ -59,11 +59,11 @@ Credentials and linksets must carry absolute URIs. They start with `PUBLIC_BASE_
 ## Code
 
 - `server/internal/untp/`: Digital Link paths, credential and linkset formats. `untptest/` below it holds the schemas and says where they are from.
-- `server/internal/org/dpp_credential.go`: maps a Passport record to the credential. The same record, origin and issuer always give the same bytes.
+- `server/internal/org/dpp_credential.go`: maps a Passport record to the credential, and a signed credential back to what the page shows. The same record, origin and issuer always give the same bytes.
 - `server/internal/org/passport_signing.go`: signs that credential, as the last step before a Commit stores the Passport. `server/internal/signing/` holds the keys.
 - `server/internal/org/passport_untp.go`: `dpp.untp`.
 - `server/internal/public/passport.go`: `Passport` finds the Passport and picks the format (`linkType` → linkset, `?format=jwt` / `Accept: application/vc+jwt` → signed credential, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML).
-- `server/internal/public/passport_signed.go`: serves the signed text, and checks it before it gives the JSON.
+- `server/internal/public/passport_signed.go`: serves the signed text, and checks it before it gives the JSON or the page.
 - `server/internal/org/passport_file_http.go`: which file of a Passport opens for anyone.
 - `server/internal/public/passport_chain.go`: `/chain`, and who may see what a Passport is used in.
 - `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.

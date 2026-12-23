@@ -157,6 +157,51 @@ func TestCredentialOfAPassportWithTheLeastItCanHold(t *testing.T) {
 	}
 }
 
+// The page of a signed Passport is drawn from what this reads, so nothing may get lost on the way.
+func TestReadDPPCredentialGivesBackWhatTheCredentialHolds(t *testing.T) {
+	full := credentialRecord()
+	full.UNTP = statedUNTP()
+	full.Lot, full.Inputs[0].SignedDigest = "A/B 50%", helloMultibase
+	full.DigitalLink = untp.URL(full.GTIN, full.Lot, full.Serial)
+	want := full
+	want.IssuedAt = "2026-11-04T10:00:00Z"
+	// The credential does not hold these.
+	want.Snapshot, want.Title = nil, ""
+	want.Files = slices.Clone(full.Files)
+	want.Files[0].FileID, want.Files[1].FileID = "", ""
+	want.Inputs = []PassportInput{
+		{DigitalLink: "/01/09506000134352/10/LOT-A/21/S-A", GTIN: "09506000134352", Lot: "LOT-A", Serial: "S-A", ProductName: "Alpha", SignedDigest: helloMultibase},
+		{DigitalLink: "/01/09506000134352/10/LOT-B/21/S-B", GTIN: "09506000134352", Lot: "LOT-B", Serial: "S-B", ProductName: "Input passport LOT-B"},
+	}
+	least := DPPRecord{GTIN: full.GTIN, Lot: "L", Serial: "S", IssuedAt: "2026-11-04T10:00:00Z", DigitalLink: untp.URL(full.GTIN, "L", "S")}
+
+	for name, tc := range map[string]struct{ rec, want DPPRecord }{
+		"everything":                  {full, want},
+		"the least a record can hold": {least, least},
+	} {
+		got, err := ReadDPPCredential([]byte(credentialJSON(t, tc.rec)))
+		if err != nil || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: %v\n got %+v\nwant %+v", name, err, got, tc.want)
+		}
+	}
+}
+
+func TestReadDPPCredentialRefusesWhatIsNoPassport(t *testing.T) {
+	good := credentialJSON(t, credentialRecord())
+	for name, text := range map[string]string{
+		"no JSON":              "text",
+		"no address":           `{}`,
+		"a broken address":     strings.Replace(good, `"id":"https://dl.example.com/01/`, `"id":"https://%zz/01/`, 1),
+		"an address elsewhere": strings.Replace(good, `"id":"https://dl.example.com/01/`, `"id":"https://dl.example.com/02/`, 1),
+		"an input elsewhere":   strings.Replace(good, "/10/LOT-A/", "/11/LOT-A/", 1),
+		"a broken input":       strings.Replace(good, "https://dl.example.com/01/09506000134352/10/LOT-A/", "https://%zz/", 1),
+	} {
+		if got, err := ReadDPPCredential([]byte(text)); err == nil {
+			t.Errorf("%s: read as %+v", name, got)
+		}
+	}
+}
+
 func TestCredentialIsTheSameBytesEachTime(t *testing.T) {
 	rec := credentialRecord()
 	rec.UNTP = statedUNTP()

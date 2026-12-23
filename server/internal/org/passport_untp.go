@@ -89,3 +89,24 @@ func (c *DPPUNTPConfig) addTo(in *untp.DPPInput) {
 		in.Country = &untp.Country{CountryCode: c.Country}
 	}
 }
+
+// readUNTP is the reverse of addTo.
+func readUNTP(stated untp.Stated) *DPPUNTPConfig {
+	var c DPPUNTPConfig
+	if category := stated.Category; category != nil {
+		c.Category = &DPPCategoryConfig{
+			Code: category.Code, Name: category.Name,
+			Scheme: DPPNamedURIConfig{ID: category.IDScheme.ID, Name: category.IDScheme.Name},
+		}
+	}
+	if stated.Facility != nil {
+		c.Facility = &DPPNamedURIConfig{ID: stated.Facility.ID, Name: stated.Facility.Name}
+	}
+	if stated.Country != nil {
+		c.Country = stated.Country.CountryCode
+	}
+	if c == (DPPUNTPConfig{}) {
+		return nil
+	}
+	return &c
+}

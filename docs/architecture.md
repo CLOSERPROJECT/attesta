@@ -145,7 +145,7 @@ Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{se
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
 
-- Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `server/internal/public`, not in the trace).
+- Public Org Passport page: an **Inputs** section (the upstream DAG, public; on a signed Passport it holds only the direct inputs that the signed text names, and the DAG follows as "Where the inputs come from", marked as not covered by the signature) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `server/internal/public`, not in the trace).
 - `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON. `up` is public; `down` is `403` for everyone else.
 - `/api/org/passports` items carry `inputs` and `usedIn` for the `/app` Passports aside; that route is scoped to the caller's own Org.
 

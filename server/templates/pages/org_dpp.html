@@ -1,138 +1,221 @@
 {{ define "org_dpp_body" }}
   <div class="stack dpp-page u-mx-auto">
-    <section class="page-header">
-      <div class="page-header-head">
+    {{ template "org_dpp_proof" . }}
+    {{ if eq .Proof "failed" }}
+      <section class="page-header">
         <div class="page-header-body">
-          <h1>
-            {{ .ProductName }}
-            <br />
-            <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
-          </h1>
+          <h1>{{ t "dpp_chrome_subtitle" }}</h1>
+          <p>{{ t "dpp_chrome_address_lead" }}</p>
         </div>
-        <div class="dpp-page-header-copy">
-          {{ if .Description }}
-            <p>{{ .Description }}</p>
-          {{ else }}
-            <p>{{ t "dpp_chrome_org_lead" }}</p>
-          {{ end }}
-          <div class="dpp-ids">
-            <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
-            <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
-            <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
-            {{ if .IssuedAt }}
-              <span class="dpp-id"><strong>{{ t "dpp_chrome_issued_label" }}</strong> {{ template "local_datetime" (dict "ISO" .IssuedAtISO "Human" .IssuedAt) }}</span>
+        <div class="dpp-ids">
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
+        </div>
+      </section>
+    {{ else }}
+      <section class="page-header">
+        <div class="page-header-head">
+          <div class="page-header-body">
+            <h1>
+              {{ .ProductName }}
+              <br />
+              <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
+            </h1>
+          </div>
+          <div class="dpp-page-header-copy">
+            {{ if .Description }}
+              <p>{{ .Description }}</p>
+            {{ else }}
+              <p>{{ t "dpp_chrome_org_lead" }}</p>
             {{ end }}
+            <div class="dpp-ids">
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_org_label" }}</strong> {{ .Org }}</span>
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
+              {{ if .IssuedAt }}
+                <span class="dpp-id"><strong>{{ t "dpp_chrome_issued_label" }}</strong> {{ template "local_datetime" (dict "ISO" .IssuedAtISO "Human" .IssuedAt) }}</span>
+              {{ end }}
+            </div>
+          </div>
+          <div class="page-header-actions">
+            <button type="button"
+                    class="btn btn-primary js-share-link"
+                    data-share-url="{{ .DigitalLink }}"
+                    data-share-label="{{ t "dpp_chrome_share_data_label" }}">{{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}</button>
           </div>
         </div>
-        <div class="page-header-actions">
-          <button type="button"
-                  class="btn btn-primary js-share-link"
-                  data-share-url="{{ .DigitalLink }}"
-                  data-share-label="{{ t "dpp_chrome_share_data_label" }}">{{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}</button>
-        </div>
-      </div>
-    </section>
-    <hr class="u-divider-10" />
-    {{ with .Chain }}
-      {{ if or .Inputs .InputsUnavailable }}
-        <section class="panel dpp-chain" id="dpp-inputs">
+      </section>
+      <hr class="u-divider-10" />
+      {{ if or .Facts .Files .SignedInputs }}
+        <section class="panel">
+          {{ if .Facts }}
+            <div class="panel-heading">
+              <h2>{{ t "dpp_chrome_facts_heading" }}</h2>
+            </div>
+            <div class="dpp-facts">
+              {{ range .Facts }}
+                <div {{ if .Heading }}class="dpp-facts-group"{{ end }}>
+                  {{ if .Heading }}
+                    <h3 class="dpp-facts-heading">{{ .Heading }}</h3>
+                  {{ end }}
+                  <dl class="dpp-facts-list">
+                    {{ range .Facts }}
+                      <div class="dpp-fact">
+                        <dt>{{ .Label }}</dt>
+                        <dd>
+                          <span class="dpp-fact-value">{{ .Value }}</span>
+                        </dd>
+                      </div>
+                    {{ end }}
+                  </dl>
+                </div>
+              {{ end }}
+            </div>
+          {{ end }}
+          {{ if .Files }}
+            {{ if .Facts }}
+              <hr class="u-divider-10" />
+            {{ end }}
+            <div class="panel-heading">
+              <h2>{{ t "dpp_chrome_files_heading" }}</h2>
+            </div>
+            <ul class="dpp-files">
+              {{ range .Files }}
+                <li class="dpp-file">
+                  {{ if .Address }}
+                    <a class="dpp-file-label" href="{{ .Address }}">{{ .Label }}</a>
+                  {{ else }}
+                    <span class="dpp-file-label">{{ .Label }}</span>
+                    <span class="dpp-file-note">{{ t "dpp_chrome_file_kept" }}</span>
+                  {{ end }}
+                  <span class="dpp-file-meta">{{ .Type }} · {{ .Size }}</span>
+                  <span class="dpp-file-meta">SHA-256 {{ .SHA256 }}</span>
+                </li>
+              {{ end }}
+            </ul>
+          {{ end }}
+          {{ if .SignedInputs }}
+            {{ if or .Facts .Files }}
+              <hr class="u-divider-10" />
+            {{ end }}
+            <div id="dpp-inputs">
+              <div class="panel-heading">
+                <h2>{{ t "dpp_chrome_inputs_heading" }}</h2>
+              </div>
+              <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
+              <ul class="dpp-chain-list">
+                {{ range .SignedInputs }}
+                  <li class="dpp-chain-item">
+                    <a class="dpp-chain-name" href="{{ .DigitalLink }}">{{ .ProductName }}</a>
+                    <span class="dpp-chain-meta">{{ t "dpp_chrome_lot_label" }} {{ .Lot }} · {{ t "dpp_chrome_serial_label" }} {{ .Serial }}</span>
+                  </li>
+                {{ end }}
+              </ul>
+            </div>
+          {{ end }}
+        </section>
+      {{ end }}
+      {{ $signed := .Signed }}
+      {{ with .Chain }}
+        {{ if and $signed (or .Inputs .InputsUnavailable .ShowUsedIn) }}
+          <hr class="u-divider-10" />
+        {{ end }}
+        {{ if or .Inputs .InputsUnavailable }}
+        <section class="panel dpp-chain"
+                 id="{{ if $signed }}dpp-chain{{ else }}dpp-inputs{{ end }}">
           <div class="panel-heading">
-            <h2>{{ t "dpp_chrome_inputs_heading" }}</h2>
+            <h2>{{ if $signed }}{{ t "dpp_chrome_chain_heading" }}{{ else }}{{ t "dpp_chrome_inputs_heading" }}{{ end }}</h2>
           </div>
+          {{ if $signed }}
+            <p class="dpp-not-covered">{{ t "dpp_chrome_not_covered" }}</p>
+          {{ end }}
           {{ if .InputsUnavailable }}
             <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_unavailable" }}</p>
           {{ else }}
-            <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
+            {{ if not $signed }}
+              <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
+            {{ end }}
             <ul class="dpp-chain-list">
               {{ range .Inputs }}
                 {{ template "org_dpp_chain_node" . }}
               {{ end }}
             </ul>
           {{ end }}
-        </section>
-      {{ end }}
-      {{ if .ShowUsedIn }}
-        <section class="panel dpp-chain" id="dpp-used-in">
-          <div class="panel-heading">
-            <h2>{{ t "dpp_chrome_used_in_heading" }}</h2>
-          </div>
-          {{ if .UsedInUnavailable }}
-            <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_unavailable" }}</p>
-          {{ else if .UsedIn }}
-            <ul class="dpp-chain-list">
-              {{ range .UsedIn }}
-                {{ template "org_dpp_chain_node" . }}
-              {{ end }}
-            </ul>
-          {{ else }}
-            <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_empty" }}</p>
-          {{ end }}
-        </section>
-      {{ end }}
-    {{ end }}
-    <section class="panel">
-      {{ if .Facts }}
-        <div class="panel-heading">
-          <h2>{{ t "dpp_chrome_facts_heading" }}</h2>
-        </div>
-        <div class="dpp-facts">
-          {{ range .Facts }}
-            <div {{ if .Heading }}class="dpp-facts-group"{{ end }}>
-              {{ if .Heading }}
-                <h3 class="dpp-facts-heading">{{ .Heading }}</h3>
-              {{ end }}
-              <dl class="dpp-facts-list">
-                {{ range .Facts }}
-                  <div class="dpp-fact">
-                    <dt>{{ .Label }}</dt>
-                    <dd>
-                      <span class="dpp-fact-value">{{ .Value }}</span>
-                    </dd>
-                  </div>
-                {{ end }}
-              </dl>
+          </section>
+        {{ end }}
+        {{ if .ShowUsedIn }}
+          <section class="panel dpp-chain" id="dpp-used-in">
+            <div class="panel-heading">
+              <h2>{{ t "dpp_chrome_used_in_heading" }}</h2>
             </div>
-          {{ end }}
-        </div>
-        <hr class="u-divider-10" />
+            {{ if $signed }}
+              <p class="dpp-not-covered">{{ t "dpp_chrome_not_covered" }}</p>
+            {{ end }}
+            {{ if .UsedInUnavailable }}
+              <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_unavailable" }}</p>
+            {{ else if .UsedIn }}
+              <ul class="dpp-chain-list">
+                {{ range .UsedIn }}
+                  {{ template "org_dpp_chain_node" . }}
+                {{ end }}
+              </ul>
+            {{ else }}
+              <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_empty" }}</p>
+            {{ end }}
+          </section>
+        {{ end }}
       {{ end }}
-      {{ if .Files }}
-        <div class="panel-heading">
-          <h2>{{ t "dpp_chrome_files_heading" }}</h2>
-        </div>
-        <ul class="dpp-files">
-          {{ range .Files }}
-            <li class="dpp-file">
-              {{ if .Address }}
-                <a class="dpp-file-label" href="{{ .Address }}">{{ .Label }}</a>
-              {{ else }}
-                <span class="dpp-file-label">{{ .Label }}</span>
-                <span class="dpp-file-note">{{ t "dpp_chrome_file_kept" }}</span>
-              {{ end }}
-              <span class="dpp-file-meta">{{ .Type }} · {{ .Size }}</span>
-              <span class="dpp-file-meta">SHA-256 {{ .SHA256 }}</span>
-            </li>
-          {{ end }}
-        </ul>
-        <hr class="u-divider-10" />
-      {{ end }}
-      <div class="dpp-untp">
+      <section class="panel dpp-untp">
         <div class="panel-heading">
           <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
         </div>
         <ul class="dpp-untp-list">
+          {{ if .Signed }}
+            <li class="dpp-untp-item">
+              <a href="{{ .DigitalLink }}?format=jwt">{{ t "dpp_chrome_signed_link" }}</a>
+              <span class="dpp-untp-item-meta">W3C VC 2.0 · vc+jwt</span>
+            </li>
+          {{ end }}
+          <li class="dpp-untp-item">
+            <a href="{{ .DigitalLink }}?format=json">{{ if .Signed }}{{ t "dpp_chrome_signed_json_link" }}{{ else }}{{ t "dpp_chrome_untp_dpp_link" }}{{ end }}</a>
+            <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
+          </li>
           <li class="dpp-untp-item">
             <a href="{{ .DigitalLink }}?linkType=linkset">{{ t "dpp_chrome_linkset_link" }}</a>
             <span class="dpp-untp-item-meta">RFC 9264 · linkset+json</span>
           </li>
-          <li class="dpp-untp-item">
-            <a href="{{ .DigitalLink }}?format=json">{{ t "dpp_chrome_untp_dpp_link" }}</a>
-            <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
-          </li>
         </ul>
-      </div>
-    </section>
+      </section>
+    {{ end }}
   </div>
+{{ end }}
+{{/* The guide is not on this server: whoever could change a Passport here could change the guide too. */}}
+{{ define "org_dpp_proof" }}
+  <section class="dpp-proof" id="dpp-proof" data-proof="{{ .Proof }}">
+    {{ if eq .Proof "live" }}
+      <h2>{{ t "dpp_proof_live" }}</h2>
+      <p>{{ t "dpp_proof_signed_meaning" }}</p>
+    {{ else if eq .Proof "moved" }}
+      <h2>{{ t "dpp_proof_moved" }}</h2>
+      <p>{{ t "dpp_proof_moved_why" }} {{ t "dpp_proof_signed_meaning" }}</p>
+    {{ else if eq .Proof "test" }}
+      <h2>{{ t "dpp_proof_test" }}</h2>
+      <p>{{ t "dpp_proof_test_meaning" }}</p>
+    {{ else if eq .Proof "none" }}
+      <h2>{{ t "dpp_proof_none" }}</h2>
+      <p>{{ t "dpp_proof_none_meaning" }}</p>
+    {{ else }}
+      <h2>{{ t "dpp_proof_failed" }}</h2>
+      <p>{{ t "dpp_proof_failed_meaning" }}</p>
+    {{ end }}
+    {{ if ne .Proof "none" }}
+      <a href="https://github.com/CLOSERPROJECT/attesta/blob/master/docs/check-a-passport.md"
+         hreflang="en"
+         rel="noopener noreferrer">{{ t "dpp_proof_how_to_check" }}</a>
+    {{ end }}
+  </section>
 {{ end }}
 {{ define "org_dpp_chain_node" }}
   <li class="dpp-chain-item">

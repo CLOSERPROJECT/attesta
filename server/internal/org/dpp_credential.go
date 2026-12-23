@@ -1,6 +1,9 @@
 package org
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,6 +35,66 @@ func BuildDPPCredential(origin, issuer string, rec DPPRecord) untp.Credential {
 	}
 	rec.UNTP.addTo(&in)
 	return untp.BuildDPPCredential(in)
+}
+
+// ReadDPPCredential is the reverse of BuildDPPCredential. What the credential does not hold is
+// empty: the snapshot, the title, file ids, and of an input all but its name, address and digest.
+func ReadDPPCredential(payload []byte) (DPPRecord, error) {
+	var credential struct {
+		ID                string `json:"id"`
+		ValidFrom         string `json:"validFrom"`
+		CredentialSubject struct {
+			untp.Product
+			Characteristics struct {
+				Organization  string         `json:"organization"`
+				Stage         string         `json:"stage"`
+				Kind          string         `json:"kind"`
+				SubjectID     string         `json:"subjectId"`
+				ConfigVersion string         `json:"configVersion"`
+				Facts         []PassportFact `json:"facts"`
+				Files         []PassportFile `json:"files"`
+			} `json:"characteristics"`
+		} `json:"credentialSubject"`
+	}
+	if err := json.Unmarshal(payload, &credential); err != nil {
+		return DPPRecord{}, fmt.Errorf("org: read credential: %w", err)
+	}
+	gtin, lot, serial, err := passportAt(credential.ID)
+	if err != nil {
+		return DPPRecord{}, fmt.Errorf("org: read credential: %w", err)
+	}
+	subject := credential.CredentialSubject
+	stated, says := subject.Stated(), subject.Characteristics
+	rec := DPPRecord{
+		Org: says.Organization, Stream: says.Stage, Kind: says.Kind, SubjectID: says.SubjectID,
+		GTIN: gtin, Lot: lot, Serial: serial, DigitalLink: untp.URL(gtin, lot, serial),
+		ProductName: stated.Name, Description: subject.Description,
+		Facts: says.Facts, Files: says.Files, UNTP: readUNTP(stated),
+		ConfigVersion: says.ConfigVersion, IssuedAt: credential.ValidFrom,
+	}
+	for _, link := range subject.RelatedDocument {
+		if link.LinkType != untp.LinkTypeDPP {
+			continue
+		}
+		gtin, lot, serial, err := passportAt(link.LinkURL)
+		if err != nil {
+			return DPPRecord{}, fmt.Errorf("org: read credential: input: %w", err)
+		}
+		rec.Inputs = append(rec.Inputs, PassportInput{
+			GTIN: gtin, Lot: lot, Serial: serial, DigitalLink: untp.URL(gtin, lot, serial),
+			ProductName: link.LinkName, SignedDigest: link.DigestMultibase,
+		})
+	}
+	return rec, nil
+}
+
+// passportAt leaves out the origin, which may have changed since the address was written.
+func passportAt(address string) (gtin, lot, serial string, err error) {
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return "", "", "", err
+	}
+	return untp.ParsePath(parsed.EscapedPath())
 }
 
 // passportCharacteristics never holds the snapshot: that has file ids, and whatever the Config

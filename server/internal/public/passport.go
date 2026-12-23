@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 	"golang.org/x/text/message"
 	"golang.org/x/text/number"
 
@@ -126,8 +127,42 @@ func fileSize(r *http.Request, bytes int64) string {
 	return printer.Sprintf("%v KB", number.Decimal(max(1, float64(bytes)/kb), number.MaxFractionDigits(0)))
 }
 
+// originBlock is what the Config states about the product and no Task records.
+func (s Pages) originBlock(r *http.Request, stated *org.DPPUNTPConfig) []factBlock {
+	if stated == nil {
+		return nil
+	}
+	block := factBlock{Heading: s.site.Text(r, "dpp_chrome_origin_heading")}
+	if category := stated.Category; category != nil {
+		block.Facts = append(block.Facts, factLine{
+			Label: s.site.Text(r, "dpp_chrome_category_label"),
+			Value: fmt.Sprintf("%s (%s, %s)", category.Name, category.Scheme.Name, category.Code),
+		})
+	}
+	if stated.Facility != nil {
+		block.Facts = append(block.Facts, factLine{Label: s.site.Text(r, "dpp_chrome_facility_label"), Value: stated.Facility.Name})
+	}
+	if stated.Country != "" {
+		block.Facts = append(block.Facts, factLine{Label: s.site.Text(r, "dpp_chrome_country_label"), Value: countryName(r, stated.Country)})
+	}
+	if len(block.Facts) == 0 {
+		return nil
+	}
+	return []factBlock{block}
+}
+
+// countryName keeps the code: it is what the Passport holds.
+func countryName(r *http.Request, code string) string {
+	region, err := language.ParseRegion(code)
+	if err != nil {
+		return code
+	}
+	return fmt.Sprintf("%s (%s)", display.Regions(language.Make(page.Language(r))).Name(region), code)
+}
+
 type passportView struct {
 	page.Base
+	Proof       proof
 	DigitalLink string
 	GTIN        string
 	Lot         string
@@ -139,14 +174,18 @@ type passportView struct {
 	Org         string
 	Facts       []factBlock
 	Files       []fileLine
-	Chain       passportChain
+	// SignedInputs are the inputs as the signed text names them, for a signed Passport only.
+	SignedInputs []org.PassportInput
+	// Chain is looked up on each visit. No signature of this Passport covers it.
+	Chain passportChain
 }
 
+// Signed is false when the signature could not be checked.
+func (v passportView) Signed() bool { return v.Proof != proofNone && v.Proof != proofFailed }
+
 func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
-	link := strings.TrimSpace(rec.DigitalLink)
-	if link == "" {
-		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
-	}
+	// Not rec.DigitalLink: the record was found by these three.
+	link := untp.URL(rec.GTIN, rec.Lot, rec.Serial)
 	if linkType := strings.TrimSpace(r.URL.Query().Get("linkType")); linkType != "" {
 		scope, ok := untp.LinksetScope(linkType)
 		if !ok {
@@ -169,27 +208,40 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 		s.serveCredential(w, r, rec)
 		return
 	}
+	s.servePassportPage(w, r, rec, link)
+}
 
-	productName := strings.TrimSpace(rec.ProductName)
-	if productName == "" {
-		productName = s.site.Text(r, "dpp_chrome_subtitle")
-	}
+func (s Pages) servePassportPage(w http.ResponseWriter, r *http.Request, rec org.DPPRecord, link string) {
+	said, proof, err := s.said(rec)
 	view := passportView{
 		Base:        s.site.Base(r, "org_dpp_body"),
+		Proof:       proof,
 		DigitalLink: link,
 		GTIN:        rec.GTIN,
 		Lot:         rec.Lot,
 		Serial:      rec.Serial,
-		ProductName: productName,
-		Description: strings.TrimSpace(rec.Description),
-		Org:         rec.Org,
-		Facts:       s.factBlocks(r, rec.Facts),
-		Files:       fileLines(r, link, rec.Files),
 	}
-	view.IssuedAt, view.IssuedAtISO = issueDate(rec.IssuedAt)
-	view.Chain = s.chain(r, rec)
+	status := http.StatusOK
+	if err != nil {
+		page.LogError(r, err, "failed to check the signature of passport %s", link)
+		status = http.StatusInternalServerError
+	} else {
+		view.ProductName = strings.TrimSpace(said.ProductName)
+		if view.ProductName == "" {
+			view.ProductName = s.site.Text(r, "dpp_chrome_subtitle")
+		}
+		view.Description = strings.TrimSpace(said.Description)
+		view.Org = said.Org
+		view.Facts = append(s.factBlocks(r, said.Facts), s.originBlock(r, said.UNTP)...)
+		view.Files = fileLines(r, link, said.Files)
+		view.IssuedAt, view.IssuedAtISO = issueDate(said.IssuedAt)
+		if view.Signed() {
+			view.SignedInputs = said.Inputs
+		}
+		view.Chain = s.chain(r, rec)
+	}
 	w.Header().Add("Vary", "Cookie")
-	if err := s.site.Render(w, r, "org_dpp.html", view); err != nil {
+	if err := s.site.RenderStatus(w, r, status, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

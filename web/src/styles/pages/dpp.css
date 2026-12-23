@@ -3,6 +3,43 @@
   gap: 0;
 }
 
+/* Whether the signature holds: section.dpp-proof[data-proof=live|moved|test|none|failed]
+   > h2 + p + a?. The words carry the meaning, the colour only repeats it. */
+.dpp-proof {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-8);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--warning-muted-foreground);
+  border-radius: 4px;
+  background: var(--warning-muted);
+}
+
+.dpp-proof[data-proof="live"],
+.dpp-proof[data-proof="moved"] {
+  border-left-color: var(--success-muted-foreground);
+  background: var(--success-muted);
+}
+
+.dpp-proof[data-proof="failed"] {
+  border-color: var(--destructive);
+  background: var(--destructive-muted);
+}
+
+.dpp-proof > h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.dpp-proof > p {
+  margin: 0;
+}
+
+.dpp-proof > a {
+  justify-self: start;
+}
+
 /* Title + actions share a row; description + ids full-width under title.
    At --sm-down, actions move below the copy block. */
 .dpp-page .page-header-head {
@@ -55,8 +92,8 @@
   border-radius: 4px;
 }
 
-/* The page has no gap of its own: without this a panel sticks to the last Passport above it. */
-.dpp-chain + .panel {
+/* The page has no gap of its own. */
+.dpp-page > .panel + .panel {
   margin-top: var(--space-8);
 }
 
@@ -168,6 +205,11 @@
 .dpp-chain-lead {
   margin: 0 0 var(--space-4);
   color: var(--muted-foreground);
+}
+
+/* Not muted: without it the reader takes the list below for signed. */
+.dpp-not-covered {
+  margin: 0 0 var(--space-4);
 }
 
 .dpp-chain-list {

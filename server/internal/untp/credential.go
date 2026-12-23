@@ -13,6 +13,8 @@ const (
 	notStated            = "Not stated"
 	notStatedCode        = "not-stated"
 	notStatedCountryCode = "ZZ" // ISO 3166 gives it to no country
+	categoryNotStated    = "#category-scheme-not-stated"
+	facilityNotStated    = "#facility-not-stated"
 )
 
 // ProductIdentity is GS1 item identity plus display copy for UNTP Product subjects.
@@ -69,11 +71,11 @@ func BuildDPPCredential(in DPPInput) Credential {
 	} else {
 		title += ": " + name
 	}
-	category := NewClassification(notStatedCode, notStated, NewIdentifierScheme(productID+"#category-scheme-not-stated", notStated))
+	category := NewClassification(notStatedCode, notStated, NewIdentifierScheme(productID+categoryNotStated, notStated))
 	if in.Category != nil {
 		category = *in.Category
 	}
-	facility := NewFacility(productID+"#facility-not-stated", notStated)
+	facility := NewFacility(productID+facilityNotStated, notStated)
 	if in.Facility != nil {
 		facility = *in.Facility
 	}
@@ -109,6 +111,31 @@ func BuildDPPCredential(in DPPInput) Credential {
 			Characteristics:     characteristics,
 		},
 	}
+}
+
+// Stated is what somebody gave for a Product. The rest is empty or nil.
+type Stated struct {
+	Name     string
+	Category *Classification
+	Facility *Facility
+	Country  *Country
+}
+
+// Stated is the reverse of what BuildDPPCredential writes where a value is missing.
+func (p Product) Stated() (stated Stated) {
+	if p.Name != notStated {
+		stated.Name = p.Name
+	}
+	if len(p.ProductCategory) > 0 && p.ProductCategory[0].IDScheme.ID != p.ID+categoryNotStated {
+		stated.Category = &p.ProductCategory[0]
+	}
+	if p.ProducedAtFacility.ID != p.ID+facilityNotStated {
+		stated.Facility = &p.ProducedAtFacility
+	}
+	if p.CountryOfProduction.CountryCode != notStatedCountryCode {
+		stated.Country = &p.CountryOfProduction
+	}
+	return stated
 }
 
 // SHA256Multibase writes a SHA-256 in hexadecimal as the W3C digestMultibase of a link: a multihash

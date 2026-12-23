@@ -46,6 +46,41 @@ func (s Pages) serveCredential(w http.ResponseWriter, r *http.Request, rec org.D
 	_, _ = w.Write(checked.Payload)
 }
 
+// proof is what the page can say about the signature of a Passport.
+type proof string
+
+const (
+	proofLive proof = "live"
+	// proofMoved is a live signature under a former address of Attesta. Outsiders can check it only
+	// while that address answers, so the page does not promise it.
+	proofMoved  proof = "moved"
+	proofTest   proof = "test"
+	proofNone   proof = "none"
+	proofFailed proof = "failed"
+)
+
+// said is what the page may show of rec. With a signature that is the signed text and nothing of
+// rec, which may have been changed since. When the check fails there is nothing to show.
+func (s Pages) said(rec org.DPPRecord) (org.DPPRecord, proof, error) {
+	if rec.Signed == "" {
+		return rec, proofNone, nil
+	}
+	checked, err := s.checkSigned(rec)
+	if err != nil {
+		return org.DPPRecord{}, proofFailed, err
+	}
+	said, err := org.ReadDPPCredential(checked.Payload)
+	switch {
+	case err != nil:
+		return org.DPPRecord{}, proofFailed, err
+	case checked.Test:
+		return said, proofTest, nil
+	case checked.Issuer != s.keys.Issuer():
+		return said, proofMoved, nil
+	}
+	return said, proofLive, nil
+}
+
 // checkSigned also refuses a good signature that was taken from another Passport. It compares no
 // origin, which may have changed since.
 func (s Pages) checkSigned(rec org.DPPRecord) (signing.Checked, error) {
