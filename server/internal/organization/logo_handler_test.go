@@ -124,3 +124,17 @@ func TestHandleOrganizationLogo(t *testing.T) {
 		}
 	})
 }
+
+func TestPublicLogoOfNoOrganizationIsNotFound(t *testing.T) {
+	server := &testArea{identity: &identitytest.Store{
+		GetOrganizationBySlugFunc: func(context.Context, string) (*identity.Org, error) {
+			t.Fatal("no Organization was named")
+			return nil, nil
+		},
+	}}
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/organization/logo/", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
