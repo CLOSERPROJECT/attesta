@@ -18,34 +18,34 @@ import (
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
-	pages, err := s.adminStreamPages(r)
+	snapshot, err := s.snapshot(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load platform admin streams")
 		return
 	}
-	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
+	s.renderConsole(w, r, http.StatusOK, consoleView{
 		Base:        s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
 		ActivePanel: "streams",
-		Streams:     pages.list(),
-		Breadcrumbs: buildPlatformAdminBreadcrumbs("streams"),
+		Streams:     snapshot.list(),
+		Breadcrumbs: consoleBreadcrumbs("streams"),
 	})
 }
 
 func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	locale, _ := page.KnownLanguage(r.URL.Query().Get("lang"))
-	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
+	s.renderStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, streamForm{locale: locale}, page.Message{})
 }
 
-func (s adminPages) adminStreamPages(r *http.Request) (adminStreamPages, error) {
+func (s adminPages) snapshot(r *http.Request) (streamsSnapshot, error) {
 	overview, err := s.streams.Overview(r.Context())
 	if err != nil {
-		return adminStreamPages{}, err
+		return streamsSnapshot{}, err
 	}
 	tree, err := s.categories.Tree(r.Context(), page.Language(r))
 	if err != nil {
-		return adminStreamPages{}, err
+		return streamsSnapshot{}, err
 	}
-	return adminStreamPages{
+	return streamsSnapshot{
 		overview:      overview,
 		organizations: public.LoadOrganizations(r.Context(), s.people),
 		taxonomy:      tree,
@@ -53,21 +53,21 @@ func (s adminPages) adminStreamPages(r *http.Request) (adminStreamPages, error) 
 	}, nil
 }
 
-// renderAdminStream shows the Stream as it is now, with what the admin typed.
-func (s adminPages) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *access.User, ref string, status int, form adminStreamForm, problem page.Message) {
-	pages, err := s.adminStreamPages(r)
+// renderStream shows the Stream as it is now, with what the admin typed.
+func (s adminPages) renderStream(w http.ResponseWriter, r *http.Request, admin *access.User, ref string, status int, form streamForm, problem page.Message) {
+	snapshot, err := s.snapshot(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
 		return
 	}
-	review, err := pages.overview.Find(ref)
+	review, err := snapshot.overview.Find(ref)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	view := pages.detail(review, form)
+	view := snapshot.detail(review, form)
 	view.Error = problem
-	s.renderAdminConsole(w, r, status, PlatformAdminView{
+	s.renderConsole(w, r, status, consoleView{
 		Base:         s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:  "streams",
 		Stream:       &view,
@@ -76,26 +76,26 @@ func (s adminPages) renderAdminStream(w http.ResponseWriter, r *http.Request, ad
 	})
 }
 
-func (s adminPages) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
+func (s adminPages) renderConsole(w http.ResponseWriter, r *http.Request, status int, view consoleView) {
 	name, data := "platform_admin.html", any(view)
 	if page.SwapsConsole(r) {
-		name, data = "admin_console", platformAdminConsole(view)
+		name, data = "admin_console", consoleFrame(view)
 	}
 	if err := s.site.RenderStatus(w, r, status, name, data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-// adminStreamForm is what the admin typed and did not save yet.
-type adminStreamForm struct {
+// streamForm is what the admin typed and did not save yet.
+type streamForm struct {
 	locale      string
 	revision    int64
-	text        adminText
+	text        translations
 	subCategory *streams.SubCategory
 }
 
-func parseAdminStreamForm(values url.Values) adminStreamForm {
-	form := adminStreamForm{text: postedAdminText(values)}
+func postedStreamForm(values url.Values) streamForm {
+	form := streamForm{text: postedTranslations(values)}
 	form.locale, _ = page.KnownLanguage(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	if values.Has("sub_category") {
@@ -105,8 +105,8 @@ func parseAdminStreamForm(values url.Values) adminStreamForm {
 	return form
 }
 
-func (f adminStreamForm) over(saved streams.Text) streams.Text {
-	typed := f.text.over(adminText{saved.Names, saved.Descriptions})
+func (f streamForm) over(saved streams.Text) streams.Text {
+	typed := f.text.over(translations{saved.Names, saved.Descriptions})
 	text := streams.Text{Names: typed.names, Descriptions: typed.descriptions, SubCategory: saved.SubCategory}
 	if f.subCategory != nil {
 		text.SubCategory = *f.subCategory
@@ -120,17 +120,17 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	pages, err := s.adminStreamPages(r)
+	snapshot, err := s.snapshot(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
 		return
 	}
 	intent, switchTo, _ := strings.Cut(r.PostForm.Get("intent"), "-")
-	form := parseAdminStreamForm(r.PostForm)
-	review, err := pages.overview.Find(ref)
+	form := postedStreamForm(r.PostForm)
+	review, err := snapshot.overview.Find(ref)
 	if err != nil {
 		if intent == "save" || intent == "switch" {
-			s.renderAdminStreamVanished(w, r, admin, form)
+			s.renderVanishedStream(w, r, admin, form)
 			return
 		}
 		http.NotFound(w, r)
@@ -140,37 +140,37 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 	switch intent {
 	case "switch":
 		form.locale, _ = page.KnownLanguage(switchTo)
-		s.renderAdminStream(w, r, admin, ref, http.StatusOK, form, page.Message{})
+		s.renderStream(w, r, admin, ref, http.StatusOK, form, page.Message{})
 	case "save":
-		s.saveAdminStreamText(w, r, admin, pages, review, form)
+		s.saveStreamText(w, r, admin, snapshot, review, form)
 	case "publish", "confirm", "split", "merge", "unpublish":
-		record, done, err := s.settleAdminStream(r.Context(), pages, review, r.PostForm)
+		record, done, err := s.settleStream(r.Context(), snapshot, review, r.PostForm)
 		if err != nil {
-			problem, status := adminStreamProblem(err)
+			problem, status := streamProblem(err)
 			if status == http.StatusInternalServerError {
 				page.Fail(w, r, status, "failed to change stream", err, "failed to %s stream %q", intent, ref)
 				return
 			}
-			s.renderAdminStream(w, r, admin, ref, status, adminStreamForm{}, page.Say(problem))
+			s.renderStream(w, r, admin, ref, status, streamForm{}, page.Say(problem))
 			return
 		}
-		http.Redirect(w, r, page.WithNotice(adminStreamPath(record.ID), done), http.StatusSeeOther)
+		http.Redirect(w, r, page.WithNotice(streamPath(record.ID), done), http.StatusSeeOther)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
 	}
 }
 
-func (s adminPages) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *access.User, pages adminStreamPages, review streams.Review, form adminStreamForm) {
+func (s adminPages) saveStreamText(w http.ResponseWriter, r *http.Request, admin *access.User, snapshot streamsSnapshot, review streams.Review, form streamForm) {
 	text := form.over(review.Record.Text)
 	published := review.Record.Status == streams.Published
 	refuse := func(status int, problem page.Message) {
-		s.renderAdminStream(w, r, admin, review.Ref(), status, form, problem)
+		s.renderStream(w, r, admin, review.Ref(), status, form, problem)
 	}
 	switch {
 	case text.SubCategory == (streams.SubCategory{}) && published:
 		refuse(http.StatusUnprocessableEntity, page.Say("admin_stream_error_sub_category_required"))
 		return
-	case text.SubCategory != (streams.SubCategory{}) && !pages.hasSubCategory(text.SubCategory):
+	case text.SubCategory != (streams.SubCategory{}) && !snapshot.hasSubCategory(text.SubCategory):
 		refuse(http.StatusUnprocessableEntity, page.Say("admin_stream_error_sub_category_unknown"))
 		return
 	}
@@ -181,15 +181,15 @@ func (s adminPages) saveAdminStreamText(w http.ResponseWriter, r *http.Request, 
 		refuse(http.StatusUnprocessableEntity, page.Say(englishNameMissingKey))
 	case errors.Is(err, streams.ErrRecordChanged):
 		// Read again: the other admin may have saved after this request loaded the Stream.
-		name := review.Record.Names.In(pages.locale)
-		if now, loadErr := s.adminStreamPages(r); loadErr == nil {
+		name := review.Record.Names.In(snapshot.locale)
+		if now, loadErr := s.snapshot(r); loadErr == nil {
 			if saved, findErr := now.overview.Find(review.Ref()); findErr == nil {
-				name = saved.Record.Names.In(pages.locale)
+				name = saved.Record.Names.In(snapshot.locale)
 			}
 		}
 		refuse(http.StatusConflict, page.Say("admin_stream_error_text_changed", "name", name))
 	case errors.Is(err, streams.ErrNotFound):
-		s.renderAdminStreamVanished(w, r, admin, form)
+		s.renderVanishedStream(w, r, admin, form)
 	case err != nil:
 		page.Fail(w, r, http.StatusInternalServerError, "failed to save stream", err, "failed to save stream %q", review.Ref())
 	default:
@@ -197,33 +197,33 @@ func (s adminPages) saveAdminStreamText(w http.ResponseWriter, r *http.Request, 
 		if published {
 			done = "admin_stream_saved"
 		}
-		target := adminStreamPath(record.ID) + "?" + url.Values{"notice": {done}, "lang": {form.locale}}.Encode()
+		target := streamPath(record.ID) + "?" + url.Values{"notice": {done}, "lang": {form.locale}}.Encode()
 		http.Redirect(w, r, target, http.StatusSeeOther)
 	}
 }
 
-// renderAdminStreamVanished gives the typed text back when its Stream is no longer
+// renderVanishedStream gives the typed text back when its Stream is no longer
 // calculated: a new Stream has no record that could keep it.
-func (s adminPages) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *access.User, form adminStreamForm) {
-	view := AdminStreamVanishedView{}
+func (s adminPages) renderVanishedStream(w http.ResponseWriter, r *http.Request, admin *access.User, form streamForm) {
+	view := vanishedStreamView{}
 	for _, locale := range page.Languages {
-		text := AdminStreamVanishedText{Locale: locale, Name: form.text.names[locale], Description: form.text.descriptions[locale]}
+		text := vanishedStreamText{Locale: locale, Name: form.text.names[locale], Description: form.text.descriptions[locale]}
 		if text.Name != "" || text.Description != "" {
 			view.Texts = append(view.Texts, text)
 		}
 	}
-	s.renderAdminConsole(w, r, http.StatusNotFound, PlatformAdminView{
+	s.renderConsole(w, r, http.StatusNotFound, consoleView{
 		Base:           s.site.BaseFor(r, admin.Person(), "platform_admin_body"),
 		ActivePanel:    "streams",
 		StreamVanished: &view,
-		Breadcrumbs:    buildPlatformAdminBreadcrumbs("streams"),
+		Breadcrumbs:    consoleBreadcrumbs("streams"),
 	})
 }
 
 var errConsentMissing = errors.New("the admin did not say that the organizations agreed")
 
-// settleAdminStream returns the changed record and the message that says so.
-func (s adminPages) settleAdminStream(ctx context.Context, pages adminStreamPages, review streams.Review, values url.Values) (record streams.Record, done string, err error) {
+// settleStream returns the changed record and the message that says so.
+func (s adminPages) settleStream(ctx context.Context, snapshot streamsSnapshot, review streams.Review, values url.Values) (record streams.Record, done string, err error) {
 	seen := streams.Seen{Fingerprint: values.Get("seen")}
 	seen.Revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	intent, id, streamKey := values.Get("intent"), review.Record.ID, values.Get("stream")
@@ -248,7 +248,7 @@ func (s adminPages) settleAdminStream(ctx context.Context, pages adminStreamPage
 	}
 	switch intent {
 	case "publish":
-		if !pages.hasSubCategory(review.Record.SubCategory) {
+		if !snapshot.hasSubCategory(review.Record.SubCategory) {
 			return record, "", streams.ErrSubCategoryMissing
 		}
 		record, err = s.streams.Publish(ctx, id, seen)
@@ -265,7 +265,7 @@ func (s adminPages) settleAdminStream(ctx context.Context, pages adminStreamPage
 	}
 }
 
-func adminStreamProblem(err error) (key string, status int) {
+func streamProblem(err error) (key string, status int) {
 	switch {
 	case errors.Is(err, errConsentMissing):
 		return "admin_stream_error_consent", http.StatusUnprocessableEntity

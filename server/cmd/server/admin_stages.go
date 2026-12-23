@@ -11,10 +11,10 @@ func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor acces
 	if !ok {
 		return
 	}
-	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
+	s.renderConsole(w, r, http.StatusOK, consoleView{
 		Base:          s.site.BaseFor(r, visitor.User.Person(), "platform_admin_body"),
 		ActivePanel:   "stages",
 		StreamCatalog: catalog,
-		Breadcrumbs:   buildPlatformAdminBreadcrumbs("stages"),
+		Breadcrumbs:   consoleBreadcrumbs("stages"),
 	})
 }

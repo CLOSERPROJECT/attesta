@@ -17,32 +17,32 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
-type AdminStreamsView struct {
-	Groups   []AdminStreamGroupView
-	Unplaced []AdminStageRowView
+type streamListView struct {
+	Groups   []streamGroupView
+	Unplaced []stageRowView
 	Missing  []page.Message
 }
 
-type AdminStreamGroupView struct {
+type streamGroupView struct {
 	HeadingKey string
 	HintKey    string
-	Rows       []AdminStreamRowView
+	Rows       []streamRowView
 }
 
-type AdminStreamRowView struct {
+type streamRowView struct {
 	Href    string
-	Summary AdminStreamSummaryView
+	Summary streamSummaryView
 	Note    page.Message
 }
 
-type AdminStageRowView struct {
+type stageRowView struct {
 	Href         string
 	Title        string
 	Organization string
 }
 
-// AdminStreamSummaryView is what tells one Stream from another.
-type AdminStreamSummaryView struct {
+// streamSummaryView is what tells one Stream from another.
+type streamSummaryView struct {
 	Name string
 	// Unnamed means that Name is only the title of the final stage.
 	Unnamed bool
@@ -53,40 +53,40 @@ type AdminStreamSummaryView struct {
 	Material      string
 }
 
-type AdminStreamView struct {
-	Summary AdminStreamSummaryView
+type streamView struct {
+	Summary streamSummaryView
 	// Changed means that the admin has to act on State.
 	Changed     bool
 	State       []page.Message
 	Error       page.Message
-	Link        *AdminStreamLinkView
-	Actions     []AdminStreamActionView
-	Choices     []AdminStreamChoiceView
-	Maps        []AdminStreamMapView
+	Link        *streamLinkView
+	Actions     []streamActionView
+	Choices     []streamChoiceView
+	Maps        []streamMapView
 	Missing     []page.Message
-	Form        AdminStreamFormView
+	Form        streamFormView
 	Breadcrumbs []page.Breadcrumb
 }
 
-type AdminStreamLinkView struct {
+type streamLinkView struct {
 	Href  string
 	Label page.Message
 }
 
-// AdminStreamChoiceView is one way out of a split or a merge.
-type AdminStreamChoiceView struct {
-	Summary AdminStreamSummaryView
-	Action  AdminStreamActionView
+// streamChoiceView is one way out of a split or a merge.
+type streamChoiceView struct {
+	Summary streamSummaryView
+	Action  streamActionView
 }
 
-type AdminStreamMapView struct {
+type streamMapView struct {
 	// Heading is zero when the page has one map.
 	Heading page.Message
 	Map     public.StreamMap
 }
 
-// AdminStreamActionView is a button that posts Intent. It asks first when Title is set.
-type AdminStreamActionView struct {
+// streamActionView is a button that posts Intent. It asks first when Title is set.
+type streamActionView struct {
 	DialogID  string
 	Href      string
 	Intent    string
@@ -105,61 +105,61 @@ type AdminStreamActionView struct {
 	NamesSources bool
 }
 
-type AdminStreamFormView struct {
+type streamFormView struct {
 	Href                string
 	Revision            int64
-	Text                AdminTextView
-	SubCategories       []AdminSubCategoryGroupView
+	Text                textView
+	SubCategories       []subCategoryGroupView
 	SubCategoryRequired bool
 	SubCategoryHintKey  string
 	SaveKey             string
 	Primary             bool
 }
 
-type AdminSubCategoryGroupView struct {
+type subCategoryGroupView struct {
 	Name    string
-	Options []AdminSubCategoryOptionView
+	Options []subCategoryOptionView
 }
 
-type AdminSubCategoryOptionView struct {
+type subCategoryOptionView struct {
 	Value    string
 	Label    string
 	Selected bool
 }
 
-// AdminStreamVanishedView gives back text that could not be saved.
-type AdminStreamVanishedView struct {
-	Texts []AdminStreamVanishedText
+// vanishedStreamView gives back text that could not be saved.
+type vanishedStreamView struct {
+	Texts []vanishedStreamText
 }
 
-type AdminStreamVanishedText struct {
+type vanishedStreamText struct {
 	Locale      string
 	Name        string
 	Description string
 }
 
-// adminStreamPages builds views from one look at the Catalog, in one site language.
-type adminStreamPages struct {
+// streamsSnapshot builds views from one look at the Catalog, in one site language.
+type streamsSnapshot struct {
 	overview      streams.Overview
 	organizations public.Organizations
 	taxonomy      []taxonomy.CategoryNode
 	locale        string
 }
 
-func (p adminStreamPages) list() AdminStreamsView {
-	review := AdminStreamGroupView{HeadingKey: "admin_streams_group_review"}
-	unnamed := AdminStreamGroupView{HeadingKey: "admin_streams_group_new"}
-	drafts := AdminStreamGroupView{HeadingKey: "admin_streams_group_draft"}
-	public := AdminStreamGroupView{HeadingKey: "admin_streams_group_published"}
-	gone := AdminStreamGroupView{HeadingKey: "admin_streams_group_gone", HintKey: "admin_streams_group_gone_hint"}
-	for _, r := range p.overview.Reviews {
-		row := AdminStreamRowView{Href: adminStreamPath(r.Ref()), Summary: p.summary(r)}
+func (snap streamsSnapshot) list() streamListView {
+	review := streamGroupView{HeadingKey: "admin_streams_group_review"}
+	unnamed := streamGroupView{HeadingKey: "admin_streams_group_new"}
+	drafts := streamGroupView{HeadingKey: "admin_streams_group_draft"}
+	public := streamGroupView{HeadingKey: "admin_streams_group_published"}
+	gone := streamGroupView{HeadingKey: "admin_streams_group_gone", HintKey: "admin_streams_group_gone_hint"}
+	for _, r := range snap.overview.Reviews {
+		row := streamRowView{Href: streamPath(r.Ref()), Summary: snap.summary(r)}
 		group := &public
 		switch {
 		case r.NeedsReview():
 			group = &review
 			row.Summary.Status = shownStatus(r)
-			row.Note = p.changes(r)[0]
+			row.Note = snap.changes(r)[0]
 		case r.State == streams.New:
 			group = &unnamed
 		case r.State == streams.Gone:
@@ -167,24 +167,24 @@ func (p adminStreamPages) list() AdminStreamsView {
 		case r.Record.Status == streams.Draft:
 			group = &drafts
 			row.Note = page.Say("admin_stream_ready")
-			if !p.hasSubCategory(r.Record.SubCategory) {
+			if !snap.hasSubCategory(r.Record.SubCategory) {
 				row.Note = page.Say("admin_stream_needs_sub_category")
 			}
 		}
 		group.Rows = append(group.Rows, row)
 	}
 
-	view := AdminStreamsView{Missing: p.missing(p.overview.Missing)}
-	for _, group := range []AdminStreamGroupView{review, unnamed, drafts, public, gone} {
+	view := streamListView{Missing: snap.missing(snap.overview.Missing)}
+	for _, group := range []streamGroupView{review, unnamed, drafts, public, gone} {
 		if len(group.Rows) > 0 {
 			view.Groups = append(view.Groups, group)
 		}
 	}
-	for _, s := range p.overview.Unplaced {
-		view.Unplaced = append(view.Unplaced, AdminStageRowView{
+	for _, s := range snap.overview.Unplaced {
+		view.Unplaced = append(view.Unplaced, stageRowView{
 			Href:         stages.ReadOnlyPath(s.Scope),
 			Title:        s.Name(),
-			Organization: p.organizations.Mark(s.Scope.Org).Name,
+			Organization: snap.organizations.Mark(s.Scope.Org).Name,
 		})
 	}
 	return view
@@ -199,7 +199,7 @@ func shownStatus(r streams.Review) streams.Status {
 	return r.Record.Status
 }
 
-func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
+func (snap streamsSnapshot) summary(r streams.Review) streamSummaryView {
 	var stages []streams.Stage
 	for _, s := range r.Streams {
 		for _, stage := range s.Stages {
@@ -208,9 +208,9 @@ func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
 			}
 		}
 	}
-	view := AdminStreamSummaryView{Name: r.Record.Names.In(p.locale)}
+	view := streamSummaryView{Name: r.Record.Names.In(snap.locale)}
 	if len(stages) > 0 {
-		view.Organizations = p.organizationNames(stages)
+		view.Organizations = snap.organizationNames(stages)
 		view.Stages = page.Count("stream_stages", len(stages))
 	}
 	if len(r.Streams) == 1 {
@@ -223,8 +223,8 @@ func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
 	return view
 }
 
-func (p adminStreamPages) streamSummary(s streams.Stream) AdminStreamSummaryView {
-	return p.summary(streams.Review{Streams: []streams.Stream{s}})
+func (snap streamsSnapshot) streamSummary(s streams.Stream) streamSummaryView {
+	return snap.summary(streams.Review{Streams: []streams.Stream{s}})
 }
 
 func finalTitle(s streams.Stream) string {
@@ -239,10 +239,10 @@ func finalTitle(s streams.Stream) string {
 
 const listedOrganizations = 3
 
-func (p adminStreamPages) organizationNames(stages []streams.Stage) page.Message {
+func (snap streamsSnapshot) organizationNames(stages []streams.Stage) page.Message {
 	var names []string
 	for _, slug := range streams.OrganizationsOf(stages) {
-		names = append(names, p.organizations.Mark(slug).Name)
+		names = append(names, snap.organizations.Mark(slug).Name)
 	}
 	if hidden := len(names) - listedOrganizations; hidden > 1 {
 		return page.Say("admin_stream_organizations_more", "names", strings.Join(names[:listedOrganizations], ", "), "count", hidden)
@@ -251,23 +251,23 @@ func (p adminStreamPages) organizationNames(stages []streams.Stage) page.Message
 }
 
 // changes says what happened to a record that needs a review, the gravest first.
-func (p adminStreamPages) changes(r streams.Review) []page.Message {
+func (snap streamsSnapshot) changes(r streams.Review) []page.Message {
 	public := r.Record.Status == streams.Published
 	var out []page.Message
 	switch r.State {
 	case streams.Gone:
 		return []page.Message{page.Say("admin_stream_change_gone"), page.Say("admin_stream_change_gone_returns")}
 	case streams.Split:
-		out = append(out, catalogMany("admin_stream_split", len(r.Streams)))
+		out = append(out, twoOrMore("admin_stream_split", len(r.Streams)))
 		if public {
 			out = append(out, page.Say("admin_stream_split_choose_public"))
 		} else {
 			out = append(out, page.Say("admin_stream_split_choose"))
 		}
-		out = append(out, catalogMany("admin_stream_split_others", len(r.Streams)))
+		out = append(out, twoOrMore("admin_stream_split_others", len(r.Streams)))
 	case streams.Merged:
 		names := 1 + len(r.MergedWith)
-		out = append(out, catalogMany("admin_stream_merge", names), page.Say("admin_stream_merge_choose"), catalogMany("admin_stream_merge_others", names))
+		out = append(out, twoOrMore("admin_stream_merge", names), page.Say("admin_stream_merge_choose"), twoOrMore("admin_stream_merge_others", names))
 	default:
 		if r.Replaced {
 			out = append(out, page.Say("admin_stream_change_replaced", "stage", finalTitle(r.Streams[0])),
@@ -276,7 +276,7 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 		if hidden := streams.OrganizationsOf(r.Hidden); len(hidden) > 0 {
 			var names []string
 			for _, slug := range hidden {
-				names = append(names, p.organizations.Mark(slug).Name)
+				names = append(names, snap.organizations.Mark(slug).Name)
 			}
 			out = append(out, page.Count("admin_stream_change_hidden", len(hidden), "organizations", strings.Join(names, ", ")))
 			if issuesFinalPassports(r.Streams[0]) {
@@ -286,16 +286,16 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 		if len(r.Lost) > 0 {
 			var lost []streams.Stage
 			for _, scope := range r.Lost {
-				lost = append(lost, p.stage(scope))
+				lost = append(lost, snap.stage(scope))
 			}
-			out = append(out, page.Count("admin_stream_change_lost", len(lost), "stages", p.stageNames(lost)))
+			out = append(out, page.Count("admin_stream_change_lost", len(lost), "stages", snap.stageNames(lost)))
 		}
 		if len(r.Added) > 0 {
 			key := "admin_stream_change_added"
 			if r.Replaced {
 				key = "admin_stream_change_waiting"
 			}
-			out = append(out, page.Count(key, len(r.Added), "stages", p.stageNames(r.Added)))
+			out = append(out, page.Count(key, len(r.Added), "stages", snap.stageNames(r.Added)))
 		}
 		return out
 	}
@@ -305,25 +305,25 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 	return out
 }
 
-// catalogMany picks the _two form of key, which reads better than a number.
-func catalogMany(key string, count int) page.Message {
+// twoOrMore picks the _two form of key, which reads better than a number.
+func twoOrMore(key string, count int) page.Message {
 	if count == 2 {
 		return page.Say(key + "_two")
 	}
 	return page.Say(key+"_many", "count", count)
 }
 
-func (p adminStreamPages) stageNames(stages []streams.Stage) string {
+func (snap streamsSnapshot) stageNames(stages []streams.Stage) string {
 	var out []string
 	for _, s := range stages {
-		out = append(out, p.organizations.StageName(s))
+		out = append(out, snap.organizations.StageName(s))
 	}
 	return strings.Join(out, ", ")
 }
 
 // stage finds a stage that may have moved to another Stream or be gone.
-func (p adminStreamPages) stage(scope org.Scope) streams.Stage {
-	for _, r := range p.overview.Reviews {
+func (snap streamsSnapshot) stage(scope org.Scope) streams.Stage {
+	for _, r := range snap.overview.Reviews {
 		for _, s := range r.Streams {
 			for _, stage := range s.Stages {
 				if stage.Scope == scope {
@@ -332,7 +332,7 @@ func (p adminStreamPages) stage(scope org.Scope) streams.Stage {
 			}
 		}
 	}
-	for _, stage := range p.overview.Unplaced {
+	for _, stage := range snap.overview.Unplaced {
 		if stage.Scope == scope {
 			return stage
 		}
@@ -340,7 +340,7 @@ func (p adminStreamPages) stage(scope org.Scope) streams.Stage {
 	return streams.Stage{Scope: scope}
 }
 
-func (p adminStreamPages) missing(links []org.BrokenPassportLink) []page.Message {
+func (snap streamsSnapshot) missing(links []org.BrokenPassportLink) []page.Message {
 	keys := map[org.BrokenPassportReason]string{
 		org.SourceMissing:           "admin_stream_missing_source",
 		org.SourceIssuesNoPassports: "admin_stream_missing_no_passports",
@@ -348,10 +348,10 @@ func (p adminStreamPages) missing(links []org.BrokenPassportLink) []page.Message
 	}
 	var out []page.Message
 	for _, l := range links {
-		source := p.stage(org.Scope{Org: l.Source.Org, Stream: l.Source.Stream})
+		source := snap.stage(org.Scope{Org: l.Source.Org, Stream: l.Source.Stream})
 		m := page.Say(keys[l.Reason],
-			"stage", p.stageNames([]streams.Stage{p.stage(l.To)}),
-			"source", p.stageNames([]streams.Stage{source}))
+			"stage", snap.stageNames([]streams.Stage{snap.stage(l.To)}),
+			"source", snap.stageNames([]streams.Stage{source}))
 		if !slices.ContainsFunc(out, func(have page.Message) bool { return slices.Equal(have.Args, m.Args) && have.Key == m.Key }) {
 			out = append(out, m)
 		}
@@ -359,91 +359,91 @@ func (p adminStreamPages) missing(links []org.BrokenPassportLink) []page.Message
 	return out
 }
 
-func (p adminStreamPages) detail(r streams.Review, form adminStreamForm) AdminStreamView {
-	view := AdminStreamView{
-		Summary: p.summary(r),
+func (snap streamsSnapshot) detail(r streams.Review, form streamForm) streamView {
+	view := streamView{
+		Summary: snap.summary(r),
 		Changed: r.NeedsReview(),
-		Maps:    p.maps(r),
-		Form:    p.form(r, form),
+		Maps:    snap.maps(r),
+		Form:    snap.form(r, form),
 	}
 	view.Summary.Status = shownStatus(r)
-	view.Breadcrumbs = buildAdminStreamBreadcrumbs(r.Ref(), view.Summary.Name)
+	view.Breadcrumbs = streamBreadcrumbs(r.Ref(), view.Summary.Name)
 	for _, s := range r.Streams {
-		view.Missing = append(view.Missing, p.missing(s.Missing)...)
+		view.Missing = append(view.Missing, snap.missing(s.Missing)...)
 	}
-	p.state(&view, r)
+	snap.state(&view, r)
 	return view
 }
 
-func (p adminStreamPages) state(view *AdminStreamView, r streams.Review) {
+func (snap streamsSnapshot) state(view *streamView, r streams.Review) {
 	published := r.Record.Status == streams.Published
-	unpublish := AdminStreamActionView{
-		DialogID: "unpublish-stream", Href: adminStreamPath(r.Ref()), Intent: "unpublish", Seen: r.Seen(),
+	unpublish := streamActionView{
+		DialogID: "unpublish-stream", Href: streamPath(r.Ref()), Intent: "unpublish", Seen: r.Seen(),
 		LabelKey: "admin_stream_unpublish",
 		Title:    page.Say("admin_stream_unpublish_title"),
 		Body:     []page.Message{page.Say("admin_stream_unpublish_body")},
 	}
 	switch {
 	case r.State == streams.Gone && published:
-		view.State = p.changes(r)
+		view.State = snap.changes(r)
 		unpublish.Body = []page.Message{page.Say("admin_stream_unpublish_gone_body")}
-		view.Actions = []AdminStreamActionView{unpublish}
+		view.Actions = []streamActionView{unpublish}
 	case r.State == streams.Gone:
 		view.State = []page.Message{page.Say("admin_stream_state_gone")}
 	case r.State == streams.New:
 		view.State = []page.Message{page.Say("admin_stream_state_new")}
-		view.Link = &AdminStreamLinkView{Href: "#stream-text", Label: page.Say("admin_stream_go_to_name")}
+		view.Link = &streamLinkView{Href: "#stream-text", Label: page.Say("admin_stream_go_to_name")}
 	case view.Changed:
-		view.State = p.changes(r)
-		p.resolve(view, r)
+		view.State = snap.changes(r)
+		snap.resolve(view, r)
 	case published:
 		view.State = []page.Message{page.Say("admin_stream_state_published")}
-		view.Actions = []AdminStreamActionView{unpublish}
-	case !p.hasSubCategory(r.Record.SubCategory):
+		view.Actions = []streamActionView{unpublish}
+	case !snap.hasSubCategory(r.Record.SubCategory):
 		view.State = []page.Message{page.Say("admin_stream_state_draft_incomplete")}
-		view.Link = &AdminStreamLinkView{Href: "#stream-text", Label: page.Say("admin_stream_sub_category_choose")}
+		view.Link = &streamLinkView{Href: "#stream-text", Label: page.Say("admin_stream_sub_category_choose")}
 	default:
 		view.State = []page.Message{page.Say("admin_stream_state_draft")}
-		publish := p.consentAction(r, r.Streams[0], "publish")
+		publish := snap.consentAction(r, r.Streams[0], "publish")
 		publish.DialogID, publish.Primary = "publish-stream", true
 		publish.LabelKey, publish.Title = "admin_stream_publish", page.Say("admin_stream_publish_title")
-		view.Actions = []AdminStreamActionView{publish}
+		view.Actions = []streamActionView{publish}
 	}
 }
 
-func (p adminStreamPages) resolve(view *AdminStreamView, r streams.Review) {
+func (snap streamsSnapshot) resolve(view *streamView, r streams.Review) {
 	switch r.State {
 	case streams.Split:
 		for _, s := range r.Streams {
-			choice := AdminStreamChoiceView{Summary: p.streamSummary(s), Action: p.consentAction(r, s, "split")}
+			choice := streamChoiceView{Summary: snap.streamSummary(s), Action: snap.consentAction(r, s, "split")}
 			choice.Summary.Unnamed = false
 			choice.Action.DialogID, choice.Action.StreamKey = "split-"+s.Key(), s.Key()
 			choice.Action.LabelKey = "admin_stream_split_keep"
 			choice.Action.Title = page.Say("admin_stream_split_keep_title")
 			choice.Action.Body = []page.Message{page.Say("admin_stream_split_keep_body",
-				"name", r.Record.Names.In(p.locale), "stage", choice.Summary.Name)}
+				"name", r.Record.Names.In(snap.locale), "stage", choice.Summary.Name)}
 			view.Choices = append(view.Choices, choice)
 		}
 	case streams.Merged:
 		if r.SplitFirst {
 			for _, other := range r.MergedWith {
-				if o, err := p.overview.Find(other.ID); err == nil && o.State == streams.Split {
+				if o, err := snap.overview.Find(other.ID); err == nil && o.State == streams.Split {
 					view.State = []page.Message{view.State[0], page.Say("admin_stream_merge_split_first")}
-					view.Link = &AdminStreamLinkView{
-						Href:  adminStreamPath(other.ID),
-						Label: page.Say("admin_stream_open", "name", other.Names.In(p.locale)),
+					view.Link = &streamLinkView{
+						Href:  streamPath(other.ID),
+						Label: page.Say("admin_stream_open", "name", other.Names.In(snap.locale)),
 					}
 				}
 			}
 			return
 		}
 		for _, record := range append([]streams.Record{r.Record}, r.MergedWith...) {
-			if kept, err := p.overview.Find(record.ID); err == nil {
-				view.Choices = append(view.Choices, p.mergeChoice(kept))
+			if kept, err := snap.overview.Find(record.ID); err == nil {
+				view.Choices = append(view.Choices, snap.mergeChoice(kept))
 			}
 		}
 	default:
-		confirm := p.consentAction(r, r.Streams[0], "confirm")
+		confirm := snap.consentAction(r, r.Streams[0], "confirm")
 		confirm.DialogID, confirm.Primary = "confirm-stream", true
 		confirm.LabelKey = "admin_stream_accept"
 		if len(confirm.Organizations) > 0 || r.Replaced {
@@ -451,23 +451,23 @@ func (p adminStreamPages) resolve(view *AdminStreamView, r streams.Review) {
 		}
 		if r.Replaced {
 			confirm.Body = []page.Message{page.Say("admin_stream_split_keep_body",
-				"name", r.Record.Names.In(p.locale), "stage", finalTitle(r.Streams[0]))}
+				"name", r.Record.Names.In(snap.locale), "stage", finalTitle(r.Streams[0]))}
 		}
-		view.Actions = []AdminStreamActionView{confirm}
+		view.Actions = []streamActionView{confirm}
 	}
 }
 
-func (p adminStreamPages) mergeChoice(kept streams.Review) AdminStreamChoiceView {
-	name := kept.Record.Names.In(p.locale)
+func (snap streamsSnapshot) mergeChoice(kept streams.Review) streamChoiceView {
+	name := kept.Record.Names.In(snap.locale)
 	var others []string
 	hides := false
 	for _, other := range kept.MergedWith {
-		others = append(others, "“"+other.Names.In(p.locale)+"”")
+		others = append(others, "“"+other.Names.In(snap.locale)+"”")
 		hides = hides || other.Status == streams.Published
 	}
-	choice := AdminStreamChoiceView{
-		Summary: AdminStreamSummaryView{Name: name, Status: kept.Record.Status},
-		Action:  p.consentAction(kept, kept.Streams[0], "merge"),
+	choice := streamChoiceView{
+		Summary: streamSummaryView{Name: name, Status: kept.Record.Status},
+		Action:  snap.consentAction(kept, kept.Streams[0], "merge"),
 	}
 	choice.Action.DialogID = "merge-" + kept.Record.ID
 	choice.Action.LabelKey = "admin_stream_merge_keep"
@@ -480,10 +480,10 @@ func (p adminStreamPages) mergeChoice(kept streams.Review) AdminStreamChoiceView
 }
 
 // consentAction asks whether the Organizations that would appear in public agreed.
-func (p adminStreamPages) consentAction(r streams.Review, s streams.Stream, intent string) AdminStreamActionView {
-	action := AdminStreamActionView{Href: adminStreamPath(r.Ref()), Intent: intent, Seen: r.Seen()}
+func (snap streamsSnapshot) consentAction(r streams.Review, s streams.Stream, intent string) streamActionView {
+	action := streamActionView{Href: streamPath(r.Ref()), Intent: intent, Seen: r.Seen()}
 	for _, slug := range organizationsToAsk(r, s, intent) {
-		action.Organizations = append(action.Organizations, p.organizations.Mark(slug))
+		action.Organizations = append(action.Organizations, snap.organizations.Mark(slug))
 	}
 	if intent != "publish" && r.Record.Status != streams.Published {
 		return action
@@ -516,13 +516,13 @@ func organizationsToAsk(r streams.Review, s streams.Stream, intent string) []str
 	})
 }
 
-func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
-	var out []AdminStreamMapView
+func (snap streamsSnapshot) maps(r streams.Review) []streamMapView {
+	var out []streamMapView
 	for _, s := range r.Streams {
 		shown, links := s.Stages, s.Links
 		if r.NeedsReview() && r.State == streams.Matched {
 			for _, scope := range r.Lost {
-				shown = append(slices.Clip(shown), p.stage(scope))
+				shown = append(slices.Clip(shown), snap.stage(scope))
 			}
 			for _, l := range r.Record.Confirmed.Links {
 				if slices.Contains(r.Lost, l.From) || slices.Contains(r.Lost, l.To) {
@@ -530,10 +530,10 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				}
 			}
 		}
-		view := AdminStreamMapView{Map: p.organizations.Map(shown, links)}
+		view := streamMapView{Map: snap.organizations.Map(shown, links)}
 		view.Map.UnderSubheading = true
 		if len(r.Streams) > 1 {
-			view.Heading = page.Say("admin_stream_map_of", "stage", p.streamSummary(s).Name)
+			view.Heading = page.Say("admin_stream_map_of", "stage", snap.streamSummary(s).Name)
 		}
 		for _, row := range view.Map.Rows {
 			for i := range row.Stages {
@@ -567,13 +567,13 @@ func markOf(r streams.Review, scope org.Scope) public.StageMark {
 	return ""
 }
 
-func (p adminStreamPages) form(r streams.Review, typed adminStreamForm) AdminStreamFormView {
+func (snap streamsSnapshot) form(r streams.Review, typed streamForm) streamFormView {
 	saved, published := r.Record.Text, r.Record.Status == streams.Published
-	view := AdminStreamFormView{
-		Href:                adminStreamPath(r.Ref()),
+	view := streamFormView{
+		Href:                streamPath(r.Ref()),
 		Revision:            r.Record.Revision,
-		Text:                adminTextView("stream", typed.locale, p.locale, adminText{saved.Names, saved.Descriptions}, typed.text),
-		Primary:             r.State == streams.New || r.Record.Status == streams.Draft && !p.hasSubCategory(saved.SubCategory),
+		Text:                newTextView("stream", typed.locale, snap.locale, translations{saved.Names, saved.Descriptions}, typed.text),
+		Primary:             r.State == streams.New || r.Record.Status == streams.Draft && !snap.hasSubCategory(saved.SubCategory),
 		SaveKey:             "admin_stream_save",
 		SubCategoryRequired: published,
 	}
@@ -583,14 +583,14 @@ func (p adminStreamPages) form(r streams.Review, typed adminStreamForm) AdminStr
 
 	chosen := typed.over(saved).SubCategory
 	if typed.subCategory == nil && chosen == (streams.SubCategory{}) {
-		if suggested := suggestedSubCategory(r); p.hasSubCategory(suggested) {
+		if suggested := suggestedSubCategory(r); snap.hasSubCategory(suggested) {
 			chosen, view.SubCategoryHintKey = suggested, "admin_stream_sub_category_suggested"
 		}
 	}
-	for _, category := range p.taxonomy {
-		group := AdminSubCategoryGroupView{Name: category.Name}
+	for _, category := range snap.taxonomy {
+		group := subCategoryGroupView{Name: category.Name}
 		for _, sub := range category.SubCategories {
-			group.Options = append(group.Options, AdminSubCategoryOptionView{
+			group.Options = append(group.Options, subCategoryOptionView{
 				Value:    category.Slug + "/" + sub.Slug,
 				Label:    sub.Name,
 				Selected: chosen == streams.SubCategory{Category: category.Slug, Slug: sub.Slug},
@@ -614,11 +614,11 @@ func suggestedSubCategory(r streams.Review) streams.SubCategory {
 	return streams.SubCategory{}
 }
 
-func (p adminStreamPages) hasSubCategory(chosen streams.SubCategory) bool {
-	return taxonomy.HasPath(p.taxonomy, chosen.Category, chosen.Slug)
+func (snap streamsSnapshot) hasSubCategory(chosen streams.SubCategory) bool {
+	return taxonomy.HasPath(snap.taxonomy, chosen.Category, chosen.Slug)
 }
 
-// adminStreamPath takes a streams.Review Ref.
-func adminStreamPath(ref string) string {
+// streamPath takes a streams.Review Ref.
+func streamPath(ref string) string {
 	return page.AdminPath("streams/calculated/" + url.PathEscape(ref))
 }

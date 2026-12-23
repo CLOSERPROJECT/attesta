@@ -28,7 +28,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 		return ""
 	}
 
-	got := enrichTaxonomyEditorTree(nodes, blocked)
+	got := categoryRows(nodes, blocked)
 
 	groupA := got[0]
 	if groupA.CanDelete {
@@ -80,21 +80,21 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 
 func TestParseCategoriesEditorQuery(t *testing.T) {
 	t.Run("closed by default", func(t *testing.T) {
-		form := parseCategoriesEditorQuery(url.Values{})
+		form := categoryFormFromQuery(url.Values{})
 		if form.Open {
 			t.Fatal("expected closed form")
 		}
 	})
 
 	t.Run("create group", func(t *testing.T) {
-		form := parseCategoriesEditorQuery(url.Values{"new": {"group"}})
+		form := categoryFormFromQuery(url.Values{"new": {"group"}})
 		if !form.Open || form.Mode != "create" || form.Level != "group" {
 			t.Fatalf("form = %#v", form)
 		}
 	})
 
 	t.Run("create leaf", func(t *testing.T) {
-		form := parseCategoriesEditorQuery(url.Values{
+		form := categoryFormFromQuery(url.Values{
 			"new":    {"sub"},
 			"parent": {"supply-chain"},
 		})
@@ -104,7 +104,7 @@ func TestParseCategoriesEditorQuery(t *testing.T) {
 	})
 
 	t.Run("edit group", func(t *testing.T) {
-		form := parseCategoriesEditorQuery(url.Values{
+		form := categoryFormFromQuery(url.Values{
 			"edit": {"group"},
 			"slug": {"supply-chain"},
 		})
@@ -114,7 +114,7 @@ func TestParseCategoriesEditorQuery(t *testing.T) {
 	})
 
 	t.Run("edit leaf", func(t *testing.T) {
-		form := parseCategoriesEditorQuery(url.Values{
+		form := categoryFormFromQuery(url.Values{
 			"edit":   {"sub"},
 			"parent": {"supply-chain"},
 			"slug":   {"procurement"},
@@ -132,9 +132,9 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 
 	server := &Server{store: store}
 	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
-	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "saved", nil)
+	view, err := server.adminPages().categoriesView(t.Context(), url.Values{}, "en", "", "saved", nil)
 	if err != nil {
-		t.Fatalf("buildCategoriesEditorView: %v", err)
+		t.Fatalf("categoriesView: %v", err)
 	}
 	if view.GroupCount != 1 || view.LeafCount != 2 {
 		t.Fatalf("counts = %d groups, %d leaves; want 1, 2", view.GroupCount, view.LeafCount)
@@ -169,9 +169,9 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 		"parent": {"supply-chain"},
 		"slug":   {"procurement"},
 	}
-	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), q, "en", "name required", "", nil)
+	view, err := server.adminPages().categoriesView(t.Context(), q, "en", "name required", "", nil)
 	if err != nil {
-		t.Fatalf("buildCategoriesEditorView: %v", err)
+		t.Fatalf("categoriesView: %v", err)
 	}
 	form := view.Form
 	if !form.Open || form.Mode != "edit" || form.Level != "leaf" {

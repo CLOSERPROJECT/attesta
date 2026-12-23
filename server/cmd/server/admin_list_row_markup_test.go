@@ -11,8 +11,8 @@ import (
 func TestPlatformAdminListRowMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
-		Organizations: []PlatformAdminOrganizationRow{
+	view := consoleView{
+		Organizations: []organizationRow{
 			{
 				Name:                    "Accepted Org",
 				Slug:                    "accepted",

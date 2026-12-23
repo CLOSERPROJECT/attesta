@@ -10,10 +10,10 @@ import (
 )
 
 func adminTemplateFuncs() template.FuncMap {
-	return template.FuncMap{"platformAdminConsole": platformAdminConsole}
+	return template.FuncMap{"platformAdminConsole": consoleFrame}
 }
 
-func platformAdminConsole(view PlatformAdminView) page.Console {
+func consoleFrame(view consoleView) page.Console {
 	active := strings.TrimSpace(view.ActivePanel)
 	return page.Console{
 		ID:            "admin-console",
@@ -52,7 +52,7 @@ func platformAdminConsole(view PlatformAdminView) page.Console {
 }
 
 // OrganizationDialogAutoOpen reports whether an org dialog should reopen after a failed POST.
-func (v PlatformAdminView) OrganizationDialogAutoOpen(action, slug string) bool {
+func (v consoleView) OrganizationDialogAutoOpen(action, slug string) bool {
 	if strings.TrimSpace(v.OrganizationDialogAction) != action {
 		return false
 	}
@@ -72,20 +72,20 @@ func (v PlatformAdminView) OrganizationDialogAutoOpen(action, slug string) bool 
 	}
 }
 
-type PlatformAdminView struct {
+type consoleView struct {
 	page.Base
 	ActivePanel                string
-	CategoriesEditor           CategoriesEditorView
+	CategoriesEditor           categoriesView
 	StreamCatalog              stages.CatalogView
-	Streams                    AdminStreamsView
-	Stream                     *AdminStreamView
-	StreamVanished             *AdminStreamVanishedView
+	Streams                    streamListView
+	Stream                     *streamView
+	StreamVanished             *vanishedStreamView
 	Breadcrumbs                []page.Breadcrumb
 	SearchQuery                string
 	CurrentPage                int
 	TotalPages                 int
 	Pagination                 page.Pagination
-	Organizations              []PlatformAdminOrganizationRow
+	Organizations              []organizationRow
 	PendingOrgCreationRequests []page.OrganizationRequestRow
 	Confirmation               string
 	OrganizationError          string
@@ -97,7 +97,7 @@ type PlatformAdminView struct {
 	Error                      string
 }
 
-type PlatformAdminOrganizationRow struct {
+type organizationRow struct {
 	Name                    string
 	Slug                    string
 	LogoAttachmentID        string
@@ -107,33 +107,35 @@ type PlatformAdminOrganizationRow struct {
 	OrgAdminStatusClassName string
 }
 
-type PlatformAdminErrors struct {
-	Organization string
-	Invite       string
-	DialogAction string
-	OrgSlug      string
-	OrgName      string
-	InviteEmail  string
-	SearchQuery  string
-	Page         int
+// organizationsState is where in the list the admin is, and after a refusal what was
+// refused and what was typed.
+type organizationsState struct {
+	OrganizationError string
+	InviteError       string
+	DialogAction      string
+	OrgSlug           string
+	OrgName           string
+	InviteEmail       string
+	SearchQuery       string
+	Page              int
 }
 
-func buildPlatformAdminBreadcrumbs(activePanel string) []page.Breadcrumb {
+func consoleBreadcrumbs(activePanel string) []page.Breadcrumb {
 	section := strings.TrimSpace(activePanel)
 	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
-		{Label: page.Say(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
+		{Label: page.Say(sectionLabelKey(section)), Href: sectionPath(section), Current: true},
 	}
 }
 
-func buildAdminStreamBreadcrumbs(ref, name string) []page.Breadcrumb {
-	trail := buildPlatformAdminBreadcrumbs("streams")
+func streamBreadcrumbs(ref, name string) []page.Breadcrumb {
+	trail := consoleBreadcrumbs("streams")
 	trail[len(trail)-1].Current = false
-	return append(trail, page.Breadcrumb{Label: page.Literal(name), Href: adminStreamPath(ref), Current: true})
+	return append(trail, page.Breadcrumb{Label: page.Literal(name), Href: streamPath(ref), Current: true})
 }
 
-func platformAdminSectionLabelKey(activePanel string) string {
+func sectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "streams":
 		return "admin_console_nav_streams"
@@ -146,7 +148,7 @@ func platformAdminSectionLabelKey(activePanel string) string {
 	}
 }
 
-func platformAdminSectionHref(activePanel string) string {
+func sectionPath(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "streams":
 		return page.AdminPath("streams")

@@ -8,8 +8,8 @@ import (
 
 func TestPlatformAdminConsoleNav(t *testing.T) {
 	t.Parallel()
-	view := PlatformAdminView{ActivePanel: "categories", Breadcrumbs: buildPlatformAdminBreadcrumbs("categories")}
-	c := platformAdminConsole(view)
+	view := consoleView{ActivePanel: "categories", Breadcrumbs: consoleBreadcrumbs("categories")}
+	c := consoleFrame(view)
 	if c.MainTemplate != "platform_admin_main" {
 		t.Fatalf("MainTemplate = %q", c.MainTemplate)
 	}
@@ -38,7 +38,7 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 		t.Fatal("Organizations soft-nav must not light Attention without HasOrgCreationAttention")
 	}
 
-	stages := platformAdminConsole(PlatformAdminView{ActivePanel: "stages"})
+	stages := consoleFrame(consoleView{ActivePanel: "stages"})
 	if !stages.NavItems[2].Active || stages.NavItems[0].Active || stages.NavItems[1].Active || stages.NavItems[3].Active {
 		t.Fatalf("stages panel must mark only Stages active: %+v", stages.NavItems)
 	}
@@ -46,11 +46,11 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 		t.Fatalf("Stages nav Icon = %q", stages.NavItems[2].Icon)
 	}
 
-	withOrgCreation := PlatformAdminView{
+	withOrgCreation := consoleView{
 		Base:        page.Base{Attention: page.Attention{HasOrgCreationAttention: true}},
 		ActivePanel: "organizations",
 	}
-	orgs := platformAdminConsole(withOrgCreation)
+	orgs := consoleFrame(withOrgCreation)
 	if !orgs.NavItems[0].HasAttention || orgs.NavItems[0].TitleKey != "admin_console_nav_organizations" {
 		t.Fatalf("Organizations soft-nav should carry org-creation Attention: %+v", orgs.NavItems[0])
 	}
@@ -61,7 +61,7 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 
 func TestOrganizationDialogAutoOpenUnknownAction(t *testing.T) {
 	t.Parallel()
-	view := PlatformAdminView{
+	view := consoleView{
 		OrganizationDialogAction: "unknown",
 		OrganizationError:        "boom",
 		OrganizationDialogSlug:   "acme",

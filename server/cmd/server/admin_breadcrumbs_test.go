@@ -18,7 +18,7 @@ func TestBuildPlatformAdminBreadcrumbs(t *testing.T) {
 		"categories":    {labelKey: "admin_console_nav_categories", href: "/admin/categories"},
 	}
 	for panel, want := range cases {
-		got := buildPlatformAdminBreadcrumbs(panel)
+		got := consoleBreadcrumbs(panel)
 		if len(got) != 3 {
 			t.Fatalf("panel %q: len(Items) = %d, want 3", panel, len(got))
 		}

@@ -13,9 +13,9 @@ const (
 	englishDescriptionMissingKey = "admin_taxonomy_error_description_english"
 )
 
-// AdminTextView shows a name and a description in one language, with a switch to the
+// textView shows a name and a description in one language, with a switch to the
 // others.
-type AdminTextView struct {
+type textView struct {
 	// ID starts the ids of the fields.
 	ID             string
 	Locale         string
@@ -24,18 +24,18 @@ type AdminTextView struct {
 	NameRequired   bool
 	Description    string
 	HasDescription bool
-	Typed          []AdminTypedText
+	Typed          []typedText
 }
 
-// AdminTypedText is text in a language that is off screen and not saved yet. The
+// typedText is text in a language that is off screen and not saved yet. The
 // form carries it along, so that changing language does not lose it.
-type AdminTypedText struct{ Field, Value string }
+type typedText struct{ Field, Value string }
 
-type adminText struct{ names, descriptions localized.Text }
+type translations struct{ names, descriptions localized.Text }
 
-// adminTextView shows typed over saved. Without a chosen locale it is that of the
+// newTextView shows typed over saved. Without a chosen locale it is that of the
 // reader, or English while no English name is saved.
-func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextView {
+func newTextView(id, chosen, reader string, saved, typed translations) textView {
 	isNew := saved.names[localized.Primary] == ""
 	locale := chosen
 	switch {
@@ -46,7 +46,7 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 		locale = reader
 	}
 	text := typed.over(saved)
-	view := AdminTextView{
+	view := textView{
 		ID:             id,
 		Locale:         locale,
 		Name:           text.names[locale],
@@ -65,8 +65,8 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 	return view
 }
 
-func postedAdminText(values url.Values) adminText {
-	return adminText{names: postedText(values, "name"), descriptions: postedText(values, "description")}
+func postedTranslations(values url.Values) translations {
+	return translations{names: postedText(values, "name"), descriptions: postedText(values, "description")}
 }
 
 // postedText reads the field_<locale> inputs. A language that was not on screen is
@@ -81,18 +81,18 @@ func postedText(values url.Values, field string) localized.Text {
 	return text
 }
 
-func (typed adminText) over(saved adminText) adminText {
-	return adminText{
+func (typed translations) over(saved translations) translations {
+	return translations{
 		names:        saved.names.With(typed.names),
 		descriptions: saved.descriptions.With(typed.descriptions),
 	}
 }
 
-func unsavedText(field, shown string, typed, saved localized.Text) []AdminTypedText {
-	var out []AdminTypedText
+func unsavedText(field, shown string, typed, saved localized.Text) []typedText {
+	var out []typedText
 	for _, locale := range page.Languages {
 		if v, ok := typed[locale]; ok && locale != shown && v != saved[locale] {
-			out = append(out, AdminTypedText{field + "_" + locale, v})
+			out = append(out, typedText{field + "_" + locale, v})
 		}
 	}
 	return out

@@ -10,14 +10,14 @@ import (
 
 const subCategoryUseUnknownKey = "admin_taxonomy_use_unknown"
 
-func taxonomyGroupMutationErrorKey(err error) string {
+func categoryErrorKey(err error) string {
 	if errors.Is(err, taxonomy.ErrCategoryHasSubCategories) {
 		return "admin_taxonomy_error_category_has_children"
 	}
-	return taxonomyMutationErrorKey(err, "admin_taxonomy_error_category_not_found")
+	return taxonomyErrorKey(err, "admin_taxonomy_error_category_not_found")
 }
 
-func taxonomyLeafMutationErrorKey(err error) string {
+func subCategoryErrorKey(err error) string {
 	var inUse *taxonomy.InUseError
 	switch {
 	case errors.As(err, &inUse):
@@ -25,10 +25,10 @@ func taxonomyLeafMutationErrorKey(err error) string {
 	case errors.Is(err, taxonomy.ErrUseUnknown):
 		return subCategoryUseUnknownKey
 	}
-	return taxonomyMutationErrorKey(err, "admin_taxonomy_error_subcategory_not_found")
+	return taxonomyErrorKey(err, "admin_taxonomy_error_subcategory_not_found")
 }
 
-func taxonomyMutationErrorKey(err error, notFoundKey string) string {
+func taxonomyErrorKey(err error, notFoundKey string) string {
 	switch {
 	case err == nil:
 		return ""

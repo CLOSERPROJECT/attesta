@@ -269,9 +269,9 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("expected procurement in GET body, got: %s", rec.Body.String())
 	}
 
-	view, err := server.adminPages().buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "", nil)
+	view, err := server.adminPages().categoriesView(t.Context(), url.Values{}, "en", "", "", nil)
 	if err != nil {
-		t.Fatalf("buildCategoriesEditorView: %v", err)
+		t.Fatalf("categoriesView: %v", err)
 	}
 	if len(view.Categories) != 1 || len(view.Categories[0].SubCategories) < 1 {
 		t.Fatalf("expected seeded taxonomy in view, got %#v", view.Categories)
@@ -658,7 +658,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{errors.New("boom"), "admin_taxonomy_error_save_failed"},
 	}
 	for _, tc := range groupCases {
-		if got := taxonomyGroupMutationErrorKey(tc.err); got != tc.want {
+		if got := categoryErrorKey(tc.err); got != tc.want {
 			t.Fatalf("group(%v) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
@@ -678,7 +678,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{errors.New("leaf boom"), "admin_taxonomy_error_save_failed"},
 	}
 	for _, tc := range leafCases {
-		if got := taxonomyLeafMutationErrorKey(tc.err); got != tc.want {
+		if got := subCategoryErrorKey(tc.err); got != tc.want {
 			t.Fatalf("leaf(%v) = %q, want %q", tc.err, got, tc.want)
 		}
 	}

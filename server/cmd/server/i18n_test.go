@@ -48,7 +48,7 @@ func TestPlatformAdminConfirmation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
 			// The template translates what is still a key.
-			if got := it.T(server.adminPages().platformAdminConfirmation(req, server.site.FlashCode(req, "confirmation"))); got != tc.want {
+			if got := it.T(server.adminPages().confirmation(req, server.site.FlashCode(req, "confirmation"))); got != tc.want {
 				t.Fatalf("confirmation = %q, want %q", got, tc.want)
 			}
 		})

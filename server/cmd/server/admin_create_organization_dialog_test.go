@@ -10,7 +10,7 @@ func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PlatformAdminView{}
+	view := consoleView{}
 	if err := tmpl.ExecuteTemplate(&out, "platform_admin_body", view); err != nil {
 		t.Fatalf("render platform_admin_body: %v", err)
 	}

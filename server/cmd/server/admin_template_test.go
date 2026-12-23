@@ -12,13 +12,13 @@ import (
 func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		CurrentPage: 1,
 		TotalPages:  3,
 		Pagination: page.Pagination{
 			AriaLabelKey: "platform_admin_pagination_aria", HxTarget: "#platform-admin-results", PushURL: true,
-		}.Numbered(1, 3, func(number int) string { return platformAdminPath("", number) }),
-		Organizations: []PlatformAdminOrganizationRow{
+		}.Numbered(1, 3, func(number int) string { return organizationsPath("", number) }),
+		Organizations: []organizationRow{
 			{
 				Name:                    "Accepted Org",
 				Slug:                    "accepted",
@@ -77,17 +77,17 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
+		CategoriesEditor: categoriesView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []editorCategory{
+			Categories: []categoryRow{
 				{
 					Name:    "Supply Chain",
 					Slug:    "supply-chain",
 					IconURL: "/static/taxonomy/batch-traceability.svg",
-					SubCategories: []editorSubCategory{
+					SubCategories: []subCategoryRow{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
@@ -135,9 +135,9 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel:      "categories",
-		CategoriesEditor: CategoriesEditorView{},
+		CategoriesEditor: categoriesView{},
 	}
 
 	var out bytes.Buffer
@@ -161,12 +161,12 @@ func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
 func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
+		CategoriesEditor: categoriesView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Form: CategoriesEditorForm{
+			Form: categoryForm{
 				Open:  true,
 				Level: "group",
 				Mode:  "create",
@@ -191,13 +191,13 @@ func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
 func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
+		CategoriesEditor: categoriesView{
 			GroupCount: 1,
 			LeafCount:  1,
 			IconKeys:   []string{"weee", "batch-traceability"},
-			Categories: []editorCategory{
+			Categories: []categoryRow{
 				{
 					Name:         "Supply Chain",
 					Slug:         "supply-chain",
@@ -205,7 +205,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 					CanDelete:    false,
 					DeleteReason: "admin_taxonomy_reason_has_subcategories",
 					CanMoveDown:  false,
-					SubCategories: []editorSubCategory{
+					SubCategories: []subCategoryRow{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
@@ -254,18 +254,18 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
+		CategoriesEditor: categoriesView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []editorCategory{
+			Categories: []categoryRow{
 				{
 					Name:      "Empty Group",
 					Slug:      "empty-group",
 					IconURL:   "/static/taxonomy/weee.svg",
 					CanDelete: true,
-					SubCategories: []editorSubCategory{
+					SubCategories: []subCategoryRow{
 						{
 							Name:         "Leaf",
 							Slug:         "leaf",
@@ -299,15 +299,15 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
-			Form: CategoriesEditorForm{
+		CategoriesEditor: categoriesView{
+			Form: categoryForm{
 				Open:       true,
 				Level:      "leaf",
 				Mode:       "create",
 				ParentSlug: "supply-chain",
-				Text:       adminTextView("categories-editor", "", "en", adminText{}, adminText{}),
+				Text:       newTextView("categories-editor", "", "en", translations{}, translations{}),
 			},
 			IconKeys: []string{"weee", "batch-traceability"},
 		},
@@ -345,10 +345,10 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
-			Form: CategoriesEditorForm{
+		CategoriesEditor: categoriesView{
+			Form: categoryForm{
 				Open:  false,
 				Error: "admin_taxonomy_error_reorder_boundary",
 			},
@@ -373,7 +373,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel:  "organizations",
 		Confirmation: "pa_confirmation_organization_updated",
 	}
@@ -395,9 +395,9 @@ func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := PlatformAdminView{
+	view := consoleView{
 		ActivePanel: "categories",
-		CategoriesEditor: CategoriesEditorView{
+		CategoriesEditor: categoriesView{
 			Confirmation: "admin_taxonomy_confirm_subcategory_reordered",
 		},
 	}

@@ -163,7 +163,7 @@ func (b *adminStreamsBench) get(target string) shownPage {
 
 func (b *adminStreamsBench) post(ref string, form url.Values) (*httptest.ResponseRecorder, shownPage) {
 	b.Helper()
-	rec := b.do(http.MethodPost, adminStreamPath(ref), accesstest.PlatformAdminSession(), form)
+	rec := b.do(http.MethodPost, streamPath(ref), accesstest.PlatformAdminSession(), form)
 	return rec, readPage(rec)
 }
 
@@ -193,7 +193,7 @@ func (b *adminStreamsBench) form(p shownPage, pairs ...string) (ref string, form
 		for _, input := range inputTag.FindAllStringSubmatch(f[0], -1) {
 			form.Set(input[1], input[2])
 		}
-		ref, _ = url.PathUnescape(strings.TrimPrefix(f[1], adminStreamPath("")))
+		ref, _ = url.PathUnescape(strings.TrimPrefix(f[1], streamPath("")))
 		matches := true
 		for i := 0; i < len(pairs); i += 2 {
 			matches = matches && form.Get(pairs[i]) == pairs[i+1]
@@ -238,7 +238,7 @@ func (b *adminStreamsBench) named(ref, name string) streams.Record {
 func (b *adminStreamsBench) published(ref, name string) streams.Record {
 	b.Helper()
 	record := b.named(ref, name)
-	b.act(adminStreamPath(record.ID), "publish")
+	b.act(streamPath(record.ID), "publish")
 	return b.record(name)
 }
 
@@ -349,7 +349,7 @@ func inBothLocales(t *testing.T, run func(t *testing.T, locale string)) {
 func TestAdminStreamsOnlyForPlatformAdmins(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	record := b.named("a--s", "Glass")
-	for _, target := range []string{"/admin/streams", adminStreamPath(record.ID), adminStreamPath("missing")} {
+	for _, target := range []string{"/admin/streams", streamPath(record.ID), streamPath("missing")} {
 		if rec := b.do(http.MethodGet, target, "member-session", nil); rec.Code != http.StatusForbidden {
 			t.Errorf("GET %s as a member = %d, want 403", target, rec.Code)
 		}
@@ -360,7 +360,7 @@ func TestAdminStreamsOnlyForPlatformAdmins(t *testing.T) {
 	for _, intent := range []string{"save", "switch-it", "publish", "confirm", "split", "merge", "unpublish"} {
 		form := textForm("1", "Stolen")
 		form.Set("intent", intent)
-		if rec := b.do(http.MethodPost, adminStreamPath(record.ID), "member-session", form); rec.Code != http.StatusForbidden {
+		if rec := b.do(http.MethodPost, streamPath(record.ID), "member-session", form); rec.Code != http.StatusForbidden {
 			t.Errorf("%s as a member = %d, want 403", intent, rec.Code)
 		}
 	}
@@ -373,14 +373,14 @@ func TestAdminStreamsAddresses(t *testing.T) {
 		method, target string
 		want           int
 	}{
-		{"GET", adminStreamPath("missing"), http.StatusNotFound},
+		{"GET", streamPath("missing"), http.StatusNotFound},
 		{"GET", "/admin/streams/calculated", http.StatusNotFound},
 		{"GET", "/admin/streams/calculated/", http.StatusNotFound},
-		{"GET", adminStreamPath("a--s") + "/more", http.StatusNotFound},
-		{"POST", adminStreamPath("missing"), http.StatusNotFound},
+		{"GET", streamPath("a--s") + "/more", http.StatusNotFound},
+		{"POST", streamPath("missing"), http.StatusNotFound},
 		{"POST", "/admin/streams", http.StatusMethodNotAllowed},
-		{"DELETE", adminStreamPath("a--s"), http.StatusMethodNotAllowed},
-		{"POST", adminStreamPath("a--s"), http.StatusBadRequest},
+		{"DELETE", streamPath("a--s"), http.StatusMethodNotAllowed},
+		{"POST", streamPath("a--s"), http.StatusBadRequest},
 	} {
 		if rec := b.do(tc.method, tc.target, accesstest.PlatformAdminSession(), nil); rec.Code != tc.want {
 			t.Errorf("%s %s = %d, want %d", tc.method, tc.target, rec.Code, tc.want)
@@ -419,7 +419,7 @@ func TestAdminStreamsListTellsWhatNeedsDoing(t *testing.T) {
 		b.says(page, "stream_stages_one")
 		b.says(page, "admin_stream_missing_source", "stage", "X (x)", "source", "s (nobody)")
 		b.saysNot(page, "admin_streams_unplaced_heading")
-		for _, link := range []string{adminStreamPath("e--s"), adminStreamPath(b.record("Calm").ID)} {
+		for _, link := range []string{streamPath("e--s"), streamPath(b.record("Calm").ID)} {
 			if !strings.Contains(page.raw, `href="`+link+`"`) {
 				t.Errorf("list has no link to %s", link)
 			}
@@ -454,7 +454,7 @@ func TestAdminStreamFromNoNameToPublic(t *testing.T) {
 		b := newAdminStreamsBench(t, "a<b", "b")
 		b.locale = locale
 
-		page := b.get(adminStreamPath("a--s"))
+		page := b.get(streamPath("a--s"))
 		b.says(page, "admin_stream_state_new")
 		b.says(page, "admin_text_hint_english")
 		b.saysNot(page, "admin_stream_publish")
@@ -490,14 +490,14 @@ func TestAdminStreamFromNoNameToPublic(t *testing.T) {
 			t.Fatalf("published without the tick: %s", got)
 		}
 
-		page = b.act(adminStreamPath(record.ID), "publish")
+		page = b.act(streamPath(record.ID), "publish")
 		b.says(page, "admin_stream_published")
 		b.says(page, "admin_stream_state_published")
 		if got := b.publicStages("Glass"); got != "b a" {
 			t.Errorf("public stages = %q, want b a", got)
 		}
 
-		page = b.act(adminStreamPath(record.ID), "unpublish")
+		page = b.act(streamPath(record.ID), "unpublish")
 		b.says(page, "admin_stream_unpublished")
 		if got := b.publicStages("Glass"); got != "not public" {
 			t.Errorf("public stages after unpublish = %q", got)
@@ -508,7 +508,7 @@ func TestAdminStreamFromNoNameToPublic(t *testing.T) {
 func TestAdminStreamSuggestsTheSubCategoryOfTheLastStage(t *testing.T) {
 	b := newAdminStreamsBench(t)
 	b.putConfig(org.OrgConfig{Org: "a", Stream: &org.StreamConfig{Key: "s", Title: "A", CategorySlug: "supply-chain", SubCategorySlug: "order-fulfillment"}})
-	page := b.get(adminStreamPath("a--s"))
+	page := b.get(streamPath("a--s"))
 	b.says(page, "admin_stream_sub_category_suggested")
 	if !regexp.MustCompile(`<option value="supply-chain/order-fulfillment" ?selected`).MatchString(page.raw) {
 		t.Error("the sub-category of the last stage is not selected")
@@ -524,7 +524,7 @@ func TestAdminStreamTextInTwoLanguages(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	record := b.named("a--s", "Glass")
 
-	page := b.get(adminStreamPath(record.ID) + "?lang=it")
+	page := b.get(streamPath(record.ID) + "?lang=it")
 	b.says(page, "admin_text_hint_translation")
 	form := url.Values{"intent": {"save"}, "locale": {"it"}, "revision": {"1"}, "name_it": {" Vetro "}, "description_it": {"Tutto"}, "sub_category": {"supply-chain/procurement"}}
 	page = b.redirected(b.post(record.ID, form))
@@ -632,7 +632,7 @@ func TestAdminStreamSubCategoryMustExist(t *testing.T) {
 	b.says(page, "admin_stream_error_sub_category_unknown")
 
 	record := b.named("a--s", "Glass")
-	_, publish, _ := b.form(b.get(adminStreamPath(record.ID)), "intent", "publish")
+	_, publish, _ := b.form(b.get(streamPath(record.ID)), "intent", "publish")
 	publish.Set("agreed", "1")
 	if err := b.store.Replace(t.Context(), nil, nil); err != nil {
 		t.Fatal(err)
@@ -665,7 +665,7 @@ func TestAdminStreamNewOrganizationWaitsForConsent(t *testing.T) {
 		record := b.published("a--s", "Glass")
 		b.put("a<b,c", "c")
 
-		page := b.get(adminStreamPath(record.ID))
+		page := b.get(streamPath(record.ID))
 		b.says(page, "admin_stream_change_hidden_one", "organizations", "Org c")
 		if warned := b.cats[locale].T("admin_stream_passports_name_sources"); strings.Count(page.text, warned) != 2 {
 			t.Error("the new organization and the dialog must both come with the word about passports")
@@ -689,7 +689,7 @@ func TestAdminStreamNewOrganizationWaitsForConsent(t *testing.T) {
 			t.Errorf("confirm without the tick = %d, want 422", rec.Code)
 		}
 		b.says(refused, "admin_stream_error_consent")
-		b.says(b.act(adminStreamPath(record.ID), "confirm"), "admin_stream_confirmed")
+		b.says(b.act(streamPath(record.ID), "confirm"), "admin_stream_confirmed")
 		if got := b.publicStages("Glass"); got != "b c a" {
 			t.Errorf("public stages = %q after confirming", got)
 		}
@@ -700,7 +700,7 @@ func TestAdminStreamWithoutPassportsDoesNotSpeakOfThem(t *testing.T) {
 	b := newAdminStreamsBench(t)
 	b.putConfig(org.OrgConfig{Org: "a", Stream: &org.StreamConfig{Key: "s", Title: "A"}})
 	record := b.named("a--s", "Glass")
-	page := b.get(adminStreamPath(record.ID))
+	page := b.get(streamPath(record.ID))
 	b.says(page, "admin_stream_publish_title")
 	b.saysNot(page, "admin_stream_passports_name_sources")
 	b.saysNot(page, "admin_stream_consent_products")
@@ -721,7 +721,7 @@ func TestAdminStreamKnownOrganizationsNeedNoConsent(t *testing.T) {
 			Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: map[string]org.PassportInputSpec{
 				"b": {From: org.PassportSources{{Org: "b", Stream: "s"}}}, "x": {From: org.PassportSources{{Org: "b", Stream: "extra"}}}}}}}})
 
-		page := b.get(adminStreamPath(record.ID))
+		page := b.get(streamPath(record.ID))
 		b.says(page, "admin_stream_change_lost_one", "stages", "s (Org c)")
 		b.says(page, "admin_stream_change_added_one", "stages", "Extra (Org b)")
 		b.says(page, "stream_map_mark_gone")
@@ -729,7 +729,7 @@ func TestAdminStreamKnownOrganizationsNeedNoConsent(t *testing.T) {
 		b.says(page, "admin_stream_accept")
 		_, confirm, _ := b.form(page, "intent", "confirm")
 		b.redirected(b.post(record.ID, confirm))
-		b.says(b.get(adminStreamPath(record.ID)), "admin_stream_state_published")
+		b.says(b.get(streamPath(record.ID)), "admin_stream_state_published")
 	})
 }
 
@@ -746,7 +746,7 @@ func TestAdminStreamReplacedProductWaitsForTheAdmin(t *testing.T) {
 		b.issue("a", 1)
 		b.remove("b")
 
-		page := b.get(adminStreamPath(record.ID))
+		page := b.get(streamPath(record.ID))
 		b.says(page, "admin_stream_change_replaced", "stage", "Other")
 		b.says(page, "admin_stream_change_replaced_public")
 		b.says(page, "admin_stream_change_waiting_one", "stages", "Other (Org b)")
@@ -766,7 +766,7 @@ func TestAdminStreamReplacedProductWaitsForTheAdmin(t *testing.T) {
 		}
 		b.saysNot(public, "public_stream_passports")
 
-		b.act(adminStreamPath(record.ID), "confirm")
+		b.act(streamPath(record.ID), "confirm")
 		if got := b.publicStages("Glass"); got != "a b" {
 			t.Errorf("public stages = %q after confirming", got)
 		}
@@ -782,7 +782,7 @@ func TestAdminStreamSplit(t *testing.T) {
 		b.remove("a")
 		b.put("e<d")
 
-		page := b.get(adminStreamPath(record.ID))
+		page := b.get(streamPath(record.ID))
 		for _, key := range []string{"admin_stream_split_two", "admin_stream_split_choose_public", "admin_stream_split_others_two", "admin_stream_until_you_choose"} {
 			b.says(page, key)
 		}
@@ -806,7 +806,7 @@ func TestAdminStreamSplit(t *testing.T) {
 		if got := b.publicStages("Glass"); got != "c b" {
 			t.Errorf("public stages = %q, want c b", got)
 		}
-		b.says(b.get(adminStreamPath("e--s")), "admin_stream_state_new")
+		b.says(b.get(streamPath("e--s")), "admin_stream_state_new")
 	})
 }
 
@@ -817,7 +817,7 @@ func TestAdminStreamMerge(t *testing.T) {
 		first, second := b.published("a--s", "Glass"), b.published("b--s", "Bottles")
 		b.put("c<a,b")
 
-		page := b.get(adminStreamPath(second.ID))
+		page := b.get(streamPath(second.ID))
 		for _, key := range []string{"admin_stream_merge_two", "admin_stream_merge_choose", "admin_stream_merge_others_two"} {
 			b.says(page, key)
 		}
@@ -833,7 +833,7 @@ func TestAdminStreamMerge(t *testing.T) {
 
 		var kept url.Values
 		for _, f := range formTag.FindAllStringSubmatch(page.raw, -1) {
-			if f[1] == adminStreamPath(first.ID) && strings.Contains(f[0], `value="merge"`) {
+			if f[1] == streamPath(first.ID) && strings.Contains(f[0], `value="merge"`) {
 				kept = url.Values{"agreed": {"1"}}
 				for _, input := range inputTag.FindAllStringSubmatch(f[0], -1) {
 					kept.Set(input[1], input[2])
@@ -847,7 +847,7 @@ func TestAdminStreamMerge(t *testing.T) {
 		if got := b.publicStages("Bottles"); got != "not public" {
 			t.Errorf("the other name is still public: %s", got)
 		}
-		b.says(b.get(adminStreamPath(second.ID)), "admin_stream_state_gone")
+		b.says(b.get(streamPath(second.ID)), "admin_stream_state_gone")
 	})
 }
 
@@ -864,7 +864,7 @@ func TestAdminStreamGone(t *testing.T) {
 		b.saysNot(list, "admin_streams_group_gone")
 		b.saysNot(list, "admin_stream_status_published")
 
-		page := b.get(adminStreamPath(record.ID))
+		page := b.get(streamPath(record.ID))
 		b.says(page, "admin_stream_change_gone")
 		b.says(page, "admin_stream_change_gone_returns")
 		b.says(page, "admin_stream_unpublish_gone_body")
@@ -873,7 +873,7 @@ func TestAdminStreamGone(t *testing.T) {
 			t.Error("the page does not stand out as something to do")
 		}
 
-		page = b.act(adminStreamPath(record.ID), "unpublish")
+		page = b.act(streamPath(record.ID), "unpublish")
 		b.says(page, "admin_stream_state_gone")
 		b.saysNot(page, "admin_stream_change_gone")
 		list = b.get("/admin/streams")
@@ -900,7 +900,7 @@ func TestAdminStreamRefusesADecisionAboutAnOldPage(t *testing.T) {
 		b := newAdminStreamsBench(t, "a<b", "b")
 		b.locale = locale
 		record := b.named("a--s", "Glass")
-		_, publish, _ := b.form(b.get(adminStreamPath(record.ID)), "intent", "publish")
+		_, publish, _ := b.form(b.get(streamPath(record.ID)), "intent", "publish")
 		publish.Set("agreed", "1")
 
 		b.put("a<b,c", "c")
@@ -910,7 +910,7 @@ func TestAdminStreamRefusesADecisionAboutAnOldPage(t *testing.T) {
 		}
 		b.says(page, "admin_stream_error_stream_changed")
 
-		_, publish, _ = b.form(b.get(adminStreamPath(record.ID)), "intent", "publish")
+		_, publish, _ = b.form(b.get(streamPath(record.ID)), "intent", "publish")
 		publish.Set("agreed", "1")
 		b.redirected(b.post(record.ID, textForm("1", "Glass")))
 		rec, page = b.post(record.ID, publish)
@@ -927,7 +927,7 @@ func TestAdminStreamRefusesADecisionAboutAnOldPage(t *testing.T) {
 func TestAdminStreamEscapesNames(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	record := b.named("a--s", `<script>alert("x")</script>`)
-	for _, target := range []string{"/admin/streams", adminStreamPath(record.ID)} {
+	for _, target := range []string{"/admin/streams", streamPath(record.ID)} {
 		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); strings.Contains(rec.Body.String(), "<script>alert(") {
 			t.Errorf("%s shows a name as markup", target)
 		}
@@ -944,7 +944,7 @@ func TestAdminStreamsWhenConfigsCannotBeRead(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.server.streams = streams.NewCatalog(brokenConfigStore{b.server.orgConfigs}, streams.NewMemoryRecords())
 	b.mux = testMux(b.server)
-	for _, target := range []string{"/admin/streams", adminStreamPath("a--s")} {
+	for _, target := range []string{"/admin/streams", streamPath("a--s")} {
 		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); rec.Code != http.StatusInternalServerError {
 			t.Errorf("GET %s = %d, want 500", target, rec.Code)
 		}
@@ -955,7 +955,7 @@ func TestAdminStreamsWhenConfigsCannotBeRead(t *testing.T) {
 }
 
 func TestAdminStreamFormKeepsLanguagesThatWereNotOnScreen(t *testing.T) {
-	form := parseAdminStreamForm(url.Values{"name_it": {"Vetro"}, "locale": {"it"}})
+	form := postedStreamForm(url.Values{"name_it": {"Vetro"}, "locale": {"it"}})
 	text := form.over(streams.Text{Names: localized.Text{"en": "Glass", "it": "Old"}, SubCategory: streams.SubCategory{Category: "c", Slug: "s"}})
 	if text.Names["en"] != "Glass" || text.Names["it"] != "Vetro" || text.SubCategory.Slug != "s" {
 		t.Errorf("text = %+v", text)
@@ -966,8 +966,8 @@ func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.publish("a--s", procurement, english("Glass"))
 	for target, want := range map[string]string{
-		"/streams/glass":                      `<h3 class="stream-map-stage-title">`,
-		adminStreamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
+		"/streams/glass":                 `<h3 class="stream-map-stage-title">`,
+		streamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
 	} {
 		if p := b.get(target); !strings.Contains(p.raw, want) {
 			t.Errorf("%s has no %s", target, want)

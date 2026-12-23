@@ -63,7 +63,7 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 
 	if hydratedCalls.Load() != 0 {
 		t.Fatalf("hydratedCalls = %d", hydratedCalls.Load())
@@ -99,7 +99,7 @@ func TestPlatformAdminOrganizationRowsPreservesOrderUnderParallelFetch(t *testin
 		},
 	}
 	orgs := []identity.Org{{Slug: "a", Name: "A"}, {Slug: "b", Name: "B"}, {Slug: "c", Name: "C"}}
-	rows := platformAdminOrganizationRows(context.Background(), orgs, idp)
+	rows := organizationRows(context.Background(), orgs, idp)
 	if len(rows) != 3 || rows[0].Slug != "a" || rows[1].Slug != "b" || rows[2].Slug != "c" {
 		t.Fatalf("rows = %#v", rows)
 	}
@@ -114,7 +114,7 @@ func TestOrgAdminEmailsDropNonAdmins(t *testing.T) {
 		{Email: "member@example.com", IsOrgAdmin: false, Confirmed: true},
 		{Email: "pending@example.com", IsOrgAdmin: true, Confirmed: false},
 	}
-	accepted, pending := summarizePlatformOrgAdminMemberships(in)
+	accepted, pending := orgAdminEmails(in)
 	if !slices.Equal(accepted, []string{"owner@example.com"}) || !slices.Equal(pending, []string{"pending@example.com"}) {
 		t.Fatalf("accepted = %v, pending = %v", accepted, pending)
 	}
@@ -169,7 +169,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 	idp := identity.New(identity.Config{Endpoint: appwriteAPI.URL + "/v1", ProjectID: "project-1", APIKey: "api-key-1"}, appwriteAPI.Client())
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	_ = server.adminPages().platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	_ = server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 
 	// 1 list page + 12 list memberships by team ID = 13 (no slug GETs, no user calls)
 	if userRequests.Load() != 0 {
@@ -201,7 +201,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 	}
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
+	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{SearchQuery: "ac", Page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}
@@ -237,7 +237,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	}
 	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().platformAdminView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 	if seenTeamID != "hashed-team-id" {
 		t.Fatalf("seenTeamID = %q", seenTeamID)
 	}

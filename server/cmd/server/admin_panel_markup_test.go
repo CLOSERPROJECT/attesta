@@ -14,7 +14,7 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 	pendingOrgHeading := testCatalogT(t, "my_home_org_requests_heading")
 
 	var out bytes.Buffer
-	view := PlatformAdminView{}
+	view := consoleView{}
 	if err := tmpl.ExecuteTemplate(&out, "platform_admin_body", view); err != nil {
 		t.Fatalf("render platform_admin_body: %v", err)
 	}

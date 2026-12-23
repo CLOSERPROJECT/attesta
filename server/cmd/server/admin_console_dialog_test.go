@@ -3,7 +3,7 @@ package main
 import "testing"
 
 func TestPlatformAdminViewOrganizationDialogAutoOpen(t *testing.T) {
-	create := PlatformAdminView{
+	create := consoleView{
 		OrganizationError:        "slug taken",
 		OrganizationDialogAction: "create",
 	}
@@ -11,7 +11,7 @@ func TestPlatformAdminViewOrganizationDialogAutoOpen(t *testing.T) {
 		t.Fatal("expected create dialog")
 	}
 
-	invite := PlatformAdminView{
+	invite := consoleView{
 		InviteError:              "bad email",
 		OrganizationDialogAction: "invite",
 		OrganizationDialogSlug:   "acme",
@@ -23,7 +23,7 @@ func TestPlatformAdminViewOrganizationDialogAutoOpen(t *testing.T) {
 		t.Fatal("did not expect invite dialog for other slug")
 	}
 
-	edit := PlatformAdminView{
+	edit := consoleView{
 		OrganizationError:        "bad name",
 		OrganizationDialogAction: "edit",
 		OrganizationDialogSlug:   "acme",

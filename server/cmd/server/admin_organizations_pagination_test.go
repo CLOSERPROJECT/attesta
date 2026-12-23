@@ -18,7 +18,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 
 	identity := &identitytest.Store{
 		ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-			if opts.Limit != platformAdminOrganizationsPerPage || opts.Offset != platformAdminOrganizationsPerPage || opts.Search != "ac" {
+			if opts.Limit != organizationsPerPage || opts.Offset != organizationsPerPage || opts.Search != "ac" {
 				t.Fatalf("opts = %#v", opts)
 			}
 			orgs := make([]identity.Org, 1)
@@ -31,11 +31,11 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	}
 	server := &Server{site: pagetest.SiteOf(""), identity: identity, authorizer: accesstest.Cerbos{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().platformAdminView(
+	view := server.adminPages().organizationsView(
 		nil,
 		&access.User{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",
-		PlatformAdminErrors{SearchQuery: "ac", Page: 2},
+		organizationsState{SearchQuery: "ac", Page: 2},
 	)
 
 	p := view.Pagination
@@ -54,7 +54,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	if !p.HasPreviousPage || !p.HasNextPage {
 		t.Fatalf("page 2 of 3: HasPrevious=%v HasNext=%v", p.HasPreviousPage, p.HasNextPage)
 	}
-	if p.PreviousURL != platformAdminPath("ac", 1) || p.NextURL != platformAdminPath("ac", 3) {
+	if p.PreviousURL != organizationsPath("ac", 1) || p.NextURL != organizationsPath("ac", 3) {
 		t.Fatalf("prev/next URLs = %q / %q", p.PreviousURL, p.NextURL)
 	}
 	if len(p.Links) != 3 {
@@ -62,7 +62,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	}
 	for i, link := range p.Links {
 		wantPage := i + 1
-		if link.Page != wantPage || link.URL != platformAdminPath("ac", wantPage) {
+		if link.Page != wantPage || link.URL != organizationsPath("ac", wantPage) {
 			t.Fatalf("Links[%d] = %#v", i, link)
 		}
 		if link.IsCurrent != (wantPage == 2) {

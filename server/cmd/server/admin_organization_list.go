@@ -16,13 +16,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-const platformAdminOrganizationsPerPage = 12
+const organizationsPerPage = 12
 
-func platformAdminPageCount(organizations int) int {
-	return max((organizations+platformAdminOrganizationsPerPage-1)/platformAdminOrganizationsPerPage, 1)
+func organizationPageCount(organizations int) int {
+	return max((organizations+organizationsPerPage-1)/organizationsPerPage, 1)
 }
 
-func platformAdminListStateFromRequest(r *http.Request) (string, int) {
+func searchAndPage(r *http.Request) (string, int) {
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	shownPage := page.Number(r.URL.Query().Get("page"), 1)
 	if r.Method == http.MethodPost {
@@ -34,7 +34,7 @@ func platformAdminListStateFromRequest(r *http.Request) (string, int) {
 	return query, shownPage
 }
 
-func platformAdminPath(query string, shownPage int) string {
+func organizationsPath(query string, shownPage int) string {
 	values := url.Values{}
 	if trimmedQuery := strings.TrimSpace(query); trimmedQuery != "" {
 		values.Set("q", trimmedQuery)
@@ -49,8 +49,8 @@ func platformAdminPath(query string, shownPage int) string {
 	return base
 }
 
-func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, query string, page int, catalogCode string, msgArgs ...any) {
-	target := platformAdminPath(query, page)
+func redirectToOrganizations(w http.ResponseWriter, r *http.Request, query string, page int, catalogCode string, msgArgs ...any) {
+	target := organizationsPath(query, page)
 	trimmed := strings.TrimSpace(catalogCode)
 	if trimmed == "" {
 		http.Redirect(w, r, target, http.StatusSeeOther)
@@ -72,8 +72,8 @@ func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, qu
 	http.Redirect(w, r, target+"?"+values.Encode(), http.StatusSeeOther)
 }
 
-// platformAdminConfirmation puts in the detail that redirectPlatformAdminWithMessage added.
-func (s adminPages) platformAdminConfirmation(r *http.Request, key string) string {
+// confirmation puts in the detail that redirectToOrganizations added.
+func (s adminPages) confirmation(r *http.Request, key string) string {
 	key = strings.TrimSpace(key)
 	detail := s.site.FlashCode(r, "flash_detail")
 	if key == "" || detail == "" {
@@ -82,14 +82,14 @@ func (s adminPages) platformAdminConfirmation(r *http.Request, key string) strin
 	return s.site.Text(r, key, "detail", s.site.Text(r, detail))
 }
 
-func platformAdminOrganizationRows(ctx context.Context, organizations []identity.Org, idp identity.Store) []PlatformAdminOrganizationRow {
-	rows := make([]PlatformAdminOrganizationRow, len(organizations))
+func organizationRows(ctx context.Context, organizations []identity.Org, idp identity.Store) []organizationRow {
+	rows := make([]organizationRow, len(organizations))
 	var wg sync.WaitGroup
 	for i, organization := range organizations {
 		wg.Add(1)
 		go func(i int, organization identity.Org) {
 			defer wg.Done()
-			row := PlatformAdminOrganizationRow{
+			row := organizationRow{
 				Name:             organization.Name,
 				Slug:             organization.Slug,
 				LogoAttachmentID: strings.TrimSpace(organization.LogoFileID),
@@ -99,10 +99,10 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []identity
 				if err != nil {
 					log.Printf("failed to list organization memberships for %s: %v", organization.Slug, err)
 				} else {
-					row.OrgAdminEmails, row.PendingOrgAdminEmails = summarizePlatformOrgAdminMemberships(memberships)
+					row.OrgAdminEmails, row.PendingOrgAdminEmails = orgAdminEmails(memberships)
 				}
 			}
-			row.OrgAdminStatus, row.OrgAdminStatusClassName = platformOrgAdminStatusKey(row.OrgAdminEmails, row.PendingOrgAdminEmails)
+			row.OrgAdminStatus, row.OrgAdminStatusClassName = orgAdminStatus(row.OrgAdminEmails, row.PendingOrgAdminEmails)
 			rows[i] = row
 		}(i, organization)
 	}
@@ -110,7 +110,7 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []identity
 	return rows
 }
 
-func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]string, []string) {
+func orgAdminEmails(memberships []identity.Membership) ([]string, []string) {
 	accepted := map[string]struct{}{}
 	pending := map[string]struct{}{}
 	for _, membership := range memberships {
@@ -130,7 +130,7 @@ func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]
 	return slices.Sorted(maps.Keys(accepted)), slices.Sorted(maps.Keys(pending))
 }
 
-func platformOrgAdminStatusKey(accepted []string, pending []string) (string, string) {
+func orgAdminStatus(accepted []string, pending []string) (string, string) {
 	switch {
 	case len(accepted) > 0:
 		return "pa_status_org_admin_accepted", "accepted"

@@ -42,11 +42,11 @@ func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
 			page  shownPage
 			wants []string
 		}{
-			"/":                        {b.visit("/?category=supply-chain&subCategory=procurement"), []string{category, sub}},
-			"/streams/glass":           {b.visit("/streams/glass"), []string{sub}},
-			"/my":                      {readPage(member), []string{category, sub}},
-			"/admin/categories":        {b.get("/admin/categories"), []string{category, sub}},
-			adminStreamPath(record.ID): {b.get(adminStreamPath(record.ID)), []string{category, sub}},
+			"/":                   {b.visit("/?category=supply-chain&subCategory=procurement"), []string{category, sub}},
+			"/streams/glass":      {b.visit("/streams/glass"), []string{sub}},
+			"/my":                 {readPage(member), []string{category, sub}},
+			"/admin/categories":   {b.get("/admin/categories"), []string{category, sub}},
+			streamPath(record.ID): {b.get(streamPath(record.ID)), []string{category, sub}},
 		} {
 			for _, want := range tc.wants {
 				if !strings.Contains(tc.page.text, want) && !strings.Contains(tc.page.raw, `"`+want+`"`) {
