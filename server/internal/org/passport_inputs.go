@@ -559,12 +559,13 @@ func frozenInputs(views []passportInputView) []PassportInput {
 	for i, v := range views {
 		rec := v.Record
 		out[i] = PassportInput{
-			Field:        v.Field,
-			Org:          rec.Org,
-			Stream:       rec.Stream,
-			Kind:         rec.Kind,
-			SubjectID:    rec.SubjectID,
-			DigitalLink:  rec.DigitalLink,
+			Field:     v.Field,
+			Org:       rec.Org,
+			Stream:    rec.Stream,
+			Kind:      rec.Kind,
+			SubjectID: rec.SubjectID,
+			// Not rec.DigitalLink: records are found by these three.
+			DigitalLink:  untp.URL(rec.GTIN, rec.Lot, rec.Serial),
 			GTIN:         rec.GTIN,
 			Lot:          rec.Lot,
 			Serial:       rec.Serial,

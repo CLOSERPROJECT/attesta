@@ -358,6 +358,42 @@ func TestSignedInputIsNotCheckedWithoutAnyKey(t *testing.T) {
 	}
 }
 
+func TestUnsignedInputIsSignedAtItsOwnAddress(t *testing.T) {
+	for name, stored := range map[string]string{
+		"another host":     "https://elsewhere.example" + chainLink("B1"),
+		"empty":            "",
+		"another Passport": chainLink("B2"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, keys := sampleOfSignedBatches(t)
+			h.committer.DPPs = changedDPPStore{h.committer.DPPs, func(r *DPPRecord) { r.Signed, r.DigitalLink = "", stored }}
+			if err := h.lock(chainDownstream, "sample/lock", "S1"); err != nil {
+				t.Fatal(err)
+			}
+			rec, err := h.passports.Get(t.Context(), chainDownstream, "S1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rec.Inputs) != 1 || rec.Inputs[0].DigitalLink != chainLink("B1") {
+				t.Errorf("inputs = %+v, want %s", rec.Inputs, chainLink("B1"))
+			}
+			var credential struct {
+				CredentialSubject struct{ RelatedDocument []untp.Link }
+			}
+			if err := json.Unmarshal([]byte(signedPayload(t, keys, rec)), &credential); err != nil {
+				t.Fatal(err)
+			}
+			links := credential.CredentialSubject.RelatedDocument
+			if len(links) != 1 || links[0].LinkURL != signingOrigin+chainLink("B1") {
+				t.Errorf("signed links = %+v, want %s", links, signingOrigin+chainLink("B1"))
+			}
+			if err := checkSignedRecord(keys, rec); err != nil {
+				t.Errorf("read back: %v", err)
+			}
+		})
+	}
+}
+
 // What Attesta signs may word a value in its own way, such as a name that is missing.
 func TestRecordAgreesWithItsOwnSignedText(t *testing.T) {
 	keys := signingtest.Keys(t, signingOrigin)
