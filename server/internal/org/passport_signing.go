@@ -61,7 +61,7 @@ func ReadSignedPassport(payload []byte, rec DPPRecord) (DPPRecord, error) {
 	return said, nil
 }
 
-// checkSignedRecord holds the public part of a record to its signed text. The snapshot, which
+// checkSignedRecord holds a record to everything that its signed text says. The snapshot, which
 // `$inputs` gives to Configs, is not signed, so nothing here can speak for it.
 func checkSignedRecord(signatures SignatureChecker, rec DPPRecord) error {
 	payload, err := signatures.Payload(rec.Signed)
@@ -81,7 +81,7 @@ func checkSignedRecord(signatures SignatureChecker, rec DPPRecord) error {
 	if err != nil {
 		return err
 	}
-	if stored.DigitalLink != said.DigitalLink || stored.ProductName != said.ProductName || !reflect.DeepEqual(stored.Facts, said.Facts) {
+	if !reflect.DeepEqual(stored, said) {
 		return errors.New("org: the record does not say what was signed")
 	}
 	return nil

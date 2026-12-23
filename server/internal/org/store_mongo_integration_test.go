@@ -286,6 +286,10 @@ func TestMongoPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T) {
 
 func TestMongoIssuedPassportIsSigned(t *testing.T) { testIssuedPassportIsSigned(t, mongoParcelStores) }
 
+func TestMongoStoredPassportsAgreeWithTheirSignedText(t *testing.T) {
+	testStoredPassportsAgreeWithTheirSignedText(t, mongoParcelStores)
+}
+
 func TestMongoPassportThatCannotBeSignedIsNotIssued(t *testing.T) {
 	testPassportThatCannotBeSignedIsNotIssued(t, mongoParcelStores)
 }

@@ -374,3 +374,122 @@ func TestRecordAgreesWithItsOwnSignedText(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordMustSayAllThatWasSigned(t *testing.T) {
+	keys := signingtest.Keys(t, signingOrigin)
+	record := func() DPPRecord {
+		rec := credentialRecord()
+		rec.UNTP, rec.Inputs[0].SignedDigest = statedUNTP(), helloMultibase
+		return rec
+	}
+	signed, err := signPassport(keys, signingOrigin, record())
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherSHA256 := strings.Repeat("cd", 32)
+	for name, change := range map[string]func(*DPPRecord){
+		"GTIN":                     func(r *DPPRecord) { r.GTIN = "09506000134369" },
+		"lot":                      func(r *DPPRecord) { r.Lot = "LOT-2" },
+		"serial":                   func(r *DPPRecord) { r.Serial = "W-2" },
+		"address":                  func(r *DPPRecord) { r.DigitalLink = untp.URL(r.GTIN, r.Lot, "W-2") },
+		"name":                     func(r *DPPRecord) { r.ProductName = "Other" },
+		"no name":                  func(r *DPPRecord) { r.ProductName = "" },
+		"description":              func(r *DPPRecord) { r.Description = "Other" },
+		"no description":           func(r *DPPRecord) { r.Description = "" },
+		"Organization":             func(r *DPPRecord) { r.Org = "other" },
+		"stage":                    func(r *DPPRecord) { r.Stream = "other" },
+		"kind":                     func(r *DPPRecord) { r.Kind = "other" },
+		"subject id":               func(r *DPPRecord) { r.SubjectID = "W-2" },
+		"Config version":           func(r *DPPRecord) { r.ConfigVersion = "v2" },
+		"a second later":           func(r *DPPRecord) { r.IssuedAt = "2026-11-04T11:00:01+01:00" },
+		"no time of issue":         func(r *DPPRecord) { r.IssuedAt = "" },
+		"group of a fact":          func(r *DPPRecord) { r.Facts[1].Group = "Other" },
+		"label of a fact":          func(r *DPPRecord) { r.Facts[1].Label = "Other" },
+		"value of a fact":          func(r *DPPRecord) { r.Facts[1].Value = float64(3) },
+		"type of a value":          func(r *DPPRecord) { r.Facts[1].Value = "2" },
+		"order of the facts":       func(r *DPPRecord) { slices.Reverse(r.Facts) },
+		"a fact less":              func(r *DPPRecord) { r.Facts = r.Facts[1:] },
+		"no facts":                 func(r *DPPRecord) { r.Facts = nil },
+		"label of a file":          func(r *DPPRecord) { r.Files[1].Label = "Other" },
+		"type of a file":           func(r *DPPRecord) { r.Files[1].Type = "image/png" },
+		"size of a file":           func(r *DPPRecord) { r.Files[1].Size = 8 },
+		"SHA-256 of a public file": func(r *DPPRecord) { r.Files[0].SHA256 = otherSHA256 },
+		"SHA-256 of another file":  func(r *DPPRecord) { r.Files[1].SHA256 = otherSHA256 },
+		"a file made public":       func(r *DPPRecord) { r.Files[1].Public = true },
+		"a file closed":            func(r *DPPRecord) { r.Files[0].Public = false },
+		"a file less":              func(r *DPPRecord) { r.Files = r.Files[:1] },
+		"address of an input":      func(r *DPPRecord) { r.Inputs[1].DigitalLink = "/01/09506000134352/10/LOT-B/21/S-C" },
+		"name of an input":         func(r *DPPRecord) { r.Inputs[0].ProductName = "Other" },
+		"digest of an input":       func(r *DPPRecord) { r.Inputs[0].SignedDigest = untp.SHA256Multibase(otherSHA256) },
+		"no digest of an input":    func(r *DPPRecord) { r.Inputs[0].SignedDigest = "" },
+		"an input less":            func(r *DPPRecord) { r.Inputs = r.Inputs[:1] },
+		"code of the category":     func(r *DPPRecord) { r.UNTP.Category.Code = "124" },
+		"name of the category":     func(r *DPPRecord) { r.UNTP.Category.Name = "Other" },
+		"address of the scheme":    func(r *DPPRecord) { r.UNTP.Category.Scheme.ID = "https://example.org/other" },
+		"name of the scheme":       func(r *DPPRecord) { r.UNTP.Category.Scheme.Name = "Other" },
+		"no category":              func(r *DPPRecord) { r.UNTP.Category = nil },
+		"address of the facility":  func(r *DPPRecord) { r.UNTP.Facility.ID = "https://example.org/plants/2" },
+		"name of the facility":     func(r *DPPRecord) { r.UNTP.Facility.Name = "Other" },
+		"no facility":              func(r *DPPRecord) { r.UNTP.Facility = nil },
+		"country":                  func(r *DPPRecord) { r.UNTP.Country = "FR" },
+		"no UNTP values":           func(r *DPPRecord) { r.UNTP = nil },
+	} {
+		rec := record()
+		rec.Signed = signed
+		change(&rec)
+		if err := checkSignedRecord(keys, rec); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	for name, change := range map[string]func(*DPPRecord){
+		"nothing changed":            func(*DPPRecord) {},
+		"the same second, elsewhere": func(r *DPPRecord) { r.IssuedAt = "2026-11-04T10:00:00.9Z" },
+		"what is not signed":         func(r *DPPRecord) { r.Title, r.Snapshot = "Other", map[string]any{} },
+	} {
+		rec := record()
+		rec.Signed = signed
+		change(&rec)
+		if err := checkSignedRecord(keys, rec); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestStoredPassportsAgreeWithTheirSignedText(t *testing.T) {
+	testStoredPassportsAgreeWithTheirSignedText(t, memoryParcelStores)
+}
+
+func testStoredPassportsAgreeWithTheirSignedText(t *testing.T, stores func(*testing.T) (DomainStore, DPPStore)) {
+	keys := signingtest.Keys(t, signingOrigin)
+	full := credentialRecord()
+	full.UNTP, full.Inputs[0].SignedDigest = statedUNTP(), helloMultibase
+	records := []DPPRecord{full}
+	set, demos := seedEmbeddedChains(t)
+	for _, cfg := range set.Configs {
+		page, err := demos.List(t.Context(), PassportQuery{Sources: []PassportSource{{Org: cfg.Org, Stream: cfg.Stream.Key}}, Limit: maxPassportPageLimit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Next != "" || cfg.DPP != nil && len(page.Items) == 0 {
+			t.Errorf("%s: %d Passports, and more after %q: want all of them", cfg.ID, len(page.Items), page.Next)
+		}
+		records = append(records, page.Items...)
+	}
+	_, stored := stores(t)
+	for _, rec := range records {
+		var err error
+		if rec.Signed, err = signPassport(keys, signingOrigin, rec); err != nil {
+			t.Fatal(err)
+		}
+		if err := stored.Create(t.Context(), rec); err != nil {
+			t.Fatal(err)
+		}
+		got, err := stored.GetByIdentity(t.Context(), rec.GTIN, rec.Lot, rec.Serial)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := checkSignedRecord(keys, got); err != nil {
+			t.Errorf("%s/%s %s: %v", rec.Org, rec.Stream, rec.SubjectID, err)
+		}
+	}
+}
