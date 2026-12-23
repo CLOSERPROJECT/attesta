@@ -10,6 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -141,9 +142,9 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	admin := visitor.User
-	form, err := ReadLogoForm(w, r)
+	form, err := organization.ReadLogoForm(w, r)
 	switch {
-	case errors.Is(err, ErrLogoTooLarge):
+	case errors.Is(err, organization.ErrLogoTooLarge):
 		s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
 		return
 	case err != nil && form.Multipart:

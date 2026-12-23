@@ -1,0 +1,178 @@
+package organization
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+)
+
+func TestOrgAdminRolesPanelMarkup(t *testing.T) {
+	tmpl := consoleVisitor(t)
+	rolesHeading := "<h2>" + consoleText(t, "org_admin_roles_heading") + "</h2>"
+	addRole := consoleText(t, "org_admin_add_role_button")
+
+	view := consoleView{
+		ActivePanel: "roles",
+		Organization: identity.Org{
+			Name: "Acme Org",
+			Slug: "acme-org",
+		},
+		RoleRows: []roleRow{
+			{
+				Slug:    "qa-reviewer",
+				Name:    "QA Reviewer",
+				Palette: "emerald",
+			},
+		},
+	}
+
+	var out bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&out, "org_admin_body", view); err != nil {
+		t.Fatalf("render org_admin_body: %v", err)
+	}
+	body := out.String()
+
+	rolesStart := strings.Index(body, `id="org-admin-panel-roles"`)
+	if rolesStart == -1 {
+		t.Fatalf("expected org-admin roles panel section, got:\n%s", body)
+	}
+	// Include the opening <section ...> which places class before id.
+	sectionStart := strings.LastIndex(body[:rolesStart], "<section")
+	if sectionStart == -1 {
+		t.Fatal("expected opening section tag before roles panel id")
+	}
+	rolesSection := body[sectionStart:]
+
+	for _, want := range []string{
+		`class="panel-section"`,
+		`class="panel-head-actions"`,
+		`class="panel-heading"`,
+		rolesHeading,
+		addRole,
+		`id="add-role-dialog"`,
+		`onclick="document.getElementById('add-role-dialog').showModal()"`,
+	} {
+		if !strings.Contains(rolesSection, want) {
+			t.Fatalf("expected %q in roles panel markup, got:\n%s", want, rolesSection)
+		}
+	}
+
+	headIdx := strings.Index(rolesSection, `class="panel-head-actions"`)
+	headingIdx := strings.Index(rolesSection, `class="panel-heading"`)
+	btnIdx := strings.Index(rolesSection, addRole)
+	dialogIdx := strings.Index(rolesSection, `id="add-role-dialog"`)
+	if headIdx == -1 || headingIdx == -1 || btnIdx == -1 || dialogIdx == -1 {
+		t.Fatal("expected panel-head-actions, panel-heading, Add role button, and add-role-dialog in roles section")
+	}
+	if !(headIdx < headingIdx && headingIdx < btnIdx) {
+		t.Fatalf("expected panel-heading before Add role button inside panel-head-actions block")
+	}
+	if !(btnIdx < dialogIdx) {
+		t.Fatalf("expected Add role button before add-role-dialog")
+	}
+}
+
+func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
+	tmpl := consoleVisitor(t)
+	cat := consoleVisitor(t)
+	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
+	pendingJoin := cat.T("org_admin_pending_join_heading")
+	pendingInvites := cat.T("org_admin_pending_invites_heading")
+	orgRoles := cat.T("org_admin_organization_roles_label")
+	createInvite := cat.T("org_admin_create_invite")
+	addUser := cat.T("org_admin_add_user_button")
+	deleteInviteAria := cat.T("org_admin_delete_invite_aria")
+
+	view := consoleView{
+		ActivePanel: "members",
+		Organization: identity.Org{
+			Name: "Acme Org",
+			Slug: "acme-org",
+		},
+		Roles: []identity.Role{
+			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
+		},
+		PendingJoinRequests: []page.JoinRequestRow{
+			{ID: "join-1", RequesterEmail: "join@example.com"},
+		},
+		Invites: []inviteRow{
+			{
+				MembershipID: "membership-pending",
+				Email:        "pending@example.com",
+				Status:       "pending",
+				Roles: []page.RoleOption{
+					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
+				},
+				CreatedAtLabel: "2026-03-20 10:00 UTC",
+			},
+		},
+	}
+
+	var out bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&out, "org_admin_body", view); err != nil {
+		t.Fatalf("render org_admin_body: %v", err)
+	}
+	body := out.String()
+
+	for _, want := range []string{
+		`id="add-user-dialog"`,
+		`onclick="document.getElementById('add-user-dialog').showModal()"`,
+		addUser,
+		`name="intent" value="invite"`,
+		`name="is_org_admin"`,
+		orgRoles,
+		createInvite,
+		pendingJoin,
+		"join@example.com",
+		pendingInvites,
+		"pending@example.com",
+		`data-role-palette="emerald"`,
+		"QA Reviewer",
+		consoleTextInHTML(t, "org_admin_invited_on") + ": 2026-03-20 10:00 UTC",
+		`name="intent" value="delete_invite"`,
+		`name="membership_id" value="membership-pending"`,
+		`aria-label="` + deleteInviteAria + `"`,
+		membersHeading,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in members panel markup, got:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, `data-value="org-admin"`) {
+		t.Fatalf("invite and manage-user role pickers must not list Org admin as a role, got:\n%s", body)
+	}
+
+	pendingIdx := strings.Index(body, pendingJoin)
+	invitesIdx := strings.Index(body, pendingInvites)
+	usersIdx := strings.Index(body, membersHeading)
+	if pendingIdx == -1 || invitesIdx == -1 || usersIdx == -1 || !(pendingIdx < invitesIdx && invitesIdx < usersIdx) {
+		t.Fatalf("expected pending join, then pending invites, then members heading")
+	}
+
+	emptyView := consoleView{
+		ActivePanel:  "members",
+		Organization: identity.Org{Name: "Acme Org", Slug: "acme-org"},
+	}
+	var emptyOut bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&emptyOut, "org_admin_body", emptyView); err != nil {
+		t.Fatalf("render empty org_admin_body: %v", err)
+	}
+	emptyBody := emptyOut.String()
+	for _, gone := range []string{
+		pendingJoin,
+		pendingInvites,
+		"No pending join requests",
+		"No invites yet",
+		"Invites I sent",
+	} {
+		if strings.Contains(emptyBody, gone) {
+			t.Fatalf("empty members panel must not contain %q, got:\n%s", gone, emptyBody)
+		}
+	}
+	if !strings.Contains(emptyBody, membersHeading) {
+		t.Fatalf("expected Users heading in empty members panel, got:\n%s", emptyBody)
+	}
+}

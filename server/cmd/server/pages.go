@@ -14,6 +14,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/public"
 )
 
@@ -24,7 +25,7 @@ type pages struct {
 	public       public.Pages
 	account      account.Pages
 	stages       stages.Pages
-	organization organizationPages
+	organization organization.Pages
 	onboarding   onboardingPages
 	admin        adminPages
 	app          func(http.ResponseWriter, *http.Request, access.Verified)
@@ -51,8 +52,8 @@ func (s *Server) accountPages() account.Pages {
 	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
-func (s *Server) organizationPages() organizationPages {
-	return newOrganizationPages(s.site, s.identity, s.affiliation, s.guards(), s.nowUTC)
+func (s *Server) organizationPages() organization.Pages {
+	return organization.New(s.site, s.identity, s.affiliation, s.guards(), s.nowUTC)
 }
 
 func (s *Server) publicPages() public.Pages {
@@ -76,5 +77,5 @@ func (s *Server) greeting() (page.Members, page.Worklist) {
 }
 
 func areaTemplateFuncs() []template.FuncMap {
-	return []template.FuncMap{stages.TemplateFuncs(), organizationTemplateFuncs(), adminTemplateFuncs()}
+	return []template.FuncMap{stages.TemplateFuncs(), organization.TemplateFuncs(), adminTemplateFuncs()}
 }
