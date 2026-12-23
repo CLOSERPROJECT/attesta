@@ -238,7 +238,7 @@ Each entry is a key of the snapshot. Dots go down into objects, and lists are pa
 **A file named here becomes public with the Passport and cannot be taken back.** The Task that issues the Passport lists these files before the operator confirms. A file sent in that very Task cannot be listed there yet, so ask for it in an earlier Task.
 
 - **Files you do not name** stay private. The Passport still lists them, with label, type, size and SHA-256, also when the snapshot has `rows`. Leave a file out of the snapshot if nobody should know of it.
-- **Label.** The `title` of the File field, never the name of the uploaded file. Files with the same title are numbered.
+- **Label.** The `title` of the File field as you write it, or the name of the field in words if it has no title, never the name of the uploaded file. Files with the same title are numbered.
 - **What counts as a file.** Only an upload that a Task of the same Org stream instance took, or a file that a Passport input names. Anything else that looks like a file is left out, and the server log names the key. To pass on a file of other work, take its Passport as an input.
 - **Files of an input** become public only if the Passport they come from made them public. Otherwise they are listed as private, whatever `files` says.
 
@@ -254,7 +254,7 @@ dpp:
 
 The category, the place and the country of production, which UNTP requires and no Task records. The block and each of its parts are optional: the credential says "Not stated" for what is missing. **State only what is true for every Passport of the stream.** The values are plain text, not expressions, and they become public with the Passport. A facility at a person's home address does not belong here, and a Config with an e-mail address in this block does not load.
 
-- **`category`** needs `code`, `name` and `scheme`. Quote the code, or YAML may read it as a number.
+- **`category`** needs `code`, `name` and `scheme`. The code is text and stays as you write it, with or without quotes (`0123` keeps its zero).
 - **`facility`** and `scheme` need a `name` and an `id`, which is a full web address or another URI. Write a space or an accented letter in it as `%20`, `%C3%A8` and so on.
 - **`country`** is the ISO 3166 code of two capitals (`GB`, not `UK`).
 

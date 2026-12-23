@@ -293,6 +293,19 @@ func TestUNTPBlockIsCheckedAtLoad(t *testing.T) {
 	}
 }
 
+func TestCategoryCodeStaysAsItIsWritten(t *testing.T) {
+	for _, code := range []string{"41601", "0123", "01.20", "1e3"} {
+		cfg, err := ParseOrgConfigYAML([]byte(strings.Replace(makerConfig, "    files: [photos",
+			"    untp: {category: {code: "+code+", name: Metals, scheme: {id: 'https://example.org/classes', name: Classes}}}\n    files: [photos", 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.DPP.UNTP.Category.Code; got != code {
+			t.Errorf("code %q, want %q", got, code)
+		}
+	}
+}
+
 func TestMemoryPassportStoreGetByIdentity(t *testing.T) {
 	store := NewMemoryDPPStore()
 	rec := DPPRecord{
