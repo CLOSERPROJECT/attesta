@@ -31,6 +31,8 @@ export type ChromeDisplay = {
 	 * Sections mode when non-empty; flat `rows` paint when sections empty/absent.
 	 */
 	sections?: readonly ChromeDataReportSectionDisplay[];
+	/** What an e-mail address kept off a Passport; an empty name cannot be shown. */
+	emailLeftOut?: readonly string[];
 };
 
 export type ChromeContext = {

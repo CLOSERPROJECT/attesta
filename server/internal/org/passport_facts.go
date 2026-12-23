@@ -26,6 +26,9 @@ type readablePassport struct {
 	// LeftOut says where in the snapshot something was kept off the Passport, and why. It never
 	// repeats a value, so it may be logged.
 	LeftOut []string
+	// EmailLeftOut names, for the operator, what an e-mail address kept off. A name is empty when
+	// it would repeat the address.
+	EmailLeftOut []string
 }
 
 const (
@@ -49,21 +52,62 @@ func passportFacts(cfg OrgConfig, snapshot map[string]any) readablePassport {
 		return out
 	}
 	if title, _ := snapshot["title"].(string); holdsEmail(title) {
-		out.leaveOut("title", leftOutEmail)
+		out.leaveOutEmail("title", "")
 	} else {
 		out.Title = strings.TrimSpace(title)
 	}
-	for i, raw := range rows {
-		at := fmt.Sprintf("%s[%d]", passportRowsKey, i+1)
-		row, _ := raw.(map[string]any)
-		label, _ := row["label"].(string)
-		if label = strings.TrimSpace(label); label == "" {
-			out.leaveOut(at, leftOutNoLabel)
-			continue
-		}
-		out.add(at, PassportFact{Label: label, Value: row["value"]}, nil)
+	for i, row := range rows {
+		out.addRow(i, row)
 	}
 	return out
+}
+
+func (p *readablePassport) addRow(i int, raw any) {
+	at := fmt.Sprintf("%s[%d]", passportRowsKey, i+1)
+	row, _ := raw.(map[string]any)
+	label, _ := row["label"].(string)
+	if label = strings.TrimSpace(label); label == "" {
+		p.leaveOut(at, leftOutNoLabel)
+		return
+	}
+	p.add(at, PassportFact{Label: label, Value: row["value"]}, nil)
+}
+
+// passportPreview is what the Task that issues a Passport shows: the facts as they will be
+// frozen, with the tones and errors that the author put on rows. A row with an error stays even
+// when it gives no fact, because the operator has to see it.
+func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
+	readable := passportFacts(cfg, snapshot)
+	rows := []any{}
+	show := func(facts []PassportFact, tone any) {
+		for _, fact := range facts {
+			rows = append(rows, map[string]any{
+				"label": joinGroup(fact.Group, fact.Label), "value": fact.Value, "error": nil, "tone": tone,
+			})
+		}
+	}
+	if authored, hasRows := authoredRows(cloneMapJSON(snapshot)); hasRows {
+		for i, raw := range authored {
+			row, _ := raw.(map[string]any)
+			if row["error"] != nil {
+				rows = append(rows, row)
+				continue
+			}
+			var one readablePassport
+			one.addRow(i, row)
+			show(one.Facts, row["tone"])
+		}
+	} else {
+		show(readable.Facts, nil)
+	}
+	preview := map[string]any{"rows": rows}
+	if readable.Title != "" {
+		preview["title"] = readable.Title
+	}
+	if len(readable.EmailLeftOut) > 0 {
+		preview["emailLeftOut"] = readable.EmailLeftOut
+	}
+	return preview
 }
 
 // authoredRows also takes a single row that is not in a list: JSONata returns a list of one as
@@ -82,11 +126,16 @@ func (p *readablePassport) leaveOut(at, reason string) {
 	p.LeftOut = append(p.LeftOut, at+": "+reason)
 }
 
+func (p *readablePassport) leaveOutEmail(at, name string) {
+	p.leaveOut(at, leftOutEmail)
+	p.EmailLeftOut = append(p.EmailLeftOut, name)
+}
+
 // add takes a fact whose value may still be an object or a list. fields are the form fields it
 // may come from.
 func (p *readablePassport) add(at string, fact PassportFact, fields []formField) {
 	if holdsEmail(fact.Label) {
-		p.leaveOut(at, leftOutEmail)
+		p.leaveOutEmail(at, fact.Group)
 		return
 	}
 	switch value := fact.Value.(type) {
@@ -102,7 +151,7 @@ func (p *readablePassport) add(at string, fact PassportFact, fields []formField)
 			return
 		}
 		if text, isText := fact.Value.(string); isText && holdsEmail(text) {
-			p.leaveOut(at, leftOutEmail)
+			p.leaveOutEmail(at, joinGroup(fact.Group, fact.Label))
 			return
 		}
 		p.Facts = append(p.Facts, fact)
@@ -114,7 +163,7 @@ func (p *readablePassport) addObject(at, group string, object map[string]any, sc
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(scope.rank(a), scope.rank(b)) })
 	for _, name := range names {
 		if holdsEmail(name) {
-			p.leaveOut(joinPath(at, "*"), leftOutEmail)
+			p.leaveOutEmail(joinPath(at, "*"), group)
 			continue
 		}
 		label, fields := scope.find(name)

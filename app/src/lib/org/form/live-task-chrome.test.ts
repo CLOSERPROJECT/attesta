@@ -275,3 +275,14 @@ describe('startLiveTaskChrome measures', () => {
 		handle.dispose();
 	});
 });
+
+describe('a preview row', () => {
+	test.each(['en', 'it'] as const)('says yes or no as the Passport page does (%s)', (locale) => {
+		overwriteGetLocale(() => locale);
+		const got = displayFromChromeDisplayBag(
+			{ p: { rows: [true, false].map((value) => ({ label: 'Checked', value })) } },
+			{ id: 'p', kind: 'dataReport' }
+		);
+		expect(got.rows?.map((row) => row.value)).toEqual([m.recap_bool_yes(), m.recap_bool_no()]);
+	});
+});

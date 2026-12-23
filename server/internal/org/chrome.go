@@ -208,7 +208,8 @@ func (c taskChrome) paintDataReports(s chromeSubject, in measureInput) (map[stri
 	return display, nil
 }
 
-// Same gate as ensureDPPSnapshotChrome so the rule and its display stay in lockstep.
+// Same gate as ensureDPPSnapshotChrome so the rule and its display stay in lockstep. The display
+// is the preview of the Passport, not the raw snapshot.
 // An input that does not resolve shows as the chrome's error: the form must still
 // open so the operator can fix the field.
 func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any, bool, error) {
@@ -230,7 +231,7 @@ func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any,
 	if err != nil {
 		return nil, false, fmt.Errorf("org: passport snapshot chrome: %w", err)
 	}
-	return snap, true, nil
+	return passportPreview(c.cfg, snap), true, nil
 }
 
 // peekNumbering never reserves counters (ADR-0021). The result is nil only when no

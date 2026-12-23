@@ -98,3 +98,52 @@ describe('TaskForm after a refused Commit', () => {
 		expect(commit.mock.calls[0]![0].role).toBe('op');
 	});
 });
+
+describe('the preview of a Passport', () => {
+	const preview = (display: Record<string, unknown>): TaskFormBundle => ({
+		...bundle,
+		jobInstanceId: 'L3',
+		schema: { type: 'object', properties: { passportSnapshot: { type: 'string' } } },
+		uiSchema: {
+			passportSnapshot: {
+				'ui:components': { stringField: 'dataReportField' },
+				'ui:options': { chromeId: 'passportSnapshot' }
+			}
+		},
+		chrome: [{ id: 'passportSnapshot', kind: 'dataReport', expr: '{}' }],
+		chromeFieldIds: ['passportSnapshot'],
+		sealFieldIds: [],
+		bindings: { domain: {}, chromeDisplay: { passportSnapshot: display } }
+	});
+	const open = (display: Record<string, unknown>) =>
+		render(TaskForm, {
+			stream: 's',
+			instance: 'i',
+			jobId: 'intake',
+			taskId: 'weigh',
+			jobInstanceId: 'L3',
+			bundle: preview(display),
+			draftGeneration: 0
+		});
+
+	test('says that there is nothing to show', async () => {
+		await open({ rows: [] });
+		await expect.element(page.getByText(m.data_report_empty())).toBeInTheDocument();
+	});
+
+	test('says which values an e-mail address kept off', async () => {
+		await open({
+			rows: [{ label: 'Weight', value: 3 }],
+			emailLeftOut: ['Note', '', 'Qa · By']
+		});
+		await expect
+			.element(page.getByText(m.data_report_left_out({ names: 'Note, Qa · By' })))
+			.toBeInTheDocument();
+		expect(document.body.textContent).not.toContain(m.data_report_empty());
+	});
+
+	test('says so even when nothing that was left out can be named', async () => {
+		await open({ rows: [], emailLeftOut: [''] });
+		await expect.element(page.getByText(m.data_report_left_out_unnamed())).toBeInTheDocument();
+	});
+});

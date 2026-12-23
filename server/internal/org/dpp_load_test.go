@@ -2,6 +2,7 @@ package org
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -50,21 +51,12 @@ func TestLockLoadRecapExposesLivePassportSnapshot(t *testing.T) {
 		t.Fatalf("chromeDisplay.%s missing: %#v", DPPSnapshotChromeID, display)
 	}
 
-	want, err := newExprDomain(domain, cfg.Catalogs, "").passportSnapshot(cfg.DPP.Snapshot.Expr, "W-7", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotJSON, _ := json.Marshal(got)
-	wantJSON, _ := json.Marshal(want)
-	if string(gotJSON) != string(wantJSON) {
-		t.Fatalf("Load chromeDisplay != passportSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
-	}
-	if got["color"] != "green" || got["lot"] != "LOT-7" || got["subjectId"] != "W-7" {
-		t.Fatalf("snapshot facts = %#v", got)
-	}
-	rows, _ := got["rows"].([]any)
-	if len(rows) != 3 {
-		t.Fatalf("rows = %#v", got["rows"])
+	want := `{"rows":[` +
+		`{"error":null,"label":"Subject","tone":null,"value":"W-7"},` +
+		`{"error":null,"label":"Color","tone":null,"value":"green"},` +
+		`{"error":null,"label":"Lot","tone":null,"value":"LOT-7"}],"title":"Passport"}`
+	if gotJSON, _ := json.Marshal(got); string(gotJSON) != want {
+		t.Fatalf("preview\ngot  %s\nwant %s", gotJSON, want)
 	}
 }
 
@@ -120,16 +112,89 @@ func TestLockLoadRecapMatchesCommitFreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Projection keys the operator approved (not transform-only locked) match freeze.
-	for _, key := range []string{"subjectId", "color", "lot", "title"} {
-		if loadSnap[key] != rec.Snapshot[key] {
-			t.Fatalf("parity %s: load=%#v freeze=%#v", key, loadSnap[key], rec.Snapshot[key])
+	assertPreviewIsFrozen(t, loadSnap, rec)
+}
+
+func assertPreviewIsFrozen(t *testing.T, preview map[string]any, rec DPPRecord) {
+	t.Helper()
+	var shown []PassportFact
+	for _, raw := range preview["rows"].([]any) {
+		row := raw.(map[string]any)
+		if row["error"] == nil {
+			shown = append(shown, PassportFact{Label: row["label"].(string), Value: row["value"]})
 		}
 	}
-	loadRows, _ := json.Marshal(loadSnap["rows"])
-	freezeRows, _ := json.Marshal(rec.Snapshot["rows"])
-	if string(loadRows) != string(freezeRows) {
-		t.Fatalf("rows parity\nload   %s\nfreeze %s", loadRows, freezeRows)
+	var frozen []PassportFact
+	for _, fact := range rec.Facts {
+		frozen = append(frozen, PassportFact{Label: joinGroup(fact.Group, fact.Label), Value: fact.Value})
+	}
+	if !reflect.DeepEqual(shown, frozen) {
+		t.Fatalf("preview and freeze differ\nshown  %#v\nfrozen %#v", shown, frozen)
+	}
+	if title, _ := preview["title"].(string); title != rec.Title {
+		t.Fatalf("title: shown %q, frozen %q", title, rec.Title)
+	}
+}
+
+func TestPassportPreviewWithoutRowsShowsTheFrozenFacts(t *testing.T) {
+	cfg := syntheticDPPConfig()
+	cfg.DPP.Snapshot.Expr = `{
+		"weight": 12.5,
+		"checked": false,
+		"note": "ask ada@example.org",
+		"qa": {"by": "bob@example.org", "result": "ok"},
+		"lot": $lookup($domain.widget, $subjectId).lot
+	}`
+	domain := EmptyDomain()
+	putKind(&domain, "widget", EntityMap{"W-7": {"lot": "LOT-7"}})
+	domain.JobInstances = []JobInstance{{JobID: "issue", ID: "W-7", Label: "Widget W-7"}}
+
+	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+		JobID: "issue", TaskID: "lock", JobInstanceID: "W-7",
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	display, _ := bundle.Bindings["chromeDisplay"].(map[string]any)
+	preview, _ := display[DPPSnapshotChromeID].(map[string]any)
+	if preview == nil {
+		t.Fatalf("no preview: %#v", display)
+	}
+	record, err := freezeDPP(cfg, newExprDomain(domain, cfg.Catalogs, ""), "W-7", nil, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertPreviewIsFrozen(t, preview, record)
+
+	got, _ := json.Marshal(preview)
+	want := `{"emailLeftOut":["Note","Qa · By"],"rows":[` +
+		`{"error":null,"label":"Checked","tone":null,"value":false},` +
+		`{"error":null,"label":"Lot","tone":null,"value":"LOT-7"},` +
+		`{"error":null,"label":"Qa · Result","tone":null,"value":"ok"},` +
+		`{"error":null,"label":"Weight","tone":null,"value":12.5}]}`
+	if string(got) != want {
+		t.Fatalf("preview\ngot  %s\nwant %s", got, want)
+	}
+}
+
+func TestPassportPreviewKeepsTonesAndErrorsOfRows(t *testing.T) {
+	got := passportPreview(OrgConfig{}, map[string]any{
+		"title": "Passport",
+		"spare": "not published",
+		"rows": []any{
+			map[string]any{"label": "Weight", "value": 3.0, "tone": "warning"},
+			map[string]any{"label": "Balance", "value": nil, "error": "Does not add up", "tone": "danger"},
+			map[string]any{"label": "Empty", "value": ""},
+			map[string]any{"label": "Contact", "value": "ada@example.org"},
+			map[string]any{"label": "bob@example.org", "value": "x"},
+		},
+	})
+	encoded, _ := json.Marshal(got)
+	want := `{"emailLeftOut":["Contact",""],"rows":[` +
+		`{"error":null,"label":"Weight","tone":"warning","value":3},` +
+		`{"error":"Does not add up","label":"Balance","tone":"danger","value":null}],"title":"Passport"}`
+	if string(encoded) != want {
+		t.Fatalf("preview\ngot  %s\nwant %s", encoded, want)
 	}
 }
 

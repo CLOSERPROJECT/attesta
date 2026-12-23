@@ -43,7 +43,9 @@
 	const sections = $derived(display.sections ?? []);
 	const rows = $derived(display.rows ?? []);
 	const flatMode = $derived(rows.length > 0 && sections.length === 0);
-	const sectionsEmpty = $derived(!flatMode && sections.length === 0 && display.rows === undefined);
+	const empty = $derived(!flatMode && sections.length === 0);
+	const leftOut = $derived(display.emailLeftOut ?? []);
+	const leftOutNames = $derived(leftOut.filter(Boolean).join(', '));
 
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
 	const errors = $derived(getFieldErrors(ctx, config.path));
@@ -121,8 +123,8 @@
 			<p class="data-report__error" data-testid="data-report-error">{chromeError}</p>
 		{:else if flatMode}
 			{@render reportRows(rows)}
-		{:else if sectionsEmpty}
-			<p class="data-report__empty">{m.no_primary_load()}</p>
+		{:else if empty}
+			<p class="data-report__empty">{m.data_report_empty()}</p>
 		{:else}
 			{#each sections as section (section.id)}
 				<article class="data-report__section" data-section-id={section.id}>
@@ -137,6 +139,13 @@
 					{/if}
 				</article>
 			{/each}
+		{/if}
+		{#if leftOut.length > 0}
+			<p class="data-report__left-out">
+				{leftOutNames
+					? m.data_report_left_out({ names: leftOutNames })
+					: m.data_report_left_out_unnamed()}
+			</p>
 		{/if}
 	</section>
 </Template>
@@ -168,6 +177,12 @@
 		margin: 0;
 		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
+	}
+
+	.data-report__left-out {
+		margin: 0.75rem 0 0;
+		color: light-dark(oklch(0.58 0.15 75), oklch(0.78 0.12 75));
+		overflow-wrap: anywhere;
 	}
 
 	.data-report__section {

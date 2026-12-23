@@ -125,7 +125,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	}
 	display, _ := lockBundle.Bindings["chromeDisplay"].(map[string]any)
 	loadSnap, _ := display[DPPSnapshotChromeID].(map[string]any)
-	if loadSnap == nil || loadSnap["subjectId"] != loadID {
+	if loadSnap == nil {
 		t.Fatalf("live snapshot = %#v", loadSnap)
 	}
 	if loadSnap["title"] != "DPP carico" {
@@ -143,11 +143,8 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotJSON, _ := json.Marshal(loadSnap)
-	wantJSON, _ := json.Marshal(wantSnap)
-	if string(gotJSON) != string(wantJSON) {
-		t.Fatalf("Load chromeDisplay != passportSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
-	}
+	want := passportFacts(cfg, wantSnap)
+	assertPreviewIsFrozen(t, loadSnap, DPPRecord{Title: want.Title, Facts: want.Facts})
 
 	locked := plantCommitLock(t, c, loadID)
 	facts := locked.Domain.Kind("lot")[loadID]

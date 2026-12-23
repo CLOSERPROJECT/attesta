@@ -7,7 +7,7 @@ import type {
 	ChromeDisplay,
 	ChromeRecapRowDisplay
 } from './chrome-context.js';
-import { formatFactValue } from '../worklist-overview.js';
+import { formatFactValue, recapBoolAriaLabel as formatBool } from '../worklist-overview.js';
 import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
@@ -105,7 +105,7 @@ function normalizeRow(raw: unknown): ChromeRecapRowDisplay | null {
 	if (typeof rec.label !== 'string') return null;
 	return {
 		label: rec.label,
-		value: displayText(rec.value),
+		value: typeof rec.value === 'boolean' ? formatBool(rec.value) : displayText(rec.value),
 		error: rec.error == null ? null : String(rec.error),
 		tone: isChromeTone(rec.tone) ? rec.tone : null
 	};
@@ -160,7 +160,8 @@ export function displayFromChromeDisplayBag(
 		error: rec.error == null ? null : String(rec.error),
 		title,
 		...(rows !== undefined ? { rows } : {}),
-		sections
+		sections,
+		...(Array.isArray(rec.emailLeftOut) ? { emailLeftOut: rec.emailLeftOut.map(String) } : {})
 	};
 }
 
