@@ -37,7 +37,7 @@ Import new component/page modules from the matching barrel (`components.css` / `
 
 ### Exceptions (not inventable from the stem)
 
-- `pages/home.css` also styles `.home-workflow-panel-main`, used by `components/org_stream_page.html`
+- `pages/home.css` also styles `.home-stage-panel-main`, used by `components/org_stream_page.html`
 - `pages/public-home.css` ↔ `pages/public_home.html` (marketing landing; uses shared app topbar + `site_footer`)
 - `components/site_footer.html` → `components/site-footer.css` (shared chrome footer on all layout pages)
 - `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
