@@ -18,24 +18,11 @@ import (
 
 const platformAdminOrganizationsPerPage = 12
 
-func normalizePlatformAdminPage(raw int, totalItems int) int {
-	totalPages := 1
-	if totalItems > 0 {
-		totalPages = (totalItems + platformAdminOrganizationsPerPage - 1) / platformAdminOrganizationsPerPage
-	}
-	if raw < 1 {
-		return 1
-	}
-	if raw > totalPages {
-		return totalPages
-	}
-	return raw
+func platformAdminPageCount(organizations int) int {
+	return max((organizations+platformAdminOrganizationsPerPage-1)/platformAdminOrganizationsPerPage, 1)
 }
 
 func platformAdminListStateFromRequest(r *http.Request) (string, int) {
-	if r == nil {
-		return "", 1
-	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	shownPage := page.Number(r.URL.Query().Get("page"), 1)
 	if r.Method == http.MethodPost {

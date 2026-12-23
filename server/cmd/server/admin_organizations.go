@@ -26,41 +26,25 @@ func (s adminPages) platformAdminView(r *http.Request, user *access.User, confir
 	errs.InviteEmail = strings.TrimSpace(errs.InviteEmail)
 	errs.SearchQuery = strings.TrimSpace(errs.SearchQuery)
 
-	limit := platformAdminOrganizationsPerPage
-	requestedPage := errs.Page
-	if requestedPage < 1 {
-		requestedPage = 1
-	}
-	offset := (requestedPage - 1) * limit
-
-	orgPage, err := s.people.ListOrganizationsPage(context.Background(), identity.OrgListOptions{
-		Search: errs.SearchQuery,
-		Limit:  limit,
-		Offset: offset,
-	})
-	if err != nil {
-		log.Printf("failed to list platform organizations page: %v", err)
-		orgPage = identity.OrgPage{}
-	}
-
-	currentPage := normalizePlatformAdminPage(requestedPage, orgPage.Total)
-	if currentPage != requestedPage {
-		offset = (currentPage - 1) * limit
-		orgPage, err = s.people.ListOrganizationsPage(context.Background(), identity.OrgListOptions{
+	list := func(number int) identity.OrgPage {
+		found, err := s.people.ListOrganizationsPage(context.Background(), identity.OrgListOptions{
 			Search: errs.SearchQuery,
-			Limit:  limit,
-			Offset: offset,
+			Limit:  platformAdminOrganizationsPerPage,
+			Offset: (number - 1) * platformAdminOrganizationsPerPage,
 		})
 		if err != nil {
 			log.Printf("failed to list platform organizations page: %v", err)
-			orgPage = identity.OrgPage{}
+			return identity.OrgPage{}
 		}
+		return found
 	}
-
-	totalPages := 1
-	if orgPage.Total > 0 {
-		totalPages = (orgPage.Total + limit - 1) / limit
+	requestedPage := max(errs.Page, 1)
+	orgPage := list(requestedPage)
+	currentPage := min(requestedPage, platformAdminPageCount(orgPage.Total))
+	if currentPage != requestedPage {
+		orgPage = list(currentPage)
 	}
+	totalPages := platformAdminPageCount(orgPage.Total)
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.people)
 	requests, err := s.affiliation.OrganizationCreationRequests(context.Background())
 	if err != nil {
