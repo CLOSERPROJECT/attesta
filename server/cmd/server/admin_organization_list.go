@@ -99,9 +99,7 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []identity
 				if err != nil {
 					log.Printf("failed to list organization memberships for %s: %v", organization.Slug, err)
 				} else {
-					row.OrgAdminEmails, row.PendingOrgAdminEmails = summarizePlatformOrgAdminMemberships(
-						filterPlatformOrgAdminMemberships(memberships),
-					)
+					row.OrgAdminEmails, row.PendingOrgAdminEmails = summarizePlatformOrgAdminMemberships(memberships)
 				}
 			}
 			row.OrgAdminStatus, row.OrgAdminStatusClassName = platformOrgAdminStatusKey(row.OrgAdminEmails, row.PendingOrgAdminEmails)
@@ -110,17 +108,6 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []identity
 	}
 	wg.Wait()
 	return rows
-}
-
-func filterPlatformOrgAdminMemberships(memberships []identity.Membership) []identity.Membership {
-	out := make([]identity.Membership, 0, len(memberships))
-	for _, membership := range memberships {
-		if !membership.IsOrgAdmin {
-			continue
-		}
-		out = append(out, membership)
-	}
-	return out
 }
 
 func summarizePlatformOrgAdminMemberships(memberships []identity.Membership) ([]string, []string) {

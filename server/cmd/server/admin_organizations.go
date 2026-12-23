@@ -351,10 +351,6 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s adminPages) inviteOrganizationAdminWithSession(ctx context.Context, sessionSecret string, org identity.Org, email, redirectURL string) (string, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
-		return "", nil
-	}
 	memberships, err := s.people.ListOrganizationMemberships(ctx, org.Slug)
 	if err != nil {
 		return "", err

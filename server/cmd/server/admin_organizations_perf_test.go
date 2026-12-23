@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -107,18 +108,15 @@ func TestPlatformAdminOrganizationRowsPreservesOrderUnderParallelFetch(t *testin
 	}
 }
 
-func TestFilterPlatformOrgAdminMembershipsDropsNonAdmins(t *testing.T) {
+func TestOrgAdminEmailsDropNonAdmins(t *testing.T) {
 	in := []identity.Membership{
 		{Email: "owner@example.com", IsOrgAdmin: true, Confirmed: true},
 		{Email: "member@example.com", IsOrgAdmin: false, Confirmed: true},
 		{Email: "pending@example.com", IsOrgAdmin: true, Confirmed: false},
 	}
-	got := filterPlatformOrgAdminMemberships(in)
-	if len(got) != 2 {
-		t.Fatalf("got = %#v", got)
-	}
-	if got[0].Email != "owner@example.com" || got[1].Email != "pending@example.com" {
-		t.Fatalf("got = %#v", got)
+	accepted, pending := summarizePlatformOrgAdminMemberships(in)
+	if !slices.Equal(accepted, []string{"owner@example.com"}) || !slices.Equal(pending, []string{"pending@example.com"}) {
+		t.Fatalf("accepted = %v, pending = %v", accepted, pending)
 	}
 }
 
