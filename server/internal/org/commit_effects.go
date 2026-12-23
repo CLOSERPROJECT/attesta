@@ -34,6 +34,8 @@ type commitEffects struct {
 	http         HttpPort
 	httpBindings ExprBindings
 	links        LinkStore
+	signer       Signer
+	publicOrigin string
 }
 
 func (c *TaskCommitter) effects(scope Scope) commitEffects {
@@ -43,6 +45,8 @@ func (c *TaskCommitter) effects(scope Scope) commitEffects {
 		http:         c.HttpPort,
 		httpBindings: mergeBindings(c.SubmitBindings, SubmitBindingsForStream(c.PublicOrigin, scope.Stream)),
 		links:        c.LinkStore,
+		signer:       c.Signer,
+		publicOrigin: c.PublicOrigin,
 	}
 }
 
@@ -79,6 +83,10 @@ func (e commitEffects) freezePassport(ctx context.Context, t taskCommit, applied
 	}
 	record.logLeftOut(leftOut)
 	record.Files = files
+	// Last, because the signature is over all of the above.
+	if record.Signed, err = signPassport(e.signer, e.publicOrigin, record); err != nil {
+		return nil, err
+	}
 	return &record, nil
 }
 

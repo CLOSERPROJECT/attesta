@@ -67,6 +67,9 @@ type DPPRecord struct {
 	// Kind is the subject entity kind, so a stream's Passports can be listed per kind.
 	Kind   string          `json:"kind,omitempty"`
 	Inputs []PassportInput `json:"inputs,omitempty"`
+	// Signed is the credential as Attesta signed it at issue, a compact JWS, or empty. It is only
+	// ever served as it is. No JSON of the record holds it, so passportDigest leaves it out too.
+	Signed string `json:"-"`
 }
 
 // PassportInput is a frozen edge to an upstream Passport, copied at issue so the
@@ -84,6 +87,8 @@ type PassportInput struct {
 	ProductName string `json:"productName,omitempty" bson:"productName,omitempty"`
 	IssuedAt    string `json:"issuedAt" bson:"issuedAt"`
 	Digest      string `json:"digest" bson:"digest"`
+	// SignedDigest is over the exact signed text of the upstream Passport, empty if it had none.
+	SignedDigest string `json:"signedDigest,omitempty" bson:"signedDigest,omitempty"`
 }
 
 // ErrDPPExists is returned when create-once rejects a second lock for the same subject.

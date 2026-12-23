@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -271,9 +271,10 @@ func (s PassportSources) String() string {
 // Field is the input field holding it, or "" when dpp.inputs returned a path that
 // no input field of the subject or its linked entities holds.
 type passportInputView struct {
-	Field  string
-	Record DPPRecord
-	Digest string
+	Field        string
+	Record       DPPRecord
+	Digest       string
+	SignedDigest string
 }
 
 // gatherPassportInputs resolves the upstream Passports a Passport for subjectID
@@ -346,7 +347,11 @@ func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, su
 		if err != nil {
 			return nil, err
 		}
-		views = append(views, passportInputView{Field: p.field, Record: rec, Digest: digest})
+		view := passportInputView{Field: p.field, Record: rec, Digest: digest}
+		if rec.Signed != "" {
+			view.SignedDigest = sha256Multibase([]byte(rec.Signed))
+		}
+		views = append(views, view)
 	}
 	return views, nil
 }
@@ -544,18 +549,19 @@ func frozenInputs(views []passportInputView) []PassportInput {
 	for i, v := range views {
 		rec := v.Record
 		out[i] = PassportInput{
-			Field:       v.Field,
-			Org:         rec.Org,
-			Stream:      rec.Stream,
-			Kind:        rec.Kind,
-			SubjectID:   rec.SubjectID,
-			DigitalLink: rec.DigitalLink,
-			GTIN:        rec.GTIN,
-			Lot:         rec.Lot,
-			Serial:      rec.Serial,
-			ProductName: rec.ProductName,
-			IssuedAt:    rec.IssuedAt,
-			Digest:      v.Digest,
+			Field:        v.Field,
+			Org:          rec.Org,
+			Stream:       rec.Stream,
+			Kind:         rec.Kind,
+			SubjectID:    rec.SubjectID,
+			DigitalLink:  rec.DigitalLink,
+			GTIN:         rec.GTIN,
+			Lot:          rec.Lot,
+			Serial:       rec.Serial,
+			ProductName:  rec.ProductName,
+			IssuedAt:     rec.IssuedAt,
+			Digest:       v.Digest,
+			SignedDigest: v.SignedDigest,
 		}
 	}
 	return out
@@ -563,11 +569,11 @@ func frozenInputs(views []passportInputView) []PassportInput {
 
 // passportDigest fingerprints an issued record: a multibase (base64url) sha2-256
 // multihash of the record's JSON with keys sorted and no HTML escaping. Issued
-// records never change, so every field counts; the store's own id is not part of
-// the record. Going through a generic map sorts keys independently of struct
-// field order and makes a Mongo-decoded record hash like the one that was
-// created. It is not the credential's digestMultibase: that waits for byte-stable,
-// signed credentials.
+// records never change, so every field counts, except the signed text, which is
+// made from the others; the store's own id is not part of the record. Going through
+// a generic map sorts keys independently of struct field order and makes a
+// Mongo-decoded record hash like the one that was created. It is not the
+// credential's digestMultibase: that is SignedDigest.
 func passportDigest(rec DPPRecord) (string, error) {
 	raw, err := json.Marshal(rec)
 	if err != nil {
@@ -583,6 +589,10 @@ func passportDigest(rec DPPRecord) (string, error) {
 	if err := enc.Encode(generic); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
-	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x12, 0x20}, sum[:]...)), nil
+	return sha256Multibase(bytes.TrimSuffix(buf.Bytes(), []byte("\n"))), nil
+}
+
+func sha256Multibase(data []byte) string {
+	sum := sha256.Sum256(data)
+	return untp.SHA256Multibase(hex.EncodeToString(sum[:]))
 }

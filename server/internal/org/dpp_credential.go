@@ -81,12 +81,19 @@ func inputPassportLinks(origin string, inputs []PassportInput) []untp.Link {
 		if name == "" {
 			name = "Input passport " + strings.TrimSpace(in.Lot)
 		}
-		// No media type and no digest: a Digital Link answers with a page, a credential or a linkset.
-		links = append(links, untp.Link{
+		link := untp.Link{
 			LinkURL:  untp.AbsoluteURL(origin, strings.TrimSpace(in.DigitalLink)),
 			LinkName: name,
 			LinkType: untp.LinkTypeDPP,
-		})
+		}
+		// Without a signature there are no fixed bytes: a Digital Link answers with a page, a
+		// credential or a linkset.
+		if in.SignedDigest != "" {
+			link.LinkURL = untp.SignedAddress(link.LinkURL)
+			link.MediaType = untp.SignedMediaType
+			link.DigestMultibase = in.SignedDigest
+		}
+		links = append(links, link)
 	}
 	return links
 }

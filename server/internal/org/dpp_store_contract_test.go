@@ -43,6 +43,7 @@ func runDPPStoreContract(t *testing.T, newStore func(t *testing.T) DPPStore) {
 		{"facts round trip in order, numbers as numbers", contractDPPFacts},
 		{"files round trip with the id of the upload", contractDPPFiles},
 		{"a stored record gives the same credential, byte for byte", contractDPPCredential},
+		{"the signed text is stored once and read back as it was", contractDPPSigned},
 		{"identity is unique across streams", contractDPPUniqueIdentity},
 		{"delete by scope leaves other streams", contractDPPDeleteByScope},
 	}
@@ -282,6 +283,48 @@ func contractDPPCredential(t *testing.T, s DPPStore, org string) {
 	}
 	if got := credentialJSON(t, got); got != want {
 		t.Errorf("credential %s\nwant %s", got, want)
+	}
+}
+
+func contractDPPSigned(t *testing.T, s DPPStore, org string) {
+	up, down := contractPassport(org, "up", "lot", 1, "2026-01-01T00:00:01Z"), contractPassport(org, "down", "lot", 1, "2026-01-01T00:00:02Z")
+	const signed = "eyJhbGciOiJFUzI1NiJ9.eyJpZCI6IjEifQ.c2lnbmF0dXJl"
+	down.Signed = signed
+	down.Inputs = []PassportInput{{Org: org, Stream: "up", SubjectID: "S-1", SignedDigest: "of-the-signed-text"}}
+	contractDPPCreate(t, s, up, down)
+
+	again := down
+	again.Signed = "another"
+	if err := s.Create(t.Context(), again); !errors.Is(err, ErrDPPExists) {
+		t.Fatalf("a second signature = %v, want ErrDPPExists", err)
+	}
+
+	read := map[string]DPPRecord{}
+	var err error
+	if read["Get"], err = s.Get(t.Context(), Scope{Org: org, Stream: "down"}, "S-1"); err != nil {
+		t.Fatal(err)
+	}
+	if read["GetByIdentity"], err = s.GetByIdentity(t.Context(), down.GTIN, down.Lot, down.Serial); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.List(t.Context(), PassportQuery{Sources: []PassportSource{{Org: org, Stream: "down"}}})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("List = %v err=%v", contractSubjects(page.Items), err)
+	}
+	read["List"] = page.Items[0]
+	consumers, err := s.ListConsumers(t.Context(), PassportKey{Org: org, Stream: "up", SubjectID: "S-1"})
+	if err != nil || len(consumers) != 1 {
+		t.Fatalf("ListConsumers = %v err=%v", contractSubjects(consumers), err)
+	}
+	read["ListConsumers"] = consumers[0]
+	for by, rec := range read {
+		if rec.Signed != signed || rec.Inputs[0].SignedDigest != "of-the-signed-text" {
+			t.Errorf("%s: signed %q, inputs %+v", by, rec.Signed, rec.Inputs)
+		}
+	}
+	unsigned, err := s.Get(t.Context(), Scope{Org: org, Stream: "up"}, "S-1")
+	if err != nil || unsigned.Signed != "" {
+		t.Errorf("unsigned = %q err=%v", unsigned.Signed, err)
 	}
 }
 

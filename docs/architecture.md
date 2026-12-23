@@ -132,14 +132,14 @@ Seed / prepare
 
 ```text
 Commit of the Passport lock Task → org_dpps → GET /01/{gtin}/10/{lot}/21/{serial}
-                                                HTML, credential or linkset
+                                                HTML, signed credential, JSON or linkset
 ```
 
 `server/internal/public` looks the Passport up by GTIN, lot and serial; `server/internal/untp` builds the public formats. Detail: [`untp.md`](untp.md), [ADR-0007](adr/0007-org-dpp-production.md).
 
 ### Signed Passports
 
-[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, and `/.well-known/did.json` publishes the public ones.
+[ADR-0030](adr/0030-signed-passports.md) decides how a Passport is signed: with Attesta's key, in the Commit that issues it, over a text that is then stored and served unchanged. It also says what to do when the key or the web address changes. `server/internal/signing` holds the keys, which come from the settings of the deployment, and `/.well-known/did.json` publishes the public ones. `org.TaskCommitter` signs through its `Signer`, which is nil without a key. The text is in `DPPRecord.Signed`, which no JSON of the record holds; `server/internal/public` serves it at `?format=jwt`.
 
 ### Passport trace
 

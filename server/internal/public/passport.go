@@ -153,17 +153,20 @@ func (s Pages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPP
 			http.NotFound(w, r)
 			return
 		}
-		s.serveLinkset(w, r, link, scope)
+		s.serveLinkset(w, r, link, scope, rec.Signed != "")
+		return
+	}
+	// Before the others: a digest is over what this address answers, whatever Accept says.
+	if prefersSigned(r) {
+		serveSigned(w, r, rec)
 		return
 	}
 	if untp.PrefersLinkset(r) {
-		s.serveLinkset(w, r, link, "all")
+		s.serveLinkset(w, r, link, "all", rec.Signed != "")
 		return
 	}
 	if prefersJSON(r) {
-		origin := s.site.Origin(r)
-		// Unsigned, so the issuer is the address of the site: nobody could resolve a DID.
-		writeJSON(w, org.BuildDPPCredential(origin, origin, rec))
+		s.serveCredential(w, r, rec)
 		return
 	}
 
@@ -201,8 +204,8 @@ func issueDate(stored string) (human, iso string) {
 	return page.Timestamp(issued), untp.FormatRFC3339UTC(issued)
 }
 
-func (s Pages) serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
-	linkset := untp.BuildLinkset(s.site.Origin(r), link)
+func (s Pages) serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string, signed bool) {
+	linkset := untp.BuildLinkset(s.site.Origin(r), link, signed)
 	if scope != "all" {
 		filtered, ok := untp.FilterLinkset(linkset, scope)
 		if !ok {
@@ -212,6 +215,7 @@ func (s Pages) serveLinkset(w http.ResponseWriter, r *http.Request, link, scope 
 		linkset = filtered
 	}
 	w.Header().Set("Content-Type", "application/linkset+json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
 	_ = encoder.Encode(linkset)

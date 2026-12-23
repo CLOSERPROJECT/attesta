@@ -64,7 +64,7 @@ func TestBuildDPPCredential(t *testing.T) {
 
 func TestBuildLinksetAndFilter(t *testing.T) {
 	link := "/01/09506000134352/10/LOT-001/21/SERIAL-001"
-	linkset := BuildLinkset("https://dl.example.com", link)
+	linkset := BuildLinkset("https://dl.example.com", link, false)
 	if len(linkset.Linkset) != 1 {
 		t.Fatalf("contexts = %d", len(linkset.Linkset))
 	}

@@ -25,7 +25,7 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 		t.Fatalf("dte = %q ok=%v", got, ok)
 	}
 
-	full := BuildLinkset("https://ex.test", "/01/1")
+	full := BuildLinkset("https://ex.test", "/01/1", false)
 	if _, ok := FilterLinkset(Linkset{}, "dpp"); ok {
 		t.Fatal("empty linkset")
 	}

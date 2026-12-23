@@ -5,15 +5,22 @@ import (
 	"strings"
 )
 
+// SignedAddress is where the signed text of the Passport at link is served.
+func SignedAddress(link string) string { return link + "?format=jwt" }
+
 // BuildLinkset returns the identity resolver linkset for a digital link: the DPP
-// credential (JSON) and the HTML product page.
-func BuildLinkset(baseURL, link string) Linkset {
+// credential (the signed text, or JSON if it is not signed) and the HTML product page.
+func BuildLinkset(baseURL, link string, signed bool) Linkset {
 	anchor := AbsoluteURL(baseURL, link)
+	credential, mediaType := anchor+"?format=json", "application/json"
+	if signed {
+		credential, mediaType = SignedAddress(anchor), SignedMediaType
+	}
 	return Linkset{Linkset: []LinksetContext{{
 		Anchor: anchor,
 		DPP: []LinksetTarget{{
-			Href:     anchor + "?format=json",
-			Type:     "application/json",
+			Href:     credential,
+			Type:     mediaType,
 			Title:    "Digital Product Passport",
 			Hreflang: []string{"en"},
 		}},

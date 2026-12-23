@@ -98,8 +98,11 @@ type TaskCommitter struct {
 	// wins over any qrEndpoint planted here. Nil/empty is fine.
 	SubmitBindings ExprBindings
 	// PublicOrigin is the configured absolute origin (PUBLIC_BASE_URL). Empty omits
-	// $qrEndpoint. Wired by cmd/server; org does not getenv.
+	// $qrEndpoint, and refuses every Passport if there is a Signer. Wired by cmd/server; org does
+	// not getenv.
 	PublicOrigin string
+	// Signer signs each Passport when it is issued. Nil issues them unsigned.
+	Signer Signer
 	// LinkStore persists Commit links[] after HttpPort. Nil skips persist.
 	LinkStore LinkStore
 	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook, and

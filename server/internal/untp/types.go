@@ -5,6 +5,7 @@ const (
 	VocabularyContext    = "https://vocabulary.uncefact.org/untp/0.8.0/context/"
 	LinkTypeDPP          = "https://test.uncefact.org/vocabulary/link-type/dpp"
 	GS1DigitalLinkScheme = "https://id.gs1.org"
+	SignedMediaType      = "application/vc+jwt"
 )
 
 // Credential is the W3C VC 2.0 envelope of a DPP credential.

@@ -79,7 +79,7 @@ func TestABrokenCredentialFails(t *testing.T) {
 }
 
 func TestABrokenLinksetFails(t *testing.T) {
-	linkset := untp.BuildLinkset("https://dl.example.com", link)
+	linkset := untp.BuildLinkset("https://dl.example.com", link, false)
 	if err := untptest.CheckLinkset(broken(t, linkset, func(map[string]any) {})); err != nil {
 		t.Fatalf("whole: %v", err)
 	}

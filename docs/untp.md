@@ -11,20 +11,21 @@ All endpoints live under the Digital Link of an issued Passport:
 | Request | Response |
 | --- | --- |
 | `GET /01/{gtin}/10/{lot}/21/{serial}` | HTML Passport page (default link, works for any human scanner) |
-| `GET /01/{gtin}/10/{lot}/21/{serial}?format=json` or `Accept: application/json` | UNTP **Digital Product Passport** credential (W3C VC 2.0 envelope, `DigitalProductPassport` type) |
+| `GET /01/{gtin}/10/{lot}/21/{serial}?format=jwt` or `Accept: application/vc+jwt` | The **signed** UNTP Digital Product Passport credential, exactly as it was stored at issue (`application/vc+jwt`). 404 when the Passport is not signed |
+| `GET /01/{gtin}/10/{lot}/21/{serial}?format=json` or `Accept: application/json` | The same credential for reading, without the proof (W3C VC 2.0 envelope, `DigitalProductPassport` type). For a signed Passport it is the signed content, once the signature has been checked, and 500 when that check fails. For an unsigned one it is built on request |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=linkset` (or `all`, or `Accept: application/linkset+json`) | Full **Identity Resolver linkset** (RFC 9264, `application/linkset+json`) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=dpp\|pip` | Linkset filtered to one relation (GS1 resolver convention, UNTP IDR-07) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}/chain` | The Passports it was made from, or used in, as JSON. Attesta's own format, not UNTP: see [Passport trace](architecture.md#passport-trace) |
 
-An unknown `linkType` or an unknown GTIN/lot/serial returns 404.
+An unknown `linkType` or an unknown GTIN/lot/serial returns 404. `?format=jwt` wins over `Accept`. The credential, signed or not, and the linkset may be read by scripts of other sites (`Access-Control-Allow-Origin: *`), because they are the same for everybody. The page and `/chain` may not.
 
 ## UNTP components → Attesta mapping
 
 | UNTP component | Attesta implementation |
 | --- | --- |
-| **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)), and one per public file, with its SHA-256 as `digestMultibase`. `characteristics` carries the Organization, the Stage, the entity kind, the subject id, the Config version, the Passport's facts (the labelled values frozen at issue, never the raw snapshot), all its files (label, type, size, SHA-256, public or not) and the GS1 element string `(01)…(10)…(21)…`. |
-| **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (credential JSON) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
-| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP 0.8.0 context, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is Attesta under the address of the deployment, and `validFrom` is the time of issue. The issuer has no DID while credentials are unsigned, because nobody could resolve it. **Issued unsigned**, see below. |
+| **DPP** (Digital Product Passport) | The credential subject is a `Product` identified by the Digital Link URI at item granularity: `batchNumber` = lot, `itemNumber` = serial, `idScheme` = GS1 Digital Link. Name, description, lot and serial come from the `dpp.identity` section of the Org Config, frozen when the Passport is issued. `relatedDocument` carries one link of type `dpp` per upstream input Passport ([ADR-0025](adr/0025-org-passport-chains.md)): to the signed text with its SHA-256 as `digestMultibase` if that input is signed, else to its Digital Link without a digest. It also carries one per public file, with its SHA-256 as `digestMultibase`. `characteristics` carries the Organization, the Stage, the entity kind, the subject id, the Config version, the Passport's facts (the labelled values frozen at issue, never the raw snapshot), all its files (label, type, size, SHA-256, public or not) and the GS1 element string `(01)…(10)…(21)…`. |
+| **IDR** (Identity Resolver) | The Digital Link path resolves to an RFC 9264 linkset with `dpp` (the signed credential, or the JSON of an unsigned one) and `pip` (HTML page) relations. `linkType` filtering follows the GS1 resolver convention; the bare URL returns the default link (HTML). |
+| **VCP** (VC profile) | Credentials use the W3C VC 2.0 envelope: `@context` is W3C credentials/v2 plus the UNTP 0.8.0 context, `type` is `DigitalProductPassport` and `VerifiableCredential`, `issuer` is Attesta, and `validFrom` is the time of issue. With a [signing key](../DOCKER.md#passport-signing-keys) the credential is signed when the Passport is issued, as VC-JOSE-COSE with ES256, and the issuer is a `did:web` whose keys are at `/.well-known/did.json` ([ADR-0030](adr/0030-signed-passports.md)). Without a key it stays unsigned, and the issuer is the address of the deployment, because nobody could resolve a DID. |
 | **Rendering** ("any maturity") | The HTML Passport page is the human rendering; a "UNTP & machine links" section lists the linkset and credential URLs. |
 
 ## What Attesta does not know
@@ -44,9 +45,8 @@ The address of the UNTP 0.8.0 context, <https://vocabulary.uncefact.org/untp/0.8
 
 ## UNTP components not implemented
 
-- **VC proofs**: credentials are not signed (no W3C VC `proof` block), so Attesta offers no proof that a Passport was not changed. Signing is the main gap before production.
 - **DTE** (Digital Traceability Events): no events are published, and the linkset has no `dte` relation.
-- **DIA** (Digital Identity Anchor): the issuer is identified by the address of the deployment, not by a DID linked to a register.
+- **DIA** (Digital Identity Anchor): the issuer is identified by the address of the deployment or by its `did:web`. Neither is linked to a register.
 - **DCC** (Conformity Credential): no `dcc` linkset relation is emitted.
 - **DFR** (Digital Facility Record): there is no facility registry.
 - **DAC** (Decentralised Access Control): a Passport is public to anyone with the link. A file is never one of its facts. The files that the Config makes public open for anyone at `{digital link}/file/{sha256}`, and the credential links them as `relatedDocument`. The page and the credential name the others with their SHA-256 and do not open them ([ADR-0027](adr/0027-org-task-form-files.md)).
@@ -54,14 +54,16 @@ The address of the UNTP 0.8.0 context, <https://vocabulary.uncefact.org/untp/0.8
 
 ## Absolute URLs
 
-Credentials and linksets must carry absolute URIs. They start with `PUBLIC_BASE_URL`, whatever host a request names (`Site.Origin`). Set it on every deployment. Without it they follow the request (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`); then set `X-Forwarded-Proto: https` behind a proxy.
+Credentials and linksets must carry absolute URIs. They start with `PUBLIC_BASE_URL`, whatever host a request names (`Site.Origin`). Set it on every deployment. Without it they follow the request (`r.Host` + scheme from `X-Forwarded-Proto` / TLS / `COOKIE_SECURE`); then set `X-Forwarded-Proto: https` behind a proxy. What is signed never takes an address from a request: with a signing key and no `PUBLIC_BASE_URL` the server does not start.
 
 ## Code
 
 - `server/internal/untp/`: Digital Link paths, credential and linkset formats. `untptest/` below it holds the schemas and says where they are from.
 - `server/internal/org/dpp_credential.go`: maps a Passport record to the credential. The same record, origin and issuer always give the same bytes.
+- `server/internal/org/passport_signing.go`: signs that credential, as the last step before a Commit stores the Passport. `server/internal/signing/` holds the keys.
 - `server/internal/org/passport_untp.go`: `dpp.untp`.
-- `server/internal/public/passport.go`: `Passport` finds the Passport and picks the format (`linkType` → linkset, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML).
+- `server/internal/public/passport.go`: `Passport` finds the Passport and picks the format (`linkType` → linkset, `?format=jwt` / `Accept: application/vc+jwt` → signed credential, `Accept: application/linkset+json` → linkset, `?format=json` / `Accept: application/json` → credential, else HTML).
+- `server/internal/public/passport_signed.go`: serves the signed text, and checks it before it gives the JSON.
 - `server/internal/org/passport_file_http.go`: which file of a Passport opens for anyone.
 - `server/internal/public/passport_chain.go`: `/chain`, and who may see what a Passport is used in.
 - `server/templates/pages/org_dpp.html` + `web/src/styles/pages/dpp.css`: the page.

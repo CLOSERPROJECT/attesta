@@ -46,6 +46,7 @@ type mongoDPPDoc struct {
 	DigitalLink   string          `bson:"digitalLink"`
 	Kind          string          `bson:"kind,omitempty"`
 	Inputs        []PassportInput `bson:"inputs,omitempty"`
+	Signed        string          `bson:"signed,omitempty"`
 }
 
 func (s *MongoDPPStore) coll() *mongo.Collection {
@@ -125,6 +126,7 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 		DigitalLink:   record.DigitalLink,
 		Kind:          record.Kind,
 		Inputs:        slices.Clone(record.Inputs),
+		Signed:        record.Signed,
 	}
 	if doc.Snapshot == nil {
 		doc.Snapshot = map[string]any{}
@@ -276,5 +278,6 @@ func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
 		DigitalLink:   doc.DigitalLink,
 		Kind:          doc.Kind,
 		Inputs:        slices.Clone(doc.Inputs),
+		Signed:        doc.Signed,
 	}
 }

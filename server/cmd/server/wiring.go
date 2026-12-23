@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/organization"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/signing"
 	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
@@ -85,6 +86,14 @@ func taskEffects(service *org.SidecarHttpPort) org.HttpPort {
 	return service
 }
 
+// passportSigner is nil when there is no key: keys that cannot sign would refuse every Passport.
+func passportSigner(keys *signing.Keys) org.Signer {
+	if !keys.CanSign() {
+		return nil
+	}
+	return keys
+}
+
 func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, effects org.HttpPort, env settings) *org.API {
 	return &org.API{
 		Locale: page.Language,
@@ -105,6 +114,7 @@ func orgAPI(records orgRecords, guards access.Guards, mayDoTask org.Authorizer, 
 			DPPs:         records.passports,
 			Changes:      records.changes,
 			PublicOrigin: env.publicOrigin,
+			Signer:       passportSigner(env.signing),
 			Files:        records.files,
 			MaxFileBytes: env.maxFileBytes,
 		},
