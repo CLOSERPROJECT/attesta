@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 const factsConfig = `
@@ -238,6 +240,31 @@ func TestFactsOfFieldsThatAConditionAdds(t *testing.T) {
 	want := []PassportFact{{Label: "Kind of defect", Value: "scratch"}, {Label: "Seal number", Value: "First"}}
 	if slices.SortFunc(got, func(a, b PassportFact) int { return strings.Compare(a.Label, b.Label) }); !reflect.DeepEqual(got, want) {
 		t.Errorf("facts %#v", got)
+	}
+}
+
+// A store gives a number back in its own type, and fmt writes 1000000.0 as 1e+06.
+func TestNumericCodesKeepTheirLabelInAStoredConfig(t *testing.T) {
+	const written = `
+type: object
+properties:
+    size: {type: integer, enum: [500, 1000000]}
+    range: {type: number, oneOf: [{const: 2500000, title: Wide}, {const: 0.5, title: Narrow}]}
+`
+	var schema map[string]any
+	if err := yaml.Unmarshal([]byte(written), &schema); err != nil {
+		t.Fatal(err)
+	}
+	ui := map[string]any{"size": map[string]any{uiOptionsKey: map[string]any{"enumNames": []any{"Small", "Large"}}}}
+	for name, schema := range map[string]map[string]any{"as written": schema, "as stored": cloneMapJSON(schema)} {
+		labels := map[string]string{}
+		for _, field := range formFields(schema, ui) {
+			value := map[string]any{"size": 1000000.0, "range": 2500000.0}[field.name]
+			labels[field.name] = field.choiceLabel(value)
+		}
+		if labels["size"] != "Large" || labels["range"] != "Wide" {
+			t.Errorf("%s: %q", name, labels)
+		}
 	}
 }
 

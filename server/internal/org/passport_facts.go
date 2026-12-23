@@ -339,7 +339,7 @@ func (f formField) choiceLabel(value any) string {
 	names := slices.Concat(enumNames(f.ui), enumNames(itemsUi))
 	for _, node := range []map[string]any{f.schema, items} {
 		codes, _ := node["enum"].([]any)
-		at := slices.IndexFunc(codes, func(c any) bool { return fmt.Sprint(c) == code })
+		at := slices.IndexFunc(codes, func(c any) bool { return plainText(c) == code })
 		if at >= 0 && at < len(names) {
 			label, _ := names[at].(string)
 			return label
@@ -347,7 +347,7 @@ func (f formField) choiceLabel(value any) string {
 		choices, _ := node["oneOf"].([]any)
 		for _, raw := range choices {
 			choice, _ := raw.(map[string]any)
-			if constant, has := choice["const"]; has && fmt.Sprint(constant) == code {
+			if constant, has := choice["const"]; has && plainText(constant) == code {
 				label, _ := choice["title"].(string)
 				return label
 			}
