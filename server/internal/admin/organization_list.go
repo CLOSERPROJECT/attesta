@@ -131,7 +131,6 @@ func (s Pages) organizationsView(r *http.Request, user *access.User, confirmatio
 	}
 }
 
-// OrganizationDialogAutoOpen reports whether an org dialog should reopen after a failed POST.
 func (v consoleView) OrganizationDialogAutoOpen(action, slug string) bool {
 	if strings.TrimSpace(v.OrganizationDialogAction) != action {
 		return false

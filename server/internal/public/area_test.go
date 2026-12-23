@@ -16,7 +16,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-// publicTestArea is the public pages behind the real guards. A test sets what it needs.
+// testArea is the public pages behind the real guards. A test sets what it needs.
 type testArea struct {
 	identity   identity.Store
 	authorizer access.Authorizer

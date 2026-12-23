@@ -57,7 +57,7 @@ func getMemberPage(t *testing.T, server *testArea, session, target string) strin
 	return rec.Body.String()
 }
 
-// myBand returns the markup of one home band, "" when the page omits it.
+// bandMarkup is empty when the page leaves the band out.
 func bandMarkup(body, id string) string {
 	_, rest, found := strings.Cut(body, `id="`+id+`"`)
 	if !found {

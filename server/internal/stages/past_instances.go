@@ -29,7 +29,6 @@ type pastInstanceRowView struct {
 	Outcome *org.TimelineOutcomeDTO
 }
 
-// mapPastInstances maps closed-only Past instances (no open branch).
 func mapPastInstances(past org.PastInstances, paths stagePaths) *pastInstancesView {
 	out := &pastInstancesView{
 		HeadingKey: "stream_past_instances_heading",

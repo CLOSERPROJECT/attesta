@@ -176,7 +176,7 @@ func readOnlyInstanceBreadcrumbs(stage Stage, instanceID, label string) []page.B
 	})
 }
 
-// readOnlyStagePath is where Platform Admin reads a stage of any Organization (ADR-0017).
+// ReadOnlyPath is where Platform Admin reads a stage of any Organization (ADR-0017).
 func ReadOnlyPath(scope org.Scope) string {
 	return page.AdminPath("streams/org/" + strings.TrimSpace(scope.Org) + "/" + strings.TrimSpace(scope.Stream) + "/")
 }

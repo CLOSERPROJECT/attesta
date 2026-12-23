@@ -259,7 +259,7 @@ func newLifecycleIdentityStore(founder access.User) *lifecycleIdentityStore {
 				out.MembershipID = m.ID
 				out.IsOrgAdmin = m.IsOrgAdmin || u.IsOrgAdmin
 			} else {
-				// Mirrors appwriteIdentity: unresolved team → not affiliated.
+				// As identity does with Appwrite: unresolved team → not affiliated.
 				out.OrgSlug = ""
 				out.MembershipID = ""
 			}

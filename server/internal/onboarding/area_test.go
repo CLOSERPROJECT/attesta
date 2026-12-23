@@ -17,7 +17,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
-// onboardingTestArea is onboarding behind the real guards. A test sets what it needs.
+// testArea is onboarding behind the real guards. A test sets what it needs.
 type testArea struct {
 	identity   identity.Store
 	authorizer access.Authorizer

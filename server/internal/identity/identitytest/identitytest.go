@@ -276,7 +276,7 @@ func (f *Store) ListOrganizationMembershipsLite(ctx context.Context, org identit
 	if f.ListOrganizationMembershipsLiteFunc != nil {
 		return f.ListOrganizationMembershipsLiteFunc(ctx, org)
 	}
-	// Default: reuse full list hook so existing fakes keep working when only listOrganizationMembershipsFunc is set.
+	// So that a test which sets only ListOrganizationMembershipsFunc gets the same from both.
 	return f.ListOrganizationMemberships(ctx, org.Slug)
 }
 

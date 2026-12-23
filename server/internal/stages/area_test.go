@@ -15,7 +15,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-// stagesTestArea is the stage pages behind the real guards. A test sets what it needs.
+// testArea is the stage pages behind the real guards. A test sets what it needs.
 type testArea struct {
 	identity    identity.Store
 	affiliation *affiliation.Affiliation // nil: one that knows of no request and no invite

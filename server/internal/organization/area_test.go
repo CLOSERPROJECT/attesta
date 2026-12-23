@@ -16,8 +16,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 )
 
-// organizationTestArea is the Organization console behind the real guards. A test sets what
-// it needs.
+// testArea is the Organization console behind the real guards. A test sets what it needs.
 type testArea struct {
 	identity   identity.Store
 	authorizer access.Authorizer

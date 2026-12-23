@@ -1,4 +1,4 @@
-{{/* Dispatches AdminConsoleNavItem.Icon (or any icon template name string) to icons.html. */}}
+{{/* Draws the icon of icons.html whose name is given: {{ template }} takes no variable for a name. */}}
 
 {{ define "sidebar_nav_icon" }}
   {{ if eq . "icon-building-grid" }}{{ template "icon-building-grid" . }}
