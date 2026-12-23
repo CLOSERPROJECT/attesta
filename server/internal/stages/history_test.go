@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
 // historyViewCfg is a stream whose History shows a split measure, a scalar one and a
@@ -330,5 +331,24 @@ func TestStreamHistoryTotalsTemplateKPIsAndBreakdown(t *testing.T) {
 	}
 	if !strings.Contains(body, "Scarto") || strings.Contains(body, "Scarto by") {
 		t.Fatalf("a breakdown with no noun is headed with the measure label alone, got: %s", body)
+	}
+}
+
+func TestHistoryOffersOnlyTheViewsThatConfigNames(t *testing.T) {
+	paths := memberMode(org.FeragameScope()).Paths
+	if got := historyOptions(nil, "", paths); len(got) != 0 {
+		t.Fatalf("options without views = %#v", got)
+	}
+	got := historyOptions(&org.HistoryViews{Rows: &org.HistoryView{Label: "Lots"}}, "", paths)
+	if len(got) != 1 || got[0].Key != org.HistoryViewRows {
+		t.Fatalf("options = %#v, want rows only", got)
+	}
+}
+
+func TestHistoryLegendNamesAValueOnceAndGivesItAColour(t *testing.T) {
+	split := &org.MeasureSplit{Rows: []org.CatalogBreakdownRow{{Key: "glass", Label: "Glass"}}}
+	columns, _, legend := historyRowColumns([]org.MeasureLayout{{Label: "In", Split: split}, {Label: "Out", Split: split}})
+	if len(columns) != 2 || len(legend) != 1 || legend[0].Palette != palette.Fallback {
+		t.Fatalf("columns = %v, legend = %#v", columns, legend)
 	}
 }
