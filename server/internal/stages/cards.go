@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -31,7 +31,7 @@ type managedStageCardView struct {
 
 // card leaves Href to the caller: a member and Platform Admin open a stage at
 // different addresses.
-func (s stagePages) card(ctx context.Context, stage Stage, organization string, roles []string) (stageCardView, error) {
+func (s Pages) card(ctx context.Context, stage Stage, organization string, roles []string) (stageCardView, error) {
 	view := stageCardView{
 		Name:              stage.name(),
 		Description:       stage.description(),

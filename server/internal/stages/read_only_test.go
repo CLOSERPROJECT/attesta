@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -18,13 +18,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func newAdminOrgStreamServer(t *testing.T) *stagesTestArea {
+func newAdminOrgStreamServer(t *testing.T) *testArea {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),
@@ -36,13 +36,13 @@ func newAdminOrgStreamServer(t *testing.T) *stagesTestArea {
 }
 
 // Seed plant day is 2026-11-02; align clock so default History window includes it (same as /my).
-func newAdminOrgStreamServerAligned(t *testing.T) *stagesTestArea {
+func newAdminOrgStreamServerAligned(t *testing.T) *testArea {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),
@@ -55,7 +55,7 @@ func newAdminOrgStreamServerAligned(t *testing.T) *stagesTestArea {
 
 // seedAdminOrgMatrix stages the parallel-truck matrix through SeedDemo; the
 // fixed SeedTruckID & co. are what the HTML deep-link asserts rely on.
-func seedAdminOrgMatrix(t *testing.T, server *stagesTestArea) {
+func seedAdminOrgMatrix(t *testing.T, server *testArea) {
 	t.Helper()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
 		Target:  org.SeedTargetFeragameDomain,
@@ -229,7 +229,7 @@ func TestStageViewDoesNotLoadTheConfigAgain(t *testing.T) {
 	server.orgConfigs = counted
 
 	admin := &access.User{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
-	req := httptest.NewRequest(http.MethodGet, readOnlyStagePath(scope), nil)
+	req := httptest.NewRequest(http.MethodGet, ReadOnlyPath(scope), nil)
 	_ = server.pages().stageView(req, admin, stage, readOnlyMode(scope), nil)
 	if counted.active != 0 || counted.gets != 0 {
 		t.Fatalf("a loaded stage still hit store active:%d gets:%d", counted.active, counted.gets)
@@ -332,7 +332,7 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 	// Cold-open UAT: resolve ADR-0017 Org admin URLs via the real mux (no catalog click).
 	server := newAdminOrgStreamServerAligned(t)
 	mux := server
-	listPath := readOnlyStagePath(org.FeragameScope())
+	listPath := ReadOnlyPath(org.FeragameScope())
 	instancePath := readOnlyInstancePath(org.FeragameScope(), org.SeedTruckID)
 
 	t.Run("list", func(t *testing.T) {
@@ -707,7 +707,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 }
 
 func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
-	server := &stagesTestArea{store: taxonomy.NewMemoryStore()}
+	server := &testArea{store: taxonomy.NewMemoryStore()}
 	putStageFixture(t, server, org.Scope{Org: "acme", Stream: "categorized"}, stageFixture{Title: "Categorized stage"})
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
 		Target:  org.SeedTargetFeragameDomain,
@@ -727,7 +727,7 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(stages, func(stage stageCandidate) bool {
-		return stage.Card.Card.Href == readOnlyStagePath(org.FeragameScope())
+		return stage.Card.Card.Href == ReadOnlyPath(org.FeragameScope())
 	})
 	if i < 0 {
 		t.Fatalf("no card links to the admin page in %#v", stages)

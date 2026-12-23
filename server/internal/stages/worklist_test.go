@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -21,10 +21,10 @@ const (
 	memberLineSession  = "my-org-line"
 )
 
-func newMemberArea(t *testing.T) *stagesTestArea {
+func newMemberArea(t *testing.T) *testArea {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),
@@ -44,7 +44,7 @@ func newMemberArea(t *testing.T) *stagesTestArea {
 	return server
 }
 
-func getMemberPage(t *testing.T, server *stagesTestArea, session, target string) string {
+func getMemberPage(t *testing.T, server *testArea, session, target string) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.Header.Set("HX-Request", "true")
@@ -361,7 +361,7 @@ func TestOwnStagesLogAConfigThatCannotBeLoaded(t *testing.T) {
 }
 
 func TestYourTurnReportsAStoreError(t *testing.T) {
-	server := &stagesTestArea{}
+	server := &testArea{}
 	server.ensureOrgStores()
 	server.orgConfigs = unlistableStageConfigs{server.orgConfigs}
 	user := &access.User{IdentityUserID: "admin-1", OrgSlug: "acme"}

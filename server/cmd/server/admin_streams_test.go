@@ -23,6 +23,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -376,7 +378,7 @@ func TestAdminStreamsListShowsStagesInNoStream(t *testing.T) {
 	}
 	page := b.get("/admin/streams")
 	b.says(page, "admin_streams_unplaced_heading")
-	if !strings.Contains(page.text, "Loose end Org b") || !strings.Contains(page.raw, `href="`+readOnlyStagePath(org.Scope{Org: "b", Stream: "s"})+`"`) {
+	if !strings.Contains(page.text, "Loose end Org b") || !strings.Contains(page.raw, `href="`+stages.ReadOnlyPath(org.Scope{Org: "b", Stream: "s"})+`"`) {
 		t.Errorf("list does not lead to the loose stage: %s", page.text)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
 
 // routeTable is every address the server answers, and who gets in.
@@ -183,7 +185,7 @@ func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
 func nothingForYou(w http.ResponseWriter, r *http.Request, _ access.Verified) { http.NotFound(w, r) }
 
-func nothingInStage(w http.ResponseWriter, r *http.Request, _ access.Verified, _ Stage) {
+func nothingInStage(w http.ResponseWriter, r *http.Request, _ access.Verified, _ stages.Stage) {
 	http.NotFound(w, r)
 }
 

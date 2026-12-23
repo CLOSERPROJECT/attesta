@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"html/template"
@@ -118,7 +118,7 @@ func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []timelineSubm
 	return out
 }
 
-func stageTemplateFuncs() template.FuncMap {
+func TemplateFuncs() template.FuncMap {
 	return template.FuncMap{"taskStatus": taskStatusMessage}
 }
 

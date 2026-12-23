@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
 
 func adminTemplateFuncs() template.FuncMap {
@@ -74,7 +76,7 @@ type PlatformAdminView struct {
 	page.Base
 	ActivePanel                string
 	CategoriesEditor           CategoriesEditorView
-	StreamCatalog              StageCatalogView
+	StreamCatalog              stages.CatalogView
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView

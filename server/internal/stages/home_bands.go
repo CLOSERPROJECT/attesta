@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"net/http"
@@ -50,7 +50,7 @@ var (
 	}
 )
 
-func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) YourTurn(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -63,7 +63,7 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor acc
 	s.renderBand(w, r, homeYourTurn, buildYourTurnBand(items, bandPage(r)))
 }
 
-func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Upcoming(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -76,7 +76,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor acc
 	s.renderBand(w, r, homeUpcoming, buildUpcomingBand(items, bandPage(r)))
 }
 
-func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -89,7 +89,7 @@ func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor
 	s.renderBand(w, r, homeJoinRequests, buildJoinRequestsBand(items, bandPage(r)))
 }
 
-func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	if !onlyForHTMX(w, r) {
 		return
 	}
@@ -114,7 +114,7 @@ func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s stagePages) renderBand(w http.ResponseWriter, r *http.Request, meta homeBand, view any) {
+func (s Pages) renderBand(w http.ResponseWriter, r *http.Request, meta homeBand, view any) {
 	if err := s.site.Render(w, r, meta.Template, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}

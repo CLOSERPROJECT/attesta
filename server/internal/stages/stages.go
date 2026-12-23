@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -17,9 +17,9 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-type stagePages struct {
+type Pages struct {
 	site        *page.Site
-	records     stageRecords
+	records     Records
 	categories  *taxonomy.Taxonomy
 	people      identity.Store
 	affiliation *affiliation.Affiliation
@@ -27,14 +27,14 @@ type stagePages struct {
 	now         func() time.Time
 }
 
-type stageRecords struct {
+type Records struct {
 	Configs   org.ConfigStore
 	Domains   org.DomainStore
 	Passports org.PassportReader
 }
 
-func newStagePages(site *page.Site, records stageRecords, categories *taxonomy.Taxonomy, people identity.Store, affiliation *affiliation.Affiliation, guards access.Guards, now func() time.Time) stagePages {
-	return stagePages{site: site, records: records, categories: categories, people: people, affiliation: affiliation, guards: guards, now: now}
+func New(site *page.Site, records Records, categories *taxonomy.Taxonomy, people identity.Store, affiliation *affiliation.Affiliation, guards access.Guards, now func() time.Time) Pages {
+	return Pages{site: site, records: records, categories: categories, people: people, affiliation: affiliation, guards: guards, now: now}
 }
 
 // Stage is one Organization's part of a Stream, as its Active Config has it.
@@ -72,7 +72,7 @@ func (s Stage) startableBy(user *access.User) bool {
 }
 
 // Own finds the Stage in the address among those of the visitor's own Organization.
-func (s stagePages) Own(w http.ResponseWriter, r *http.Request, visitor access.Verified) (Stage, bool) {
+func (s Pages) Own(w http.ResponseWriter, r *http.Request, visitor access.Verified) (Stage, bool) {
 	if visitor.User.IsPlatformAdmin {
 		http.NotFound(w, r)
 		return Stage{}, false
@@ -81,7 +81,7 @@ func (s stagePages) Own(w http.ResponseWriter, r *http.Request, visitor access.V
 }
 
 // find answers itself when it is not ok.
-func (s stagePages) find(w http.ResponseWriter, r *http.Request, scope org.Scope) (Stage, bool) {
+func (s Pages) find(w http.ResponseWriter, r *http.Request, scope org.Scope) (Stage, bool) {
 	stage, err := s.load(r.Context(), scope)
 	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
@@ -94,7 +94,7 @@ func (s stagePages) find(w http.ResponseWriter, r *http.Request, scope org.Scope
 	return stage, true
 }
 
-func (s stagePages) load(ctx context.Context, scope org.Scope) (Stage, error) {
+func (s Pages) load(ctx context.Context, scope org.Scope) (Stage, error) {
 	config, err := org.LoadActiveConfig(ctx, s.records.Configs, scope)
 	return Stage{Org: scope.Org, Key: scope.Stream, Config: config}, err
 }

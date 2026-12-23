@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"net/http"
@@ -17,7 +17,7 @@ const (
 	readOnlyCatalogResultsID = "platform-admin-stage-results"
 )
 
-type StageCatalogView struct {
+type CatalogView struct {
 	ID      string
 	Filter  catalogFilterView
 	Results catalogResultsView
@@ -76,13 +76,13 @@ type catalogSpec struct {
 
 // catalog filters as the request asks. Not ok means that it has answered with the part
 // that the filter swaps.
-func (s stagePages) catalog(
+func (s Pages) catalog(
 	w http.ResponseWriter,
 	r *http.Request,
 	spec catalogSpec,
 	categories []taxonomy.CategoryNode,
 	candidates []stageCandidate,
-) (catalog StageCatalogView, ok bool) {
+) (catalog CatalogView, ok bool) {
 	categorySlug, subCategorySlug := chosenCategory(r, spec.ID, spec.ResultsID)
 	catalog = buildCatalog(spec, categories, candidates, categorySlug, subCategorySlug)
 	return catalog, !s.writeCatalogPart(w, r, spec.CatalogTemplate, catalog)
@@ -90,7 +90,7 @@ func (s stagePages) catalog(
 
 // writeCatalogPart writes the catalog or results fragment when
 // HX-Target matches. Returns true when a partial response was written.
-func (s stagePages) writeCatalogPart(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StageCatalogView) bool {
+func (s Pages) writeCatalogPart(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog CatalogView) bool {
 	switch {
 	case page.Swaps(r, catalog.ID):
 		if err := s.site.Render(w, r, catalogTemplate, catalog); err != nil {
@@ -113,7 +113,7 @@ func chosenCategory(r *http.Request, catalogID, resultsID string) (string, strin
 	return strings.TrimSpace(r.URL.Query().Get("category")), strings.TrimSpace(r.URL.Query().Get("subCategory"))
 }
 
-func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidates []stageCandidate, requestedCategory, requestedSubCategory string) StageCatalogView {
+func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidates []stageCandidate, requestedCategory, requestedSubCategory string) CatalogView {
 	filterCategories := offeredCategories(categories, candidates, spec.EveryCategory)
 	showUncategorized := spec.EveryCategory
 	if !showUncategorized {
@@ -188,7 +188,7 @@ func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidat
 		}
 	}
 
-	return StageCatalogView{
+	return CatalogView{
 		ID: spec.ID,
 		Filter: catalogFilterView{
 			FormID:              spec.FormID,

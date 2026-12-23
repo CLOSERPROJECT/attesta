@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"bytes"
@@ -43,7 +43,7 @@ func streamTaxonomyTestCandidates() []stageCandidate {
 	}
 }
 
-func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) StageCatalogView {
+func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) CatalogView {
 	return buildCatalog(catalogSpec{
 		ID:            "catalog",
 		FormID:        "filter",
@@ -169,7 +169,7 @@ func TestStreamTaxonomySelectionOnlyUsesRecognizedHTMXTargets(t *testing.T) {
 }
 
 func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
-	server := &stagesTestArea{site: stageSite(t)}
+	server := &testArea{site: stageSite(t)}
 	spec := catalogSpec{
 		ID:              homeCatalogID,
 		FormID:          "home-stream-discovery-filter",

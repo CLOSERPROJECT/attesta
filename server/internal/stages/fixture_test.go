@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ import (
 
 func stageSite(t testing.TB) *page.Site {
 	t.Helper()
-	return pagetest.Site(t, stageTemplateFuncs())
+	return pagetest.Site(t, TemplateFuncs())
 }
 
 func stageVisitor(t testing.TB, language string) pagetest.Visitor {
@@ -101,7 +101,7 @@ func seedStageCategories(t *testing.T, store taxonomy.Store) {
 }
 
 // seedStages puts the demo Stages in place, with no work in them.
-func seedStages(t *testing.T, server *stagesTestArea) {
+func seedStages(t *testing.T, server *testArea) {
 	t.Helper()
 	server.ensureOrgStores()
 	if err := server.orgDomains.Put(t.Context(), org.FeragameScope(), org.EmptyDomain()); err != nil {
@@ -115,7 +115,7 @@ func seedStages(t *testing.T, server *stagesTestArea) {
 }
 
 // arriveTruck does the first Task of the demo Stage, which opens an instance.
-func arriveTruck(t *testing.T, server *stagesTestArea, sessionID string) string {
+func arriveTruck(t *testing.T, server *testArea, sessionID string) string {
 	t.Helper()
 	user, err := server.identity.GetCurrentUser(t.Context(), sessionID)
 	if err != nil {
@@ -224,7 +224,7 @@ steps:
                             reviewed: "true"
 `
 
-func putStageFixture(t *testing.T, server *stagesTestArea, at org.Scope, stage stageFixture) {
+func putStageFixture(t *testing.T, server *testArea, at org.Scope, stage stageFixture) {
 	t.Helper()
 	first, second := cmp.Or(stage.First, "operator"), cmp.Or(stage.Second, "reviewer")
 	cfg, err := org.ParseOrgConfigYAML(fmt.Appendf(nil, stageFixtureYAML, at.Org, at.Stream, stage.Title, stage.Description,
@@ -243,7 +243,7 @@ func putStageFixture(t *testing.T, server *stagesTestArea, at org.Scope, stage s
 
 // putStageItems replaces the open instances of a stageFixture: each one is started and
 // not weighed.
-func putStageItems(t *testing.T, server *stagesTestArea, at org.Scope, ids ...string) {
+func putStageItems(t *testing.T, server *testArea, at org.Scope, ids ...string) {
 	t.Helper()
 	domain := org.EmptyDomain()
 	domain.Entities["item"] = org.EntityMap{}

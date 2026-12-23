@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -24,7 +24,7 @@ type yourTurnItem struct {
 }
 
 // listYourTurn lists the stream instances in the Now group of each stage's Act now.
-func (s stagePages) listYourTurn(ctx context.Context, user *access.User) ([]yourTurnItem, error) {
+func (s Pages) listYourTurn(ctx context.Context, user *access.User) ([]yourTurnItem, error) {
 	if !s.hasStages(user) {
 		return nil, nil
 	}
@@ -54,7 +54,7 @@ type upcomingItem struct {
 	Href   string
 }
 
-func (s stagePages) listUpcoming(ctx context.Context, user *access.User) ([]upcomingItem, error) {
+func (s Pages) listUpcoming(ctx context.Context, user *access.User) ([]upcomingItem, error) {
 	if !s.hasStages(user) {
 		return nil, nil
 	}
@@ -76,7 +76,7 @@ func (s stagePages) listUpcoming(ctx context.Context, user *access.User) ([]upco
 
 // HasWork answers for the attention dot without listing every stage. It must agree with
 // listYourTurn being non-empty.
-func (s stagePages) HasWork(ctx context.Context, visitor identity.User) (bool, error) {
+func (s Pages) HasWork(ctx context.Context, visitor identity.User) (bool, error) {
 	user := access.FromPage(visitor)
 	if user.IdentityUserID == "" || !s.hasStages(user) {
 		return false, nil
@@ -89,7 +89,7 @@ func (s stagePages) HasWork(ctx context.Context, visitor identity.User) (bool, e
 }
 
 // hasStages excludes Platform Admin and people without an Organization.
-func (s stagePages) hasStages(user *access.User) bool {
+func (s Pages) hasStages(user *access.User) bool {
 	return user != nil && !user.IsPlatformAdmin && strings.TrimSpace(user.OrgSlug) != ""
 }
 
@@ -100,7 +100,7 @@ type actNowRow struct {
 	href       string
 }
 
-func (s stagePages) actNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]actNowRow, error) {
+func (s Pages) actNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]actNowRow, error) {
 	stages, err := s.viewerActNow(ctx, user, nil)
 	if err != nil {
 		return nil, err
@@ -130,7 +130,7 @@ func (s stagePages) actNowRows(ctx context.Context, user *access.User, kind org.
 
 // hasActNow reports whether any stage has a group of kind, projecting no further
 // than the first that does: the attention dot is on every page.
-func (s stagePages) hasActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
+func (s Pages) hasActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
 	has := func(actNow org.ActNow) bool { return hasActNowGroup(actNow, kind) }
 	stages, err := s.viewerActNow(ctx, user, has)
 	return slices.ContainsFunc(stages, func(of stageActNow) bool { return has(of.actNow) }), err
@@ -147,7 +147,7 @@ type stageActNow struct {
 
 // viewerActNow skips, and logs, a stage that fails to load. A non-nil enough ends
 // the walk at the first stage it accepts.
-func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]stageActNow, error) {
+func (s Pages) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]stageActNow, error) {
 	memo, _ := ctx.Value(actNowMemoKey{}).(*actNowMemo)
 	if memo != nil && memo.loaded {
 		return memo.stages, nil

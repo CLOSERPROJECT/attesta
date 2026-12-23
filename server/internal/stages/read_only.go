@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"cmp"
@@ -15,10 +15,10 @@ import (
 
 // ReadOnlyCatalog shows the stages of every Organization, filtered as the request asks.
 // Not ok means that it has answered: with the part that the filter swaps, or with an error.
-func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StageCatalogView, ok bool) {
-	fail := func(err error) (StageCatalogView, bool) {
+func (s Pages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog CatalogView, ok bool) {
+	fail := func(err error) (CatalogView, bool) {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
-		return StageCatalogView{}, false
+		return CatalogView{}, false
 	}
 	categories, err := s.categories.Tree(r.Context(), page.Language(r))
 	if err != nil {
@@ -41,7 +41,7 @@ func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (cat
 
 // everyStage lists the stages of every Organization, in the order of the
 // Organizations. Platform Admin only reads, so no card can start work.
-func (s stagePages) everyStage(ctx context.Context) ([]stageCandidate, error) {
+func (s Pages) everyStage(ctx context.Context) ([]stageCandidate, error) {
 	organizations, err := s.people.ListOrganizations(ctx)
 	if err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ func (s stagePages) everyStage(ctx context.Context) ([]stageCandidate, error) {
 			if err != nil {
 				return nil, err
 			}
-			card.Href = readOnlyStagePath(stage.scope())
+			card.Href = ReadOnlyPath(stage.scope())
 			stages = append(stages, candidateFor(stage, managedStageCardView{Card: card}))
 		}
 	}
@@ -96,7 +96,7 @@ func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []stageCandi
 	return ordered
 }
 
-func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
+func (s Pages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	stage, ok := s.find(w, r, readOnlyScope(r))
 	if !ok {
 		return
@@ -104,7 +104,7 @@ func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visito
 	s.renderStage(w, r, s.stageView(r, visitor.User, stage, readOnlyMode(stage.scope()), readOnlyBreadcrumbs(stage)))
 }
 
-func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
+func (s Pages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	stage, ok := s.find(w, r, readOnlyScope(r))
 	if !ok {
 		return
@@ -138,7 +138,7 @@ type instanceView struct {
 	Timeline []timelineStep
 }
 
-func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) instanceView {
+func (s Pages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) instanceView {
 	focus, err := org.TimelineInstance(instanceID)
 	if err != nil {
 		focus = org.TimelineBoot()
@@ -161,7 +161,7 @@ func readOnlyBreadcrumbs(stage Stage) []page.Breadcrumb {
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
 		{Label: page.Say("admin_console_nav_stages"), Href: page.AdminPath("stages")},
-		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: strings.TrimSuffix(readOnlyStagePath(stage.scope()), "/"), Current: true},
+		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: strings.TrimSuffix(ReadOnlyPath(stage.scope()), "/"), Current: true},
 	}
 }
 
@@ -176,10 +176,10 @@ func readOnlyInstanceBreadcrumbs(stage Stage, instanceID, label string) []page.B
 }
 
 // readOnlyStagePath is where Platform Admin reads a stage of any Organization (ADR-0017).
-func readOnlyStagePath(scope org.Scope) string {
+func ReadOnlyPath(scope org.Scope) string {
 	return page.AdminPath("streams/org/" + strings.TrimSpace(scope.Org) + "/" + strings.TrimSpace(scope.Stream) + "/")
 }
 
 func readOnlyInstancePath(scope org.Scope, instanceID string) string {
-	return readOnlyStagePath(scope) + strings.TrimSpace(instanceID) + "/"
+	return ReadOnlyPath(scope) + strings.TrimSpace(instanceID) + "/"
 }

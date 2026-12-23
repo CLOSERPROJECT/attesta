@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"bytes"
@@ -19,7 +19,7 @@ import (
 )
 
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
-	server := &stagesTestArea{
+	server := &testArea{
 		store: taxonomy.NewMemoryStore(),
 		site:  pagetest.SiteOf(`{{define "none"}}{{end}}`),
 	}
@@ -36,11 +36,11 @@ func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 
 // newHomeCatalogServer has two stages of acme and one of another Organization. The
 // operator can start alpha; beta starts with somebody else.
-func newHomeCatalogServer(t *testing.T) (server *stagesTestArea, sessionID string) {
+func newHomeCatalogServer(t *testing.T) (server *testArea, sessionID string) {
 	t.Helper()
 	now := time.Now().UTC()
 	sessionID = "session-my-home-catalog"
-	server = &stagesTestArea{
+	server = &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{sessionID: {
@@ -186,7 +186,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	t.Run("platform admin home uses quick actions without catalog", func(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "admin@example.com")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
-		paServer := &stagesTestArea{
+		paServer := &testArea{
 			authorizer: accesstest.Cerbos{},
 			store:      server.store,
 			identity:   &identitytest.Store{},
@@ -235,7 +235,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	t.Run("empty discovery does not mount taxonomy filter", func(t *testing.T) {
 		emptyStore := taxonomy.NewMemoryStore()
 		seedStageCategories(t, emptyStore)
-		emptyServer := &stagesTestArea{
+		emptyServer := &testArea{
 			authorizer: accesstest.Cerbos{},
 			store:      emptyStore,
 			identity:   server.identity,
@@ -350,7 +350,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	var out bytes.Buffer
 	view := homeView{
 		Base: page.Base{Body: "home_picker_body"},
-		DiscoveryCatalog: &StageCatalogView{
+		DiscoveryCatalog: &CatalogView{
 			ID: homeCatalogID,
 			Results: catalogResultsView{Streams: []managedStageCardView{
 				{

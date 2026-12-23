@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/account"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
 
 // pages is what the route table calls, by area. An area reaches into Server until it
@@ -19,7 +21,7 @@ type pages struct {
 	site         *page.Site
 	public       publicPages
 	account      account.Pages
-	stages       stagePages
+	stages       stages.Pages
 	organization organizationPages
 	onboarding   onboardingPages
 	admin        adminPages
@@ -49,10 +51,10 @@ func (s *Server) accountPages() account.Pages {
 	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
-func (s *Server) stagePages() stagePages {
+func (s *Server) stagePages() stages.Pages {
 	s.ensureOrgStores()
-	records := stageRecords{Configs: s.orgConfigs, Domains: s.orgDomains, Passports: s.orgDPPs}
-	return newStagePages(s.site, records, s.categories(), s.identity, s.affiliation, s.guards(), s.nowUTC)
+	records := stages.Records{Configs: s.orgConfigs, Domains: s.orgDomains, Passports: s.orgDPPs}
+	return stages.New(s.site, records, s.categories(), s.identity, s.affiliation, s.guards(), s.nowUTC)
 }
 
 func (s *Server) guards() access.Guards {
@@ -65,5 +67,5 @@ func (s *Server) greeting() (page.Members, page.Worklist) {
 }
 
 func areaTemplateFuncs() []template.FuncMap {
-	return []template.FuncMap{stageTemplateFuncs(), organizationTemplateFuncs(), adminTemplateFuncs()}
+	return []template.FuncMap{stages.TemplateFuncs(), organizationTemplateFuncs(), adminTemplateFuncs()}
 }

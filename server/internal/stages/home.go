@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
+func (s Pages) Home(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
 	user := visitor.User
 	if !user.IsPlatformAdmin {
 		if landing := s.guards.Landing(user, ""); landing != page.HomePath {
@@ -21,7 +21,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 		}
 	}
 	r = r.WithContext(withActNowMemo(r.Context()))
-	var discoveryCatalog *StageCatalogView
+	var discoveryCatalog *CatalogView
 	if !user.IsPlatformAdmin {
 		candidates, err := s.ownStages(r.Context(), user)
 		if err != nil {
@@ -101,7 +101,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 
 type homeView struct {
 	page.Base
-	DiscoveryCatalog           *StageCatalogView
+	DiscoveryCatalog           *CatalogView
 	PendingJoinRequests        []page.JoinRequestRow
 	PendingStreamActions       []yourTurnItem
 	UpcomingStreams            []upcomingItem
@@ -116,7 +116,7 @@ type homeView struct {
 
 // ownStages lists the stages of the user's Organization, the ones that the user can start
 // first. One broken stage must not blank /my, so it only logs what fails to load.
-func (s stagePages) ownStages(ctx context.Context, user *access.User) ([]stageCandidate, error) {
+func (s Pages) ownStages(ctx context.Context, user *access.User) ([]stageCandidate, error) {
 	if !s.hasStages(user) {
 		return nil, nil
 	}
@@ -150,7 +150,7 @@ func (s stagePages) ownStages(ctx context.Context, user *access.User) ([]stageCa
 	return append(startable, rest...), nil
 }
 
-func (s stagePages) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
+func (s Pages) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
 	visitor := access.ForAffiliation(user)
 	pending, err := s.affiliation.JoinRequests(ctx, visitor)
 	if err != nil {
@@ -167,7 +167,7 @@ func (s stagePages) joinAttentionRows(ctx context.Context, user *access.User) ([
 }
 
 // organizationRequestRows leaves the rest of the page standing when they cannot be listed.
-func (s stagePages) organizationRequestRows(ctx context.Context) []page.OrganizationRequestRow {
+func (s Pages) organizationRequestRows(ctx context.Context) []page.OrganizationRequestRow {
 	requests, err := s.affiliation.OrganizationCreationRequests(ctx)
 	if err != nil {
 		log.Printf("failed to list pending organization creation requests: %v", err)

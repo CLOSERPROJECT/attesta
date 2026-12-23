@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		site:       stageSite(t),
@@ -74,7 +74,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 
 func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),
@@ -114,11 +114,11 @@ const (
 	orgDashboardObserverSession = "org-dashboard-observer"
 )
 
-func newOrgDashboardServer(t *testing.T) *stagesTestArea {
+func newOrgDashboardServer(t *testing.T) *testArea {
 	t.Helper()
 	// Seed plant day is 2026-11-02; align server clock so default History window includes it.
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),
@@ -149,7 +149,7 @@ func newOrgDashboardServer(t *testing.T) *stagesTestArea {
 	return server
 }
 
-func getOrgDashboard(t *testing.T, server *stagesTestArea, session, target string) string {
+func getOrgDashboard(t *testing.T, server *testArea, session, target string) string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
@@ -376,7 +376,7 @@ func (s *spyOrgDomainStore) ListEntitiesByRef(ctx context.Context, scope org.Sco
 
 func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	server := &stagesTestArea{
+	server := &testArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		site:       stageSite(t),

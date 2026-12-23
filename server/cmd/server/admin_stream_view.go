@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/stages"
 )
 
 type AdminStreamsView struct {
@@ -178,7 +180,7 @@ func (p adminStreamPages) list() AdminStreamsView {
 	}
 	for _, s := range p.overview.Unplaced {
 		view.Unplaced = append(view.Unplaced, AdminStageRowView{
-			Href:         readOnlyStagePath(s.Scope),
+			Href:         stages.ReadOnlyPath(s.Scope),
 			Title:        stageTitle(s),
 			Organization: p.organizations.mark(s.Scope.Org).Name,
 		})
@@ -525,10 +527,10 @@ func organizationsToAsk(r streams.Review, s streams.Stream, intent string) []str
 func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 	var out []AdminStreamMapView
 	for _, s := range r.Streams {
-		stages, links := s.Stages, s.Links
+		stagesLocal, links := s.Stages, s.Links
 		if r.NeedsReview() && r.State == streams.Matched {
 			for _, scope := range r.Lost {
-				stages = append(slices.Clip(stages), p.stage(scope))
+				stagesLocal = append(slices.Clip(stagesLocal), p.stage(scope))
 			}
 			for _, l := range r.Record.Confirmed.Links {
 				if slices.Contains(r.Lost, l.From) || slices.Contains(r.Lost, l.To) {
@@ -536,7 +538,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				}
 			}
 		}
-		view := AdminStreamMapView{Map: buildStreamMap(stages, links, p.organizations)}
+		view := AdminStreamMapView{Map: buildStreamMap(stagesLocal, links, p.organizations)}
 		view.Map.UnderSubheading = true
 		if len(r.Streams) > 1 {
 			view.Heading = page.Say("admin_stream_map_of", "stage", p.streamSummary(s).Name)
@@ -546,7 +548,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				stage := &view.Map.Rows[i].Stages[j]
 				stage.Mark = markOf(r, stage.Scope)
 				if stage.Mark != StreamMapGone {
-					stage.Href = readOnlyStagePath(stage.Scope)
+					stage.Href = stages.ReadOnlyPath(stage.Scope)
 				}
 			}
 		}

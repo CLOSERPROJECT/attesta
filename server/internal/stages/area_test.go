@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 // stagesTestArea is the stage pages behind the real guards. A test sets what it needs.
-type stagesTestArea struct {
+type testArea struct {
 	identity    identity.Store
 	affiliation *affiliation.Affiliation // nil: one that knows of no request and no invite
 	authorizer  access.Authorizer
@@ -29,7 +29,7 @@ type stagesTestArea struct {
 	orgFiles    org.FileStore
 }
 
-func (a *stagesTestArea) ensureOrgStores() {
+func (a *testArea) ensureOrgStores() {
 	if a.orgConfigs == nil {
 		a.orgConfigs = org.NewMemoryConfigStore()
 	}
@@ -44,27 +44,27 @@ func (a *stagesTestArea) ensureOrgStores() {
 	}
 }
 
-func (a *stagesTestArea) nowUTC() time.Time {
+func (a *testArea) nowUTC() time.Time {
 	if a.now == nil {
 		return time.Now().UTC()
 	}
 	return a.now().UTC()
 }
 
-func (a *stagesTestArea) guards() access.Guards {
+func (a *testArea) guards() access.Guards {
 	return access.New(a.identity, a.affiliation, a.authorizer, a.nowUTC)
 }
 
-func (a *stagesTestArea) pages() stagePages {
+func (a *testArea) pages() Pages {
 	a.ensureOrgStores()
-	records := stageRecords{Configs: a.orgConfigs, Domains: a.orgDomains, Passports: a.orgDPPs}
+	records := Records{Configs: a.orgConfigs, Domains: a.orgDomains, Passports: a.orgDPPs}
 	// No pages of this area change the taxonomy, so nobody asks which categories are in use.
 	categories := taxonomy.New(a.store, page.Languages, nil)
-	return newStagePages(a.site, records, categories, a.identity, a.affiliation, a.guards(), a.nowUTC)
+	return New(a.site, records, categories, a.identity, a.affiliation, a.guards(), a.nowUTC)
 }
 
 // ServeHTTP repeats the stage rows of cmd/server, which judges them in its route tests.
-func (a *stagesTestArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (a *testArea) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if a.affiliation == nil {
 		a.affiliation = affiliation.New(a.identity, affiliation.NewMemoryStore(), &mail.Recorder{}, a.now, nil)
 	}

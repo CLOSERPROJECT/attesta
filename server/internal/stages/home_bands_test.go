@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"context"
@@ -184,11 +184,11 @@ func TestNormalizeMyHomeBandPage(t *testing.T) {
 	}
 }
 
-func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount int) (*stagesTestArea, string) {
+func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount int) (*testArea, string) {
 	t.Helper()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-band-page"
-	server := &stagesTestArea{
+	server := &testArea{
 		identity: accesstest.People(now, map[string]access.User{sessionID: {
 			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
@@ -335,7 +335,7 @@ func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	}
 }
 
-func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*stagesTestArea, string) {
+func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*testArea, string) {
 	t.Helper()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-join-page"
@@ -369,7 +369,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*stages
 		}, nil
 	}
 
-	server := &stagesTestArea{
+	server := &testArea{
 		identity:   idp,
 		store:      store,
 		site:       stageSite(t),
@@ -380,7 +380,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*stages
 	return server, sessionID
 }
 
-func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *stagesTestArea {
+func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *testArea {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
@@ -401,7 +401,7 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *stagesTes
 		}
 	}
 
-	server := &stagesTestArea{
+	server := &testArea{
 		identity: &identitytest.Store{
 			ListOrganizationsPageFunc: func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 				return identity.OrgPage{}, nil

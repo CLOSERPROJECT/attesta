@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"cmp"
@@ -14,11 +14,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-func (s stagePages) Stage(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
+func (s Pages) Stage(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
 	s.renderStage(w, r, s.stageView(r, visitor.User, stage, memberMode(stage.scope()), stageBreadcrumbs(stage)))
 }
 
-func (s stagePages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
+func (s Pages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
 	if !stage.startableBy(visitor.User) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
@@ -26,7 +26,7 @@ func (s stagePages) Start(w http.ResponseWriter, r *http.Request, visitor access
 	http.Redirect(w, r, org.AppOrgPlayPath(stage.Key), http.StatusSeeOther)
 }
 
-func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Verified, stage Stage) {
+func (s Pages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Verified, stage Stage) {
 	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
 		return
@@ -46,7 +46,7 @@ func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, _ acces
 }
 
 // renderStage leaves the frame of the page out for a request that swaps the rest.
-func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view stageView) {
+func (s Pages) renderStage(w http.ResponseWriter, r *http.Request, view stageView) {
 	template := "stream.html"
 	if page.IsHTMX(r) {
 		template = "stream_dashboard_results"
@@ -71,7 +71,7 @@ type startInstanceView struct {
 	CardTrigger bool
 }
 
-func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) stageView {
+func (s Pages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) stageView {
 	shown, err := s.presentTab(r.Context(), stage, user.RoleSlugs, mode, r.URL.Query(), page.Language(r))
 	if err != nil {
 		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.Key)
@@ -116,7 +116,7 @@ func memberMode(scope org.Scope) stageMode {
 
 func readOnlyMode(scope org.Scope) stageMode {
 	return stageMode{Observer: true, Paths: stagePaths{
-		Stage:    strings.TrimSuffix(readOnlyStagePath(scope), "/"),
+		Stage:    strings.TrimSuffix(ReadOnlyPath(scope), "/"),
 		Instance: func(id string) string { return readOnlyInstancePath(scope, id) },
 	}}
 }
@@ -187,7 +187,7 @@ type tabView struct {
 
 // presentTab computes only the tab the request shows: Act now reads the
 // Open Domain, History and Past instances read closed records, never more than one.
-func (s stagePages) presentTab(ctx context.Context, stage Stage, roles []string, mode stageMode, qv url.Values, locale string) (tabView, error) {
+func (s Pages) presentTab(ctx context.Context, stage Stage, roles []string, mode stageMode, qv url.Values, locale string) (tabView, error) {
 	paths := mode.Paths
 	cfg, scope := stage.Config, stage.scope()
 	op := viewerIdentity(stage.Org, roles, mode.Observer)

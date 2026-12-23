@@ -1,4 +1,4 @@
-package main
+package stages
 
 import (
 	"bytes"
@@ -58,7 +58,7 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 	}
 }
 
-func myOrgStreamHomeView(t *testing.T, server *stagesTestArea, rawQuery string) stageView {
+func myOrgStreamHomeView(t *testing.T, server *testArea, rawQuery string) stageView {
 	t.Helper()
 	scope := org.FeragameScope()
 	stage, err := server.pages().load(t.Context(), scope)
@@ -130,7 +130,7 @@ func TestOrgStreamPagePastInstancesTabSkipsActNowAndHistory(t *testing.T) {
 
 // putPastInstances replaces the stream Domain with n closed anchor instances,
 // oldest first, plus one open instance that must stay off the Past instances list.
-func putPastInstances(t *testing.T, server *stagesTestArea, n int) {
+func putPastInstances(t *testing.T, server *testArea, n int) {
 	t.Helper()
 	closedAt := time.Date(2026, 11, 1, 17, 30, 0, 0, time.UTC)
 	domain := org.EmptyDomain()
@@ -601,7 +601,7 @@ func TestStageBreadcrumbsFallBackToKey(t *testing.T) {
 }
 
 func TestReadOnlyBreadcrumbsStage(t *testing.T) {
-	streamHref := strings.TrimSuffix(readOnlyStagePath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
+	streamHref := strings.TrimSuffix(ReadOnlyPath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
 	got := readOnlyBreadcrumbs(titledStage("wf-a", "Alpha Stream"))
 	if len(got) != 4 {
 		t.Fatalf("len(Items) = %d, want 4", len(got))
@@ -621,7 +621,7 @@ func TestReadOnlyBreadcrumbsStage(t *testing.T) {
 }
 
 func TestReadOnlyBreadcrumbsInstance(t *testing.T) {
-	wantStream := strings.TrimSuffix(readOnlyStagePath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
+	wantStream := strings.TrimSuffix(ReadOnlyPath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
 	wantInst := readOnlyInstancePath(org.Scope{Org: "acme", Stream: "wf-a"}, "inst-1")
 	got := readOnlyInstanceBreadcrumbs(titledStage("wf-a", "Alpha Stream"), "inst-1", "Batch 1")
 	if len(got) != 5 {
@@ -650,7 +650,7 @@ func TestReadOnlyStagePath(t *testing.T) {
 		{"acme", "intake", "/admin/streams/org/acme/intake/"},
 	}
 	for _, tc := range cases {
-		if got := readOnlyStagePath(org.Scope{Org: tc.org, Stream: tc.stream}); got != tc.want {
+		if got := ReadOnlyPath(org.Scope{Org: tc.org, Stream: tc.stream}); got != tc.want {
 			t.Fatalf("readOnlyStagePath(%q, %q) = %q, want %q", tc.org, tc.stream, got, tc.want)
 		}
 	}
