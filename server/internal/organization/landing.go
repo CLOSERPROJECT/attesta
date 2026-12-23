@@ -3,11 +3,9 @@ package organization
 import (
 	"net/http"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s Pages) Landing(w http.ResponseWriter, r *http.Request, visitor access.Verified) {

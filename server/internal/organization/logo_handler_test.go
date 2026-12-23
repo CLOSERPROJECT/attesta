@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 

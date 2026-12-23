@@ -9,17 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {

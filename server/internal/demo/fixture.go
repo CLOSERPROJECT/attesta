@@ -4,11 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
 type demoFixtureOrg struct {

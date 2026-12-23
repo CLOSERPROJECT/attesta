@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 

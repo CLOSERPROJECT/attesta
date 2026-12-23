@@ -15,13 +15,12 @@ import (
 	"testing/iotest"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
-	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 )
 
 func emailVerificationTemplates() string {

@@ -7,9 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s Pages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {

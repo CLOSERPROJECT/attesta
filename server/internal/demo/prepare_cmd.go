@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 // Prepare waits for Appwrite, creates its project and key, and seeds; it does nothing

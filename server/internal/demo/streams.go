@@ -9,14 +9,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"gopkg.in/yaml.v3"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type streamSeedEntry struct {

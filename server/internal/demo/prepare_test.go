@@ -12,9 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func TestPrepareDemoStackPublicEntrySeedDisabled(t *testing.T) {

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
 func TestOpenSeedSessionNilOpenStore(t *testing.T) {

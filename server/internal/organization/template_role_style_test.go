@@ -6,11 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {

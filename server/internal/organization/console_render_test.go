@@ -9,11 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
 func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {

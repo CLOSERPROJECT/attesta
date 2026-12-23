@@ -7,14 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
