@@ -186,10 +186,10 @@ func findSnapshotFiles(snapshot map[string]any, public []string) []snapshotFile 
 	return refs
 }
 
-// snapshotKey is a key as a path writes it. A key can be data, such as the id of a row: one that
-// could pass for a longer path or holds an e-mail address gives a name that no path has.
+// snapshotKey is a key as a path writes it. A key can be data, such as the id of a row: one with
+// a dot could pass for a longer path or be an e-mail address, so it gives a name that no path has.
 func snapshotKey(key string) string {
-	if strings.Contains(key, ".") || holdsEmail(key) {
+	if strings.Contains(key, ".") {
 		return "*"
 	}
 	return key
