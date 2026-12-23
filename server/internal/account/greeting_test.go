@@ -347,6 +347,21 @@ func TestPageHasJoinRequestAttention(t *testing.T) {
 	}
 }
 
+func TestNoRequestWaitsForAnOrgAdminWithoutAnID(t *testing.T) {
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner", OrgSlug: "acme"}); err != nil {
+		t.Fatal(err)
+	}
+	area := &testArea{identity: &identitytest.Store{}, now: time.Now}
+	area.affiliation = affiliationOf(area, requests)
+	for id, want := range map[string]bool{"": false, "admin-1": true} {
+		visitor := identity.User{ID: id, Email: "admin@example.com", OrgSlug: "acme", IsOrgAdmin: true}
+		if got, err := area.pages().Attention(t.Context(), visitor); err != nil || got.HasAttention != want {
+			t.Errorf("ID %q: %+v, %v", id, got, err)
+		}
+	}
+}
+
 func TestPageHasOrgCreationAttention(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")

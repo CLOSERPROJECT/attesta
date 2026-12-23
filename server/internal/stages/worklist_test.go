@@ -407,9 +407,10 @@ func TestHasWorkOnlyForTheRoleWhoseTurnItIs(t *testing.T) {
 		visitor identity.User
 		want    bool
 	}{
-		"operator":           {identity.User{ID: "operator", OrgSlug: "acme", RoleSlugs: []string{"operator"}}, true},
-		"reviewer":           {identity.User{ID: "reviewer", OrgSlug: "acme", RoleSlugs: []string{"reviewer"}}, false},
-		"the Platform Admin": {identity.User{IsPlatformAdmin: true}, false},
+		"operator":               {identity.User{ID: "operator", OrgSlug: "acme", RoleSlugs: []string{"operator"}}, true},
+		"operator without an ID": {identity.User{Email: "operator@acme.test", OrgSlug: "acme", RoleSlugs: []string{"operator"}}, false},
+		"reviewer":               {identity.User{ID: "reviewer", OrgSlug: "acme", RoleSlugs: []string{"reviewer"}}, false},
+		"the Platform Admin":     {identity.User{IsPlatformAdmin: true}, false},
 	} {
 		if has, err := server.pages().HasWork(t.Context(), tc.visitor); err != nil || has != tc.want {
 			t.Errorf("%s: HasWork = %v, %v", name, has, err)
