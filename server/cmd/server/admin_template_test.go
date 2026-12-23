@@ -10,7 +10,7 @@ import (
 )
 
 func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		CurrentPage: 1,
@@ -49,17 +49,17 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	hint := testCatalogT(t, "platform_admin_create_org_admin_hint")
+	hint := consoleText(t, "platform_admin_create_org_admin_hint")
 	if !strings.Contains(body, `name="invite_email"`) || (!strings.Contains(body, hint) && !strings.Contains(body, html.EscapeString(hint))) {
 		t.Fatalf("expected optional create invite field and helper text, got: %s", body)
 	}
-	if !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_accepted")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_pending")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_missing")) {
+	if !strings.Contains(body, consoleText(t, "pa_status_org_admin_accepted")) || !strings.Contains(body, consoleText(t, "pa_status_org_admin_pending")) || !strings.Contains(body, consoleText(t, "pa_status_org_admin_missing")) {
 		t.Fatalf("expected organization status labels, got: %s", body)
 	}
-	if !strings.Contains(body, testCatalogT(t, "platform_admin_current_org_admins")) || !strings.Contains(body, "owner@example.com") {
+	if !strings.Contains(body, consoleText(t, "platform_admin_current_org_admins")) || !strings.Contains(body, "owner@example.com") {
 		t.Fatalf("expected org admin list in invite dialog, got: %s", body)
 	}
-	if !strings.Contains(compactBody, `aria-label="`+html.EscapeString(testCatalogT(t, "platform_admin_pagination_aria"))+`"`) ||
+	if !strings.Contains(compactBody, `aria-label="`+html.EscapeString(consoleText(t, "platform_admin_pagination_aria"))+`"`) ||
 		!strings.Contains(compactBody, `class="pagination"`) ||
 		!strings.Contains(compactBody, `class="pagination-pages"`) ||
 		!strings.Contains(compactBody, `m15 18-6-6 6-6`) ||
@@ -75,7 +75,7 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -105,11 +105,11 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 		t.Fatalf("render platform_admin_body: %v", err)
 	}
 	body := out.String()
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := consoleVisitor(t)
 
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
-		testCatalogT(t, "platform_admin_categories_lead"),
+		consoleText(t, "platform_admin_categories_lead"),
 		cat.T("platform_admin_taxonomy_meta", "groups", 1, "leaves", 1),
 		`class="sidebar-nav-link is-active"`,
 		`href="/admin/categories"`,
@@ -133,7 +133,7 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel:      "categories",
@@ -146,20 +146,20 @@ func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, testCatalogT(t, "platform_admin_no_categories")) {
+	if !strings.Contains(body, consoleText(t, "platform_admin_no_categories")) {
 		t.Fatalf("expected empty state message, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="empty-state"`) {
 		t.Fatalf("expected empty-state markup, got:\n%s", body)
 	}
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := consoleVisitor(t)
 	if !strings.Contains(body, cat.T("platform_admin_taxonomy_meta", "groups", 0, "leaves", 0)) {
 		t.Fatalf("expected empty meta pill counts, got:\n%s", body)
 	}
 }
 
 func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -189,7 +189,7 @@ func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -252,7 +252,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -291,13 +291,13 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="`+testCatalogT(t, "admin_taxonomy_in_use_by_stream")+`"`) {
+	if !strings.Contains(body, `title="`+consoleText(t, "admin_taxonomy_in_use_by_stream")+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }
 
 func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -327,8 +327,8 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		`hx-get="/admin/categories"`,
 		`hx-target="#platform-admin-categories"`,
 		`id="categories-editor-form"`,
-		testCatalogT(t, "platform_admin_form_new_subcategory"),
-		`<label for="categories-editor-icon-toggle">` + testCatalogT(t, "platform_admin_form_icon_label") + `</label>`,
+		consoleText(t, "platform_admin_form_new_subcategory"),
+		`<label for="categories-editor-icon-toggle">` + consoleText(t, "platform_admin_form_icon_label") + `</label>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in leaf create form, got:\n%s", want, body)
@@ -343,7 +343,7 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -362,7 +362,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	body := out.String()
 
 	if !strings.Contains(body, `class="error platform-admin-taxonomy-panel-error"`) ||
-		!strings.Contains(body, testCatalogT(t, "admin_taxonomy_error_reorder_boundary")) {
+		!strings.Contains(body, consoleText(t, "admin_taxonomy_error_reorder_boundary")) {
 		t.Fatalf("expected panel-level error when form is closed, got:\n%s", body)
 	}
 	if strings.Contains(body, `id="categories-editor-form"`) {
@@ -371,7 +371,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 }
 
 func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel:  "organizations",
@@ -384,7 +384,7 @@ func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, testCatalogT(t, "pa_confirmation_organization_updated")) {
+	if !strings.Contains(body, consoleText(t, "pa_confirmation_organization_updated")) {
 		t.Fatalf("expected confirmation text, got:\n%s", body)
 	}
 	if !strings.Contains(body, `<p class="confirmation" data-toast>`) {
@@ -393,7 +393,7 @@ func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
 }
 
 func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		ActivePanel: "categories",
@@ -408,7 +408,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_reordered")) {
+	if !strings.Contains(body, consoleText(t, "admin_taxonomy_confirm_subcategory_reordered")) {
 		t.Fatalf("expected confirmation text, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="confirmation" data-toast`) &&

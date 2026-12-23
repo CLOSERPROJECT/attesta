@@ -32,7 +32,7 @@ import (
 // the forms that a page shows. Organization a is called "Org a" and its stage "A".
 type adminStreamsBench struct {
 	*testing.T
-	server   *Server
+	server   *adminTestArea
 	mux      http.Handler
 	store    taxonomy.Store
 	cats     map[string]pagetest.Visitor
@@ -44,9 +44,9 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	cats := loadTestCatalogs(t)
+	cats := consoleCatalogs(t)
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	now := time.Now().UTC()
 	idp := accesstest.People(now, map[string]access.User{
 		"member-session": {Email: "member@example.com", RoleSlugs: []string{"org-admin"}, OrgSlug: "a"},
@@ -58,15 +58,16 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 		}
 		return orgs, nil
 	}
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   idp,
-		site:       testSite(t),
+		site:       consoleSite(t),
 		orgConfigs: org.NewMemoryConfigStore(),
 		now:        func() time.Time { return now },
 	}
-	b := &adminStreamsBench{T: t, server: server, mux: testMux(server), store: store, cats: cats, locale: "en"}
+	server.ensureOrgStores()
+	b := &adminStreamsBench{T: t, server: server, mux: server, store: store, cats: cats, locale: "en"}
 	b.put(stages...)
 	return b
 }
@@ -135,7 +136,7 @@ func (b *adminStreamsBench) do(method, target, session string, form url.Values) 
 	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: b.locale})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: b.locale})
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	}
@@ -275,16 +276,6 @@ func (b *adminStreamsBench) publicStages(name string) string {
 	return "not public"
 }
 
-// visit is what somebody without an account gets.
-func (b *adminStreamsBench) visit(target string) shownPage {
-	b.Helper()
-	rec := b.do(http.MethodGet, target, "", nil)
-	if rec.Code != http.StatusOK {
-		b.Fatalf("GET %s = %d: %s", target, rec.Code, rec.Body)
-	}
-	return readPage(rec)
-}
-
 func (b *adminStreamsBench) publish(key string, at streams.SubCategory, names localized.Text) streams.Record {
 	b.Helper()
 	b.server.ensureOrgStores()
@@ -326,16 +317,6 @@ func (b *adminStreamsBench) issue(name string, n int) {
 			b.Fatal(err)
 		}
 	}
-}
-
-var productName = regexp.MustCompile(`<a class="public-stream-product-name" href="([^"]*)"> ([^<]*) </a>`)
-
-func products(p shownPage) string {
-	var names []string
-	for _, m := range productName.FindAllStringSubmatch(p.raw, -1) {
-		names = append(names, m[2])
-	}
-	return strings.Join(names, " ")
 }
 
 var procurement = streams.SubCategory{Category: "supply-chain", Slug: "procurement"}
@@ -760,11 +741,9 @@ func TestAdminStreamReplacedProductWaitsForTheAdmin(t *testing.T) {
 		}
 		b.says(b.get("/admin/streams"), "admin_stream_change_replaced", "stage", "Other")
 
-		public := b.visit("/streams/glass")
-		if got := b.publicStages("Glass"); got != "a" || products(public) != "" || strings.Contains(public.text, "Other") {
-			t.Errorf("public stages = %q, products = %q before confirming", got, products(public))
+		if got := b.publicStages("Glass"); got != "a" {
+			t.Errorf("public stages = %q before confirming", got)
 		}
-		b.saysNot(public, "public_stream_passports")
 
 		b.act(streamPath(record.ID), "confirm")
 		if got := b.publicStages("Glass"); got != "a b" {
@@ -943,7 +922,7 @@ func (brokenConfigStore) ListActive(context.Context) ([]org.ActiveConfig, error)
 func TestAdminStreamsWhenConfigsCannotBeRead(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.server.streams = streams.NewCatalog(brokenConfigStore{b.server.orgConfigs}, streams.NewMemoryRecords())
-	b.mux = testMux(b.server)
+	b.mux = b.server
 	for _, target := range []string{"/admin/streams", streamPath("a--s")} {
 		if rec := b.do(http.MethodGet, target, accesstest.PlatformAdminSession(), nil); rec.Code != http.StatusInternalServerError {
 			t.Errorf("GET %s = %d, want 500", target, rec.Code)
@@ -965,12 +944,8 @@ func TestAdminStreamFormKeepsLanguagesThatWereNotOnScreen(t *testing.T) {
 func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 	b := newAdminStreamsBench(t, "a")
 	b.publish("a--s", procurement, english("Glass"))
-	for target, want := range map[string]string{
-		"/streams/glass":                 `<h3 class="stream-map-stage-title">`,
-		streamPath(b.record("Glass").ID): `<h4 class="stream-map-stage-title">`,
-	} {
-		if p := b.get(target); !strings.Contains(p.raw, want) {
-			t.Errorf("%s has no %s", target, want)
-		}
+	target := streamPath(b.record("Glass").ID)
+	if p := b.get(target); !strings.Contains(p.raw, `<h4 class="stream-map-stage-title">`) {
+		t.Errorf("%s has no h4 title", target)
 	}
 }

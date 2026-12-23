@@ -7,11 +7,11 @@ import (
 )
 
 func TestPlatformAdminPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	orgsHeading := "<h2>" + testCatalogT(t, "platform_admin_organizations_heading") + "</h2>"
-	orgsLead := testCatalogT(t, "platform_admin_organizations_lead")
-	addOrg := testCatalogT(t, "platform_admin_add_organization")
-	pendingOrgHeading := testCatalogT(t, "my_home_org_requests_heading")
+	tmpl := consoleVisitor(t)
+	orgsHeading := "<h2>" + consoleText(t, "platform_admin_organizations_heading") + "</h2>"
+	orgsLead := consoleText(t, "platform_admin_organizations_lead")
+	addOrg := consoleText(t, "platform_admin_add_organization")
+	pendingOrgHeading := consoleText(t, "my_home_org_requests_heading")
 
 	var out bytes.Buffer
 	view := consoleView{}

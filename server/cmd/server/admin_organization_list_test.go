@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
@@ -61,9 +60,8 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 		},
 	}
 
-	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
+	server := &adminTestArea{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
+	view := server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 
 	if hydratedCalls.Load() != 0 {
 		t.Fatalf("hydratedCalls = %d", hydratedCalls.Load())
@@ -167,9 +165,8 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 	defer appwriteAPI.Close()
 
 	idp := identity.New(identity.Config{Endpoint: appwriteAPI.URL + "/v1", ProjectID: "project-1", APIKey: "api-key-1"}, appwriteAPI.Client())
-	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	_ = server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
+	server := &adminTestArea{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
+	_ = server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 
 	// 1 list page + 12 list memberships by team ID = 13 (no slug GETs, no user calls)
 	if userRequests.Load() != 0 {
@@ -199,9 +196,8 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 			return nil, nil
 		},
 	}
-	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{SearchQuery: "ac", Page: 2})
+	server := &adminTestArea{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
+	view := server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{SearchQuery: "ac", Page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = pages=%d page=%d rows=%d", view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}
@@ -235,9 +231,8 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 			}, nil
 		},
 	}
-	server := &Server{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
+	server := &adminTestArea{site: pagetest.SiteOf(""), identity: idp, authorizer: accesstest.Cerbos{}}
+	view := server.pages().organizationsView(nil, &access.User{Email: "admin@example.com", IsPlatformAdmin: true}, "", organizationsState{})
 	if seenTeamID != "hashed-team-id" {
 		t.Fatalf("seenTeamID = %q", seenTeamID)
 	}
@@ -249,5 +244,29 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	}
 	if view.Organizations[0].LogoAttachmentID != "logo-1" {
 		t.Fatalf("logo = %q", view.Organizations[0].LogoAttachmentID)
+	}
+}
+
+func TestPlatformAdminConfirmation(t *testing.T) {
+	server := &adminTestArea{site: consoleSite(t)}
+	it := consoleVisitor(t)
+	for _, tc := range []struct {
+		name, query, want string
+	}{
+		{"known code", "confirmation=pa_confirmation_organization_created", it.T("pa_confirmation_organization_created")},
+		{"known code with known detail", "confirmation=pa_confirmation_organization_created_named&flash_detail=pa_confirmation_invite_sent",
+			it.T("pa_confirmation_organization_created_named", "detail", it.T("pa_confirmation_invite_sent"))},
+		{"free text code", "confirmation=Your+account+is+suspended", ""},
+		{"free text detail is dropped", "confirmation=pa_confirmation_organization_created_named&flash_detail=call+555",
+			it.T("pa_confirmation_organization_created_named")},
+		{"missing", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
+			// The template translates what is still a key.
+			if got := it.T(server.pages().confirmation(req, server.site.FlashCode(req, "confirmation"))); got != tc.want {
+				t.Fatalf("confirmation = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

@@ -128,11 +128,11 @@ func TestParseCategoriesEditorQuery(t *testing.T) {
 
 func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 
-	server := &Server{store: store}
-	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
-	view, err := server.adminPages().categoriesView(t.Context(), url.Values{}, "en", "", "saved", nil)
+	server := &adminTestArea{store: store}
+	putConsoleStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, "Buying", "supply-chain", "procurement")
+	view, err := server.pages().categoriesView(t.Context(), url.Values{}, "en", "", "saved", nil)
 	if err != nil {
 		t.Fatalf("categoriesView: %v", err)
 	}
@@ -160,16 +160,16 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 
 func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 
-	server := &Server{store: store}
+	server := &adminTestArea{store: store}
 
 	q := url.Values{
 		"edit":   {"sub"},
 		"parent": {"supply-chain"},
 		"slug":   {"procurement"},
 	}
-	view, err := server.adminPages().categoriesView(t.Context(), q, "en", "name required", "", nil)
+	view, err := server.pages().categoriesView(t.Context(), q, "en", "name required", "", nil)
 	if err != nil {
 		t.Fatalf("categoriesView: %v", err)
 	}

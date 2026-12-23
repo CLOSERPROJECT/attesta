@@ -31,30 +31,6 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 	}
 }
 
-func TestPlatformAdminConfirmation(t *testing.T) {
-	server := &Server{site: testSite(t)}
-	it := parseTestTemplates(t)
-	for _, tc := range []struct {
-		name, query, want string
-	}{
-		{"known code", "confirmation=pa_confirmation_organization_created", it.T("pa_confirmation_organization_created")},
-		{"known code with known detail", "confirmation=pa_confirmation_organization_created_named&flash_detail=pa_confirmation_invite_sent",
-			it.T("pa_confirmation_organization_created_named", "detail", it.T("pa_confirmation_invite_sent"))},
-		{"free text code", "confirmation=Your+account+is+suspended", ""},
-		{"free text detail is dropped", "confirmation=pa_confirmation_organization_created_named&flash_detail=call+555",
-			it.T("pa_confirmation_organization_created_named")},
-		{"missing", "", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
-			// The template translates what is still a key.
-			if got := it.T(server.adminPages().confirmation(req, server.site.FlashCode(req, "confirmation"))); got != tc.want {
-				t.Fatalf("confirmation = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
 	server := &Server{
 		site: testSite(t),

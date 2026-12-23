@@ -7,7 +7,7 @@ import (
 )
 
 func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	var out bytes.Buffer
 	view := consoleView{}
@@ -32,10 +32,10 @@ func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
 		`class="dialog-head"`,
 		`class="dialog-title"`,
 		`class="dialog-subtitle"`,
-		`class="dialog-title">` + testCatalogT(t, "platform_admin_new_org_title") + `</h3>`,
-		testCatalogT(t, "platform_admin_new_org_subtitle"),
+		`class="dialog-title">` + consoleText(t, "platform_admin_new_org_title") + `</h3>`,
+		consoleText(t, "platform_admin_new_org_subtitle"),
 		`class="btn btn-ghost btn-icon dialog-close"`,
-		testCatalogT(t, "platform_admin_create_organization"),
+		consoleText(t, "platform_admin_create_organization"),
 	} {
 		if !strings.Contains(dialog, want) {
 			t.Fatalf("expected %q in create-org dialog markup, got:\n%s", want, dialog)

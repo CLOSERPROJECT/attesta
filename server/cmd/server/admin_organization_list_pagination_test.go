@@ -6,7 +6,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
-	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
@@ -29,9 +28,8 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 			return nil, nil
 		},
 	}
-	server := &Server{site: pagetest.SiteOf(""), identity: identity, authorizer: accesstest.Cerbos{}}
-	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	view := server.adminPages().organizationsView(
+	server := &adminTestArea{site: pagetest.SiteOf(""), identity: identity, authorizer: accesstest.Cerbos{}}
+	view := server.pages().organizationsView(
 		nil,
 		&access.User{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",

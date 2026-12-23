@@ -16,7 +16,7 @@ import (
 
 func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
@@ -25,7 +25,7 @@ func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -41,7 +41,7 @@ func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 		`hx-get="/admin/organizations"`,
 		`hx-get="/admin/stages"`,
 		`hx-target="#admin-console"`,
-		testCatalogT(t, "platform_admin_categories_lead"),
+		consoleText(t, "platform_admin_categories_lead"),
 		"Supply Chain",
 	} {
 		if !strings.Contains(body, want) {
@@ -55,11 +55,11 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity:   &identitytest.Store{},
-		site:       pagetest.SiteOf(testTemplates()),
+		site:       pagetest.SiteOf(consoleTemplates()),
 		now:        func() time.Time { return now },
 	}
 
@@ -69,7 +69,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())

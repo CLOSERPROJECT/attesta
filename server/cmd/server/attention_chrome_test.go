@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -688,4 +689,10 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	if strings.Contains(body, `attention-dot`) {
 		t.Fatalf("Waiting must not show attention-dot, got:\n%s", body)
 	}
+}
+
+type unlistableStagesStore struct{ org.ConfigStore }
+
+func (unlistableStagesStore) ListStreams(context.Context, string) ([]string, error) {
+	return nil, errors.New("config store down")
 }

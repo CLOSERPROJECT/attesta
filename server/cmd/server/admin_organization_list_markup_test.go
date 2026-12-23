@@ -9,7 +9,7 @@ import (
 )
 
 func TestPlatformAdminListRowMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := consoleVisitor(t)
 
 	view := consoleView{
 		Organizations: []organizationRow{
@@ -68,8 +68,8 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 	pendingBody := pendingOut.String()
 	for _, want := range []string{
 		`class="list-row-main list-row-main-stack"`,
-		`aria-label="` + testCatalogT(t, "my_home_approve_aria") + `"`,
-		`aria-label="` + testCatalogT(t, "my_home_reject_aria") + `"`,
+		`aria-label="` + consoleText(t, "my_home_approve_aria") + `"`,
+		`aria-label="` + consoleText(t, "my_home_reject_aria") + `"`,
 		`name="intent" value="approve_org_creation"`,
 		`name="intent" value="reject_org_creation"`,
 		"Fresh Org",

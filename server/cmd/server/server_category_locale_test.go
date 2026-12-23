@@ -1,61 +1,49 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
-	inBothLocales(t, func(t *testing.T, locale string) {
-		b := newAdminStreamsBench(t)
-		seedBilingualTaxonomy(t, b.store)
-		b.putConfig(org.OrgConfig{
-			Org:    "a",
-			Stream: &org.StreamConfig{Key: "s", Title: "A", CategorySlug: "supply-chain", SubCategorySlug: "procurement"},
-			DPP:    &org.DPPConfig{Subject: org.DPPSubjectConfig{Entity: "item"}},
-			Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {}}},
-		})
-		b.locale = locale
-		record := b.publish("a--s", procurement, localized.Text{"en": "Glass", "it": "Vetro"})
+	for _, locale := range page.Languages {
+		t.Run(locale, func(t *testing.T) {
+			p := newPublication(t)
+			seedBilingualTaxonomy(t, p.server.store)
+			procurement := streams.SubCategory{Category: "supply-chain", Slug: "procurement"}
+			p.stage("a", "s", "A", procurement)
+			record := p.publish("a--s", procurement, localized.Text{"en": "Glass", "it": "Vetro"})
 
-		category, sub, other := "Supply Chain", "Procurement", "Filiera"
-		if locale == "it" {
-			category, sub, other = "Filiera", "Approvvigionamento", "Supply Chain"
-		}
-		// Choosing a category is what fills the sub-category select of /my.
-		req := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain", nil)
-		req.Header.Set("HX-Request", "true")
-		req.Header.Set("HX-Target", "home-stream-discovery")
-		req.AddCookie(&http.Cookie{Name: localeCookie, Value: locale})
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
-		member := httptest.NewRecorder()
-		b.mux.ServeHTTP(member, req)
-		if member.Code != http.StatusOK {
-			t.Fatalf("GET /my = %d: %s", member.Code, member.Body)
-		}
-		for target, tc := range map[string]struct {
-			page  shownPage
-			wants []string
-		}{
-			"/":                   {b.visit("/?category=supply-chain&subCategory=procurement"), []string{category, sub}},
-			"/streams/glass":      {b.visit("/streams/glass"), []string{sub}},
-			"/my":                 {readPage(member), []string{category, sub}},
-			"/admin/categories":   {b.get("/admin/categories"), []string{category, sub}},
-			streamPath(record.ID): {b.get(streamPath(record.ID)), []string{category, sub}},
-		} {
-			for _, want := range tc.wants {
-				if !strings.Contains(tc.page.text, want) && !strings.Contains(tc.page.raw, `"`+want+`"`) {
-					t.Errorf("%s does not show %q", target, want)
+			category, sub, other := "Supply Chain", "Procurement", "Filiera"
+			if locale == "it" {
+				category, sub, other = "Filiera", "Approvvigionamento", "Supply Chain"
+			}
+			admin := accesstest.PlatformAdminSession()
+			for target, tc := range map[string]struct {
+				page  shown
+				wants []string
+			}{
+				"/":              {p.get("/?category=supply-chain&subCategory=procurement", locale, ""), []string{category, sub}},
+				"/streams/glass": {p.get("/streams/glass", locale, ""), []string{sub}},
+				// Choosing a category is what fills the sub-category select of /my.
+				"/my":                         {p.get("/my?category=supply-chain", locale, "member-session", "HX-Request", "true", "HX-Target", "home-stream-discovery"), []string{category, sub}},
+				"/admin/categories":           {p.get("/admin/categories", locale, admin), []string{category, sub}},
+				adminStreamAddress(record.ID): {p.get(adminStreamAddress(record.ID), locale, admin), []string{category, sub}},
+			} {
+				for _, want := range tc.wants {
+					if !strings.Contains(tc.page.text, want) && !strings.Contains(tc.page.raw, `"`+want+`"`) {
+						t.Errorf("%s does not show %q", target, want)
+					}
+				}
+				if strings.Contains(tc.page.raw, other) {
+					t.Errorf("%s shows %q", target, other)
 				}
 			}
-			if strings.Contains(tc.page.raw, other) {
-				t.Errorf("%s shows %q", target, other)
-			}
-		}
-	})
+		})
+	}
 }

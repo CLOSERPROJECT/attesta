@@ -40,7 +40,7 @@ func (s *failingListSubCategoriesStore) ListSubCategories(_ context.Context, _ s
 	return nil, s.err
 }
 
-func seedPlatformAdminTaxonomy(t *testing.T, store taxonomy.Store) {
+func seedConsoleTaxonomy(t *testing.T, store taxonomy.Store) {
 	t.Helper()
 	err := store.Replace(t.Context(), []taxonomy.Category{
 		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
@@ -53,45 +53,45 @@ func seedPlatformAdminTaxonomy(t *testing.T, store taxonomy.Store) {
 	}
 }
 
-func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *Server {
+func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *adminTestArea {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	return &Server{
+	return &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      store,
 		identity:   &identitytest.Store{},
-		site:       testSite(t),
+		site:       consoleSite(t),
 		now:        func() time.Time { return now },
 	}
 }
 
-func postAdminCategories(t *testing.T, server *Server, form url.Values) *httptest.ResponseRecorder {
+func postAdminCategories(t *testing.T, server *adminTestArea, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/admin/categories", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	return rec
 }
 
-func postAdminSubcategories(t *testing.T, server *Server, parentSlug string, form url.Values) *httptest.ResponseRecorder {
+func postAdminSubcategories(t *testing.T, server *adminTestArea, parentSlug string, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
 	path := "/admin/categories/" + parentSlug + "/subcategories"
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	return rec
 }
 
 func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -105,7 +105,7 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "New Leaf") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_created")) {
+	if !strings.Contains(body, "New Leaf") || !strings.Contains(body, consoleText(t, "admin_taxonomy_confirm_subcategory_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
 	got, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "new-leaf")
@@ -119,7 +119,7 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 
 func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -134,7 +134,7 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Updated Procurement") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_updated")) {
+	if !strings.Contains(body, "Updated Procurement") || !strings.Contains(body, consoleText(t, "admin_taxonomy_confirm_subcategory_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
 	got, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "procurement")
@@ -148,7 +148,7 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 
 func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -159,7 +159,7 @@ func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
+	if !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
 	if _, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "order-fulfillment"); !errors.Is(err, taxonomy.ErrNotFound) {
@@ -169,7 +169,7 @@ func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 
 func TestHandleAdminSubcategoriesReorder(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -181,7 +181,7 @@ func TestHandleAdminSubcategoriesReorder(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_subcategory_reordered")) {
+	if !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_confirm_subcategory_reordered")) {
 		t.Fatalf("expected reorder confirmation, got: %s", rec.Body.String())
 	}
 	list, err := store.ListSubCategories(t.Context(), "supply-chain")
@@ -195,7 +195,7 @@ func TestHandleAdminSubcategoriesReorder(t *testing.T) {
 
 func TestHandleAdminSubcategoriesCreateDuplicateSlug(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -208,7 +208,7 @@ func TestHandleAdminSubcategoriesCreateDuplicateSlug(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, testCatalogT(t, "admin_taxonomy_error_slug_exists")) {
+	if !strings.Contains(body, consoleText(t, "admin_taxonomy_error_slug_exists")) {
 		t.Fatalf("expected duplicate slug error, got: %s", body)
 	}
 	if !strings.Contains(body, `id="categories-editor-form"`) {
@@ -226,13 +226,13 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 		RoleSlugs: []string{"org-admin"},
 		OrgSlug:   "acme",
 	}
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -245,7 +245,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -254,14 +254,14 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 
 func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
-	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
+	putConsoleStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, "Buying", "supply-chain", "procurement")
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
@@ -269,7 +269,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("expected procurement in GET body, got: %s", rec.Body.String())
 	}
 
-	view, err := server.adminPages().categoriesView(t.Context(), url.Values{}, "en", "", "", nil)
+	view, err := server.pages().categoriesView(t.Context(), url.Values{}, "en", "", "", nil)
 	if err != nil {
 		t.Fatalf("categoriesView: %v", err)
 	}
@@ -281,7 +281,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatal("procurement leaf should not be deletable when referenced by catalog stream")
 	}
 	if procurement.DeleteReason != "admin_taxonomy_in_use_by_stage" {
-		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, "admin_taxonomy_in_use_by_stage"))
+		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, consoleText(t, "admin_taxonomy_in_use_by_stage"))
 	}
 
 	form := url.Values{}
@@ -292,7 +292,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("POST delete status = %d, want %d; body = %s", delRec.Code, http.StatusOK, delRec.Body.String())
 	}
 	delBody := delRec.Body.String()
-	if strings.Contains(delBody, testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
+	if strings.Contains(delBody, consoleText(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete to be blocked, got success confirmation in body")
 	}
 	if _, err := readTaxonomy(store).SubCategory(t.Context(), "supply-chain", "procurement"); err != nil {
@@ -302,7 +302,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 
 func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -315,7 +315,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "New Group") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_created")) {
+	if !strings.Contains(body, "New Group") || !strings.Contains(body, consoleText(t, "admin_taxonomy_confirm_category_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
 	got, err := readTaxonomy(store).Category(t.Context(), "new-group")
@@ -329,7 +329,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 
 func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -343,7 +343,7 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Updated Chain") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_updated")) {
+	if !strings.Contains(body, "Updated Chain") || !strings.Contains(body, consoleText(t, "admin_taxonomy_confirm_category_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
 	got, err := readTaxonomy(store).Category(t.Context(), "supply-chain")
@@ -357,7 +357,7 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 
 func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	if err := readTaxonomy(store).AddCategory(t.Context(), english("Empty Group"), "weee"); err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
@@ -371,7 +371,7 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_category_deleted")) {
+	if !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_confirm_category_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
 	if _, err := readTaxonomy(store).Category(t.Context(), "empty-group"); !errors.Is(err, taxonomy.ErrNotFound) {
@@ -381,7 +381,7 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 
 func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	if err := readTaxonomy(store).AddCategory(t.Context(), english("Second Group"), "weee"); err != nil {
 		t.Fatalf("AddCategory: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_category_reordered")) {
+	if !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_confirm_category_reordered")) {
 		t.Fatalf("expected reorder confirmation, got: %s", rec.Body.String())
 	}
 	list, err := store.ListCategories(t.Context())
@@ -410,7 +410,7 @@ func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 
 func TestHandleAdminCategoriesCreateGroupDuplicateSlug(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -423,7 +423,7 @@ func TestHandleAdminCategoriesCreateGroupDuplicateSlug(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, testCatalogT(t, "admin_taxonomy_error_slug_exists")) {
+	if !strings.Contains(body, consoleText(t, "admin_taxonomy_error_slug_exists")) {
 		t.Fatalf("expected duplicate slug error, got: %s", body)
 	}
 	if !strings.Contains(body, `id="categories-editor-form"`) {
@@ -441,13 +441,13 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 		RoleSlugs: []string{"org-admin"},
 		OrgSlug:   "acme",
 	}
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -460,7 +460,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -469,7 +469,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 
 func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	form := url.Values{}
@@ -483,7 +483,7 @@ func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -507,13 +507,13 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 		RoleSlugs: []string{"org-admin"},
 		OrgSlug:   "acme",
 	}
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: accesstest.People(now, map[string]access.User{
 			"member-session": user,
 		}),
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -521,7 +521,7 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
@@ -533,14 +533,14 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store: &failingListCategoriesStore{
 			Store: taxonomy.NewMemoryStore(),
 			err:   errors.New("list categories failed"),
 		},
 		identity: &identitytest.Store{},
-		site:     pagetest.SiteOf(testTemplates()),
+		site:     pagetest.SiteOf(consoleTemplates()),
 		now:      func() time.Time { return now },
 	}
 
@@ -548,7 +548,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -557,23 +557,23 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 
 func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := consoleVisitor(t)
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
-		testCatalogT(t, "platform_admin_categories_lead"),
+		consoleText(t, "platform_admin_categories_lead"),
 		cat.T("platform_admin_taxonomy_meta", "groups", 1, "leaves", 2),
 		"Supply Chain",
 		"/static/taxonomy/batch-traceability.svg",
@@ -591,14 +591,14 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 
 func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories?new=group", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -620,7 +620,7 @@ func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
 
 func TestHandleAdminCategoriesHTMXPanelPartial(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
@@ -629,7 +629,7 @@ func TestHandleAdminCategoriesHTMXPanelPartial(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -686,13 +686,13 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 
 func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
+	seedConsoleTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodDelete, "/admin/categories", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("DELETE status = %d", rec.Code)
 	}
@@ -706,7 +706,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 	req = httptest.NewRequest(http.MethodPost, "/admin/categories/extra", strings.NewReader("intent=create"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("POST /admin/categories/extra status = %d", rec.Code)
 	}
@@ -714,7 +714,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/admin/categories/supply-chain/nope", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("bad path status = %d", rec.Code)
 	}
@@ -722,7 +722,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/admin/categories/supply-chain/subcategories", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET subcategories status = %d", rec.Code)
 	}
@@ -767,7 +767,7 @@ func readTaxonomy(store taxonomy.Store) *taxonomy.Taxonomy {
 
 func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	base := taxonomy.NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, base)
+	seedConsoleTaxonomy(t, base)
 	store := &failingTaxonomyMutationsStore{
 		Store:                 base,
 		updateCategoryErr:     taxonomy.ErrInvalidIcon,
@@ -779,31 +779,31 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	rec := postAdminCategories(t, server, url.Values{
 		"intent": {"update"}, "slug": {"supply-chain"}, "name_en": {"X"}, "icon": {"batch-traceability"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_error_invalid_icon")) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_error_invalid_icon")) {
 		t.Fatalf("update err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminCategories(t, server, url.Values{"intent": {"delete"}, "slug": {"supply-chain"}})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_error_category_has_children")) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_error_category_has_children")) {
 		t.Fatalf("delete err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminCategories(t, server, url.Values{"intent": {"reorder"}, "slug": {"supply-chain"}, "direction": {"up"}})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_error_reorder_boundary")) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_error_reorder_boundary")) {
 		t.Fatalf("reorder err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
 		"intent": {"update"}, "slug": {"procurement"}, "name_en": {"X"}, "icon": {"procurement-workflow"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_in_use_by_stage")) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_in_use_by_stage")) {
 		t.Fatalf("leaf update err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
 		"intent": {"reorder"}, "slug": {"procurement"}, "direction": {"down"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_error_subcategory_not_found")) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), consoleText(t, "admin_taxonomy_error_subcategory_not_found")) {
 		t.Fatalf("leaf reorder err render: %d %s", rec.Code, rec.Body.String())
 	}
 }

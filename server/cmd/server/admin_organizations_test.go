@@ -30,7 +30,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	var loginEmail string
 	var deletedSecret string
 
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
@@ -51,7 +51,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 				return nil, identity.ErrNotFound
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -60,7 +60,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -80,7 +80,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	t.Setenv("ORG_LOGO_MAX_BYTES", "64")
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			CreateOrganizationFunc: func(context.Context, string, string) (identity.Org, error) {
@@ -88,7 +88,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 				return identity.Org{}, nil
 			},
 		},
-		site: testSite(t),
+		site: consoleSite(t),
 		now:  time.Now,
 	}
 
@@ -115,9 +115,9 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
-	if want := testCatalogInHTML(t, "pa_error_logo_too_large"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+	if want := consoleTextInHTML(t, "pa_error_logo_too_large"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("response = %d, want %q in:\n%s", rec.Code, want, rec.Body.String())
 	}
 }
@@ -131,7 +131,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	var inviteEmail string
 	var inviteSessionSecret string
 
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
@@ -164,7 +164,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 			},
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -173,7 +173,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -191,7 +191,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
@@ -204,7 +204,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 				return identity.File{ID: "logo-1", Filename: "logo.png", ContentType: "image/png", Data: []byte("PNG")}, nil
 			},
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -215,31 +215,13 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 		if strings.Contains(rec.Body.String(), "NAV ") {
 			t.Fatalf("expected partial response, got %q", rec.Body.String())
-		}
-	})
-
-	t.Run("logo handler streams file", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/logo/logo-1", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-		rec := httptest.NewRecorder()
-
-		testMux(server).ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-		}
-		if rec.Header().Get("Content-Type") != "image/png" {
-			t.Fatalf("content-type = %q", rec.Header().Get("Content-Type"))
-		}
-		if rec.Body.String() != "PNG" {
-			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})
 }
@@ -252,7 +234,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 	t.Run("update organization", func(t *testing.T) {
 		var updatedCurrentSlug string
 		var updatedName string
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
@@ -276,7 +258,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 					return identity.Org{ID: "team-1", Slug: "acme-updated", Name: name, Roles: roles}, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 
@@ -289,7 +271,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -305,7 +287,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 	t.Run("delete organization", func(t *testing.T) {
 		var deletedOrgSlug string
 		var deletedLogoID string
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
@@ -325,7 +307,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 					return nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 
@@ -337,7 +319,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -358,21 +340,21 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	now := time.Now().UTC()
 
 	t.Run("get renders organizations", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 					return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -383,13 +365,13 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	})
 
 	t.Run("invalid subpath", func(t *testing.T) {
-		server := &Server{
-			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &adminTestArea{
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(consoleTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/unknown", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -397,14 +379,14 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	})
 
 	t.Run("missing organization name", func(t *testing.T) {
-		server := &Server{
-			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &adminTestArea{
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(consoleTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(""))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationNameRequiredKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -412,7 +394,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	})
 
 	t.Run("duplicate organization slug", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -420,7 +402,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 					return &org, nil
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
@@ -428,7 +410,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationSlugExistsKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -436,13 +418,13 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{
-			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now }}
+		server := &adminTestArea{
+			authorizer: accesstest.Cerbos{}, identity: &identitytest.Store{}, site: pagetest.SiteOf(consoleTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/admin/organizations", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
@@ -450,7 +432,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 	})
 
 	t.Run("platform admin appwrite login fails on create org", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -460,7 +442,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 					return identity.Session{}, identity.ErrUnauthorized
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
@@ -468,7 +450,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationCreateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -485,7 +467,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 	var updateLogoID string
 	var uploadedFilename string
 
-	server := &Server{
+	server := &adminTestArea{
 		authorizer: accesstest.Cerbos{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
@@ -509,7 +491,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 			},
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 		},
-		site: pagetest.SiteOf(testTemplates()),
+		site: pagetest.SiteOf(consoleTemplates()),
 		now:  func() time.Time { return now },
 	}
 
@@ -534,7 +516,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 	rec := httptest.NewRecorder()
 
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -551,14 +533,14 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 	now := time.Now().UTC()
 
 	t.Run("invalid logo type", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
 				},
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		body := &strings.Builder{}
@@ -581,7 +563,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "admin_error_logo_type") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -589,7 +571,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 	})
 
 	t.Run("create organization failure", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -603,7 +585,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader("name=Fresh+Org"))
@@ -611,7 +593,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationCreateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -619,7 +601,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 	})
 
 	t.Run("logo upload failure", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
@@ -637,7 +619,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		body := &strings.Builder{}
@@ -660,7 +642,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), logoUploadFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
@@ -668,7 +650,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 	})
 
 	t.Run("organization update failure after logo", func(t *testing.T) {
-		server := &Server{
+		server := &adminTestArea{
 			authorizer: accesstest.Cerbos{},
 			store:      taxonomy.NewMemoryStore(),
 			identity: &identitytest.Store{
@@ -689,7 +671,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			site: pagetest.SiteOf(testTemplates()),
+			site: pagetest.SiteOf(consoleTemplates()),
 			now:  func() time.Time { return now },
 		}
 		body := &strings.Builder{}
@@ -712,7 +694,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
 		rec := httptest.NewRecorder()
 
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), organizationUpdateFailedKey) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())

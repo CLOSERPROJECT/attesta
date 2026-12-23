@@ -51,7 +51,7 @@ func TestAdminCategoriesLanguages(t *testing.T) {
 	}
 	bench := func(t *testing.T) *adminStreamsBench {
 		b := newAdminStreamsBench(t)
-		seedBilingualTaxonomy(t, b.store)
+		seedTwoLanguageTaxonomy(t, b.store)
 		b.locale = "it"
 		return b
 	}
@@ -136,7 +136,7 @@ func TestAdminCategoriesLanguages(t *testing.T) {
 	})
 }
 
-func seedBilingualTaxonomy(t *testing.T, store taxonomy.Store) {
+func seedTwoLanguageTaxonomy(t *testing.T, store taxonomy.Store) {
 	t.Helper()
 	err := store.Replace(t.Context(), []taxonomy.Category{
 		{Slug: "supply-chain", Names: localized.Text{"en": "Supply Chain", "it": "Filiera"}, Icon: "batch-traceability", SortOrder: 1},
