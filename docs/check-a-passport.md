@@ -152,6 +152,16 @@ shasum -a 256 input.jwt
 node -p "Buffer.from('uEi…'.slice(1), 'base64url').subarray(2).toString('hex')"
 ```
 
+In Windows PowerShell:
+
+```powershell
+curl.exe -fsS -o input.jwt "https://attesta.example/01/…?format=jwt"
+Get-FileHash input.jwt
+node -p "Buffer.from('uEi…'.slice(1), 'base64url').subarray(2).toString('hex')"
+```
+
+`Get-FileHash` writes capital letters and `node` small ones. That makes no difference.
+
 ## What the signature proves
 
 It proves that whoever holds Attesta's key signed this text, and that nobody has changed it since.
