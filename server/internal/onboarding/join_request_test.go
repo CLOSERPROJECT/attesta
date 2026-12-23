@@ -2,6 +2,7 @@ package onboarding
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -260,5 +261,22 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 				t.Errorf("%s %s: %d %q", method, address, rec.Code, rec.Header().Get("Location"))
 			}
 		}
+	}
+}
+
+func TestJoinWhileOrganizationsDoNotLoad(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	idp := accesstest.People(now, map[string]access.User{"session": {IdentityUserID: "u", Email: "u@example.com", Status: "active"}})
+	idp.GetOrganizationBySlugFunc = func(context.Context, string) (*identity.Org, error) {
+		return nil, errors.New("organizations down")
+	}
+	area := &testArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
+	req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader("org_slug=acme&roles=viewer"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
+	rec := httptest.NewRecorder()
+	area.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "failed to load organization") {
+		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 }

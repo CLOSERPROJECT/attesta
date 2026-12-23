@@ -15,6 +15,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
@@ -393,4 +394,27 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
+}
+
+func TestWithdrawARequestThatSomebodyJustDecided(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "late"}); err != nil {
+		t.Fatal(err)
+	}
+	area := &testArea{
+		identity:   accesstest.People(now, map[string]access.User{"session": {IdentityUserID: "late", Email: "late@example.com", Status: "active"}}),
+		requests:   failingRequests{Store: requests, deleteJoinErr: mongo.ErrNoDocuments},
+		site:       pagetest.Site(t),
+		authorizer: accesstest.Cerbos{},
+		now:        func() time.Time { return now },
+	}
+	req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
+	rec := httptest.NewRecorder()
+	area.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), text(t, "onboarding_error_withdraw_not_found")) {
+		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+	}
 }
