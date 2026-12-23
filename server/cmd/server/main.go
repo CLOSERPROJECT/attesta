@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"io"
 	"log"
@@ -13,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"strconv"
 	"strings"
 
 	"time"
@@ -176,19 +174,6 @@ func listenAddrFromEnv() string {
 		return port
 	}
 	return ":" + port
-}
-
-func organizationLogoMaxBytes() int64 {
-	const defaultMaxBytes = int64(5 * 1024 * 1024)
-	raw := strings.TrimSpace(os.Getenv("ORG_LOGO_MAX_BYTES"))
-	if raw == "" {
-		return defaultMaxBytes
-	}
-	value, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || value <= 0 {
-		return defaultMaxBytes
-	}
-	return value
 }
 
 func logRequests(next http.Handler) http.Handler {
@@ -404,35 +389,6 @@ func orgAdminPostRedirect(r *http.Request, fallback string) string {
 		return page.HomePath
 	}
 	return fallback
-}
-
-func isRequestTooLarge(err error) bool {
-	var maxBytesErr *http.MaxBytesError
-	if errors.As(err, &maxBytesErr) {
-		return true
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "request body too large") || strings.Contains(msg, "message too large")
-}
-
-func sanitizeAttachmentFilename(filename string) string {
-	filename = strings.TrimSpace(filename)
-	if filename == "" {
-		return "attachment"
-	}
-	replacer := strings.NewReplacer(
-		"\x00", "",
-		"\r", "_",
-		"\n", "_",
-		"\\", "_",
-		"/", "_",
-		"\"", "",
-	)
-	filename = replacer.Replace(filename)
-	if filename == "" {
-		return "attachment"
-	}
-	return filename
 }
 
 func (s *Server) nowUTC() time.Time {

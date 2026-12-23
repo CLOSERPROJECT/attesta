@@ -19,21 +19,15 @@ import (
 
 func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request, visitor access.OrgAdmin) {
 	admin, sessionSecret := visitor.User, visitor.Session.Secret
-	contentType := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
-	if strings.HasPrefix(contentType, "multipart/form-data") {
-		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
-		if err := r.ParseMultipartForm(1 << 20); err != nil {
-			if isRequestTooLarge(err) {
-				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorLogoTooLarge})
-				return
-			}
-			page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin multipart form")
-			return
-		}
-		if r.MultipartForm != nil {
-			defer r.MultipartForm.RemoveAll()
-		}
-	} else if err := r.ParseForm(); err != nil {
+	form, err := ReadLogoForm(w, r)
+	switch {
+	case errors.Is(err, ErrLogoTooLarge):
+		s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorLogoTooLarge})
+		return
+	case err != nil && form.Multipart:
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin multipart form")
+		return
+	case err != nil:
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin users form")
 		return
 	}
@@ -153,19 +147,14 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				return
 			}
 		}
-		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
-		if logoErrMsg != "" {
-			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: logoErrMsg})
+		if form.LogoError != "" {
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: form.LogoError})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 		logoFileID := previousLogoFileID
-		if logoUpload != nil {
-			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), targetOrgSlug, identity.File{
-				Filename:    logoUpload.Filename,
-				ContentType: logoUpload.ContentType,
-				Data:        logoUpload.Data,
-			})
+		if form.Logo != nil {
+			logoFile, err := s.people.UploadOrganizationLogo(r.Context(), targetOrgSlug, *form.Logo)
 			if err != nil {
 				s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Organization: oaErrorLogoUploadFailed}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
@@ -181,7 +170,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.logAndRenderOrgAdminError(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgUpdateFailed}, err, "failed to update organization %s", admin.OrgSlug)
 			return
 		}
-		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
+		if form.Logo != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
 			if err := s.people.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 				log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
 			}

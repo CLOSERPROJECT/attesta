@@ -36,7 +36,7 @@ func organizationLogoRequest(t *testing.T, filename, contentType string, data []
 func TestReadOrganizationLogoUpload(t *testing.T) {
 	t.Run("accepts png upload", func(t *testing.T) {
 		req := organizationLogoRequest(t, "logo.png", "", []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-		upload, errMsg := readOrganizationLogoUpload(req)
+		upload, errMsg := readLogo(req)
 		if errMsg != "" {
 			t.Fatalf("errMsg = %q", errMsg)
 		}
@@ -47,7 +47,7 @@ func TestReadOrganizationLogoUpload(t *testing.T) {
 
 	t.Run("rejects unsupported file type", func(t *testing.T) {
 		req := organizationLogoRequest(t, "logo.txt", "text/plain", []byte("plain text"))
-		upload, errMsg := readOrganizationLogoUpload(req)
+		upload, errMsg := readLogo(req)
 		if upload != nil {
 			t.Fatalf("upload = %#v, want nil", upload)
 		}

@@ -401,7 +401,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 	t.Run("no multipart form", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", nil)
-		upload, errMsg := readOrganizationLogoUpload(req)
+		upload, errMsg := readLogo(req)
 		if upload != nil || errMsg != "" {
 			t.Fatalf("upload=%#v errMsg=%q", upload, errMsg)
 		}
@@ -428,7 +428,7 @@ func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 			t.Fatalf("ParseMultipartForm error: %v", err)
 		}
 
-		upload, errMsg := readOrganizationLogoUpload(req)
+		upload, errMsg := readLogo(req)
 		if upload != nil || errMsg != adminErrorLogoUploadSingle {
 			t.Fatalf("upload=%#v errMsg=%q", upload, errMsg)
 		}

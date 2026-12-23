@@ -140,21 +140,15 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	admin := visitor.User
-	contentType := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
-	if strings.HasPrefix(contentType, "multipart/form-data") {
-		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
-		if err := r.ParseMultipartForm(1 << 20); err != nil {
-			if isRequestTooLarge(err) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
-				return
-			}
-			page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
-			return
-		}
-		if r.MultipartForm != nil {
-			defer r.MultipartForm.RemoveAll()
-		}
-	} else if err := r.ParseForm(); err != nil {
+	form, err := ReadLogoForm(w, r)
+	switch {
+	case errors.Is(err, ErrLogoTooLarge):
+		s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
+		return
+	case err != nil && form.Multipart:
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
+		return
+	case err != nil:
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin form")
 		return
 	}
@@ -253,9 +247,8 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
-		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
-		if logoErrMsg != "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
+		if form.LogoError != "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: form.LogoError, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
 		platformSession, err := identity.SignInPlatformAdmin(r.Context(), s.identity)
@@ -275,12 +268,8 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to create organization %s", name)
 			return
 		}
-		if logoUpload != nil {
-			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), createdOrg.Slug, identity.File{
-				Filename:    logoUpload.Filename,
-				ContentType: logoUpload.ContentType,
-				Data:        logoUpload.Data,
-			})
+		if form.Logo != nil {
+			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), createdOrg.Slug, *form.Logo)
 			if err != nil {
 				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: shownPage}, err, "failed to upload logo for organization %s", createdOrg.Slug)
 				return
@@ -331,19 +320,14 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 				return
 			}
 		}
-		logoUpload, logoErrMsg := readOrganizationLogoUpload(r)
-		if logoErrMsg != "" {
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: logoErrMsg, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
+		if form.LogoError != "" {
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: form.LogoError, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage})
 			return
 		}
 		previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 		logoFileID := previousLogoFileID
-		if logoUpload != nil {
-			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), targetOrgSlug, identity.File{
-				Filename:    logoUpload.Filename,
-				ContentType: logoUpload.ContentType,
-				Data:        logoUpload.Data,
-			})
+		if form.Logo != nil {
+			logoFile, err := s.identity.UploadOrganizationLogo(r.Context(), targetOrgSlug, *form.Logo)
 			if err != nil {
 				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
@@ -359,7 +343,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: shownPage}, err, "failed to update organization %s", currentSlug)
 			return
 		}
-		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
+		if form.Logo != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
 			if err := s.identity.DeleteOrganizationLogo(r.Context(), previousLogoFileID); err != nil && !errors.Is(err, identity.ErrNotFound) {
 				log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
 			}

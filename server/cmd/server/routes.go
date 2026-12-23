@@ -130,7 +130,7 @@ func platformAdmin(is access.Guards, on pages) []router.Route {
 		is.PlatformAdmin("POST /admin/categories/{category}/subcategories", on.admin.ChangeSubcategories),
 	)
 	return append(rows,
-		is.PlatformAdmin("GET /admin/organizations/logo/{file...}", on.admin.Logo),
+		is.PlatformAdmin("GET /admin/organizations/logo/{file...}", on.organization.AnyLogo),
 		is.PlatformAdmin("GET /admin/stages", on.admin.Stages),
 		is.PlatformAdmin("GET /admin/streams", on.admin.Streams),
 		is.PlatformAdmin("GET /admin/categories", on.admin.Categories),
