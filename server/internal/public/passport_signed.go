@@ -34,12 +34,16 @@ func (s Pages) serveCredential(w http.ResponseWriter, r *http.Request, rec org.D
 	}
 	checked, _, err := s.checkSigned(rec)
 	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "The signature of this Passport could not be checked. Do not rely on this Passport.",
-			err, "failed to check the signature of passport %s", rec.DigitalLink)
+		failSignature(w, r, err, rec)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(checked.Payload)
+}
+
+func failSignature(w http.ResponseWriter, r *http.Request, err error, rec org.DPPRecord) {
+	page.Fail(w, r, http.StatusInternalServerError, "The signature of this Passport could not be checked. Do not rely on this Passport.",
+		err, "failed to check the signature of passport %s", rec.DigitalLink)
 }
 
 // proof is what the page can say about the signature of a Passport.

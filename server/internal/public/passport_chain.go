@@ -98,6 +98,13 @@ func (s Pages) servePassportChain(w http.ResponseWriter, r *http.Request, rec or
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	// As on the page: nothing is shown around a Passport that cannot be relied on.
+	if rec.Signed != "" {
+		if _, _, err := s.checkSigned(rec); err != nil {
+			failSignature(w, r, err, rec)
+			return
+		}
+	}
 	root, err := org.TracePassports(r.Context(), s.passports, rec, dir, org.TraceLimits{Depth: depth}, usedInVisible)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to trace passport chain", err, "failed to trace the chain of passport %s", rec.DigitalLink)

@@ -116,9 +116,9 @@ func TestUnsignedPassportHasNoSignedText(t *testing.T) {
 	}
 }
 
-// The JSON has no proof in it, so it must not come from a Passport whose signature fails, nor from
-// the record as if there had never been a signature.
-func TestJSONOfAPassportWhoseSignatureFails(t *testing.T) {
+// The JSON and the chain have no proof in them, so they must not come from a Passport whose
+// signature fails, nor from the record as if there had never been a signature.
+func TestReadableAnswersOfAPassportWhoseSignatureFails(t *testing.T) {
 	keys := signingtest.Keys(t, signedOrigin)
 	rec, other := orgDPPTestRecord(), orgDPPTestRecord()
 	other.SubjectID, other.Lot = "W-10", "LOT-10"
@@ -158,6 +158,10 @@ func TestJSONOfAPassportWhoseSignatureFails(t *testing.T) {
 			}
 			if !strings.Contains(logs.String(), rec.DigitalLink) {
 				t.Errorf("not logged: %s", logs)
+			}
+			rr = getPassport(server, rec.DigitalLink+"/chain", "")
+			if rr.Code != http.StatusInternalServerError || !strings.Contains(rr.Body.String(), "could not be checked") || strings.Contains(rr.Body.String(), rec.ProductName) {
+				t.Errorf("/chain: %d %s", rr.Code, rr.Body)
 			}
 			// Whoever checks it finds out, so it is not held back.
 			if rr := getPassport(server, rec.DigitalLink+"?format=jwt", ""); rr.Body.String() != text {

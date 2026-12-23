@@ -15,7 +15,7 @@ All endpoints live under the Digital Link of an issued Passport:
 | `GET /01/{gtin}/10/{lot}/21/{serial}?format=json` or `Accept: application/json` | The same credential for reading, without the proof (W3C VC 2.0 envelope, `DigitalProductPassport` type). For a signed Passport it is the signed content, once the signature has been checked, and 500 when that check fails. For an unsigned one it is built on request |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=linkset` (or `all`, or `Accept: application/linkset+json`) | Full **Identity Resolver linkset** (RFC 9264, `application/linkset+json`) |
 | `GET /01/{gtin}/10/{lot}/21/{serial}?linkType=dpp\|pip` | Linkset filtered to one relation (GS1 resolver convention, UNTP IDR-07) |
-| `GET /01/{gtin}/10/{lot}/21/{serial}/chain` | The Passports it was made from, or used in, as JSON. Attesta's own format, not UNTP: see [Passport trace](architecture.md#passport-trace) |
+| `GET /01/{gtin}/10/{lot}/21/{serial}/chain` | The Passports it was made from, or used in, as JSON. For a signed Passport it is 500 when the check of its own signature fails, like the page. Attesta's own format, not UNTP: see [Passport trace](architecture.md#passport-trace) |
 
 An unknown `linkType` or an unknown GTIN/lot/serial returns 404. `?format=jwt` wins over `Accept`. The credential, signed or not, and the linkset may be read by scripts of other sites (`Access-Control-Allow-Origin: *`), because they are the same for everybody. The page and `/chain` may not.
 
