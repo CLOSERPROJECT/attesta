@@ -13,8 +13,9 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
@@ -55,10 +56,9 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 		return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: isOrgAdmin}, nil
 	}
 
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -66,7 +66,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -109,10 +109,9 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 		return nil
 	}
 
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -120,7 +119,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
@@ -152,10 +151,9 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	sessions := map[string]access.User{sessionID: account}
 	identity := accesstest.People(now, sessions)
 
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   identity,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -163,7 +161,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/leave-organization", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getReq)
+	server.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("get status=%d", getRec.Code)
 	}
@@ -171,7 +169,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	postReq := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(postRec, postReq)
+	server.ServeHTTP(postRec, postReq)
 	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != page.OnboardingPath {
 		t.Fatalf("unaffiliated leave status=%d loc=%q", postRec.Code, postRec.Header().Get("Location"))
 	}
@@ -202,10 +200,9 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 		return errors.New("appwrite down")
 	}
 
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -213,7 +210,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -229,16 +226,15 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 
 func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
 		t.Fatalf("unauth status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -246,18 +242,28 @@ func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 
 func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   identityWithoutSecrets(now, identity.User{ID: "user-1", Email: "new@example.com", EmailVerified: true}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, "/my/leave-organization", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "cookie-secret"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.OnboardingPath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+// identityWithoutSecrets signs user in with any cookie, and leaves the secret out of the session.
+func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Store {
+	return &identitytest.Store{
+		RespectEmailVerified: true,
+		GetSessionFunc: func(context.Context, string) (identity.Session, error) {
+			return identitytest.Session("", user.ID, now.Add(time.Hour)), nil
+		},
+		GetCurrentUserFunc: func(context.Context, string) (identity.User, error) { return user, nil },
 	}
 }

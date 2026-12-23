@@ -1,18 +1,13 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
@@ -49,17 +44,6 @@ func testTemplates() string {
 `
 }
 
-// identityWithoutSecrets signs user in with any cookie, and leaves the secret out of the session.
-func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Store {
-	return &identitytest.Store{
-		RespectEmailVerified: true,
-		GetSessionFunc: func(context.Context, string) (identity.Session, error) {
-			return identitytest.Session("", user.ID, now.Add(time.Hour)), nil
-		},
-		GetCurrentUserFunc: func(context.Context, string) (identity.User, error) { return user, nil },
-	}
-}
-
 // testMux gives the server an empty affiliation when the test did not bring its own.
 func testMux(server *Server) http.Handler {
 	if server.affiliation == nil {
@@ -83,56 +67,4 @@ func pageFor(server *Server, user *access.User) page.Base {
 
 func testAffiliation(server *Server, store affiliation.Store) *affiliation.Affiliation {
 	return affiliation.New(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
-}
-
-// failingAffiliationStore fails the calls whose error is set.
-type failingAffiliationStore struct {
-	affiliation.Store
-	listErr           error
-	findJoinErr       error
-	findCreationErr   error
-	deleteJoinErr     error
-	deleteCreationErr error
-}
-
-func (s failingAffiliationStore) ListPendingJoinRequestsByOrg(ctx context.Context, orgSlug string) ([]affiliation.JoinRequest, error) {
-	if s.listErr != nil {
-		return nil, s.listErr
-	}
-	return s.Store.ListPendingJoinRequestsByOrg(ctx, orgSlug)
-}
-
-func (s failingAffiliationStore) ListPendingOrganizationCreationRequests(ctx context.Context) ([]affiliation.OrganizationCreationRequest, error) {
-	if s.listErr != nil {
-		return nil, s.listErr
-	}
-	return s.Store.ListPendingOrganizationCreationRequests(ctx)
-}
-
-func (s failingAffiliationStore) FindPendingJoinRequestByUser(ctx context.Context, userID string) (*affiliation.JoinRequest, error) {
-	if s.findJoinErr != nil {
-		return nil, s.findJoinErr
-	}
-	return s.Store.FindPendingJoinRequestByUser(ctx, userID)
-}
-
-func (s failingAffiliationStore) FindPendingOrganizationCreationRequestByUser(ctx context.Context, userID string) (*affiliation.OrganizationCreationRequest, error) {
-	if s.findCreationErr != nil {
-		return nil, s.findCreationErr
-	}
-	return s.Store.FindPendingOrganizationCreationRequestByUser(ctx, userID)
-}
-
-func (s failingAffiliationStore) DeleteJoinRequest(ctx context.Context, id primitive.ObjectID) error {
-	if s.deleteJoinErr != nil {
-		return s.deleteJoinErr
-	}
-	return s.Store.DeleteJoinRequest(ctx, id)
-}
-
-func (s failingAffiliationStore) DeleteOrganizationCreationRequest(ctx context.Context, id primitive.ObjectID) error {
-	if s.deleteCreationErr != nil {
-		return s.deleteCreationErr
-	}
-	return s.Store.DeleteOrganizationCreationRequest(ctx, id)
 }

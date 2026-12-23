@@ -12,7 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -23,11 +23,9 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      store,
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -36,7 +34,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(postRec, postReq)
+	server.ServeHTTP(postRec, postReq)
 
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("submit status = %d, want %d body=%q", postRec.Code, http.StatusSeeOther, postRec.Body.String())
@@ -48,17 +46,17 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getReq)
+	server.ServeHTTP(getRec, getReq)
 
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("pending status = %d, want %d body=%q", getRec.Code, http.StatusOK, getRec.Body.String())
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_pending_org_heading"),
+		onboardingText(t, "onboarding_pending_org_heading"),
 		"Fresh Org",
 		`id="undo-request-dialog"`,
-		testCatalogInHTML(t, "onboarding_undo_request"),
+		onboardingText(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -71,7 +69,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/request-organization", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(childRec, childReq)
+	server.ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther || childRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("pending request child = %d %q, want 303 /my/onboarding", childRec.Code, childRec.Header().Get("Location"))
 	}
@@ -86,11 +84,9 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      store,
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -99,7 +95,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -107,7 +103,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	if rec.Header().Get("Location") != "/my" {
 		t.Fatalf("location = %q, want /my", rec.Header().Get("Location"))
 	}
-	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-2"})
+	waiting, err := server.members().Waiting(context.Background(), identity.User{ID: "user-2"})
 	if err != nil {
 		t.Fatalf("Waiting: %v", err)
 	}
@@ -124,10 +120,9 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		Email:          "req@example.com",
 		Status:         "active",
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -138,11 +133,11 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_invalid_name")) {
+		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_invalid_name")) {
 			t.Fatalf("expected invalid name message, got:\n%s", rec.Body.String())
 		}
 	})
@@ -151,7 +146,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPatch, "/my/onboarding/request-organization", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status=%d", rec.Code)
 		}

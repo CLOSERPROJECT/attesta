@@ -13,7 +13,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
@@ -79,10 +79,9 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		return identity.User{ID: userID, Email: "invitee@example.com"}, nil
 	}
 
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -90,13 +89,13 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getReq)
+	server.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", getRec.Code, getRec.Body.String())
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_invite_heading"),
+		onboardingText(t, "onboarding_invite_heading"),
 		"Acme Org",
 		"Viewer",
 		`class="onboarding-pending onboarding-invite"`,
@@ -121,7 +120,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 		ID: "membership-invite-1", TeamID: "team-acme", OrgSlug: "acme", OrgName: "Acme Org",
 		UserID: "user-invitee", RoleSlugs: []string{"viewer"}, Confirmed: false, InvitedAt: now,
 	}}
-	testMux(server).ServeHTTP(acceptRec, acceptReq)
+	server.ServeHTTP(acceptRec, acceptReq)
 	if acceptRec.Code != http.StatusSeeOther || acceptRec.Header().Get("Location") != "/my" {
 		t.Fatalf("accept status=%d loc=%q", acceptRec.Code, acceptRec.Header().Get("Location"))
 	}
@@ -141,7 +140,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rejectRec, rejectReq)
+	server.ServeHTTP(rejectRec, rejectReq)
 	if rejectRec.Code != http.StatusSeeOther || rejectRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("reject status=%d loc=%q", rejectRec.Code, rejectRec.Header().Get("Location"))
 	}
@@ -162,17 +161,16 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, errors.New("invite list failed")
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("pending invite load status=%d body=%q", rec.Code, rec.Body.String())
 	}
@@ -180,14 +178,14 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, nil
 	}
-	server.site = testSite(t)
+	server.site = pagetest.Site(t)
 
 	acceptReq := httptest.NewRequest(http.MethodPost, page.OnboardingPath, strings.NewReader("intent=accept_invite&membership_id=missing"))
 	acceptReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(acceptRec, acceptReq)
-	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
+	server.ServeHTTP(acceptRec, acceptReq)
+	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), onboardingText(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("accept error status=%d body=%q", acceptRec.Code, acceptRec.Body.String())
 	}
 
@@ -195,8 +193,8 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rejectRec, rejectReq)
-	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
+	server.ServeHTTP(rejectRec, rejectReq)
+	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), onboardingText(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("reject error status=%d body=%q", rejectRec.Code, rejectRec.Body.String())
 	}
 }
@@ -219,22 +217,21 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	orgAdmin := testCatalogInHTML(t, "onboarding_role_org_admin")
+	orgAdmin := onboardingText(t, "onboarding_role_org_admin")
 	if !strings.Contains(body, orgAdmin) || !strings.Contains(body, orgAdmin+", Viewer") {
 		t.Fatalf("expected org-admin invite labels, got:\n%s", body)
 	}

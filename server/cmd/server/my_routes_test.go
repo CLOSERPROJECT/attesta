@@ -45,9 +45,13 @@ func TestMyOrganizationProfileRouteViaMux(t *testing.T) {
 
 func TestUnknownMyRoutesReturnNotFound(t *testing.T) {
 	app := appUnderTest(t)
-	for _, path := range []string{"/my/not-a-page", "/my/organization/not-a-section"} {
+	for path, visitor := range map[string]string{
+		"/my/not-a-page":                 "Org admin",
+		"/my/organization/not-a-section": "Org admin",
+		"/my/onboarding/nope":            "no Org",
+	} {
 		t.Run(path, func(t *testing.T) {
-			rec := app.ask(t, "Org admin", http.MethodGet, path)
+			rec := app.ask(t, visitor, http.MethodGet, path)
 			if rec.Code != http.StatusNotFound {
 				t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 			}

@@ -13,7 +13,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -24,10 +24,9 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -35,14 +34,14 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_title"),
+		onboardingText(t, "onboarding_title"),
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/request-organization"`,
 	} {
@@ -51,8 +50,8 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		}
 	}
 	for _, gone := range []string{
-		testCatalogInHTML(t, "onboarding_pending_join_heading"),
-		testCatalogInHTML(t, "onboarding_pending_org_heading"),
+		onboardingText(t, "onboarding_pending_join_heading"),
+		onboardingText(t, "onboarding_pending_org_heading"),
 		`name="intent"`,
 		"Back to streams",
 	} {
@@ -70,27 +69,25 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		Email:          "newbie@example.com",
 		Status:         "active",
 	}
-	cats := loadTestCatalogs(t)
-	server := &Server{
-		site:       testSite(t),
+	server := &onboardingTestArea{
+		site:       pagetest.Site(t),
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      taxonomy.NewMemoryStore(),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath+"?notice=home_notice_email_verified", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	verifiedMsg := loadTestCatalogs(t)["en"].T("home_notice_email_verified")
-	titleEN := cats["en"].T("onboarding_title")
+	verifiedMsg := onboardingVisitor(t).T("home_notice_email_verified")
+	titleEN := onboardingVisitor(t).T("onboarding_title")
 	for _, want := range []string{
 		verifiedMsg,
 		"confirmation-with-icon",
@@ -116,10 +113,9 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 		OrgSlug:        "acme",
 		Status:         "active",
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -127,7 +123,7 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
@@ -145,29 +141,18 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		Email:          "edges@example.com",
 		Status:         "active",
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
-
-	t.Run("unknown route", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/nope", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status=%d", rec.Code)
-		}
-	})
 
 	t.Run("method not allowed", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPut, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -178,7 +163,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -189,27 +174,25 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/my/onboarding" {
 			t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
-		store := taxonomy.NewMemoryStore()
 		requests := affiliation.NewMemoryStore()
 		idp := accesstest.People(now, map[string]access.User{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
 		}
-		srv := &Server{
+		srv := &onboardingTestArea{
 			identity:   idp,
-			store:      store,
-			site:       testSite(t),
+			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
-		srv.affiliation = testAffiliation(srv, requests)
+		srv.requests = requests
 		if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 			RequesterUserID: "user-edges",
 			RequesterEmail:  "edges@example.com",
@@ -223,7 +206,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(srv).ServeHTTP(rec, req)
+		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d", rec.Code)
 		}

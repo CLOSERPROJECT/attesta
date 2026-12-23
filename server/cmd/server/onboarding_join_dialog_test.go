@@ -13,7 +13,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
@@ -46,10 +46,9 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 			},
 		}, nil
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -57,13 +56,13 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	listReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	listReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	listRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(listRec, listReq)
+	server.ServeHTTP(listRec, listReq)
 	if listRec.Code != http.StatusOK {
 		t.Fatalf("list status = %d, want %d body=%q", listRec.Code, http.StatusOK, listRec.Body.String())
 	}
 	listBody := listRec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_title"),
+		onboardingText(t, "onboarding_title"),
 		`href="/my/onboarding"`,
 		"Acme Org",
 		`class="list-row"`,
@@ -85,7 +84,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	dialogReq.Header.Set("HX-Target", "join-org-dialog-body")
 	dialogReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	dialogRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(dialogRec, dialogReq)
+	server.ServeHTTP(dialogRec, dialogReq)
 	if dialogRec.Code != http.StatusOK {
 		t.Fatalf("dialog status = %d, want %d body=%q", dialogRec.Code, http.StatusOK, dialogRec.Body.String())
 	}
@@ -98,7 +97,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		`data-role-picker-submit`,
 		`data-value="viewer"`,
 		`data-label="Viewer"`,
-		testCatalogInHTML(t, "onboarding_join_submit"),
+		onboardingText(t, "onboarding_join_submit"),
 		"Acme Org",
 	} {
 		if !strings.Contains(dialogBody, want) {
@@ -117,13 +116,13 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	if strings.Contains(dialogBody, `type="checkbox" name="roles"`) {
 		t.Fatalf("expected roles-picker dialog, not inline checkboxes, got:\n%s", dialogBody)
 	}
-	if strings.Contains(dialogBody, testCatalogInHTML(t, "onboarding_join_title")) {
+	if strings.Contains(dialogBody, onboardingText(t, "onboarding_join_title")) {
 		t.Fatalf("dialog partial must not include full page, got:\n%s", dialogBody)
 	}
 }
 
 func TestOnboardingJoinDialogDisablesSubmitUntilRoles(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	tmpl := onboardingVisitor(t)
 	view := joinView{
 		SelectedOrgSlug:  "acme",
 		SelectedOrgName:  "Acme Org",
@@ -162,10 +161,9 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
 		return nil, identity.ErrNotFound
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -175,20 +173,20 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	req.Header.Set("HX-Target", "join-org-dialog-body")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_org_not_found")) {
+	if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_org_not_found")) {
 		t.Fatalf("expected org not found form error, got:\n%s", rec.Body.String())
 	}
 }
 
 func TestJoinDialogWithoutAnOrganization(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{"session": {IdentityUserID: "u", Email: "u@example.com", Status: "active"}}),
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
@@ -198,12 +196,12 @@ func TestJoinDialogWithoutAnOrganization(t *testing.T) {
 		req.Header.Set("HX-Target", "join-org-dialog-body")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("page %s: status = %d body=%q", asked, rec.Code, rec.Body.String())
 		}
 		for _, want := range []string{
-			testCatalogInHTML(t, "onboarding_error_org_not_found"),
+			onboardingText(t, "onboarding_error_org_not_found"),
 			`name="page" value="` + shown + `"`,
 			`name="q" value="q"`,
 		} {
@@ -224,17 +222,17 @@ func TestJoinKeepsItsErrorWhenTheOrganizationIsGone(t *testing.T) {
 		}
 		return nil, identity.ErrNotFound
 	}
-	server := &Server{identity: idp, site: testSite(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
+	server := &onboardingTestArea{identity: idp, site: pagetest.Site(t), authorizer: accesstest.Cerbos{}, now: func() time.Time { return now }}
 	req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader("org_slug=acme&roles=viewer"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session"})
 	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
+	server.ServeHTTP(rec, req)
 	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(body, testCatalogInHTML(t, "onboarding_error_invalid_roles")) {
+	if rec.Code != http.StatusOK || !strings.Contains(body, onboardingText(t, "onboarding_error_invalid_roles")) {
 		t.Fatalf("status = %d, expected the error about the roles in:\n%s", rec.Code, body)
 	}
-	if strings.Contains(body, testCatalogInHTML(t, "onboarding_error_org_not_found")) {
+	if strings.Contains(body, onboardingText(t, "onboarding_error_org_not_found")) {
 		t.Fatalf("the first error is gone:\n%s", body)
 	}
 }

@@ -7,14 +7,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
 
 func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
@@ -25,7 +25,6 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		Email:          "pending@example.com",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	idp := accesstest.People(now, map[string]access.User{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -41,14 +40,13 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 			},
 		}, nil
 	}
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   idp,
-		store:      store,
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, requests)
+	server.requests = requests
 
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-pending",
@@ -64,20 +62,20 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getReq)
+	server.ServeHTTP(getRec, getReq)
 
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("pending hub status = %d, want %d body=%q", getRec.Code, http.StatusOK, getRec.Body.String())
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_pending_join_heading"),
+		onboardingText(t, "onboarding_pending_join_heading"),
 		"Acme Org",
 		"Viewer",
 		`id="undo-request-dialog"`,
 		`onclick="document.getElementById('undo-request-dialog').showModal()"`,
 		`name="intent" value="withdraw"`,
-		testCatalogInHTML(t, "onboarding_undo_request"),
+		onboardingText(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -96,7 +94,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(childRec, childReq)
+	server.ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther {
 		t.Fatalf("child status = %d, want %d", childRec.Code, http.StatusSeeOther)
 	}
@@ -108,7 +106,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	withdrawReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	withdrawReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	withdrawRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(withdrawRec, withdrawReq)
+	server.ServeHTTP(withdrawRec, withdrawReq)
 
 	if withdrawRec.Code != http.StatusSeeOther {
 		t.Fatalf("withdraw status = %d, want %d body=%q", withdrawRec.Code, http.StatusSeeOther, withdrawRec.Body.String())
@@ -116,7 +114,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if loc := withdrawRec.Header().Get("Location"); loc != "/my/onboarding" {
 		t.Fatalf("withdraw location = %q, want /my/onboarding", loc)
 	}
-	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-pending"})
+	waiting, err := server.members().Waiting(context.Background(), identity.User{ID: "user-pending"})
 	if err != nil {
 		t.Fatalf("Waiting: %v", err)
 	}
@@ -127,7 +125,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	afterReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	afterReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	afterRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(afterRec, afterReq)
+	server.ServeHTTP(afterRec, afterReq)
 	if afterRec.Code != http.StatusOK {
 		t.Fatalf("after withdraw status = %d body=%q", afterRec.Code, afterRec.Body.String())
 	}
@@ -135,7 +133,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if !strings.Contains(afterBody, `href="/my/onboarding/join"`) {
 		t.Fatalf("expected join CTA after withdraw, got:\n%s", afterBody)
 	}
-	if strings.Contains(afterBody, testCatalogInHTML(t, "onboarding_pending_join_heading")) {
+	if strings.Contains(afterBody, onboardingText(t, "onboarding_pending_join_heading")) {
 		t.Fatalf("expected no pending panel after withdraw, got:\n%s", afterBody)
 	}
 }
@@ -148,16 +146,14 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		Email:          "founder@example.com",
 		Status:         "active",
 	}
-	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
-	server := &Server{
+	server := &onboardingTestArea{
 		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
-		store:      store,
-		site:       testSite(t),
+		site:       pagetest.Site(t),
 		authorizer: accesstest.Cerbos{},
 		now:        func() time.Time { return now },
 	}
-	server.affiliation = testAffiliation(server, requests)
+	server.requests = requests
 
 	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-org-pending",
@@ -173,13 +169,13 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 	getReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	getRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(getRec, getReq)
+	server.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%q", getRec.Code, getRec.Body.String())
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_pending_org_heading"),
+		onboardingText(t, "onboarding_pending_org_heading"),
 		"Fresh Co",
 		`id="undo-request-dialog"`,
 		`name="intent" value="withdraw"`,
@@ -192,7 +188,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	childReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/request-organization", nil)
 	childReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	childRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(childRec, childReq)
+	server.ServeHTTP(childRec, childReq)
 	if childRec.Code != http.StatusSeeOther || childRec.Header().Get("Location") != "/my/onboarding" {
 		t.Fatalf("child redirect status=%d loc=%q", childRec.Code, childRec.Header().Get("Location"))
 	}
@@ -201,21 +197,15 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	withdrawReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	withdrawReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	withdrawRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(withdrawRec, withdrawReq)
+	server.ServeHTTP(withdrawRec, withdrawReq)
 	if withdrawRec.Code != http.StatusSeeOther {
 		t.Fatalf("withdraw status=%d body=%q", withdrawRec.Code, withdrawRec.Body.String())
 	}
-	waiting, err := server.affiliation.Waiting(context.Background(), identity.User{ID: "user-org-pending"})
+	waiting, err := server.members().Waiting(context.Background(), identity.User{ID: "user-org-pending"})
 	if err != nil || waiting.Any() {
 		t.Fatalf("expected withdrawn, waiting=%+v err=%v", waiting, err)
 	}
 }
-
-type errReadCloser struct{}
-
-func (errReadCloser) Read([]byte) (int, error) { return 0, errors.New("boom body") }
-
-func (errReadCloser) Close() error { return nil }
 
 func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
@@ -228,74 +218,70 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	identity := accesstest.People(now, map[string]access.User{sessionID: user})
 
 	t.Run("hub parse form error", func(t *testing.T) {
-		server := &Server{
+		server := &onboardingTestArea{
 			identity:   identity,
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", errReadCloser{})
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", iotest.ErrReader(errors.New("boom body")))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("join parse form error", func(t *testing.T) {
-		server := &Server{
+		server := &onboardingTestArea{
 			identity:   identity,
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", errReadCloser{})
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", iotest.ErrReader(errors.New("boom body")))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
 
 	t.Run("request org parse form error", func(t *testing.T) {
-		server := &Server{
+		server := &onboardingTestArea{
 			identity:   identity,
-			store:      taxonomy.NewMemoryStore(),
-			site:       testSite(t),
+			site:       pagetest.Site(t),
 			authorizer: accesstest.Cerbos{},
 			now:        func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", errReadCloser{})
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", iotest.ErrReader(errors.New("boom body")))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
 
 	t.Run("withdraw join load error", func(t *testing.T) {
-		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("join load failed")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("join load failed")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
@@ -306,43 +292,41 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "user-form-err"}); err != nil {
 			t.Fatal(err)
 		}
-		hook := failingAffiliationStore{Store: requests, deleteJoinErr: errors.New("cannot delete")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: requests, deleteJoinErr: errors.New("cannot delete")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_withdraw_default")) {
+		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
 
 	t.Run("withdraw org load error", func(t *testing.T) {
-		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("org load failed")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("org load failed")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
@@ -353,61 +337,58 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if _, err := requests.InsertOrganizationCreationRequest(t.Context(), affiliation.OrganizationCreationRequest{RequesterUserID: "user-form-err", ProposedName: "X", ProposedSlug: "x"}); err != nil {
 			t.Fatal(err)
 		}
-		hook := failingAffiliationStore{Store: requests, deleteCreationErr: errors.New("cannot delete org")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: requests, deleteCreationErr: errors.New("cannot delete org")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_withdraw_default")) {
+		if !strings.Contains(rec.Body.String(), onboardingText(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
 
 	t.Run("hub render join pending load error", func(t *testing.T) {
-		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("hub join failed")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("hub join failed")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
 	})
 
 	t.Run("hub render org pending load error", func(t *testing.T) {
-		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("hub org failed")}
-		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  accesstest.Cerbos{},
-			now:         func() time.Time { return now },
-			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
+		hook := failingRequests{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("hub org failed")}
+		server := &onboardingTestArea{
+			identity:   identity,
+			site:       pagetest.Site(t),
+			authorizer: accesstest.Cerbos{},
+			now:        func() time.Time { return now },
+			requests:   hook,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
-		testMux(server).ServeHTTP(rec, req)
+		server.ServeHTTP(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status=%d", rec.Code)
 		}
