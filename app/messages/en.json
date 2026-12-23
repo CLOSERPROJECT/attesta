@@ -130,6 +130,7 @@
 	"form_validation_aborted": "Validation aborted",
 	"form_validation_timeout": "Validation terminated by timeout",
 	"form_validation_error": "Something went wrong during validation",
+	"form_array_item_title": "{title} {n}",
 	"form_combobox_empty": "No results",
 	"form_date_range_placeholder": "Pick a date range",
 	"org_input_candidates_failed": "org input-candidates failed ({status})",

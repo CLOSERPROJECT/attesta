@@ -134,6 +134,11 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			shadcn4Switch: () => ({ required: false })
 		}),
 		fromRecord({
+			// Items of a fixed list carry their own titles; only the added rows are numbered.
+			itemTitle: (title: string, index: number, fixed: number) =>
+				index < fixed
+					? title
+					: m.form_array_item_title({ title, n: index - fixed + 1 }, { locale }),
 			shadcn4ComboboxEmptyText: m.form_combobox_empty({}, { locale }),
 			shadcn4DateRangePickerPlaceholder: m.form_date_range_placeholder({}, { locale })
 		})
