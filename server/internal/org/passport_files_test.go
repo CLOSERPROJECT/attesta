@@ -342,6 +342,61 @@ func TestPassportTakesNoForgedFile(t *testing.T) {
 	}
 }
 
+// A key that is data must not pass for a path of dpp.files, nor bring an e-mail address to the log.
+func TestSnapshotFilesAtKeysThatAreData(t *testing.T) {
+	file := func(id string) map[string]any { return map[string]any{fileIDKey: id} }
+	got := findSnapshotFiles(map[string]any{
+		"docs":        map[string]any{"report": file("named"), "a.b": file("inside")},
+		"docs.report": file("looks named"),
+		"people":      map[string]any{"ada@example": file("handle"), "ada@example.org": file("address")},
+	}, []string{"docs.report", "people.ada@example.org"})
+	want := []snapshotFile{
+		{id: "named", at: "docs.report", public: true},
+		{id: "inside", at: "docs.*"}, {id: "looks named", at: "*"},
+		{id: "handle", at: "people.ada@example"}, {id: "address", at: "people.*"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("files %+v\nwant  %+v", got, want)
+	}
+}
+
+// The work names uploads by id, and an id says nothing about whose upload it is.
+func TestPassportTakesNoFileOfAnotherStage(t *testing.T) {
+	cfg, err := ParseOrgConfigYAML([]byte(makerConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := NewMemoryFileStore()
+	domain := EmptyDomain()
+	for scope, named := range map[Scope]bool{
+		makerScope: true, {Org: "lab-a", Stream: "use"}: false, {Org: "lab-b", Stream: "make"}: false,
+	} {
+		saved, err := store.Save(t.Context(), Upload{Org: scope.Org, Stream: scope.Stream, JobID: "batch", JobInstanceID: "B1", TaskID: "fill", Field: "report", Name: "a.pdf", Type: mimePDF, UploadedAt: fileClock}, strings.NewReader("x"), fileTestLimit, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		domain.Submissions = []Submission{{JobID: "batch", JobInstanceID: "B1", Files: []string{saved.ID}}}
+		source := passportFileSource{files: store, cfg: cfg, ev: newExprDomain(domain, nil, ""), job: jobKey{"batch", "B1"}}
+		files, leftOut, err := source.named(t.Context(), map[string]any{"docs": map[string]any{"report": map[string]any{fileIDKey: saved.ID}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (len(files) == 1) != named || (len(leftOut) == 0) != named {
+			t.Errorf("upload of %+v: files %+v, left out %q", scope, files, leftOut)
+		}
+	}
+}
+
+func TestFilesLeftOutOfAPassportAreLogged(t *testing.T) {
+	h := memoryPassportFilesHarness(t)
+	h.fill("B1", map[string]any{"note": "typed-by-hand"})
+	lines := captureLog(t)
+	h.lock(makerScope, "batch", "B1")
+	if got := lines.String(); !strings.Contains(got, `lab-a/make "B1": left out "forged: `+leftOutNoFile+`"`) || strings.Contains(got, "typed-by-hand") {
+		t.Errorf("log: %s", got)
+	}
+}
+
 func TestTellApart(t *testing.T) {
 	files := []PassportFile{{Label: "Photo"}, {Label: "Photo 1"}, {Label: "Photo"}, {Label: "Report"}}
 	tellApart(files)

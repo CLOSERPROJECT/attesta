@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -208,6 +209,7 @@ func TestPassportFacts(t *testing.T) {
 			facts:   []PassportFact{{Label: "Kept", Value: 1.0}},
 			leftOut: []string{"title: an e-mail address", "rows[1]: an e-mail address", "rows[2]: an e-mail address"},
 		},
+
 		"a file is never a fact": {
 			snapshot: map[string]any{"report": file, "photos": []any{file, file}, "qa": map[string]any{"evidence": file}},
 		},
@@ -220,6 +222,22 @@ func TestPassportFacts(t *testing.T) {
 				t.Fatalf("title %q\nfacts %#v\nleft out %#v", got.Title, got.Facts, got.LeftOut)
 			}
 		})
+	}
+}
+
+func TestFactsOfFieldsThatAConditionAdds(t *testing.T) {
+	cfg, err := ParseOrgConfigYAML([]byte(strings.Replace(factsConfig, "                  dependencies:\n", `                  if: {properties: {grade: {const: g1}}}
+                  then: {properties: {seal: {type: string, title: Seal number, oneOf: [{const: a, title: First}]}}}
+                  else: {properties: {defect: {type: string, title: Kind of defect}}}
+                  dependencies:
+`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := passportFacts(cfg, map[string]any{"seal": "a", "defect": "scratch"}).Facts
+	want := []PassportFact{{Label: "Kind of defect", Value: "scratch"}, {Label: "Seal number", Value: "First"}}
+	if slices.SortFunc(got, func(a, b PassportFact) int { return strings.Compare(a.Label, b.Label) }); !reflect.DeepEqual(got, want) {
+		t.Errorf("facts %#v", got)
 	}
 }
 
