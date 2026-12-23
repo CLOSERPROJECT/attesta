@@ -1930,10 +1930,10 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 
 // Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
 func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
-	serve := s.serveOrgDPPChain
+	serve := s.servePassportChain
 	gtin, lot, serial, isChain, err := untp.ParseChainPath(r.URL.Path)
 	if !isChain {
-		serve = s.serveOrgDPP
+		serve = s.servePassport
 		gtin, lot, serial, err = untp.ParsePath(r.URL.Path)
 	}
 	if err != nil {
@@ -1998,7 +1998,7 @@ func writeJSON(w http.ResponseWriter, value interface{}) {
 	_ = encoder.Encode(value)
 }
 
-func prefersJSONResponse(r *http.Request) bool {
+func prefersJSON(r *http.Request) bool {
 	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "json") {
 		return true
 	}

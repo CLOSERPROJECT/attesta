@@ -97,8 +97,8 @@ func TestPrefersJSONResponse(t *testing.T) {
 			if tc.accept != "" {
 				req.Header.Set("Accept", tc.accept)
 			}
-			if got := prefersJSONResponse(req); got != tc.want {
-				t.Fatalf("prefersJSONResponse() = %t, want %t", got, tc.want)
+			if got := prefersJSON(req); got != tc.want {
+				t.Fatalf("prefersJSON() = %t, want %t", got, tc.want)
 			}
 		})
 	}

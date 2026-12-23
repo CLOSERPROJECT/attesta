@@ -15,40 +15,39 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-// PublicHomeStreamsView is the part of the home that a choice in the sidebar replaces:
+// homeStreamsView is the part of the home that a choice in the sidebar replaces:
 // the categories with the published Streams of one of them, or of all.
-type PublicHomeStreamsView struct {
-	Sidebar CategorySidebarView
+type homeStreamsView struct {
+	Sidebar sidebarView
 	// SubCategory is nil while every Stream is listed.
-	SubCategory *PublicHomeSubCategoryView
-	Cards       []PublishedStreamCardView
+	SubCategory *homeSubCategoryView
+	Cards       []streamCardView
 	// NothingPublished tells an empty sub-category from an empty platform.
 	NothingPublished bool
 	AllHref          string
 }
 
-type PublicHomeSubCategoryView struct {
+type homeSubCategoryView struct {
 	Category    string
 	Name        string
 	Description string
 }
 
-// PublishedStreamCardView is the view model for templates/components/published_stream_card.html.
-type PublishedStreamCardView struct {
+type streamCardView struct {
 	Href string
 	// SubCategory is empty where the page already says it.
 	SubCategory   string
 	Name          string
 	Description   string
-	Facts         PublishedStreamFactsView
+	Facts         streamFactsView
 	Organizations []page.OrganizationMark
 	// MoreOrganizations is how many logos do not fit; OrganizationNames has every name.
 	MoreOrganizations int
 	OrganizationNames string
 }
 
-// PublishedStreamFactsView is what the card and the page of a Stream both say about it.
-type PublishedStreamFactsView struct {
+// streamFactsView is what the card and the page of a Stream both say about it.
+type streamFactsView struct {
 	Stages          page.Message
 	Organizations   page.Message
 	IssuesPassports bool
@@ -57,10 +56,10 @@ type PublishedStreamFactsView struct {
 func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 	view := struct {
 		page.Base
-		Streams PublicHomeStreamsView
-	}{Base: s.publicPageBase(r, "public_home_body")}
+		Streams homeStreamsView
+	}{Base: s.base(r, "public_home_body")}
 	var err error
-	if view.Streams, err = s.publicHomeStreams(r); err != nil {
+	if view.Streams, err = s.homeStreams(r); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public home")
 		return
 	}
@@ -70,7 +69,7 @@ func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
-	view, err := s.publicHomeStreams(r)
+	view, err := s.homeStreams(r)
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")
 		return
@@ -81,7 +80,7 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s publicPages) publicPageBase(r *http.Request, body string) page.Base {
+func (s publicPages) base(r *http.Request, body string) page.Base {
 	visitor, err := s.guards.Visitor(r)
 	if err != nil {
 		return s.site.Base(r, body)
@@ -89,15 +88,15 @@ func (s publicPages) publicPageBase(r *http.Request, body string) page.Base {
 	return s.site.BaseFor(r, visitor.User.Person(), body)
 }
 
-func (s publicPages) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {
+func (s publicPages) homeStreams(r *http.Request) (homeStreamsView, error) {
 	published, err := s.streams.Published(r.Context())
 	if err != nil {
-		return PublicHomeStreamsView{}, err
+		return homeStreamsView{}, err
 	}
 	locale := page.Language(r)
 	tree, err := s.categories.Tree(r.Context(), locale)
 	if err != nil {
-		return PublicHomeStreamsView{}, err
+		return homeStreamsView{}, err
 	}
 	// An address that names no sub-category, or one that is gone, lists every Stream.
 	selected := streams.SubCategory{
@@ -108,7 +107,7 @@ func (s publicPages) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, 
 		selected = streams.SubCategory{}
 	}
 	sortForReader(published, tree, locale)
-	return buildPublicHomeStreams(published, tree, loadOrganizations(r.Context(), s.people), locale, selected), nil
+	return buildHomeStreams(published, tree, loadOrganizations(r.Context(), s.people), locale, selected), nil
 }
 
 // sortForReader follows the sidebar, then the alphabet of locale. Streams whose
@@ -136,12 +135,12 @@ func sortForReader(published []streams.PublicStream, tree []taxonomy.CategoryNod
 	})
 }
 
-func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.CategoryNode, organizations Organizations, locale string, selected streams.SubCategory) PublicHomeStreamsView {
+func buildHomeStreams(published []streams.PublicStream, tree []taxonomy.CategoryNode, organizations Organizations, locale string, selected streams.SubCategory) homeStreamsView {
 	all := streams.SubCategory{}
-	view := PublicHomeStreamsView{
-		Sidebar:          publicHomeSidebar(published, tree, selected),
+	view := homeStreamsView{
+		Sidebar:          homeSidebar(published, tree, selected),
 		NothingPublished: len(published) == 0,
-		AllHref:          publicHomeStreamsHref(all),
+		AllHref:          homeStreamsHref(all),
 	}
 	names := map[streams.SubCategory]string{}
 	for _, category := range tree {
@@ -149,7 +148,7 @@ func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.Ca
 			at := streams.SubCategory{Category: category.Slug, Slug: sub.Slug}
 			names[at] = sub.Name
 			if at == selected {
-				view.SubCategory = &PublicHomeSubCategoryView{Category: category.Name, Name: sub.Name, Description: sub.Description}
+				view.SubCategory = &homeSubCategoryView{Category: category.Name, Name: sub.Name, Description: sub.Description}
 			}
 		}
 	}
@@ -157,7 +156,7 @@ func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.Ca
 		if selected != all && p.SubCategory != selected {
 			continue
 		}
-		card := publishedStreamCard(p, organizations, locale)
+		card := streamCard(p, organizations, locale)
 		if selected == all {
 			card.SubCategory = names[p.SubCategory]
 		}
@@ -166,33 +165,33 @@ func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.Ca
 	return view
 }
 
-func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.CategoryNode, selected streams.SubCategory) CategorySidebarView {
+func homeSidebar(published []streams.PublicStream, tree []taxonomy.CategoryNode, selected streams.SubCategory) sidebarView {
 	count := map[streams.SubCategory]int{}
 	for _, p := range published {
 		count[p.SubCategory]++
 	}
-	leaf := func(at streams.SubCategory, name page.Message, iconURL string, n int) CategorySidebarLeafView {
-		home := publicHomePath(at.Category, at.Slug)
-		return CategorySidebarLeafView{
+	leaf := func(at streams.SubCategory, name page.Message, iconURL string, n int) sidebarLeafView {
+		home := homePath(at.Category, at.Slug)
+		return sidebarLeafView{
 			ID:         "streams-in-" + at.Category + "--" + at.Slug,
 			Slug:       at.Slug,
 			Name:       name,
 			IconURL:    iconURL,
 			Active:     at == selected,
-			Href:       publicHomeStreamsHref(at),
+			Href:       homeStreamsHref(at),
 			PartialURL: "/streams/public" + strings.TrimPrefix(home, "/"),
 			PushURL:    home,
 			Count:      streamCount(n),
 		}
 	}
 	all := leaf(streams.SubCategory{}, page.Say("public_streams_all"), "", len(published))
-	view := CategorySidebarView{
+	view := sidebarView{
 		TitleKey:      "my_home_categories_title",
 		CloseTargetID: "public-home-categories",
 		All:           &all,
 	}
 	for _, category := range tree {
-		node := CategorySidebarCategoryView{
+		node := sidebarCategoryView{
 			Slug:     category.Slug,
 			Name:     page.Literal(category.Name),
 			IconURL:  category.IconURL,
@@ -210,24 +209,24 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 	return view
 }
 
-func streamCount(n int) *CategorySidebarCountView {
-	return &CategorySidebarCountView{Number: n, Spoken: page.Count("public_streams_count", n)}
+func streamCount(n int) *sidebarCountView {
+	return &sidebarCountView{Number: n, Spoken: page.Count("public_streams_count", n)}
 }
 
 // cardLogos fits one line of the narrowest card.
 const cardLogos = 6
 
-func publishedStreamCard(p streams.PublicStream, organizations Organizations, locale string) PublishedStreamCardView {
+func streamCard(p streams.PublicStream, organizations Organizations, locale string) streamCardView {
 	marks := organizationMarks(p, organizations)
 	var names []string
 	for _, mark := range marks {
 		names = append(names, mark.Name)
 	}
-	card := PublishedStreamCardView{
-		Href:              publicStreamPath(p.Slug),
+	card := streamCardView{
+		Href:              streamPath(p.Slug),
 		Name:              p.Names.In(locale),
 		Description:       p.Descriptions.In(locale),
-		Facts:             publishedStreamFacts(p),
+		Facts:             streamFacts(p),
 		Organizations:     marks,
 		OrganizationNames: strings.Join(names, ", "),
 	}
@@ -246,21 +245,20 @@ func organizationMarks(p streams.PublicStream, organizations Organizations) []pa
 	return marks
 }
 
-func publishedStreamFacts(p streams.PublicStream) PublishedStreamFactsView {
-	return PublishedStreamFactsView{
+func streamFacts(p streams.PublicStream) streamFactsView {
+	return streamFactsView{
 		Stages:          page.Count("stream_stages", len(p.Stages)),
 		Organizations:   page.Count("stream_organizations", len(streams.OrganizationsOf(p.Stages))),
 		IssuesPassports: len(productSources(p)) > 0,
 	}
 }
 
-func publicHomeStreamsHref(at streams.SubCategory) string {
-	return publicHomePath(at.Category, at.Slug) + "#streams"
+func homeStreamsHref(at streams.SubCategory) string {
+	return homePath(at.Category, at.Slug) + "#streams"
 }
 
-// publicHomePath is the landing URL for a taxonomy leaf filter.
-// Both slugs required; otherwise returns "/".
-func publicHomePath(categorySlug, subCategorySlug string) string {
+// homePath is "/" unless it gets both slugs.
+func homePath(categorySlug, subCategorySlug string) string {
 	cat := strings.TrimSpace(categorySlug)
 	sub := strings.TrimSpace(subCategorySlug)
 	if cat == "" || sub == "" {
@@ -272,9 +270,9 @@ func publicHomePath(categorySlug, subCategorySlug string) string {
 	}.Encode()
 }
 
-// CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
+// sidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
 // the streams of the home in place; without JavaScript the link still works.
-type CategorySidebarLeafView struct {
+type sidebarLeafView struct {
 	// ID brings the keyboard focus back to the link after a swap.
 	ID         string
 	Slug       string
@@ -284,29 +282,27 @@ type CategorySidebarLeafView struct {
 	Href       string
 	PartialURL string
 	PushURL    string
-	Count      *CategorySidebarCountView
+	Count      *sidebarCountView
 }
 
-// CategorySidebarCountView shows no number for zero, which only a screen reader hears.
-type CategorySidebarCountView struct {
+// sidebarCountView shows no number for zero, which only a screen reader hears.
+type sidebarCountView struct {
 	Number int
 	Spoken page.Message
 }
 
-// CategorySidebarCategoryView is one accordion category in category_sidebar.
-type CategorySidebarCategoryView struct {
+type sidebarCategoryView struct {
 	Slug          string
 	Name          page.Message
 	IconURL       string
 	Expanded      bool
-	Count         *CategorySidebarCountView
-	SubCategories []CategorySidebarLeafView
+	Count         *sidebarCountView
+	SubCategories []sidebarLeafView
 }
 
-// CategorySidebarView is the root for templates/components/category_sidebar.html.
-type CategorySidebarView struct {
+type sidebarView struct {
 	TitleKey      string
 	CloseTargetID string // popover id for mobile drawer close; empty = no close control
-	All           *CategorySidebarLeafView
-	Categories    []CategorySidebarCategoryView
+	All           *sidebarLeafView
+	Categories    []sidebarCategoryView
 }

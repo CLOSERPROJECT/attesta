@@ -12,8 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-// OrgDPPPageView is the public Digital Link HTML page for a locked org DPP.
-type OrgDPPPageView struct {
+type passportView struct {
 	page.Base
 	DigitalLink  string
 	GTIN         string
@@ -31,7 +30,7 @@ type OrgDPPPageView struct {
 	ShowUsedIn bool
 }
 
-func (s publicPages) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+func (s publicPages) servePassport(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	link := strings.TrimSpace(rec.DigitalLink)
 	if link == "" {
 		link = untp.URL(rec.GTIN, rec.Lot, rec.Serial)
@@ -42,14 +41,14 @@ func (s publicPages) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org
 			http.NotFound(w, r)
 			return
 		}
-		serveUNTPLinkset(w, r, link, scope)
+		serveLinkset(w, r, link, scope)
 		return
 	}
 	if untp.PrefersLinkset(r) {
-		serveUNTPLinkset(w, r, link, "all")
+		serveLinkset(w, r, link, "all")
 		return
 	}
-	if prefersJSONResponse(r) {
+	if prefersJSON(r) {
 		writeJSON(w, org.BuildDPPCredential(page.RequestOrigin(r), rec))
 		return
 	}
@@ -64,7 +63,7 @@ func (s publicPages) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org
 			snapshotJSON = string(raw)
 		}
 	}
-	view := OrgDPPPageView{
+	view := passportView{
 		Base:         s.site.Base(r, "org_dpp_body"),
 		DigitalLink:  link,
 		GTIN:         rec.GTIN,
@@ -76,14 +75,14 @@ func (s publicPages) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org
 		Org:          rec.Org,
 		SnapshotJSON: snapshotJSON,
 	}
-	view.Inputs, view.UsedIn, view.ShowUsedIn = s.orgDPPChainView(r, rec)
+	view.Inputs, view.UsedIn, view.ShowUsedIn = s.chain(r, rec)
 	w.Header().Add("Vary", "Cookie")
 	if err := s.site.Render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
+func serveLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
 	linkset := untp.BuildLinkset(page.RequestOrigin(r), link)
 	if scope != "all" {
 		filtered, ok := untp.FilterLinkset(linkset, scope)
@@ -118,9 +117,9 @@ func (s publicPages) usedInVisibility(r *http.Request) func(org.DPPRecord) bool 
 	return func(rec org.DPPRecord) bool { return slug != "" && slug == rec.Org }
 }
 
-// orgDPPChainView degrades to an empty chain when the store errors: the page is
-// still the Passport, only the optional sections drop out.
-func (s publicPages) orgDPPChainView(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
+// chain is empty when the store fails: the page is still the Passport, only the
+// optional sections drop out.
+func (s publicPages) chain(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
 	if len(rec.Inputs) > 0 {
 		if tree, err := org.TracePassports(r.Context(), s.passports, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
 			inputs = tree.Children
@@ -135,13 +134,13 @@ func (s publicPages) orgDPPChainView(r *http.Request, rec org.DPPRecord) (inputs
 	return inputs, usedIn, showUsedIn
 }
 
-type orgDPPChainResponse struct {
+type chainResponse struct {
 	Direction org.TraceDirection `json:"direction"`
 	Root      org.PassportNode   `json:"root"`
 }
 
-// serveOrgDPPChain is GET {digital link}/chain?direction=up|down&depth=n.
-func (s publicPages) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+// servePassportChain is GET {digital link}/chain?direction=up|down&depth=n.
+func (s publicPages) servePassportChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
 	dir := org.TraceUp
 	switch strings.TrimSpace(r.URL.Query().Get("direction")) {
 	case "", "up":
@@ -173,7 +172,7 @@ func (s publicPages) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, re
 	}
 	base := page.RequestOrigin(r)
 	absolutizePassportLinks(&root, base)
-	writeJSON(w, orgDPPChainResponse{Direction: dir, Root: root})
+	writeJSON(w, chainResponse{Direction: dir, Root: root})
 }
 
 func absolutizePassportLinks(n *org.PassportNode, base string) {

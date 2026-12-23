@@ -130,12 +130,12 @@ func TestOrgDPPPageShowsEmptyUsedInToMember(t *testing.T) {
 	}
 }
 
-func decodeChain(t *testing.T, rr *httptest.ResponseRecorder) orgDPPChainResponse {
+func decodeChain(t *testing.T, rr *httptest.ResponseRecorder) chainResponse {
 	t.Helper()
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
 	}
-	var out orgDPPChainResponse
+	var out chainResponse
 	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}

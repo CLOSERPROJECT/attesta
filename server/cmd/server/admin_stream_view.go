@@ -80,7 +80,7 @@ type AdminStreamChoiceView struct {
 type AdminStreamMapView struct {
 	// Heading is zero when the page has one map.
 	Heading page.Message
-	Map     StreamMapView
+	Map     StreamMap
 }
 
 // AdminStreamActionView is a button that posts Intent. It asks first when Title is set.
@@ -537,7 +537,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 			for i := range row.Stages {
 				stage := &row.Stages[i]
 				stage.Mark = markOf(r, stage.Scope)
-				if stage.Mark != StreamMapGone {
+				if stage.Mark != MarkGone {
 					stage.Href = stages.ReadOnlyPath(stage.Scope)
 				}
 			}
@@ -547,20 +547,20 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 	return out
 }
 
-func markOf(r streams.Review, scope org.Scope) StreamMapMark {
+func markOf(r streams.Review, scope org.Scope) StageMark {
 	is := func(s streams.Stage) bool { return s.Scope == scope }
 	added, hidden := slices.ContainsFunc(r.Added, is), slices.ContainsFunc(r.Hidden, is)
 	switch {
 	case !r.NeedsReview():
 		return ""
 	case r.State == streams.Matched && hidden:
-		return StreamMapHidden
+		return MarkHidden
 	case r.State == streams.Matched && added && !r.Replaced:
-		return StreamMapAdded
+		return MarkAdded
 	case added || hidden:
-		return StreamMapUnconfirmed
+		return MarkUnconfirmed
 	case r.State == streams.Matched && slices.Contains(r.Lost, scope):
-		return StreamMapGone
+		return MarkGone
 	}
 	return ""
 }

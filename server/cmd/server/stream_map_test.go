@@ -18,7 +18,7 @@ import (
 func mapScope(name string) org.Scope { return org.Scope{Org: name, Stream: "s"} }
 
 // testStreamMap reads links as "from>to". Stage a is titled A and belongs to Org a.
-func testStreamMap(names string, links ...string) StreamMapView {
+func testStreamMap(names string, links ...string) StreamMap {
 	var stages []streams.Stage
 	marks := map[string]page.OrganizationMark{}
 	for _, name := range strings.Fields(names) {
@@ -34,7 +34,7 @@ func testStreamMap(names string, links ...string) StreamMapView {
 }
 
 // drawStreamMap writes rows as "A | B C[A (Org a)]", with sources only where the map tells them.
-func drawStreamMap(view StreamMapView) string {
+func drawStreamMap(view StreamMap) string {
 	var rows []string
 	for _, row := range view.Rows {
 		var cells []string
@@ -77,7 +77,7 @@ func TestStreamMapRendersAnOrderedListOfStages(t *testing.T) {
 	view := testStreamMap("a b c", "a>c", "b>c")
 	view.Rows[0].Stages[0].Href = "/stage/a"
 	view.Rows[0].Stages[0].Description = "Cuts <b>glass</b>"
-	view.Rows[1].Stages[0].Mark = StreamMapHidden
+	view.Rows[1].Stages[0].Mark = MarkHidden
 	view.Rows[1].Stages[0].Organization.LogoURL = "/organization/logo/c"
 
 	byLocale := loadTestCatalogs(t)
@@ -116,8 +116,8 @@ func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 
 func TestStreamMapMarksHaveWords(t *testing.T) {
 	for locale, messages := range pagetest.Messages(t) {
-		for _, mark := range []StreamMapMark{StreamMapHidden, StreamMapAdded, StreamMapUnconfirmed, StreamMapGone} {
-			if messages[StreamMapStageView{Mark: mark}.MarkLabelKey()] == "" {
+		for _, mark := range []StageMark{MarkHidden, MarkAdded, MarkUnconfirmed, MarkGone} {
+			if messages[mapStageView{Mark: mark}.MarkLabelKey()] == "" {
 				t.Errorf("%s has no message for mark %q", locale, mark)
 			}
 		}

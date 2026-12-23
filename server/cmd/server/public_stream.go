@@ -18,31 +18,30 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-const publicProductsPerPage = 12
+const productsPerPage = 12
 
-// PublicStreamPageView is the view model for templates/pages/public_stream.html.
-type PublicStreamPageView struct {
+type streamView struct {
 	page.Base
 	Breadcrumbs   []page.Breadcrumb
 	Name          string
 	Description   string
-	Facts         PublishedStreamFactsView
-	Map           StreamMapView
+	Facts         streamFactsView
+	Map           StreamMap
 	Organizations []page.OrganizationMark
 	// Products is nil when the last stages issue no Passports.
-	Products *PublicProductsView
+	Products *productsView
 }
 
-type PublicProductsView struct {
+type productsView struct {
 	// Unavailable means that the Passports could not be read.
 	Unavailable bool
-	Items       []PublicProductView
+	Items       []productView
 	// NewestHref is set only on an older page.
 	NewestHref string
 	OlderHref  string
 }
 
-type PublicProductView struct {
+type productView struct {
 	// Name is empty when the Passport has none.
 	Name         string
 	Lot          string
@@ -73,15 +72,15 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 	locale := page.Language(r)
 	organizations := loadOrganizations(r.Context(), s.people)
-	view := PublicStreamPageView{
-		Base:          s.publicPageBase(r, "public_stream_body"),
-		Breadcrumbs:   publicStreamBreadcrumbs(stream, tree, locale),
+	view := streamView{
+		Base:          s.base(r, "public_stream_body"),
+		Breadcrumbs:   streamBreadcrumbs(stream, tree, locale),
 		Name:          stream.Names.In(locale),
 		Description:   stream.Descriptions.In(locale),
-		Facts:         publishedStreamFacts(stream),
+		Facts:         streamFacts(stream),
 		Map:           organizations.Map(stream.Stages, stream.Links),
 		Organizations: organizationMarks(stream, organizations),
-		Products:      s.publicProducts(r.Context(), stream, organizations, r.URL.Query().Get("before")),
+		Products:      s.products(r.Context(), stream, organizations, r.URL.Query().Get("before")),
 	}
 	view.Title = view.Name
 	if err := s.site.Render(w, r, "public_stream.html", view); err != nil {
@@ -89,16 +88,16 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) []page.Breadcrumb {
-	trail := []page.Breadcrumb{{Label: page.Say("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
+func streamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) []page.Breadcrumb {
+	trail := []page.Breadcrumb{{Label: page.Say("public_streams_all"), Href: homeStreamsHref(streams.SubCategory{})}}
 	for _, category := range tree {
 		for _, sub := range category.SubCategories {
 			if at := (streams.SubCategory{Category: category.Slug, Slug: sub.Slug}); at == p.SubCategory {
-				trail = append(trail, page.Breadcrumb{Label: page.Literal(sub.Name), Href: publicHomeStreamsHref(at)})
+				trail = append(trail, page.Breadcrumb{Label: page.Literal(sub.Name), Href: homeStreamsHref(at)})
 			}
 		}
 	}
-	trail = append(trail, page.Breadcrumb{Label: page.Literal(p.Names.In(locale)), Href: publicStreamPath(p.Slug), Current: true})
+	trail = append(trail, page.Breadcrumb{Label: page.Literal(p.Names.In(locale)), Href: streamPath(p.Slug), Current: true})
 	return trail
 }
 
@@ -113,14 +112,14 @@ func productSources(p streams.PublicStream) []org.PassportSource {
 	return sources
 }
 
-// publicProducts keeps the page up when Passports cannot be read, as the page of a
+// products keeps the page up when Passports cannot be read, as the page of a
 // Passport does for its chain.
-func (s publicPages) publicProducts(ctx context.Context, p streams.PublicStream, organizations Organizations, before string) *PublicProductsView {
+func (s publicPages) products(ctx context.Context, p streams.PublicStream, organizations Organizations, before string) *productsView {
 	sources := productSources(p)
 	if len(sources) == 0 {
 		return nil
 	}
-	query := org.PassportQuery{Sources: sources, Cursor: before, Limit: publicProductsPerPage}
+	query := org.PassportQuery{Sources: sources, Cursor: before, Limit: productsPerPage}
 	passports, err := s.passports.List(ctx, query)
 	if pastTheEnd := err == nil && len(passports.Items) == 0; before != "" && (pastTheEnd || errors.Is(err, org.ErrPassportCursor)) {
 		query.Cursor = ""
@@ -128,10 +127,10 @@ func (s publicPages) publicProducts(ctx context.Context, p streams.PublicStream,
 	}
 	if err != nil {
 		log.Printf("products of stream %s: %v", p.Slug, err)
-		return &PublicProductsView{Unavailable: true}
+		return &productsView{Unavailable: true}
 	}
-	here := publicStreamPath(p.Slug)
-	view := &PublicProductsView{}
+	here := streamPath(p.Slug)
+	view := &productsView{}
 	if query.Cursor != "" {
 		view.NewestHref = here + "#products"
 	}
@@ -139,13 +138,13 @@ func (s publicPages) publicProducts(ctx context.Context, p streams.PublicStream,
 		view.OlderHref = here + "?" + url.Values{"before": {passports.Next}}.Encode() + "#products"
 	}
 	for _, passport := range passports.Items {
-		view.Items = append(view.Items, publicProduct(passport, organizations))
+		view.Items = append(view.Items, buildProduct(passport, organizations))
 	}
 	return view
 }
 
-func publicProduct(passport org.DPPRecord, organizations Organizations) PublicProductView {
-	view := PublicProductView{
+func buildProduct(passport org.DPPRecord, organizations Organizations) productView {
+	view := productView{
 		Name:         strings.TrimSpace(passport.ProductName),
 		Lot:          passport.Lot,
 		Serial:       passport.Serial,
@@ -158,6 +157,6 @@ func publicProduct(passport org.DPPRecord, organizations Organizations) PublicPr
 	return view
 }
 
-func publicStreamPath(key string) string {
+func streamPath(key string) string {
 	return "/streams/" + strings.TrimSpace(key)
 }

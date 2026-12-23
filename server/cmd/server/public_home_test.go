@@ -251,12 +251,12 @@ func TestPublishedStreamCardFitsManyLogos(t *testing.T) {
 	for _, name := range names {
 		stream.Stages = append(stream.Stages, streams.Stage{Scope: org.Scope{Org: name, Stream: "s"}})
 	}
-	card := publishedStreamCard(stream, Organizations{}, "en")
+	card := streamCard(stream, Organizations{}, "en")
 	if len(card.Organizations) != 5 || card.MoreOrganizations != 3 || card.OrganizationNames != strings.Join(names, ", ") {
 		t.Errorf("logos = %d, more = %d, names = %q", len(card.Organizations), card.MoreOrganizations, card.OrganizationNames)
 	}
 	stream.Stages = stream.Stages[:6]
-	if card = publishedStreamCard(stream, Organizations{}, "en"); len(card.Organizations) != 6 || card.MoreOrganizations != 0 {
+	if card = streamCard(stream, Organizations{}, "en"); len(card.Organizations) != 6 || card.MoreOrganizations != 0 {
 		t.Errorf("logos = %d, more = %d, want all six", len(card.Organizations), card.MoreOrganizations)
 	}
 }

@@ -11,11 +11,11 @@ import (
 func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := CategorySidebarView{
+	view := sidebarView{
 		TitleKey: "my_home_categories_title",
-		Categories: []CategorySidebarCategoryView{{
+		Categories: []sidebarCategoryView{{
 			Slug: "supply-chain", Name: page.Literal("Supply Chain"), IconURL: "/c.svg", Expanded: true,
-			SubCategories: []CategorySidebarLeafView{{
+			SubCategories: []sidebarLeafView{{
 				Slug: "procurement", Name: page.Literal("Procurement"), Active: true,
 				IconURL:    "/static/taxonomy/procurement-workflow.svg",
 				PartialURL: "/streams/public?category=supply-chain&subCategory=procurement",
@@ -48,11 +48,11 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 func TestCategorySidebarTemplateAnchorLeaf(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := CategorySidebarView{
+	view := sidebarView{
 		TitleKey: "my_home_categories_title",
-		Categories: []CategorySidebarCategoryView{{
+		Categories: []sidebarCategoryView{{
 			Slug: "supply-chain", Name: page.Literal("Supply Chain"), Expanded: true,
-			SubCategories: []CategorySidebarLeafView{{
+			SubCategories: []sidebarLeafView{{
 				Slug: "procurement", Name: page.Literal("Procurement"),
 				Href: "#cat-supply-chain--procurement",
 			}},

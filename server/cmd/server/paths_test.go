@@ -28,10 +28,10 @@ func TestOnboardingPaths(t *testing.T) {
 }
 
 func TestPublicStreamPath(t *testing.T) {
-	if got := publicStreamPath("  wf-a  "); got != "/streams/wf-a" {
-		t.Fatalf("publicStreamPath = %q, want /streams/wf-a", got)
+	if got := streamPath("  wf-a  "); got != "/streams/wf-a" {
+		t.Fatalf("streamPath = %q, want /streams/wf-a", got)
 	}
-	if got := publicStreamPath(""); got != "/streams/" {
+	if got := streamPath(""); got != "/streams/" {
 		t.Fatalf("empty key = %q, want /streams/", got)
 	}
 }
@@ -48,8 +48,8 @@ func TestPublicHomePath(t *testing.T) {
 		{"  ", "  ", "/"},
 	}
 	for _, tc := range cases {
-		if got := publicHomePath(tc.cat, tc.sub); got != tc.want {
-			t.Fatalf("publicHomePath(%q, %q) = %q, want %q", tc.cat, tc.sub, got, tc.want)
+		if got := homePath(tc.cat, tc.sub); got != tc.want {
+			t.Fatalf("homePath(%q, %q) = %q, want %q", tc.cat, tc.sub, got, tc.want)
 		}
 	}
 }
