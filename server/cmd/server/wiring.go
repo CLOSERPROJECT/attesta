@@ -5,15 +5,13 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s *Server) ensureOrgStores() {
@@ -74,8 +72,6 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 	return org.NewMemoryDPPStore()
 }
 
-const orgFileCleanupEvery = 6 * time.Hour
-
 func (s *Server) newOrgFileStore() org.FileStore {
 	if db := s.db; db != nil {
 		store := org.NewMongoFileStore(db)
@@ -89,13 +85,6 @@ func (s *Server) newOrgFileStore() org.FileStore {
 	return org.NewMemoryFileStore()
 }
 
-// cleanUpOrgFiles runs until ctx ends.
-func (s *Server) cleanUpOrgFiles(ctx context.Context) {
-	s.ensureOrgStores()
-	cleanup := org.FileCleanup{Files: s.orgFiles, Submissions: s.orgDomains, Now: s.now}
-	cleanup.Run(ctx, orgFileCleanupEvery)
-}
-
 func (s *Server) newStreamRecords() streams.Records {
 	if db := s.db; db != nil {
 		records := streams.NewMongoRecords(db)
@@ -107,6 +96,15 @@ func (s *Server) newStreamRecords() streams.Records {
 		return records
 	}
 	return streams.NewMemoryRecords()
+}
+
+const orgFileCleanupEvery = 6 * time.Hour
+
+// cleanUpOrgFiles runs until ctx ends.
+func (s *Server) cleanUpOrgFiles(ctx context.Context) {
+	s.ensureOrgStores()
+	cleanup := org.FileCleanup{Files: s.orgFiles, Submissions: s.orgDomains, Now: s.now}
+	cleanup.Run(ctx, orgFileCleanupEvery)
 }
 
 func (s *Server) orgProductAuthorizer() org.Authorizer {
@@ -178,19 +176,6 @@ func (s *Server) orgAPI() http.Handler {
 	}
 }
 
-func attachmentMaxBytes() int64 {
-	const defaultMaxBytes = int64(25 * 1024 * 1024)
-	raw := strings.TrimSpace(os.Getenv("ATTACHMENT_MAX_BYTES"))
-	if raw == "" {
-		return defaultMaxBytes
-	}
-	value, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || value <= 0 {
-		return defaultMaxBytes
-	}
-	return value
-}
-
 func (s *Server) orgDomainHandler() http.Handler {
 	return s.orgAPI()
 }
@@ -208,4 +193,31 @@ func (s *Server) orgVerifiedGate(w http.ResponseWriter, r *http.Request) (org.Op
 		Org:         operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org")),
 		Roles:       append([]string(nil), user.RoleSlugs...),
 	}, true
+}
+
+// operatorOrgSlug picks the org for Org API / list SSE: PA uses explicit query org;
+// affiliates keep session OrgSlug and ignore client org. No cookie (ADR-0017).
+func operatorOrgSlug(isPlatformAdmin bool, sessionOrg, queryOrg string) string {
+	if isPlatformAdmin {
+		return strings.TrimSpace(queryOrg)
+	}
+	return strings.TrimSpace(sessionOrg)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		trimmed := strings.TrimSpace(value)
+		if trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+func logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start))
+	})
 }
