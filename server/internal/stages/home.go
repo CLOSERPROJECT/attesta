@@ -89,10 +89,7 @@ func (s Pages) Home(w http.ResponseWriter, r *http.Request, visitor access.Verif
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
 		Error:                      s.site.FlashCode(r, "home_error"),
-		Confirmation:               s.site.FlashCode(r, "home_confirmation"),
-	}
-	if key := s.site.FlashCode(r, "notice"); key != "" {
-		view.Confirmation = key
+		Confirmation:               s.site.FlashCode(r, "notice"),
 	}
 	if err := s.site.Render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
