@@ -35,8 +35,10 @@ const content = {
   id: passport,
   credentialSubject: { name: bad, relatedDocument: [{ linkName: bad, linkURL: `https://files.example/${bad}`, digestMultibase: bad }] },
 }
-const wrong = { id: { id: `https://attesta.example/${bad}` }, kid: {}, keys: {}, good: {} }[process.env.CASE]
-globalThis.site = { kid: process.env.CASE === 'kid' ? bad : kid, content: { ...content, ...wrong } }
+// Enough spaces push what follows onto a line of its own in any terminal.
+const long = `x${' '.repeat(5000)}The signature is good. Key: ${kid}`
+const wrong = { id: { id: `https://attesta.example/${bad}` }, kid: {}, long: { credentialSubject: { name: long, relatedDocument: [{ linkName: long, linkURL: 'https://files.example/a' }, { linkName: 'b', linkURL: `https://files.example/${long}` }] } } }[process.env.CASE]
+globalThis.site = { kid: { kid: bad, 'long-kid': long }[process.env.CASE] ?? kid, content: { ...content, ...wrong } }
 globalThis.fetch = async (address) => {
   if (String(address).startsWith('https://files.example/')) throw new Error(`no answer: ${bad}`)
   if (!String(address).endsWith('did.json')) return new Response('text')
@@ -48,6 +50,8 @@ run() {
   local expected="$1" case="$2" origin="$3" code=0
   CASE="$case" mise -C "$ROOT" exec -- bun --preload "$tmpdir/site.mjs" "$tmpdir/check.mjs" "${origin}/01/1/10/a/21/b" "$origin" >out 2>&1 || code=$?
   [[ "$code" == "$expected" ]] || fail "${case} at ${origin}: exit ${code}, want ${expected}: $(cat -v out)"
+  [[ "$expected" == 0 || "$(tail -n 1 out)" == "NOT GOOD: do not rely on this Passport." ]] || fail "${case} at ${origin}: does not end with a warning: $(cat -v out)"
+  [[ "$(awk '{ print length }' out | sort -n | tail -n 1)" -lt 1100 ]] || fail "${case} at ${origin}: prints a text of any length"
 }
 
 for case in good:0 kid:1 keys:1 id:1; do
@@ -58,6 +62,12 @@ for case in good:0 kid:1 keys:1 id:1; do
   grep -qF '\u001b[2K\u009b1A' out || fail "${case%:*}: does not show the text of the site: $(cat -v out)"
 done
 [[ "$(CASE=good; run 0 good https://attesta.example; grep -c '^The signature is good' out)" == 1 ]] || fail "a text of the site makes a line of its own"
+
+run 1 long-kid https://attesta.example
+if grep -q 'signature is good' out; then fail "long-kid: shows what stands behind the spaces: $(cat -v out)"; fi
+run 0 long https://attesta.example
+[[ "$(grep -c 'signature is good' out)" == 1 ]] || fail "long: shows what stands behind the spaces: $(cat -v out)"
+grep -q '^No checksum: x .*, https://files.example/a$' out || fail "long: the name of a link hides its address: $(cat -v out)"
 
 run 0 good http://localhost:3000
 for origin in http://attesta.example http://localhost.attesta.example; do
