@@ -209,8 +209,9 @@ func orgApp(is access.Guards, on pages) []router.Route {
 	)
 }
 
-// The rows for "no such page" have the checks of their area, so that nobody finds out from
-// outside which addresses exist.
+// Below /my/ the rows for "no such page" have the checks of the area, so that a stranger is
+// sent to the login and does not learn which addresses exist. Of /admin only the rows above
+// do so; any other address there is 404 for everybody.
 func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
 func nothingForYou(w http.ResponseWriter, r *http.Request, _ access.Verified) { http.NotFound(w, r) }

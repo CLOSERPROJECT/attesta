@@ -19,7 +19,7 @@ The Platform stage catalog at `/admin/stages` opens each Stage at `/admin/stream
 
 ## The server code
 
-Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `assemble` lists what the server is made of and puts it together, and the tests build their server with it. Then [`routes.go`](../server/cmd/server/routes.go): every address, and who gets in. `cmd/server` only starts and connects, serves the `/app` build and the API docs, and imports the packages under `server/internal` below. No package imports `cmd/server`.
+Start at [`server/cmd/server/main.go`](../server/cmd/server/main.go): `parts` lists what the server is made of, `assemble` puts it together, and the tests build their server with it. Then [`routes.go`](../server/cmd/server/routes.go): every address, and who gets in. `cmd/server` only starts and connects, serves the `/app` build and the API docs, and imports the packages under `server/internal` below. No package imports `cmd/server`.
 
 | Package | Answers | Hides | Imports |
 | --- | --- | --- | --- |

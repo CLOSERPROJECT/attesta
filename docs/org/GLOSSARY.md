@@ -280,7 +280,7 @@ _Avoid_: Reviving split server/timeline status names; `available` for the other-
 
 **Step** / **Substep** / **Step instance**: Former names for Job / Task / Job instance. They live on in the Config keys `steps` and `substeps` and in the code of the **Stream timeline**. Timeline step+row nests are **branch**, not “step / step instance”.
 
-**workflow** / **process**: Names from the removed Formata runtime ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)) for a **Stage** and an **Org stream instance**. Some stored category slugs and marketing text keys still carry them; do not use them in new code or prose.
+**workflow** / **process**: Names from the removed Formata runtime ([ADR-0028](../adr/0028-remove-the-formata-runtime.md)) for a **Stage** and an **Org stream instance**. Some stored category slugs, marketing text keys and CSS classes still carry them; do not use them in new code or prose.
 
 **Stream dashboard** / **Stream discovery** / **Platform stream catalog**: Former names of the **Org stream page**, **Stage discovery** and the **Platform stage catalog**.
 
