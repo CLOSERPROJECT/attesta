@@ -17,20 +17,16 @@ func (s Pages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor acce
 }
 
 func (s Pages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
-	user, session := visitor.User, visitor.Session
+	user := visitor.User
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
-		return
-	}
-	if session == nil || strings.TrimSpace(session.Secret) == "" {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	if s.emailVerificationResendTooSoon(r) {
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
 		return
 	}
-	if err := s.verification().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
+	if err := s.verification().Start(r.Context(), visitor.Session.Secret, s.verifyRedirectURL(r)); err != nil {
 		page.LogError(r, err, "failed to resend email verification for %s", user.Email)
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
 		return

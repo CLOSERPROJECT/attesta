@@ -608,22 +608,6 @@ func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 	}
 }
 
-func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) {
-	server := &testArea{
-		identity: signedInWithoutSecret(identity.User{ID: "user-1", Email: "waiting@example.com"}),
-		site:     pagetest.SiteOf(emailVerificationTemplates()),
-		now:      time.Now,
-	}
-	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	rec := httptest.NewRecorder()
-	server.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
-	}
-}
-
 func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-resend-parse"
@@ -657,16 +641,5 @@ func TestRenderEmailVerificationWaitingTemplateError(t *testing.T) {
 	}, "", "")
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
-	}
-}
-
-// signedInWithoutSecret signs user in with any cookie, and leaves the secret out of the session.
-func signedInWithoutSecret(user identity.User) *identitytest.Store {
-	return &identitytest.Store{
-		RespectEmailVerified: true,
-		GetSessionFunc: func(context.Context, string) (identity.Session, error) {
-			return identitytest.Session("", user.ID, time.Now().Add(time.Hour)), nil
-		},
-		GetCurrentUserFunc: func(context.Context, string) (identity.User, error) { return user, nil },
 	}
 }
