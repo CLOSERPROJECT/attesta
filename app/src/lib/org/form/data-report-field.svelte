@@ -143,7 +143,10 @@
 		{/if}
 		{#if publicFiles.length > 0}
 			<div class="data-report__public-files">
-				<p>{m.data_report_public_files()}</p>
+				<p class="data-report__warning" data-tone="warning">
+					{@render statusIcon('warning')}
+					<span>{m.data_report_public_files()}</span>
+				</p>
 				<ul>
 					{#each publicFiles as name (name)}
 						<li>{name}</li>
@@ -206,8 +209,16 @@
 		overflow-wrap: anywhere;
 	}
 
-	.data-report__public-files p {
+	.data-report__warning {
+		display: flex;
+		gap: 0.35rem;
 		margin: 0;
+		color: var(--report-warning);
+		font-weight: var(--font-weight-medium);
+	}
+
+	.data-report__warning .data-report__icon {
+		margin-top: 0.2em;
 	}
 
 	.data-report__public-files ul {

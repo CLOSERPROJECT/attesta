@@ -156,7 +156,9 @@ describe('the preview of a Passport', () => {
 			rows: [{ label: 'Weight', value: 3 }],
 			publicFiles: ['Photo 1', 'Photo 2']
 		});
-		await expect.element(page.getByText(m.data_report_public_files())).toBeInTheDocument();
+		const warning = page.getByText(m.data_report_public_files());
+		await expect.element(warning).toBeInTheDocument();
+		expect(warning.element().closest('[data-tone="warning"]')).not.toBeNull();
 		const names = page.getByRole('listitem').filter({ hasText: 'Photo' });
 		await expect.element(names.nth(0)).toHaveTextContent('Photo 1');
 		await expect.element(names.nth(1)).toHaveTextContent('Photo 2');
