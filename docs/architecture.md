@@ -34,7 +34,7 @@ browser
                          Passports at their Digital Link)
 ```
 
-- **`cmd/server`** is the process shell: route table (`routes.go`, with who gets in at each address), mounts `org.API`, serves `/app`.
+- **`cmd/server`** only starts and connects. `main.go` lists what the server is made of and puts it together; the tests build their server with the same function, `assemble`. `routes.go` is the route table: every address, and who gets in. The rest is `settings.go` (what main reads from the environment), `wiring.go` (database, Org records, `org.API` with its gate), `app_spa.go` (serves `/app`) and `docs.go` (the API docs).
 - **`server/internal/page`** draws every server page in the visitor's language: messages and templates, the frame around each page, breadcrumbs, page numbers, flash messages, error answers, and the role options and request rows that several areas show. Each area hands over the template functions only it needs. `page/pagetest` draws the real pages in tests.
 - **`server/internal/identity`** is everything that talks to Appwrite: people, sessions, Organizations, memberships, roles, logos and the project's runtime keys. `identity/identitytest` is its fake.
 - **`server/internal/access`** knows who a visitor is and who may come in: the session cookies of members and of the Platform Admin, the questions to Cerbos about the two consoles, the guards that make the rows of the route table, and where somebody lands after signing in. `access/accesstest` lets the tests of an area sign in through the real guards.
