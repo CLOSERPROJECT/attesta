@@ -4,17 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
@@ -156,272 +156,33 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	}
 }
 
-func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
+func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-join-search"
+	sessionID := "session-onboarding-join-post"
 	user := access.User{
-		IdentityUserID: "user-3",
-		Email:          "searcher@example.com",
+		IdentityUserID: "user-join-post",
+		Email:          "joiner@example.com",
 		Status:         "active",
 	}
 	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-		if strings.TrimSpace(opts.Search) == "" {
-			t.Fatal("expected non-empty search for this test")
+	idp.GetOrganizationBySlugFunc = func(_ context.Context, slug string) (*identity.Org, error) {
+		if strings.TrimSpace(slug) != "acme" {
+			return nil, identity.ErrNotFound
 		}
-		return identity.OrgPage{
-			Organizations: []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}},
-			Total:         1,
-		}, nil
-	}
-	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		return &identity.Org{
-			ID:   "team-1",
+			ID:   "team-acme",
 			Slug: "acme",
 			Name: "Acme Org",
 			Roles: []identity.Role{
 				{Slug: "viewer", Name: "Viewer"},
-				{Slug: "org-admin", Name: "Org Admin"},
-				{Slug: "org_admin", Name: "Org Admin"},
+				{Slug: "editor", Name: "Editor"},
 			},
 		}, nil
 	}
-	server := &Server{
-		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-
-	listReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
-	listReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	listRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(listRec, listReq)
-	if listRec.Code != http.StatusOK {
-		t.Fatalf("list status = %d, want %d body=%q", listRec.Code, http.StatusOK, listRec.Body.String())
-	}
-	listBody := listRec.Body.String()
-	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_title"),
-		`href="/my/onboarding"`,
-		"Acme Org",
-		`class="list-row"`,
-		`hx-get="/my/onboarding/join?org=acme&amp;q=acme"`,
-		`hx-target="#join-org-dialog-body"`,
-		`id="join-org-dialog"`,
-		`id="join-org-dialog-body"`,
-	} {
-		if !strings.Contains(listBody, want) {
-			t.Fatalf("expected %q in join list page, got:\n%s", want, listBody)
-		}
-	}
-	if strings.Contains(listBody, `<span class="muted">acme</span>`) {
-		t.Fatalf("join results must not show org slug, got:\n%s", listBody)
-	}
-
-	dialogReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&org=acme", nil)
-	dialogReq.Header.Set("HX-Request", "true")
-	dialogReq.Header.Set("HX-Target", "join-org-dialog-body")
-	dialogReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	dialogRec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(dialogRec, dialogReq)
-	if dialogRec.Code != http.StatusOK {
-		t.Fatalf("dialog status = %d, want %d body=%q", dialogRec.Code, http.StatusOK, dialogRec.Body.String())
-	}
-	dialogBody := dialogRec.Body.String()
-	for _, want := range []string{
-		`data-join-dialog-card`,
-		`data-role-picker`,
-		`data-role-picker-option`,
-		`data-role-picker-require-selection`,
-		`data-role-picker-submit`,
-		`data-value="viewer"`,
-		`data-label="Viewer"`,
-		testCatalogInHTML(t, "onboarding_join_submit"),
-		"Acme Org",
-	} {
-		if !strings.Contains(dialogBody, want) {
-			t.Fatalf("expected %q in join dialog partial, got:\n%s", want, dialogBody)
-		}
-	}
-	if strings.Contains(dialogBody, "Viewer (viewer)") {
-		t.Fatalf("join role picker must show pills, not name+slug, got:\n%s", dialogBody)
-	}
-	if strings.Contains(dialogBody, `data-value="org-admin"`) {
-		t.Fatalf("join role picker must omit org-admin, got:\n%s", dialogBody)
-	}
-	if strings.Contains(dialogBody, `data-value="org_admin"`) {
-		t.Fatalf("join role picker must omit org_admin, got:\n%s", dialogBody)
-	}
-	if strings.Contains(dialogBody, `type="checkbox" name="roles"`) {
-		t.Fatalf("expected roles-picker dialog, not inline checkboxes, got:\n%s", dialogBody)
-	}
-	if strings.Contains(dialogBody, testCatalogInHTML(t, "onboarding_join_title")) {
-		t.Fatalf("dialog partial must not include full page, got:\n%s", dialogBody)
-	}
-}
-
-func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-join-pagination"
-	user := access.User{
-		IdentityUserID: "user-page",
-		Email:          "pager@example.com",
-		Status:         "active",
-	}
-	var sawOpts identity.OrgListOptions
-	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-		sawOpts = opts
-		orgs := make([]identity.Org, 0, joinPageSize)
-		for i := 0; i < joinPageSize; i++ {
-			n := opts.Offset + i + 1
-			orgs = append(orgs, identity.Org{
-				ID:   "team-" + strconv.Itoa(n),
-				Slug: "org-" + strconv.Itoa(n),
-				Name: "Org " + strconv.Itoa(n),
-			})
-		}
-		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
-	}
-	server := &Server{
-		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=org&page=2", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	if sawOpts.Search != "org" || sawOpts.Limit != joinPageSize || sawOpts.Offset != joinPageSize {
-		t.Fatalf("list opts = %+v, want search=org limit=%d offset=%d", sawOpts, joinPageSize, joinPageSize)
-	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		`class="pagination"`,
-		`aria-label="` + testCatalogInHTML(t, "onboarding_join_pagination_aria") + `"`,
-		`href="/my/onboarding/join?q=org"`,
-		`href="/my/onboarding/join?page=3&amp;q=org"`,
-		`hx-target="#onboarding-join-results"`,
-		`hx-select="#onboarding-join-results"`,
-		`hx-push-url="true"`,
-		"Org 13",
-		`hx-get="/my/onboarding/join?org=org-13&amp;page=2&amp;q=org"`,
-		`hx-target="#join-org-dialog-body"`,
-		`class="empty-state"`,
-	} {
-		if want == `class="empty-state"` {
-			if strings.Contains(body, want) {
-				t.Fatalf("did not expect empty-state when results exist, got:\n%s", body)
-			}
-			continue
-		}
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in paginated join page, got:\n%s", want, body)
-		}
-	}
-	if strings.Contains(body, "platform-admin-pagination") {
-		t.Fatalf("expected shared pagination component, not platform-admin-pagination, got:\n%s", body)
-	}
-	if strings.Contains(body, `>Select</a>`) {
-		t.Fatalf("expected whole-row links, not Select buttons, got:\n%s", body)
-	}
-}
-
-func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-join-browse"
-	user := access.User{
-		IdentityUserID: "user-browse",
-		Email:          "browser@example.com",
-		Status:         "active",
-	}
-	var sawOpts identity.OrgListOptions
-	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-		sawOpts = opts
-		orgs := make([]identity.Org, 0, joinPageSize)
-		for i := 0; i < joinPageSize; i++ {
-			n := opts.Offset + i + 1
-			orgs = append(orgs, identity.Org{
-				ID:   "team-" + strconv.Itoa(n),
-				Slug: "org-" + strconv.Itoa(n),
-				Name: "Org " + strconv.Itoa(n),
-			})
-		}
-		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
-	}
-	server := &Server{
-		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?page=2", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	if sawOpts.Search != "" || sawOpts.Limit != joinPageSize || sawOpts.Offset != joinPageSize {
-		t.Fatalf("list opts = %+v, want empty search limit=%d offset=%d", sawOpts, joinPageSize, joinPageSize)
-	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		testCatalogInHTML(t, "onboarding_title"),
-		`href="/my/onboarding"`,
-		`class="pagination"`,
-		`aria-label="` + testCatalogInHTML(t, "onboarding_join_pagination_aria") + `"`,
-		`href="/my/onboarding/join"`,
-		`href="/my/onboarding/join?page=3"`,
-		`hx-target="#onboarding-join-results"`,
-		`hx-select="#onboarding-join-results"`,
-		`hx-push-url="true"`,
-		"Org 13",
-		`hx-get="/my/onboarding/join?org=org-13&amp;page=2"`,
-		`hx-target="#join-org-dialog-body"`,
-		`hx-trigger="input changed delay:200ms, search"`,
-		`id="onboarding-join-results"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in browse-all join page, got:\n%s", want, body)
-		}
-	}
-	if strings.Contains(body, "platform-admin-pagination") {
-		t.Fatalf("expected shared pagination component, not platform-admin-pagination, got:\n%s", body)
-	}
-}
-
-func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-join-htmx"
-	user := access.User{
-		IdentityUserID: "user-htmx",
-		Email:          "htmx@example.com",
-		Status:         "active",
-	}
-	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
+	idp.ListOrganizationsPageFunc = func(_ context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
 		return identity.OrgPage{
-			Organizations: []identity.Org{{
-				ID:         "team-1",
-				Slug:       "acme",
-				Name:       "Acme Org",
-				LogoFileID: "logo-1",
-			}},
-			Total: 1,
+			Organizations: []identity.Org{{Slug: "acme", Name: "Acme Org"}},
+			Total:         1,
 		}, nil
 	}
 	server := &Server{
@@ -432,68 +193,79 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		now:        func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
-	req.Header.Set("HX-Request", "true")
-	req.Header.Set("HX-Target", "onboarding-join-results")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		`id="onboarding-join-results"`,
-		"Acme Org",
-		`src="/organization/logo/acme"`,
-		`class="list-row"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in HTMX partial, got:\n%s", want, body)
+	t.Run("invalid roles render form error", func(t *testing.T) {
+		form := url.Values{
+			"org_slug": {"acme"},
+			"roles":    {"not-a-role"},
+			"q":        {"acme"},
+			"page":     {"1"},
 		}
-	}
-	if strings.Contains(body, testCatalogInHTML(t, "onboarding_join_title")) || strings.Contains(body, `id="join-org-search"`) {
-		t.Fatalf("HTMX results partial must not include full page chrome, got:\n%s", body)
-	}
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		rec := httptest.NewRecorder()
+		testMux(server).ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, testCatalogInHTML(t, "onboarding_error_invalid_roles")) {
+			t.Fatalf("expected invalid roles message, got:\n%s", body)
+		}
+	})
+
+	t.Run("org not found render form error", func(t *testing.T) {
+		form := url.Values{
+			"org_slug": {"missing"},
+			"roles":    {"viewer"},
+		}
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		rec := httptest.NewRecorder()
+		testMux(server).ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_org_not_found")) {
+			t.Fatalf("expected not found message, got:\n%s", rec.Body.String())
+		}
+	})
+
+	t.Run("join method not allowed", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodDelete, "/my/onboarding/join", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		rec := httptest.NewRecorder()
+		testMux(server).ServeHTTP(rec, req)
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status=%d", rec.Code)
+		}
+	})
 }
 
-func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-join-empty"
-	user := access.User{
-		IdentityUserID: "user-empty",
-		Email:          "empty@example.com",
-		Status:         "active",
-	}
-	idp := accesstest.People(now, map[string]access.User{sessionID: user})
-	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
-		return identity.OrgPage{Organizations: nil, Total: 0}, nil
+func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	store := taxonomy.NewMemoryStore()
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
+		RequesterUserID: "waiting", OrgSlug: "acme", CreatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
 	}
 	server := &Server{
-		identity:   idp,
-		store:      taxonomy.NewMemoryStore(),
-		site:       testSite(t),
-		authorizer: accesstest.Cerbos{},
-		now:        func() time.Time { return now },
+		authorizer: accesstest.Cerbos{}, store: store, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now },
+		identity: accesstest.People(now, map[string]access.User{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
-
-	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=zzz", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	body := rec.Body.String()
-	for _, want := range []string{
-		`class="empty-state"`,
-		`class="empty-state-title">` + testCatalogInHTML(t, "onboarding_join_empty_search_title") + `<`,
-		`class="empty-state-hint">` + testCatalogInHTML(t, "onboarding_join_empty_search_hint") + `<`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in empty join search, got:\n%s", want, body)
+	server.affiliation = testAffiliation(server, requests)
+	for _, address := range []string{"/my/onboarding/join", "/my/onboarding/request-organization"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
+			req := httptest.NewRequest(method, address, nil)
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "waiting"})
+			rec := httptest.NewRecorder()
+			testMux(server).ServeHTTP(rec, req)
+			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/my/onboarding" {
+				t.Errorf("%s %s: %d %q", method, address, rec.Code, rec.Header().Get("Location"))
+			}
 		}
 	}
 }

@@ -4,16 +4,15 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -115,4 +114,46 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	if waiting.Any() {
 		t.Fatalf("expected no pending request for affiliated user, got %+v", waiting)
 	}
+}
+
+func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	sessionID := "session-onboarding-req-org"
+	user := access.User{
+		IdentityUserID: "user-req-org",
+		Email:          "req@example.com",
+		Status:         "active",
+	}
+	server := &Server{
+		identity:   accesstest.People(now, map[string]access.User{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: accesstest.Cerbos{},
+		now:        func() time.Time { return now },
+	}
+
+	t.Run("empty name form error", func(t *testing.T) {
+		form := url.Values{"name": {"   "}}
+		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		rec := httptest.NewRecorder()
+		testMux(server).ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_invalid_name")) {
+			t.Fatalf("expected invalid name message, got:\n%s", rec.Body.String())
+		}
+	})
+
+	t.Run("method not allowed", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPatch, "/my/onboarding/request-organization", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+		rec := httptest.NewRecorder()
+		testMux(server).ServeHTTP(rec, req)
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status=%d", rec.Code)
+		}
+	})
 }
