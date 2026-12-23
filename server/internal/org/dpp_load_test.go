@@ -177,8 +177,19 @@ func TestPassportPreviewWithoutRowsShowsTheFrozenFacts(t *testing.T) {
 	}
 }
 
+func rowsConfig() OrgConfig {
+	return OrgConfig{DPP: &DPPConfig{Snapshot: DPPSnapshotConfig{Expr: `{"rows": $rows}`}}}
+}
+
+func TestPassportPreviewShowsNoOtherKeyWhenThereAreNoRows(t *testing.T) {
+	got, _ := json.Marshal(passportPreview(rowsConfig(), map[string]any{"title": "Passport", "spare": "not published"}))
+	if want := `{"rows":[],"title":"Passport"}`; string(got) != want {
+		t.Fatalf("preview\ngot  %s\nwant %s", got, want)
+	}
+}
+
 func TestPassportPreviewKeepsTonesAndErrorsOfRows(t *testing.T) {
-	got := passportPreview(OrgConfig{}, map[string]any{
+	got := passportPreview(rowsConfig(), map[string]any{
 		"title": "Passport",
 		"spare": "not published",
 		"rows": []any{

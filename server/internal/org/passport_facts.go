@@ -37,6 +37,7 @@ const (
 
 	leftOutEmail   = "an e-mail address"
 	leftOutNoLabel = "no label"
+	leftOutNoRows  = "the Config writes them and there are none"
 )
 
 // passportFacts turns a snapshot into what people read. Rows written by the author are taken as
@@ -46,8 +47,8 @@ func passportFacts(cfg OrgConfig, snapshot map[string]any) readablePassport {
 	// Values read from Mongo hold its own types; as plain JSON they compare and store alike.
 	snapshot = cloneMapJSON(snapshot)
 	var out readablePassport
-	rows, hasRows := authoredRows(snapshot)
-	if !hasRows {
+	rows, authored := authoredRows(cfg.DPP, snapshot)
+	if !authored {
 		out.addObject("", "", snapshot, formScope{fields: configFormFields(cfg)})
 		return out
 	}
@@ -55,6 +56,9 @@ func passportFacts(cfg OrgConfig, snapshot map[string]any) readablePassport {
 		out.leaveOutEmail("title", "")
 	} else {
 		out.Title = strings.TrimSpace(title)
+	}
+	if rows == nil {
+		out.leaveOut(passportRowsKey, leftOutNoRows)
 	}
 	for i, row := range rows {
 		out.addRow(i, row)
@@ -86,8 +90,8 @@ func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
 			})
 		}
 	}
-	if authored, hasRows := authoredRows(cloneMapJSON(snapshot)); hasRows {
-		for i, raw := range authored {
+	if written, authored := authoredRows(cfg.DPP, cloneMapJSON(snapshot)); authored {
+		for i, raw := range written {
 			row, _ := raw.(map[string]any)
 			if row["error"] != nil {
 				rows = append(rows, row)
@@ -110,16 +114,24 @@ func passportPreview(cfg OrgConfig, snapshot map[string]any) map[string]any {
 	return preview
 }
 
-// authoredRows also takes a single row that is not in a list: JSONata returns a list of one as
-// its only element.
-func authoredRows(snapshot map[string]any) ([]any, bool) {
+// rowsKeyRE finds the key where a JSONata object is written.
+var rowsKeyRE = regexp.MustCompile(`["']` + passportRowsKey + `["']\s*:`)
+
+// authoredRows says whether the Config writes rows. That is read from its expression: the value
+// can lack them, when they come to nothing, or hold rows that are data. Rows are nil when the
+// value has none.
+func authoredRows(dpp *DPPConfig, snapshot map[string]any) (rows []any, authored bool) {
+	if dpp == nil || !rowsKeyRE.MatchString(dpp.Snapshot.Expr) {
+		return nil, false
+	}
 	switch rows := snapshot[passportRowsKey].(type) {
 	case []any:
 		return rows, true
 	case map[string]any:
+		// JSONata returns a list of one as its only element.
 		return []any{rows}, true
 	}
-	return nil, false
+	return nil, true
 }
 
 func (p *readablePassport) leaveOut(at, reason string) {

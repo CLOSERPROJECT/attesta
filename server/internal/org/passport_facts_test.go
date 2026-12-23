@@ -83,13 +83,17 @@ func TestPassportFacts(t *testing.T) {
 	row := func(label, value any) map[string]any {
 		return map[string]any{"label": label, "value": value, "error": nil, "tone": nil}
 	}
+	// writesRows is an expression that names the key; what it gives is each case's snapshot.
+	const writesRows = `{"title": "t", "rows": $r}`
 	cases := map[string]struct {
+		expr     string
 		snapshot map[string]any
 		title    string
 		facts    []PassportFact
 		leftOut  []string
 	}{
 		"rows are the author's, and hide every other key": {
+			expr: writesRows,
 			snapshot: map[string]any{
 				"title": " Batch passport ", "weightKg": 3, "lot": map[string]any{"notes": "x"},
 				"rows": []any{row("Weight", 3), row("Result", " ok "), row("Nothing", nil)},
@@ -97,11 +101,28 @@ func TestPassportFacts(t *testing.T) {
 			title: "Batch passport",
 			facts: []PassportFact{{Label: "Weight", Value: 3.0}, {Label: "Result", Value: "ok"}},
 		},
+		"rows that came to nothing publish no other key": {
+			expr:     writesRows,
+			snapshot: map[string]any{"title": "Batch passport", "weightKg": 3},
+			title:    "Batch passport",
+			leftOut:  []string{"rows: the Config writes them and there are none"},
+		},
+		"rows that are empty": {
+			expr:     writesRows,
+			snapshot: map[string]any{"rows": []any{}, "weightKg": 3},
+		},
+		"rows that are data are a value like others": {
+			expr:     `$merge([$lookup($domain.batch, $subjectId), {"kind": "rows"}])`,
+			snapshot: map[string]any{"rows": []any{map[string]any{"net": 3}}, "kind": "rows"},
+			facts:    []PassportFact{{Label: "Kind", Value: "rows"}, {Group: "Rows 1", Label: "Net", Value: 3.0}},
+		},
 		"one row alone, as an expression returns it": {
+			expr:     writesRows,
 			snapshot: map[string]any{"rows": row("Weight", "3 kg"), "secret": "x"},
 			facts:    []PassportFact{{Label: "Weight", Value: "3 kg"}},
 		},
 		"a row without a label": {
+			expr:     writesRows,
 			snapshot: map[string]any{"rows": []any{row(" ", "3 kg"), "loose"}},
 			leftOut:  []string{"rows[1]: no label", "rows[2]: no label"},
 		},
@@ -169,6 +190,7 @@ func TestPassportFacts(t *testing.T) {
 			leftOut: []string{"byOwner.*: an e-mail address", "contact: an e-mail address", "people: an e-mail address"},
 		},
 		"an e-mail address in rows and title": {
+			expr: writesRows,
 			snapshot: map[string]any{
 				"title": "Of ada@example.org",
 				"rows":  []any{row("Contact", "ada@example.org"), row("ada@example.org", 1), row("Kept", 1)},
@@ -182,6 +204,7 @@ func TestPassportFacts(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
+			cfg.DPP = &DPPConfig{Snapshot: DPPSnapshotConfig{Expr: tc.expr}}
 			got := passportFacts(cfg, tc.snapshot)
 			if got.Title != tc.title || !reflect.DeepEqual(got.Facts, tc.facts) || !reflect.DeepEqual(got.LeftOut, tc.leftOut) {
 				t.Fatalf("title %q\nfacts %#v\nleft out %#v", got.Title, got.Facts, got.LeftOut)
