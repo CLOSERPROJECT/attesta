@@ -29,16 +29,26 @@ function plain(text) {
   return visible.length > 300 ? `${visible.slice(0, 300)}… (cut, ${visible.length} characters)` : visible
 }
 
-async function get(address) {
-  const answer = await fetch(address)
+// Over http anybody on the way could send something else.
+function safe(url) {
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost') throw new Error(`the address does not begin with https://: ${url}`)
+  return url
+}
+
+async function get(address, moves = 5) {
+  const answer = await fetch(address, { redirect: 'manual' })
+  const body = Buffer.from(await answer.arrayBuffer())
+  const next = answer.headers.get('location')
+  if (answer.status >= 300 && answer.status < 400 && next) {
+    if (moves === 0) throw new Error(`redirected once too often, to ${next}`)
+    return get(safe(new URL(next, address)), moves - 1)
+  }
   if (!answer.ok) throw new Error(`${address} answered ${answer.status}`)
-  return Buffer.from(await answer.arrayBuffer())
+  return body
 }
 
 async function check(passport, trusted) {
-  // Over http anybody on the way could send keys of their own.
-  if (trusted.protocol !== 'https:' && trusted.hostname !== 'localhost') throw new Error(`${trusted.origin} does not begin with https://`)
-
+  safe(trusted)
   const signed = String(await get(new URL('?format=jwt', passport)))
 
   // The signed text names its key. The key must belong to the address you trust.
@@ -46,8 +56,8 @@ async function check(passport, trusted) {
   const did = `did:web:${trusted.host.replace(':', '%3A')}`
   if (!String(kid).startsWith(`${did}#`)) throw new Error(`the key is not one of ${did}: ${kid}`)
 
-  // The public keys come from that address, never from the Passport.
-  const keys = JSON.parse(await get(new URL('/.well-known/did.json', trusted)))
+  // The public keys come from that address, never from the Passport or from where a redirect leads.
+  const keys = JSON.parse(await get(new URL('/.well-known/did.json', trusted), 0))
   const key = keys.verificationMethod.find(({ id }) => id === kid)
   if (!key) throw new Error(`${trusted.host} does not list the key ${kid}`)
   const { payload } = await compactVerify(signed, await importJWK(key.publicKeyJwk, 'ES256'), { algorithms: ['ES256'] })
@@ -120,7 +130,8 @@ Every bad answer begins with `NOT GOOD` and ends with the line `NOT GOOD: do not
 
 | After `NOT GOOD` | What it means |
 | --- | --- |
-| `… does not begin with https://` | The second address is not safe to get keys from. Use the one that begins with `https://` |
+| `the address does not begin with https://: …` | The second address, or one that the script was sent on to, is not safe. If it is the second address, use the one that begins with `https://` |
+| `redirected once too often, to …` | The address of the keys must answer by itself, so the script does not follow it anywhere else. Any other address may send the script on five times |
 | `signature verification failed` | The text or its signature was changed, or another key made the signature |
 | `the key is not one of …` | Somebody else signed it, or Attesta signed it [under an older address](#if-attesta-has-moved) |
 | `… does not list the key …` | Attesta does not know this key, or no longer stands behind it, for example because it was stolen |
@@ -136,7 +147,7 @@ A Passport can name files, and the Passports of what it was made from. The signa
 
 - `Unchanged`: you get exactly the file or signed text that was there when this Passport was issued.
 - `CHANGED`: you get something else. Do not rely on it. The Passport itself is still good.
-- `Not checked`: the address did not answer. Attesta can stop showing a file.
+- `Not checked`: the address did not answer, or sent the script on to one that is not safe. Attesta can stop showing a file.
 - `No checksum`: the other Passport was not signed when this one was issued, so nothing can be compared.
 
 `Unchanged` does not check the signature of the other Passport. Run the script again with its address, without `?format=jwt`.
@@ -185,7 +196,7 @@ Any library for signed tokens (JWS) that knows ES256 can do this, in any languag
 
 1. Get the Passport's address with `?format=jwt` at the end. The answer is a compact JWS of type `vc+jwt`: a W3C Verifiable Credential, signed as VC-JOSE-COSE describes.
 2. Read `kid` in its header. The part before `#` must be `did:web:` and the host that you trust. A port is written `%3A3000`, not `:3000`.
-3. Get `/.well-known/did.json` from that host over `https`. This is what resolving a `did:web` means. Take the entry of `verificationMethod` whose `id` is the whole `kid`.
+3. Get `/.well-known/did.json` from that host over `https`, and follow no redirect. This is what resolving a `did:web` means. Take the entry of `verificationMethod` whose `id` is the whole `kid`.
 4. Check the signature with its `publicKeyJwk`. Accept only ES256, whatever the header says.
 5. Compare `id` in the text with the address of the Passport.
 6. If the part of `kid` after `#` begins with `test-`, the Passport proves nothing.

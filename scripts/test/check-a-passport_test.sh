@@ -37,9 +37,17 @@ const content = {
 }
 // Enough spaces push what follows onto a line of its own in any terminal.
 const long = `x${' '.repeat(5000)}The signature is good. Key: ${kid}`
+const moved = {
+  'did-moves': { 'did.json': 'https://elsewhere.example/did.json' },
+  'passport-moves': { 'format=jwt': 'https://elsewhere.example/passport' },
+  'passport-moves-to-http': { 'format=jwt': 'http://elsewhere.example/passport' },
+  'passport-moves-for-ever': { 'format=jwt': '?format=jwt' },
+}[process.env.CASE] ?? {}
 const wrong = { id: { id: `https://attesta.example/${bad}` }, kid: {}, long: { credentialSubject: { name: long, relatedDocument: [{ linkName: long, linkURL: 'https://files.example/a' }, { linkName: 'b', linkURL: `https://files.example/${long}` }] } } }[process.env.CASE]
 globalThis.site = { kid: { kid: bad, 'long-kid': long }[process.env.CASE] ?? kid, content: { ...content, ...wrong } }
 globalThis.fetch = async (address) => {
+  const [, next] = Object.entries(moved).find(([end]) => String(address).endsWith(end)) ?? []
+  if (next) return new Response('', { status: 302, headers: { location: next } })
   if (String(address).startsWith('https://files.example/')) throw new Error(`no answer: ${bad}`)
   if (!String(address).endsWith('did.json')) return new Response('text')
   return Response.json({ verificationMethod: process.env.CASE === 'keys' ? [] : [{ id: kid }] })
@@ -69,9 +77,14 @@ run 0 long https://attesta.example
 [[ "$(grep -c 'signature is good' out)" == 1 ]] || fail "long: shows what stands behind the spaces: $(cat -v out)"
 grep -q '^No checksum: x .*, https://files.example/a$' out || fail "long: the name of a link hides its address: $(cat -v out)"
 
+run 0 passport-moves https://attesta.example
+for case in did-moves passport-moves-to-http passport-moves-for-ever; do
+  run 1 "$case" https://attesta.example
+done
+
 run 0 good http://localhost:3000
 for origin in http://attesta.example http://localhost.attesta.example; do
   run 1 good "$origin"
-  grep -qF "NOT GOOD: ${origin} does not begin with https://" out || fail "${origin}: $(cat -v out)"
+  grep -qF "NOT GOOD: the address does not begin with https://: ${origin}/" out || fail "${origin}: $(cat -v out)"
 done
 echo "check-a-passport tests passed"
