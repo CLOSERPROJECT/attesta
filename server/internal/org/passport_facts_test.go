@@ -134,6 +134,29 @@ func TestPassportFacts(t *testing.T) {
 			facts:   []PassportFact{{Label: "Weight", Value: 3.0}},
 			leftOut: []string{"rows[1]: marked with an error", "rows[3]: marked with an error"},
 		},
+		"an error may be a list or an object that holds something": {
+			expr: writesRows,
+			snapshot: map[string]any{"rows": []any{
+				map[string]any{"label": "List", "value": 3, "error": []any{"Too heavy"}},
+				map[string]any{"label": "Object", "value": 3, "error": map[string]any{"code": 7}},
+			}},
+			leftOut: []string{"rows[1]: marked with an error", "rows[2]: marked with an error"},
+		},
+		"an error that says nothing is none": {
+			expr: writesRows,
+			snapshot: map[string]any{"rows": []any{
+				map[string]any{"label": "Null", "value": 3, "error": nil},
+				map[string]any{"label": "Blank", "value": 3, "error": " \t\n"},
+				map[string]any{"label": "False", "value": 3, "error": false},
+				map[string]any{"label": "Zero", "value": 3, "error": 0},
+				map[string]any{"label": "Empty list", "value": 3, "error": []any{}},
+				map[string]any{"label": "Empty object", "value": 3, "error": map[string]any{}},
+			}},
+			facts: []PassportFact{
+				{Label: "Null", Value: 3.0}, {Label: "Blank", Value: 3.0}, {Label: "False", Value: 3.0},
+				{Label: "Zero", Value: 3.0}, {Label: "Empty list", Value: 3.0}, {Label: "Empty object", Value: 3.0},
+			},
+		},
 		"a row without a label": {
 			expr:     writesRows,
 			snapshot: map[string]any{"rows": []any{row(" ", "3 kg"), "loose"}},

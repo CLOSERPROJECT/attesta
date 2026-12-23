@@ -82,8 +82,21 @@ func (p *readablePassport) addRow(i int, raw any) {
 	p.add(at, PassportFact{Label: label, Value: row["value"]}, nil)
 }
 
+// rowHasError goes by what an expression gives when it finds nothing wrong: a blank text, false, 0,
+// or an empty list or object.
 func rowHasError(row map[string]any) bool {
-	return row["error"] != nil && row["error"] != "" && row["error"] != false
+	switch found := row["error"].(type) {
+	case string:
+		return strings.TrimSpace(found) != ""
+	case bool:
+		return found
+	case []any:
+		return len(found) > 0
+	case map[string]any:
+		return len(found) > 0
+	default:
+		return false
+	}
 }
 
 // passportPreview is what the Task that issues a Passport shows: the facts as they will be
