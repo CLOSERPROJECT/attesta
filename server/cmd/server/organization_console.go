@@ -80,7 +80,9 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	roleRows := buildOrgAdminRoleRows(roles, orgUsers, orgInvites)
 	pendingInvites := pendingOrgAdminInviteRows(orgInvites)
 
-	pendingJoins, pendingJoinErr := s.affiliation.JoinRequests(context.Background(), access.ForAffiliation(user))
+	member := access.ForAffiliation(user)
+	member.OrgSlug = org.Slug
+	pendingJoins, pendingJoinErr := s.affiliation.JoinRequests(context.Background(), member)
 	if pendingJoinErr != nil {
 		log.Printf("failed to load pending join requests for org %s: %v", org.Slug, pendingJoinErr)
 		http.Error(w, "failed to load pending join requests", http.StatusInternalServerError)

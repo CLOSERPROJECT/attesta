@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/access/accesstest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
@@ -227,5 +228,33 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	loadedReject, err := requests.LoadJoinRequestByID(context.Background(), rejectReq.ID)
 	if err != nil || loadedReject == nil || loadedReject.Status != "rejected" || loadedReject.RejectReason != "not a fit" {
 		t.Fatalf("reject persisted=%+v err=%v", loadedReject, err)
+	}
+}
+
+// Identity finds an Organization in any case of the letters, the requests are stored under its own slug.
+func TestMembersPageListsJoinRequestsOfTheLoadedOrganization(t *testing.T) {
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	requests := affiliation.NewMemoryStore()
+	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
+		RequesterUserID: "user-1", RequesterEmail: "newbie@example.com", OrgSlug: "acme", RoleSlugs: []string{"viewer"}, CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatalf("InsertJoinRequest: %v", err)
+	}
+	people := accesstest.People(now, map[string]access.User{
+		"admin-session": {IdentityUserID: "admin-1", Email: "admin@acme.example", OrgSlug: "ACME", RoleSlugs: []string{"org-admin"}, Status: "active"},
+	})
+	people.GetOrganizationBySlugFunc = func(context.Context, string) (*identity.Org, error) {
+		return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
+	}
+	server := &Server{authorizer: accesstest.Cerbos{}, store: taxonomy.NewMemoryStore(), identity: people, site: testSite(t), now: func() time.Time { return now }}
+	server.affiliation = testAffiliation(server, requests)
+
+	req := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "admin-session"})
+	rec := httptest.NewRecorder()
+	testMux(server).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "newbie@example.com") {
+		t.Fatalf("status = %d, want the pending request of acme on the page", rec.Code)
 	}
 }
