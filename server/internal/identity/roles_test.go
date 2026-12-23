@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -108,5 +109,20 @@ func TestPickableRolesLeaveOutOrgAdmin(t *testing.T) {
 	}
 	if stored[0].Slug != "org-admin" || len(stored) != 4 {
 		t.Fatalf("the stored roles changed: %#v", stored)
+	}
+}
+
+func TestIsDuplicateSlug(t *testing.T) {
+	if IsDuplicateSlug(nil) {
+		t.Fatal("nil error should not be duplicate slug")
+	}
+	if !IsDuplicateSlug(errors.New("slug already exists")) {
+		t.Fatal("expected slug already exists to match")
+	}
+	if !IsDuplicateSlug(errors.New("duplicate key")) {
+		t.Fatal("expected duplicate key to match")
+	}
+	if IsDuplicateSlug(errors.New("boom")) {
+		t.Fatal("unexpected duplicate slug match")
 	}
 }

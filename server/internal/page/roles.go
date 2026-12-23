@@ -2,6 +2,7 @@ package page
 
 import (
 	"cmp"
+	"net/url"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
@@ -51,4 +52,14 @@ func RoleOptionsFor(slugs []string, roles []identity.Role) []RoleOption {
 		options = append(options, option)
 	}
 	return options
+}
+
+// PickedRoles are the slugs that a form sends from the role picker. It may also send a
+// single one as "role".
+func PickedRoles(form url.Values) []string {
+	picked := form["roles"]
+	if len(picked) == 0 && strings.TrimSpace(form.Get("role")) != "" {
+		picked = form["role"][:1]
+	}
+	return slug.Unique(picked)
 }

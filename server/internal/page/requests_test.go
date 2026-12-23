@@ -1,6 +1,7 @@
 package page_test
 
 import (
+	"net/url"
 	"reflect"
 	"testing"
 	"time"
@@ -68,5 +69,21 @@ func TestCountPicksTheForm(t *testing.T) {
 		if got := english(t).Message(page.Count("stream_stages", count)); got != want {
 			t.Errorf("Count(%d) = %q, want %q", count, got, want)
 		}
+	}
+}
+
+func TestPickedRoles(t *testing.T) {
+	form := url.Values{}
+	form["roles"] = []string{" qa-reviewer ", "org-admin"}
+	got := page.PickedRoles(form)
+	if len(got) != 2 || got[0] != "qa-reviewer" || got[1] != "org-admin" {
+		t.Fatalf("PickedRoles = %#v", got)
+	}
+
+	legacy := url.Values{}
+	legacy.Set("role", " dep2 ")
+	got = page.PickedRoles(legacy)
+	if len(got) != 1 || got[0] != "dep2" {
+		t.Fatalf("PickedRoles legacy role = %#v, want [dep2]", got)
 	}
 }

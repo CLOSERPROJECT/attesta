@@ -57,3 +57,13 @@ func NextPath(r *http.Request, fallback string) string {
 	}
 	return safeRelativePath(next, fallback)
 }
+
+// HomeOr is where a decision about a request leads: back to the home when it was taken
+// there, else to fallback. No other "next" is followed.
+func HomeOr(r *http.Request, fallback string) string {
+	switch strings.TrimSpace(r.FormValue("next")) {
+	case HomePath, HomePath + "/":
+		return HomePath
+	}
+	return fallback
+}

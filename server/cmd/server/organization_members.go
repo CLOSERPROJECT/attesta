@@ -1,11 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"log"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,7 +52,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			http.NotFound(w, r)
 			return
 		}
-		selectedRoles := requestedRoleSlugs(r.Form)
+		selectedRoles := page.PickedRoles(r.Form)
 		isOrgAdmin := formRequestsOrgAdmin(r.Form)
 		allowedRoles := identity.PickableRoles(org.Roles)
 		allowed := make(map[string]struct{}, len(allowedRoles))
@@ -86,7 +87,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 				return
 			}
-			if roleSlugsKey(membership.RoleSlugs) == roleSlugsKey(businessRoles) && membership.IsOrgAdmin == isOrgAdmin {
+			if sameRoles(membership.RoleSlugs, businessRoles) && membership.IsOrgAdmin == isOrgAdmin {
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 				return
 			}
@@ -140,7 +141,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			http.NotFound(w, r)
 			return
 		}
-		targetOrgSlug := canonifySlug(name)
+		targetOrgSlug := slug.From(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
 			if existing, err := s.people.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
 				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgSlugExists})
@@ -163,7 +164,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		updatedOrg, err := s.people.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
-			if isDuplicateSlugError(err) {
+			if identity.IsDuplicateSlug(err) {
 				s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
@@ -197,8 +198,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		var target *identity.User
 		for idx := range targetUsers {
-			targetKey := firstNonEmpty(targetUsers[idx].ID, targetUsers[idx].Email)
-			if strings.TrimSpace(targetKey) == userID {
+			if memberKey(targetUsers[idx].ID, targetUsers[idx].Email) == userID {
 				target = &targetUsers[idx]
 				break
 			}
@@ -211,7 +211,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
-		selectedRoles := requestedRoleSlugs(r.Form)
+		selectedRoles := page.PickedRoles(r.Form)
 		isOrgAdmin := formRequestsOrgAdmin(r.Form)
 		allowedRoles := identity.PickableRoles(org.Roles)
 		allowed := make(map[string]struct{}, len(allowedRoles))
@@ -250,8 +250,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		var target *identity.Membership
 		for idx := range memberships {
-			targetKey := firstNonEmpty(memberships[idx].UserID, memberships[idx].Email)
-			if strings.TrimSpace(targetKey) == userID {
+			if memberKey(memberships[idx].UserID, memberships[idx].Email) == userID {
 				target = &memberships[idx]
 				break
 			}
@@ -264,7 +263,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
-		if decision := CanDeleteMember(firstNonEmpty(admin.IdentityUserID, admin.Email), firstNonEmpty(target.UserID, target.Email)); !decision.Allowed {
+		if decision := canDeleteMember(memberKey(admin.IdentityUserID, admin.Email), memberKey(target.UserID, target.Email)); !decision.Allowed {
 			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: decision.Reason})
 			return
 		}
@@ -296,10 +295,10 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		if err := s.affiliation.ApproveJoin(r.Context(), requestID, access.ForAffiliation(admin)); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: joinDecisionErrorKey(err)})
 			return
 		}
-		http.Redirect(w, r, orgAdminPostRedirect(r, page.OrganizationPath("members")), http.StatusSeeOther)
+		http.Redirect(w, r, page.HomeOr(r, page.OrganizationPath("members")), http.StatusSeeOther)
 	case "reject_join":
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
@@ -309,10 +308,10 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		if err := s.affiliation.RejectJoin(r.Context(), requestID, access.ForAffiliation(admin), reason); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: joinDecisionErrorKey(err)})
 			return
 		}
-		http.Redirect(w, r, orgAdminPostRedirect(r, page.OrganizationPath("members")), http.StatusSeeOther)
+		http.Redirect(w, r, page.HomeOr(r, page.OrganizationPath("members")), http.StatusSeeOther)
 	default:
 		s.renderOrgAdminWithErrors(w, r, admin, OrgAdminErrors{Users: oaErrorUsersUnsupported})
 	}
@@ -321,9 +320,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 // formRequestsOrgAdmin reports whether the form grants Org admin standing
 // (separate from Organization roles in "roles").
 func formRequestsOrgAdmin(form url.Values) bool {
-	if form == nil {
-		return false
-	}
 	switch strings.ToLower(strings.TrimSpace(form.Get("is_org_admin"))) {
 	case "1", "true", "on", "yes":
 		return true
@@ -332,11 +328,13 @@ func formRequestsOrgAdmin(form url.Values) bool {
 	}
 }
 
-func roleSlugsKey(roleSlugs []string) string {
-	canon := slug.Unique(roleSlugs)
-	sorted := append([]string(nil), canon...)
-	sort.Strings(sorted)
-	return strings.Join(sorted, ",")
+func sameRoles(a, b []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(slug.Unique(a))), slices.Sorted(slices.Values(slug.Unique(b))))
+}
+
+// memberKey is how the forms and rows of the console name a person.
+func memberKey(id, email string) string {
+	return cmp.Or(strings.TrimSpace(id), strings.TrimSpace(email))
 }
 
 func buildOrgAdminUserRowsFromIdentity(rolePills []page.RoleOption, users []identity.User) []OrgAdminUserRow {
@@ -361,12 +359,8 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []page.RoleOption, users []iden
 				Selected: containsRole(roleSlugs, role.Slug),
 			})
 		}
-		userID := strings.TrimSpace(orgUser.ID)
-		if userID == "" {
-			userID = strings.TrimSpace(orgUser.Email)
-		}
 		orgUsers = append(orgUsers, OrgAdminUserRow{
-			UserID:                 userID,
+			UserID:                 memberKey(orgUser.ID, orgUser.Email),
 			Email:                  orgUser.Email,
 			Status:                 orgUser.Status,
 			Activated:              !strings.EqualFold(strings.TrimSpace(orgUser.Status), "pending") && !strings.EqualFold(strings.TrimSpace(orgUser.Status), "invited"),
@@ -384,7 +378,7 @@ func annotateOrgAdminUserRows(rows []OrgAdminUserRow, current *access.User) {
 	if current == nil {
 		return
 	}
-	selfKey := firstNonEmpty(strings.TrimSpace(current.IdentityUserID), strings.TrimSpace(current.Email))
+	selfKey := memberKey(current.IdentityUserID, current.Email)
 	if selfKey == "" {
 		return
 	}
@@ -393,7 +387,7 @@ func annotateOrgAdminUserRows(rows []OrgAdminUserRow, current *access.User) {
 			continue
 		}
 		rows[i].IsSelf = true
-		decision := CanDeleteMember(selfKey, strings.TrimSpace(rows[i].UserID))
+		decision := canDeleteMember(selfKey, strings.TrimSpace(rows[i].UserID))
 		rows[i].CanDelete = decision.Allowed
 		rows[i].DeleteReason = decision.Reason
 	}

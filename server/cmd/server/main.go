@@ -8,7 +8,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 
@@ -18,7 +17,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
-	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 
 	"go.mongodb.org/mongo-driver/mongo"
@@ -348,31 +346,6 @@ func serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentT
 	_, _ = w.Write(data)
 }
 
-func isDuplicateSlugError(err error) bool {
-	if err == nil {
-		return false
-	}
-	if mongo.IsDuplicateKeyError(err) {
-		return true
-	}
-	message := strings.ToLower(strings.TrimSpace(err.Error()))
-	return strings.Contains(message, "slug already exists") ||
-		strings.Contains(message, "role already exists") ||
-		strings.Contains(message, "duplicate key")
-}
-
-func requestedRoleSlugs(form url.Values) []string {
-	roles := slug.Unique(form["roles"])
-	if len(roles) > 0 {
-		return roles
-	}
-	legacyRole := strings.TrimSpace(form.Get("role"))
-	if legacyRole == "" {
-		return []string{}
-	}
-	return slug.Unique([]string{legacyRole})
-}
-
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		trimmed := strings.TrimSpace(value)
@@ -381,14 +354,6 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
-}
-
-func orgAdminPostRedirect(r *http.Request, fallback string) string {
-	next := strings.TrimSpace(r.FormValue("next"))
-	if next == page.HomePath || next == page.HomePath+"/" {
-		return page.HomePath
-	}
-	return fallback
 }
 
 func (s *Server) nowUTC() time.Time {

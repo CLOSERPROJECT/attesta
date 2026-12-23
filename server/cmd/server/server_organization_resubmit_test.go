@@ -15,6 +15,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
@@ -346,9 +347,8 @@ func newLifecycleIdentityStore(founder access.User) *lifecycleIdentityStore {
 	s.CreateOrganizationAsAdminFunc = func(_ context.Context, name string) (identity.Org, error) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		slug := canonifySlug(name)
-		org := identity.Org{ID: slug, Slug: slug, Name: strings.TrimSpace(name)}
-		s.orgs[slug] = org
+		org := identity.Org{ID: slug.From(name), Slug: slug.From(name), Name: strings.TrimSpace(name)}
+		s.orgs[org.Slug] = org
 		return org, nil
 	}
 	s.DeleteOrganizationAsAdminFunc = func(_ context.Context, orgSlug string) error {

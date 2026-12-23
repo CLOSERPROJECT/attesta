@@ -1,6 +1,10 @@
 package main
 
-import ()
+import (
+	"errors"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+)
 
 const (
 	oaErrorLogoTooLarge            = "oa_error_logo_too_large"
@@ -40,12 +44,17 @@ const (
 	oaErrorJoinDefault             = "oa_error_join_default"
 )
 
-func affiliationJoinDecideErrorKey(err error) string {
-	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
-		AlreadyAffiliated: oaErrorJoinAlreadyAffiliated,
-		NotFound:          oaErrorJoinNotFound,
-		NotPending:        oaErrorJoinNotPending,
-		InvalidRoles:      oaErrorJoinInvalidRoles,
-		Default:           oaErrorJoinDefault,
-	})
+func joinDecisionErrorKey(err error) string {
+	switch {
+	case errors.Is(err, affiliation.ErrAlreadyAffiliated):
+		return oaErrorJoinAlreadyAffiliated
+	case errors.Is(err, affiliation.ErrNotFound):
+		return oaErrorJoinNotFound
+	case errors.Is(err, affiliation.ErrNotPending):
+		return oaErrorJoinNotPending
+	case errors.Is(err, affiliation.ErrInvalidRoles):
+		return oaErrorJoinInvalidRoles
+	default:
+		return oaErrorJoinDefault
+	}
 }

@@ -3,11 +3,13 @@ package main
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
 func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, admin access.OrgAdmin) {
@@ -42,7 +44,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 
 	findRoleRow := func(roleSlug string) *OrgAdminRoleRow {
 		for idx := range roleRows {
-			if containsRole([]string{roleRows[idx].Slug}, roleSlug) {
+			if roleRows[idx].Slug == roleSlug {
 				return &roleRows[idx]
 			}
 		}
@@ -74,10 +76,10 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		updatedRoles := append(append([]identity.Role(nil), org.Roles...), identity.Role{
 			Slug:    roleSlug,
 			Name:    name,
-			Palette: canonifySlug(palette),
+			Palette: slug.From(palette),
 		})
 		if _, err := s.people.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
-			if isDuplicateSlugError(err) {
+			if identity.IsDuplicateSlug(err) {
 				s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 				return
 			}
@@ -102,7 +104,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			return
 		}
 		if targetRow.InUse {
-			decision := CanEditCatalogRole(true)
+			decision := canEditCatalogRole(true)
 			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: decision.Reason, RoleAction: "edit", RoleSlug: currentSlug, RoleName: targetRow.Name, RolePalette: targetRow.Palette})
 			return
 		}
@@ -117,7 +119,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		updatedRoles := append([]identity.Role(nil), org.Roles...)
 		found := false
 		for idx := range updatedRoles {
-			if !containsRole([]string{updatedRoles[idx].Slug}, currentSlug) {
+			if strings.TrimSpace(updatedRoles[idx].Slug) != currentSlug {
 				if strings.EqualFold(canonifyIdentityRoleSlug(updatedRoles[idx].Slug), roleSlug) {
 					s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 					return
@@ -127,7 +129,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			found = true
 			updatedRoles[idx].Slug = roleSlug
 			updatedRoles[idx].Name = name
-			updatedRoles[idx].Palette = canonifySlug(palette)
+			updatedRoles[idx].Palette = slug.From(palette)
 			updatedRoles[idx].Color = ""
 			updatedRoles[idx].Border = ""
 		}
@@ -136,7 +138,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			return
 		}
 		if _, err := s.people.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
-			if isDuplicateSlugError(err) {
+			if identity.IsDuplicateSlug(err) {
 				s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 				return
 			}
@@ -154,14 +156,14 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
 			return
 		}
-		if decision := CanDeleteCatalogRole(len(org.Roles), targetRow.InUse); !decision.Allowed {
+		if decision := canDeleteCatalogRole(len(org.Roles), targetRow.InUse); !decision.Allowed {
 			s.renderOrgAdminWithErrors(w, r, user, OrgAdminErrors{Role: decision.Reason, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name})
 			return
 		}
 		updatedRoles := make([]identity.Role, 0, len(org.Roles))
 		found := false
 		for _, role := range org.Roles {
-			if containsRole([]string{role.Slug}, currentSlug) {
+			if strings.TrimSpace(role.Slug) == currentSlug {
 				found = true
 				continue
 			}
@@ -182,6 +184,8 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 	http.Redirect(w, r, page.OrganizationPath("roles"), http.StatusSeeOther)
 }
 
+// Identity stores a role as a label of Appwrite: at most 36 letters and digits, one of them
+// its prefix.
 const maxIdentityRoleNameLen = 35
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
@@ -212,7 +216,7 @@ func organizationRoleInUse(roleSlug string, users []OrgAdminUserRow, invites []O
 	}
 	for _, user := range users {
 		for _, role := range user.RoleOptions {
-			if role.Selected && containsRole([]string{role.Slug}, trimmedRoleSlug) {
+			if role.Selected && strings.TrimSpace(role.Slug) == trimmedRoleSlug {
 				return true
 			}
 		}
@@ -230,7 +234,7 @@ func buildOrgAdminRoleRows(roles []identity.Role, users []OrgAdminUserRow, invit
 	rows := make([]OrgAdminRoleRow, 0, len(catalog))
 	for _, role := range catalog {
 		inUse := organizationRoleInUse(role.Slug, users, invites)
-		decision := CanDeleteCatalogRole(len(catalog), inUse)
+		decision := canDeleteCatalogRole(len(catalog), inUse)
 		rows = append(rows, OrgAdminRoleRow{
 			Slug:         strings.TrimSpace(role.Slug),
 			Name:         strings.TrimSpace(role.Name),
@@ -244,11 +248,6 @@ func buildOrgAdminRoleRows(roles []identity.Role, users []OrgAdminUserRow, invit
 }
 
 func containsRole(roles []string, role string) bool {
-	target := strings.TrimSpace(role)
-	for _, item := range roles {
-		if strings.TrimSpace(item) == target {
-			return true
-		}
-	}
-	return false
+	role = strings.TrimSpace(role)
+	return slices.ContainsFunc(roles, func(slug string) bool { return strings.TrimSpace(slug) == role })
 }

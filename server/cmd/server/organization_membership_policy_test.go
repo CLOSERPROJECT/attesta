@@ -23,9 +23,9 @@ func TestCanDeleteMember(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := CanDeleteMember(tc.actorKey, tc.targetKey)
+			got := canDeleteMember(tc.actorKey, tc.targetKey)
 			if got.Allowed != tc.wantAllowed || got.Reason != tc.wantReason {
-				t.Fatalf("CanDeleteMember = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
+				t.Fatalf("canDeleteMember = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
 			}
 		})
 	}
@@ -48,9 +48,9 @@ func TestCanDeleteCatalogRole(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := CanDeleteCatalogRole(tc.catalogLen, tc.inUse)
+			got := canDeleteCatalogRole(tc.catalogLen, tc.inUse)
 			if got.Allowed != tc.wantAllowed || got.Reason != tc.wantReason {
-				t.Fatalf("CanDeleteCatalogRole = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
+				t.Fatalf("canDeleteCatalogRole = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
 			}
 		})
 	}
@@ -70,9 +70,9 @@ func TestCanEditCatalogRole(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := CanEditCatalogRole(tc.inUse)
+			got := canEditCatalogRole(tc.inUse)
 			if got.Allowed != tc.wantAllowed || got.Reason != tc.wantReason {
-				t.Fatalf("CanEditCatalogRole = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
+				t.Fatalf("canEditCatalogRole = %+v, want Allowed=%v Reason=%q", got, tc.wantAllowed, tc.wantReason)
 			}
 		})
 	}

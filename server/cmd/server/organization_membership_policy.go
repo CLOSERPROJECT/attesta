@@ -6,14 +6,14 @@ type policyDecision struct {
 	Reason string
 }
 
-func CanDeleteMember(actorKey, targetKey string) policyDecision {
+func canDeleteMember(actorKey, targetKey string) policyDecision {
 	if actorKey == targetKey {
 		return policyDecision{Reason: adminPolicySelfDelete}
 	}
 	return policyDecision{Allowed: true}
 }
 
-func CanDeleteCatalogRole(catalogLen int, inUse bool) policyDecision {
+func canDeleteCatalogRole(catalogLen int, inUse bool) policyDecision {
 	if inUse {
 		return policyDecision{Reason: adminPolicyRoleInUse}
 	}
@@ -23,7 +23,7 @@ func CanDeleteCatalogRole(catalogLen int, inUse bool) policyDecision {
 	return policyDecision{Allowed: true}
 }
 
-func CanEditCatalogRole(inUse bool) policyDecision {
+func canEditCatalogRole(inUse bool) policyDecision {
 	if inUse {
 		return policyDecision{Reason: adminPolicyRoleInUse}
 	}

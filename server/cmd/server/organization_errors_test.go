@@ -8,19 +8,19 @@ import (
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
-	if got := affiliationJoinDecideErrorKey(affiliation.ErrAlreadyAffiliated); got != oaErrorJoinAlreadyAffiliated {
+	if got := joinDecisionErrorKey(affiliation.ErrAlreadyAffiliated); got != oaErrorJoinAlreadyAffiliated {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideErrorKey(affiliation.ErrNotFound); got != oaErrorJoinNotFound {
+	if got := joinDecisionErrorKey(affiliation.ErrNotFound); got != oaErrorJoinNotFound {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideErrorKey(affiliation.ErrNotPending); got != oaErrorJoinNotPending {
+	if got := joinDecisionErrorKey(affiliation.ErrNotPending); got != oaErrorJoinNotPending {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideErrorKey(affiliation.ErrInvalidRoles); got != oaErrorJoinInvalidRoles {
+	if got := joinDecisionErrorKey(affiliation.ErrInvalidRoles); got != oaErrorJoinInvalidRoles {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideErrorKey(errors.New("x")); got != oaErrorJoinDefault {
+	if got := joinDecisionErrorKey(errors.New("x")); got != oaErrorJoinDefault {
 		t.Fatalf("got=%q", got)
 	}
 }

@@ -50,3 +50,15 @@ func IsOrgAdminSlug(slug string) bool {
 func PickableRoles(roles []Role) []Role {
 	return slices.DeleteFunc(slices.Clone(roles), func(role Role) bool { return IsOrgAdminSlug(role.Slug) })
 }
+
+// IsDuplicateSlug reports whether a change of an Organization failed because its name or a
+// role's gives a slug that is taken.
+func IsDuplicateSlug(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return slices.ContainsFunc([]string{"slug already exists", "role already exists", "duplicate key"}, func(reason string) bool {
+		return strings.Contains(message, reason)
+	})
+}

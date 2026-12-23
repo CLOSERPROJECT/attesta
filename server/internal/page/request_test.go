@@ -151,3 +151,19 @@ func TestNextPathPrefersThePostedForm(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeOrFollowsNothingButTheHome(t *testing.T) {
+	for next, want := range map[string]string{
+		"":                     "/fallback",
+		" /my ":                "/my",
+		"/my/":                 "/my",
+		"/my/organization":     "/fallback",
+		"https://evil.example": "/fallback",
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{"next": {next}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if got := page.HomeOr(r, "/fallback"); got != want {
+			t.Errorf("HomeOr with next=%q = %q, want %q", next, got, want)
+		}
+	}
+}

@@ -1,31 +1,13 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 )
-
-func TestRequestedRoleSlugs(t *testing.T) {
-	form := url.Values{}
-	form["roles"] = []string{" qa-reviewer ", "org-admin"}
-	got := requestedRoleSlugs(form)
-	if len(got) != 2 || got[0] != "qa-reviewer" || got[1] != "org-admin" {
-		t.Fatalf("requestedRoleSlugs = %#v", got)
-	}
-
-	legacy := url.Values{}
-	legacy.Set("role", " dep2 ")
-	got = requestedRoleSlugs(legacy)
-	if len(got) != 1 || got[0] != "dep2" {
-		t.Fatalf("requestedRoleSlugs legacy role = %#v, want [dep2]", got)
-	}
-}
 
 func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
@@ -52,20 +34,5 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	hostlessReq.Host = ""
 	if got := page.RequestOrigin(hostlessReq); got != "http://localhost:3000" {
 		t.Fatalf("hostless requestBaseURL = %q", got)
-	}
-}
-
-func TestIsDuplicateSlugError(t *testing.T) {
-	if isDuplicateSlugError(nil) {
-		t.Fatal("nil error should not be duplicate slug")
-	}
-	if !isDuplicateSlugError(errors.New("slug already exists")) {
-		t.Fatal("expected slug already exists to match")
-	}
-	if !isDuplicateSlugError(errors.New("duplicate key")) {
-		t.Fatal("expected duplicate key to match")
-	}
-	if isDuplicateSlugError(errors.New("boom")) {
-		t.Fatal("unexpected duplicate slug match")
 	}
 }

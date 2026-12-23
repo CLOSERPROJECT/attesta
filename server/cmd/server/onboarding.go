@@ -230,7 +230,7 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor ac
 		return
 	}
 	orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
-	roles := requestedRoleSlugs(r.Form)
+	roles := page.PickedRoles(r.Form)
 	searchQuery := strings.TrimSpace(r.FormValue("q"))
 	shownPage := page.Number(r.FormValue("page"), 1)
 	err := s.affiliation.RequestToJoin(r.Context(), access.ForAffiliation(user), orgSlug, roles)

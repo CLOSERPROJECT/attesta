@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log"
@@ -108,7 +109,7 @@ func (s organizationPages) renderOrgAdminWithErrors(w http.ResponseWriter, r *ht
 		Users:               orgUsers,
 		Invites:             pendingInvites,
 		PendingJoinRequests: page.JoinRequestRows(pendingJoins, roles),
-		Error:               firstNonEmpty(errs.Organization, errs.Role, errs.Invite, errs.Users),
+		Error:               cmp.Or(errs.Organization, errs.Role, errs.Invite, errs.Users),
 	}
 	if strings.TrimSpace(org.LogoFileID) == "" {
 		view.OrganizationLogoURL = ""
